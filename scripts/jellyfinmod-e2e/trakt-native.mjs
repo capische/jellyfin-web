@@ -9,7 +9,7 @@
 // Each step leaves what the next needs; t1restore puts the stock Trakt plugin back on and disconnects every account.
 // P14_FIRST_LOOK=1 runs only the screenshots (states a, b, c) and leaves the stock plugin and accounts as they were found.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { verifiedEnv } from './trakt-export-env.mjs';
@@ -673,6 +673,139 @@ const steps = {
         verify('t3unwatched', 'Activity says marked unwatched here', (await activityOf(fx.e2, 'from')) === 'unwatched');
         await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { importUnwatched: false, sendMissing: true });
         for (const item of [fx.movie, fx.e1, fx.e2]) await unplay(item);
+    },
+
+
+    // The collection: the sync adds what it lacks; library adds, an update with other file details and a removal (keep off)
+    // reach the stand-in once each, debounced; keep on: no removal; placeholders never.
+    async t4collection() {
+        const media = join(envsBin, '..', 'pool', envName, 'test-media', 'movies');
+        const folder = join(media, 'JellyfinMod P14 Movie (2026)');
+        const file = join(folder, 'JellyfinMod P14 Movie (2026).mkv');
+        const source = join(envsBin, '..', '..', 'media', 'tv', 'Peep Show (2003)', 'Season 01');
+        const episodeFile = execFileSync('ls', [source], { encoding: 'utf8' }).split('\n').find(name => name.endsWith('.mkv'));
+        const movieFile = execFileSync('sh', ['-c', `ls "${join(envsBin, '..', '..', 'media', 'movies')}"/*/*.mkv | head -1`], { encoding: 'utf8' }).trim();
+        const scan = async () => {
+            await jf('oleksii', 'POST', '/Library/Refresh');
+            await sleep(4000);
+            await until('the scan to end', async () => {
+                const tasks = await jf('oleksii', 'GET', '/ScheduledTasks?isHidden=false');
+                return tasks.find(task => task.Key === 'RefreshLibrary')?.State === 'Idle';
+            }, 180000, 2000);
+            await sleep(12000);
+        };
+        const fixture = async () => (await jf('oleksii', 'GET', `/Items?userId=${sessions.oleksii.id}&IncludeItemTypes=Movie&Recursive=true&SearchTerm=JellyfinMod%20P14&Fields=MediaStreams,LocationType`)).Items[0];
+        const collected = async () => (await standin()).collection.movies.find(row => row.movie?.ids?.imdb === 'tt9914001');
+        // A title whose file is gone stays in JellyfinMod's catalog as a placeholder, so a removal is Jellyfin's own delete of the
+        // item, and the cleanup removes the catalog entry through the admin API (never its files).
+        const removeItem = async () => {
+            const item = await fixture();
+            if (item?.LocationType === 'FileSystem') await call('oleksii', 'DELETE', `/Items/${item.Id}`);
+            await sleep(14000);
+        };
+        const cleanEntries = async () => {
+            const entries = (await jf('oleksii', 'GET', '/JellyfinMod/Entries?limit=200')).items.filter(entry => entry.title.startsWith('JellyfinMod P14'));
+            for (const entry of entries) await call('oleksii', 'DELETE', `/JellyfinMod/Entries/${entry.id}`);
+        };
+        try {
+            await control('/reset', {});
+            await loadFixtures();
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { collection: true, collectionKeep: true, collectionDetails: true });
+            await syncNow();
+            const state = await standin();
+            verify('t4collection', 'the sync adds what the collection lacks, with file details', state.collection.movies.some(row => row.movie?.ids?.imdb === fx.movie.ProviderIds.Imdb && row.details?.resolution === 'hd_1080p')
+                && state.collection.shows.length > 0, `${state.collection.movies.length} movie(s), ${state.collection.shows.length} show(s)`);
+            const sentEpisodes = JSON.stringify(state.collection.shows);
+            verify('t4collection', 'placeholders are never sent to the collection', !/"number":3/.test(sentEpisodes) || !fx.placeholder, sentEpisodes.slice(0, 200));
+            // A library add.
+            mkdirSync(folder, { recursive: true });
+            cpSync(join(source, episodeFile), file);
+            writeFileSync(join(folder, 'movie.nfo'), '<?xml version="1.0" encoding="utf-8"?><movie><title>JellyfinMod P14 Movie</title><year>2026</year>'
+                + '<uniqueid type="imdb" default="true">tt9914001</uniqueid><uniqueid type="tmdb">9914001</uniqueid><imdbid>tt9914001</imdbid><tmdbid>9914001</tmdbid></movie>');
+            let posts = (await standin()).collectionPosts;
+            await scan();
+            await until('the fixture movie in the collection', collected, 60000, 1000);
+            verify('t4collection', 'a library add reaches the collection once, with its file details', (await standin()).collectionPosts === posts + 1 && (await collected()).details?.resolution === 'sd_480p',
+                `${(await standin()).collectionPosts - posts} post(s), ${JSON.stringify((await collected()).details)}`);
+            // An update with the same file details sends nothing; other file details send one update.
+            posts = (await standin()).collectionPosts;
+            await jf('oleksii', 'POST', `/Items/${(await fixture()).Id}/Refresh?metadataRefreshMode=FullRefresh&replaceAllMetadata=false`);
+            await sleep(16000);
+            verify('t4collection', 'an update with the same file details sends nothing', (await standin()).collectionPosts === posts);
+            rmSync(file);
+            cpSync(movieFile, file);
+            await scan();
+            await until('the new file details', async () => (await collected())?.details?.resolution === 'hd_1080p', 60000, 1000);
+            verify('t4collection', 'an update with other file details reaches the collection once', (await standin()).collectionPosts === posts + 1, `${(await standin()).collectionPosts - posts} post(s)`);
+            // A removal: kept with keep on; removed with keep off.
+            posts = (await standin()).collectionPosts;
+            await removeItem();
+            rmSync(folder, { recursive: true, force: true });
+            verify('t4collection', 'keep on: a removed title stays in the collection (and its placeholder is not sent)', !!(await collected()) && (await standin()).collectionPosts === posts,
+                `${(await standin()).collectionPosts - posts} post(s)`);
+            await cleanEntries();
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { collectionKeep: false });
+            mkdirSync(folder, { recursive: true });
+            cpSync(join(source, episodeFile), file);
+            writeFileSync(join(folder, 'movie.nfo'), '<?xml version="1.0" encoding="utf-8"?><movie><title>JellyfinMod P14 Movie</title><year>2026</year><imdbid>tt9914001</imdbid><tmdbid>9914001</tmdbid></movie>');
+            await scan();
+            await until('the fixture back', async () => (await fixture())?.LocationType === 'FileSystem', 60000, 2000);
+            await sleep(12000);
+            await removeItem();
+            rmSync(folder, { recursive: true, force: true });
+            await until('the removal', async () => !(await collected()), 60000, 1000);
+            verify('t4collection', 'keep off: a removed title is removed from the collection', true);
+        } finally {
+            await removeItem().catch(() => undefined);
+            rmSync(folder, { recursive: true, force: true });
+            await cleanEntries().catch(() => undefined);
+            await sleep(3000);
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { collection: false, collectionKeep: true });
+            verify('t4collection', 'no JellyfinMod P14 fixture is left in the library', !(await fixture()));
+        }
+    },
+
+    // A library switched off: nothing of it is sent, imported or scrobbled.
+    async t4libraries() {
+        await control('/reset', {});
+        await loadFixtures();
+        const shows = fx.libraries.find(library => library.name === 'Shows');
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { excludedLibraries: [shows.id] });
+        const from = (await standin()).scrobbles.length;
+        await play(fx.e1);
+        await sleep(4000);
+        verify('t4libraries', 'a title of a switched-off library is not scrobbled', scrobblesOf(await standin(), fx.e1, from).length === 0);
+        await control('/plays', { plays: [{ season: fx.e2.ParentIndexNumber, number: fx.e2.IndexNumber, watched_at: '2026-09-03T20:00:00Z' }] });
+        await syncNow();
+        verify('t4libraries', 'nor imported from Trakt, nor sent by the sync', !(await userData(fx.e2)).Played && (await plays(fx.e1)).length === 0);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { excludedLibraries: [] });
+        for (const item of [fx.e1, fx.e2]) await unplay(item);
+    },
+
+    // The detail page's external links include Trakt with the stock link shapes.
+    async t4links() {
+        const urls = async item => (await jf('oleksii', 'GET', `/Users/${sessions.oleksii.id}/Items/${item.Id}`)).ExternalUrls ?? [];
+        const trakt = list => list.filter(link => link.Name === 'Trakt').map(link => link.Url);
+        const movie = trakt(await urls(fx.movie));
+        const series = trakt(await urls(fx.series));
+        const episode = trakt(await urls(fx.e1));
+        verify('t4links', 'a movie links to trakt.tv/movies/<imdb>', movie.length === 1 && movie[0] === `https://trakt.tv/movies/${fx.movie.ProviderIds.Imdb}`, movie.join(','));
+        verify('t4links', 'a show links to trakt.tv/shows/<imdb>', series.length === 1 && series[0] === `https://trakt.tv/shows/${fx.series.ProviderIds.Imdb}`, series.join(','));
+        verify('t4links', 'an episode links to its show\'s season and episode', episode.length === 1 && episode[0] === `https://trakt.tv/shows/${fx.series.ProviderIds.Imdb}/seasons/${fx.e1.ParentIndexNumber}/episodes/${fx.e1.IndexNumber}`, episode.join(','));
+    },
+
+    // Detailed logs: request bodies at Debug, never a token.
+    async t4logs() {
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { detailedLogs: true });
+        await control('/forget', { season: fx.e1.ParentIndexNumber, number: fx.e1.IndexNumber });
+        await markPlayed(fx.e1);
+        await sleep(8000);
+        await syncNow();
+        const log = inContainer('sh', '-c', 'tail -c 3000000 "$(ls -t /config/log/log_*.log | head -1)"');
+        verify('t4logs', 'request bodies are written at Debug', /\[DBG\].*TraktClient: Trakt "POST" "\/sync\/history": "\{/.test(log) && /Trakt answered 200 to "GET" "\/sync\/watched\/shows/.test(log));
+        verify('t4logs', 'no token in the log', !(await containsSecret(log)));
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { detailedLogs: false });
+        await unplay(fx.e1);
     },
 
     // Back to the baseline: the stock plugin on again (as found), nobody connected.

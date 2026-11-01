@@ -408,3 +408,8 @@ reviewed in the same Codex review.
   watched marks with Trakt's time, the 10-minute rule, the higher play count, the rewatch reset, resume points, the Careful unwatched
   import), Q16 observations written by the import, `GET /JellyfinMod/Trakt/Items/{id}` answering for a native account. Activity's
   time for a brought title is when it was brought. Runner steps `t3*`.
+- **T4** (collection, libraries, link, logs): `TraktCollection` (library add, update with other file details, removal with keep
+  off; debounced 10 s; file details; the sync's collection diff, never removing), `TraktExternalUrls` (`IExternalUrlProvider`,
+  only while the stock plugin is not loaded), the per-library switches obeyed by sending, importing and scrobbling, detailed logs
+  at Debug. On the 12.2 line a title whose file is gone stays in JellyfinMod's catalog as a placeholder, so the live check removes
+  its fixture through Jellyfin's own delete and then the catalog entry. Runner steps `t4*`.
