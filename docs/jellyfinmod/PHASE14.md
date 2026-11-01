@@ -427,3 +427,12 @@ reviewed in the same Codex review.
   `PhaseSevenTraktIntegration` is rewritten for the native import and accounts. Kept on purpose: `TraktExportTestMinutes` (the
   test pace), the stand-in's acceptance of the stock client id, Phase 7's `q16-trakt.mjs` runner (it drives the stock plugin and
   is now obsolete; left for its owner to retire).
+- **Gate 1** (2026-10-31, first look on beta, T1 build): states a, b and c screenshot in Chromium; the user's overnight message
+  (D190) stood in for the approval. Screenshots in the workspace's `reviews/phase14/gate1/`.
+- **Gate 2** (2026-11-01, both lines, against the stand-in): the live list `trakt-native.mjs` 118/118 on delta (12.2, items line)
+  and 129/129 on charlie (12.0 baseline with Trakt 31, stubs line; one runner check fixed and re-run); the matrix
+  `trakt-native-matrix.mjs` 108/108 in each of Chromium and Google Chrome on both lines (computer, phone 390 px, TV 1920 and 1280;
+  dark and light; states a, b, c); plugin suites PhaseZeroSmoke, PhaseOneSmoke and PhaseSevenTraktIntegration on the Mac, both
+  lines. Not run: the retention "watched on another device (Trakt)" read after a native import (code path unchanged: the Import
+  reason), a real Trakt account (no app registered yet), the physical TVs. Screenshots in `reviews/phase14/gate2/`. Waiting for the
+  user's re-check (gate 3), then the Codex review.
