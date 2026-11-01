@@ -19,7 +19,17 @@
 //
 //   TRAKT_TLS_DIR=<env>/trakt-standin TRAKT_PORT=<env port + 30000> TRAKT_CONTROL_PORT=<loopback port> node trakt-export.mjs
 //
-// Control (loopback only): GET /state (plays, counters, request log without credentials); POST /approve; POST /mode
+// Phase 14 (JellyfinMod's own Trakt client, T0): the JellyfinMod test app is accepted beside the stock plugin's id: its client
+// id (TRAKT_CLIENT_ID, default jellyfinmod-test-client-id) in every header, and its secret (TRAKT_CLIENT_SECRET, default
+// jellyfinmod-test-client-secret) on every token call; both are test values of this stand-in, not a real Trakt app. Each
+// approved device code signs in its own account (the username given on approval), so two Jellyfin users link two accounts;
+// a refresh rotates the refresh token and rejects the old one; movies are served in watched, playback and collection;
+// scrobbles are recorded per item; history and collection removals are applied; mode.locked answers 423 to every user call.
+//
+// Control (loopback only): GET /state (plays, counters, request log without credentials); POST /approve [{userCode, username}];
+// POST /code {userCode?, outcome: approve|deny|use|expire|slow_down, username?} (the device-code outcomes 200, 418, 409, 410
+// and 429 on the next poll of that code; without userCode the newest code); POST /movies {movies:[{title,year,ids,watched_at}]},
+// POST /playback {items:[...]}, POST /collection {movies:[...], shows:[...]} to seed; POST /mode
 // {down, rejectRefresh, tokenSeconds, pageSize, failGets:{status,count}, failHistory:{status,count}, slowGets:ms, username, avatar:bool,
 // unknown:[{season,number}] (episodes Trakt answers as not found, in a history write and a scrobble)};
 // GET /avatar.svg (the account's avatar, for the browser); POST /plays {plays:[{season,number,watched_at}]}
@@ -35,16 +45,29 @@ const port = Number(process.env.TRAKT_PORT ?? 42096);
 const controlPort = Number(process.env.TRAKT_CONTROL_PORT ?? 42097);
 const tlsDir = process.env.TRAKT_TLS_DIR;
 // The stock plugin's public client id (Trakt/Api/TraktURIs.cs): an application identifier it sends in every request
-// header, published in its source; not a user credential.
-const CLIENT_ID = 'bfdd2e032c30c35b368f97ef4ec81587b899bcb028b91a1d4ba5589a4b6a7267';
+// header, published in its source; not a user credential. Its secret is not checked (Phase 13's runner keeps working).
+const STOCK_ID = 'bfdd2e032c30c35b368f97ef4ec81587b899bcb028b91a1d4ba5589a4b6a7267';
+// JellyfinMod's test app (Phase 14): test values the runner builds into the plugin under test; never a real Trakt app.
+const TEST_ID = process.env.TRAKT_CLIENT_ID || 'jellyfinmod-test-client-id';
+const TEST_SECRET = process.env.TRAKT_CLIENT_SECRET || 'jellyfinmod-test-client-secret';
+const knownClient = id => id === STOCK_ID || id === TEST_ID;
+// A token call (device token, refresh, revoke) of the JellyfinMod app must carry its secret; the stock plugin's is not checked.
+const secretOk = body => body?.client_id === STOCK_ID || (body?.client_id === TEST_ID && same(body?.client_secret, TEST_SECRET));
 
 export const SHOW = { title: 'JellyfinMod P13 Show', year: 2026, ids: { trakt: 9913001, slug: 'jellyfinmod-p13-show', tvdb: '990113', imdb: null, tmdb: null, tvrage: null } };
 
+// Device codes by device code: { userCode, outcome: pending|approved|used|denied|expired, slowDown, username, issuedAt }.
+// accounts: access token -> username; refreshTokens: refresh token -> username (one live refresh token per sign-in).
 const state = {
-    deviceCode: null, userCode: null, approved: false, codeUsed: false, accessToken: null, refreshToken: null, tokens: new Set(),
-    mode: { down: false, rejectRefresh: false, tokenSeconds: 7776000, pageSize: 1000, failGets: null, failHistory: null, slowGets: 0, username: 'p13-standin', avatar: true, unknown: [] },
-    plays: [], removals: [], collectionPosts: 0, filler: 0, nextId: 1, requests: [], counters: {}
+    codes: new Map(), lastCode: null, accessToken: null, tokens: new Map(), refreshTokens: new Map(), revoked: 0,
+    mode: { down: false, rejectRefresh: false, tokenSeconds: 7776000, pageSize: 1000, failGets: null, failHistory: null, slowGets: 0, username: 'p13-standin', avatar: true, unknown: [], locked: false },
+    plays: [], removals: [], collectionPosts: 0, filler: 0, nextId: 1, requests: [], counters: {},
+    movies: [], playback: [], collection: { movies: [], shows: [] }, scrobbles: []
 };
+// Every token ever issued, for POST /contains (a revoked or rotated token must not leak either).
+const issued = new Set();
+const newestCode = () => (state.lastCode ? state.codes.get(state.lastCode) : null);
+const codeByUserCode = userCode => [...state.codes.values()].find(code => code.userCode === userCode) ?? null;
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const log = entry => {
     state.requests.push({ at: new Date().toISOString(), ...entry });
@@ -72,6 +95,16 @@ const isShow = ids => !!ids && (String(ids.tvdb) === String(SHOW.ids.tvdb) || id
 // When the account's watch history last changed, as Trakt's /sync/last_activities reports it.
 let activityAt = new Date().toISOString();
 const touched = () => { activityAt = new Date().toISOString(); };
+let moviesAt = '2026-01-01T00:00:00.000Z';
+let pausedAt = '2026-01-01T00:00:00.000Z';
+let collectedAt = '2026-01-01T00:00:00.000Z';
+// Two id sets name the same title when any id they both carry agrees (trakt, slug, imdb, tmdb, tvdb).
+const sameMovie = (a, b) => !!a && !!b && ['trakt', 'slug', 'imdb', 'tmdb', 'tvdb'].some(key => a[key] != null && b[key] != null && String(a[key]) === String(b[key]));
+// The seeded movies with at least one play, as Trakt's /sync/watched/movies lists them.
+const watchedMovies = () => state.movies.filter(movie => movie.plays.length).map(movie => {
+    const last = [...movie.plays].sort().at(-1);
+    return { plays: movie.plays.length, last_watched_at: last, last_updated_at: last, movie: { title: movie.title, year: movie.year, ids: movie.ids } };
+});
 const addPlay = (season, number, watchedAt, source) => {
     touched();
     // Trakt keeps a watch to the minute (observed 2026-10-07).
@@ -129,43 +162,80 @@ const handler = async (request, response) => {
         log(entry);
         send(response, status, body, headers);
     };
-    entry.apiHeaders = request.headers['trakt-api-version'] === '2' && request.headers['trakt-api-key'] === CLIENT_ID;
+    entry.apiHeaders = request.headers['trakt-api-version'] === '2' && knownClient(request.headers['trakt-api-key']);
+    entry.client = request.headers['trakt-api-key'] === TEST_ID ? 'jellyfinmod' : 'stock';
     if (!entry.apiHeaders) return reply(403, { error: 'missing trakt-api-key or trakt-api-version' });
-    const tokenReply = () => {
+    const tokenReply = username => {
         state.accessToken = randomBytes(32).toString('hex');
         // As on Trakt, a new authorization does not end the tokens issued before it: they stay valid until they expire.
-        state.tokens.add(state.accessToken);
-        return { access_token: state.accessToken, token_type: 'bearer', expires_in: state.mode.tokenSeconds, refresh_token: state.refreshToken, scope: 'public', created_at: Math.floor(Date.now() / 1000) };
+        state.tokens.set(state.accessToken, username);
+        issued.add(state.accessToken);
+        // Trakt rotates the refresh token on every token answer; the one used before stops working.
+        const refreshToken = randomBytes(32).toString('hex');
+        state.refreshTokens.set(refreshToken, username);
+        issued.add(refreshToken);
+        return { access_token: state.accessToken, token_type: 'bearer', expires_in: state.mode.tokenSeconds, refresh_token: refreshToken, scope: 'public', created_at: Math.floor(Date.now() / 1000) };
     };
 
     if (request.method === 'POST' && route === '/oauth/device/code') {
         const body = await readJson(request);
-        if (body?.client_id !== CLIENT_ID) return reply(401, { error: 'invalid_client' });
-        state.deviceCode = randomBytes(20).toString('hex');
-        state.userCode = 'JFMP' + randomBytes(2).toString('hex').toUpperCase();
-        state.approved = false;
-        state.codeUsed = false;
-        return reply(200, { device_code: state.deviceCode, user_code: state.userCode, verification_url: 'https://trakt.tv/activate', expires_in: 600, interval: 1 });
+        if (!knownClient(body?.client_id)) return reply(401, { error: 'invalid_client' });
+        const deviceCode = randomBytes(20).toString('hex');
+        const userCode = 'JFMP' + randomBytes(2).toString('hex').toUpperCase();
+        state.codes.set(deviceCode, { userCode, outcome: 'pending', slowDown: 0, username: state.mode.username, issuedAt: Date.now() });
+        state.lastCode = deviceCode;
+        return reply(200, { device_code: deviceCode, user_code: userCode, verification_url: 'https://trakt.tv/activate', expires_in: 600, interval: 1 });
     }
     if (request.method === 'POST' && route === '/oauth/device/token') {
         const body = await readJson(request);
-        if (!state.deviceCode || !same(body?.code, state.deviceCode) || body?.client_id !== CLIENT_ID) return reply(404, { error: 'invalid_device_code' });
-        if (!state.approved) return reply(400, { error: 'authorization_pending' });
-        if (state.codeUsed) return reply(409, { error: 'already_used' });
-        state.codeUsed = true;
-        state.refreshToken = randomBytes(32).toString('hex');
-        return reply(200, tokenReply());
+        const code = typeof body?.code === 'string' ? state.codes.get(body.code) : null;
+        if (!code || !knownClient(body?.client_id)) return reply(404, { error: 'invalid_device_code' });
+        if (!secretOk(body)) return reply(401, { error: 'invalid_client' });
+        if (code.slowDown > 0) {
+            code.slowDown--;
+            return reply(429, { error: 'slow_down' });
+        }
+        switch (code.outcome) {
+            case 'pending': return reply(400, { error: 'authorization_pending' });
+            case 'used': return reply(409, { error: 'already_used' });
+            case 'denied': return reply(418, { error: 'access_denied' });
+            case 'expired': return reply(410, { error: 'expired_token' });
+            default:
+                code.outcome = 'used';
+                entry.username = code.username;
+                return reply(200, tokenReply(code.username));
+        }
     }
     if (request.method === 'POST' && route === '/oauth/token') {
         const body = await readJson(request);
-        if (state.mode.rejectRefresh || !state.refreshToken || !same(body?.refresh_token, state.refreshToken)) return reply(401, { error: 'invalid_grant' });
-        return reply(200, tokenReply());
+        if (!secretOk(body)) return reply(401, { error: 'invalid_client' });
+        const username = typeof body?.refresh_token === 'string' ? [...state.refreshTokens].find(([issued]) => same(body.refresh_token, issued))?.[1] : undefined;
+        if (state.mode.rejectRefresh || username === undefined) return reply(401, { error: 'invalid_grant' });
+        state.refreshTokens.delete(body.refresh_token);
+        return reply(200, tokenReply(username));
     }
-    if (request.method === 'POST' && route === '/oauth/revoke') return reply(200, {});
+    if (request.method === 'POST' && route === '/oauth/revoke') {
+        const body = await readJson(request);
+        if (!secretOk(body)) return reply(401, { error: 'invalid_client' });
+        // The access token stops working; its sign-in's refresh tokens go with it.
+        const issued = typeof body?.token === 'string' ? [...state.tokens.keys()].find(token => same(body.token, token)) : undefined;
+        if (issued) {
+            const username = state.tokens.get(issued);
+            state.tokens.delete(issued);
+            for (const [refresh, owner] of state.refreshTokens) if (owner === username) state.refreshTokens.delete(refresh);
+            state.revoked++;
+        }
+        entry.revoked = !!issued;
+        return reply(200, {});
+    }
 
     const bearer = (request.headers.authorization ?? '').replace(/^Bearer /, '');
-    entry.authorized = [...state.tokens].some(issued => same(bearer, issued));
+    const account = [...state.tokens].find(([issued]) => same(bearer, issued))?.[1];
+    entry.authorized = account !== undefined;
     if (!entry.authorized) return reply(401, { error: 'invalid_token' });
+    entry.username = account;
+    // A locked Trakt account (Trakt's 423): every user call is refused until it is unlocked on trakt.tv.
+    if (state.mode.locked) return reply(423, { error: 'locked' });
 
     if (request.method === 'GET') {
         // A slow Trakt: every read waits, so a run lasts long enough to change the plugin's links while it goes.
@@ -178,21 +248,20 @@ const handler = async (request, response) => {
         if (route === '/users/settings') {
             // The avatar is served by the control port on this Mac, which the browser reaches (the real Trakt's comes from its CDN).
             const avatar = state.mode.avatar ? { full: `http://127.0.0.1:${controlPort}/avatar.svg` } : { full: null };
-            return reply(200, { user: { username: state.mode.username, private: false, name: 'P13 Stand-in', vip: false, images: { avatar } }, account: { timezone: 'Australia/Sydney' } });
+            return reply(200, { user: { username: account, private: false, name: 'P13 Stand-in', vip: false, images: { avatar } }, account: { timezone: 'Australia/Sydney' } });
         }
         let items;
         switch (route) {
             case '/sync/watched/shows': items = watchedShows(); break;
             case '/sync/watched/episodes': items = watchedEpisodes(); break;
-            case '/sync/watched/movies':
-            case '/sync/collection/movies':
-            case '/sync/collection/shows':
-            case '/sync/playback/movies':
-            case '/sync/playback/episodes':
-                items = []; break;
+            case '/sync/watched/movies': items = watchedMovies(); break;
+            case '/sync/collection/movies': items = state.collection.movies; break;
+            case '/sync/collection/shows': items = state.collection.shows; break;
+            case '/sync/playback/movies': items = state.playback.filter(item => item.type === 'movie'); break;
+            case '/sync/playback/episodes': items = state.playback.filter(item => item.type === 'episode'); break;
             case '/sync/last_activities': {
                 const quiet = '2026-01-01T00:00:00.000Z';
-                return reply(200, { all: activityAt, movies: { watched_at: quiet, paused_at: quiet }, episodes: { watched_at: activityAt, paused_at: quiet },
+                return reply(200, { all: activityAt, movies: { watched_at: moviesAt, paused_at: pausedAt, collected_at: collectedAt }, episodes: { watched_at: activityAt, paused_at: pausedAt, collected_at: collectedAt },
                     shows: { hidden_at: quiet } });
             }
             default: return reply(404, { error: 'not found' });
@@ -230,25 +299,87 @@ const handler = async (request, response) => {
             }
             // Episodes sent by their own ids are unknown here: the plugin sends them again by show, season and number.
             for (const episode of body.episodes ?? []) notFound.not_found.episodes.push(episode);
+            // A movie this account knows (seeded with POST /movies) gets one play at its watched_at; any other is not found.
+            let addedMovies = 0;
+            for (const movie of body.movies ?? []) {
+                const known = state.movies.find(seeded => sameMovie(seeded.ids, movie.ids));
+                if (!known) {
+                    notFound.not_found.movies.push(movie);
+                    continue;
+                }
+                known.plays.push(minute(movie.watched_at ?? new Date().toISOString()));
+                moviesAt = new Date().toISOString();
+                addedMovies++;
+            }
             notFound.added.episodes = added;
-            entry.added = added;
+            notFound.added.movies = addedMovies;
+            entry.added = added + addedMovies;
             return reply(201, notFound);
         }
         if (route === '/sync/history/remove') {
+            // Applied: every play of each named episode of the fixture show, and of each named movie, is removed.
             state.removals.push(body);
-            return reply(200, syncResponse());
+            const response2 = syncResponse();
+            for (const show of body.shows ?? []) {
+                if (!isShow(show.ids)) continue;
+                for (const season of show.seasons ?? []) {
+                    for (const episode of season.episodes ?? []) {
+                        const before = state.plays.length;
+                        state.plays = state.plays.filter(play => !(play.season === season.number && play.number === episode.number));
+                        response2.deleted.episodes += before - state.plays.length;
+                    }
+                }
+            }
+            for (const movie of body.movies ?? []) {
+                const known = state.movies.find(seeded => sameMovie(seeded.ids, movie.ids));
+                if (known) {
+                    response2.deleted.movies += known.plays.length;
+                    known.plays = [];
+                    moviesAt = new Date().toISOString();
+                }
+            }
+            touched();
+            return reply(200, response2);
         }
         if (route === '/sync/collection' || route === '/sync/collection/remove') {
+            // Applied: movies and shows are added (with any file details sent) or removed by their ids.
             state.collectionPosts++;
-            return reply(201, syncResponse());
+            const removing = route.endsWith('/remove');
+            const response2 = syncResponse();
+            for (const key of ['movies', 'shows']) {
+                for (const item of body[key] ?? []) {
+                    const list = state.collection[key];
+                    const index = list.findIndex(have => sameMovie(have[key === 'movies' ? 'movie' : 'show']?.ids, item.ids));
+                    if (removing) {
+                        if (index >= 0) list.splice(index, 1);
+                        response2.deleted[key === 'movies' ? 'movies' : 'episodes']++;
+                    } else {
+                        const { title, year, ids, ...details } = item;
+                        const row = { collected_at: item.collected_at ?? new Date().toISOString(), [key === 'movies' ? 'movie' : 'show']: { title, year, ids }, details };
+                        if (index >= 0) list[index] = row;
+                        else list.push(row);
+                        response2.added[key === 'movies' ? 'movies' : 'episodes']++;
+                    }
+                }
+            }
+            collectedAt = new Date().toISOString();
+            return reply(201, response2);
         }
         if (route.startsWith('/scrobble/')) {
             const action = route.slice('/scrobble/'.length);
             const progress = Number(body.progress ?? 0);
             // An episode Trakt does not know: its scrobble is answered 404, as Trakt does, and adds nothing.
             if (state.mode.unknown.some(lost => lost.season === body.episode?.season && lost.number === body.episode?.number)) return reply(404, { error: 'not found' });
-            const scrobbled = action === 'stop' && progress >= 80 && isShow(body.show?.ids) && body.episode?.season !== undefined;
-            if (scrobbled) addPlay(body.episode.season, body.episode.number, null, 'scrobble');
+            // Every scrobble is recorded per item (the Phase 14 checks read start, pause and stop with their progress).
+            state.scrobbles.push({ at: new Date().toISOString(), action, progress, kind: body.movie ? 'movie' : 'episode', ids: (body.movie ?? body.show)?.ids ?? null,
+                season: body.episode?.season ?? null, number: body.episode?.number ?? null, username: account });
+            if (state.scrobbles.length > 1000) state.scrobbles.shift();
+            const movie = body.movie ? state.movies.find(seeded => sameMovie(seeded.ids, body.movie.ids)) : null;
+            const scrobbled = action === 'stop' && progress >= 80 && (!!movie || (isShow(body.show?.ids) && body.episode?.season !== undefined));
+            if (scrobbled && movie) {
+                movie.plays.push(minute(new Date().toISOString()));
+                moviesAt = new Date().toISOString();
+            } else if (scrobbled) { addPlay(body.episode.season, body.episode.number, null, 'scrobble'); }
             entry.scrobbled = scrobbled;
             return reply(201, { id: state.nextId, action: scrobbled ? 'scrobble' : action, progress, show: body.show ?? null, episode: body.episode ?? null });
         }
@@ -276,21 +407,77 @@ const control = createHttpServer(async (request, response) => {
         response.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
         return response.end(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'trakt-avatar.svg')));
     }
+    if (request.method === 'GET' && url.pathname === '/activate') {
+        // A stand-in for trakt.tv/activate, for a person trying the sign-in by hand (Phase 14 first look): the codes waiting,
+        // each with Approve and Deny, as the person on trakt.tv would answer. Loopback only, like every control.
+        const rows = [...state.codes.values()].reverse().map(code => `<tr><td><code>${code.userCode}</code></td><td>${code.outcome}</td><td>`
+            + (code.outcome === 'pending' ? `<button onclick="answer('${code.userCode}','approve')">Approve</button> <button onclick="answer('${code.userCode}','deny')">Deny</button>` : '')
+            + '</td></tr>').join('');
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        return response.end(`<!doctype html><meta charset="utf-8"><title>Trakt stand-in: activate</title><body style="font:16px system-ui;margin:2em">`
+            + `<h1>Trakt stand-in: trakt.tv/activate</h1><p>Approve signs in as <input id="u" value="${state.mode.username}"> (a test account of this stand-in, never the real Trakt).</p>`
+            + `<table cellpadding="6"><tr><th>Code</th><th>State</th><th></th></tr>${rows || '<tr><td colspan="3">No code yet: press Connect Trakt in Jellyfin.</td></tr>'}</table>`
+            + `<script>function answer(userCode,outcome){fetch('/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userCode,outcome,username:document.getElementById('u').value})}).then(()=>location.reload())}</script>`);
+    }
     if (request.method === 'GET' && url.pathname === '/state') {
         return send(response, 200, {
-            deviceCodeIssued: !!state.deviceCode, approved: state.approved, tokenIssued: !!state.accessToken, mode: state.mode,
+            deviceCodeIssued: !!state.lastCode, approved: ['approved', 'used'].includes(newestCode()?.outcome), tokenIssued: !!state.accessToken, mode: state.mode,
             plays: state.plays, removals: state.removals.length, collectionPosts: state.collectionPosts, filler: state.filler,
-            counters: state.counters, requests: state.requests
+            counters: state.counters, requests: state.requests,
+            // Phase 14: the codes' user codes and outcomes, the signed-in accounts (usernames only), live refresh tokens per
+            // account (a count), revocations, movies, playback, collection and scrobbles. Never a token or a device code.
+            codes: [...state.codes.values()].map(code => ({ userCode: code.userCode, outcome: code.outcome, username: code.username })),
+            accounts: [...new Set(state.tokens.values())], liveRefreshTokens: [...state.refreshTokens.values()].reduce((counts, user) => ({ ...counts, [user]: (counts[user] ?? 0) + 1 }), {}),
+            revoked: state.revoked, movies: state.movies, playback: state.playback, collection: state.collection, scrobbles: state.scrobbles
         });
     }
-    if (request.method === 'POST' && url.pathname === '/approve') {
-        if (!state.deviceCode) return send(response, 409, { error: 'no device code yet' });
-        state.approved = true;
-        return send(response, 200, { approved: true });
-    }
     const body = request.method === 'POST' ? await readJson(request) ?? {} : {};
+    if (request.method === 'POST' && (url.pathname === '/approve' || url.pathname === '/code')) {
+        // The person on trakt.tv: approves (signing in as `username`, default mode.username), denies, or the code is used
+        // elsewhere or expires; slow_down answers the next poll 429. The newest code unless `userCode` names one.
+        const code = body.userCode ? codeByUserCode(body.userCode) : newestCode();
+        if (!code) return send(response, 409, { error: 'no device code yet' });
+        const outcome = url.pathname === '/approve' ? 'approve' : body.outcome;
+        switch (outcome) {
+            case 'approve': code.outcome = 'approved'; if (typeof body.username === 'string') code.username = body.username; break;
+            case 'deny': code.outcome = 'denied'; break;
+            case 'use': code.outcome = 'used'; break;
+            case 'expire': code.outcome = 'expired'; break;
+            case 'slow_down': code.slowDown++; break;
+            default: return send(response, 400, { error: 'outcome is approve, deny, use, expire or slow_down' });
+        }
+        return send(response, 200, { userCode: code.userCode, outcome: code.outcome, username: code.username });
+    }
+    if (request.method === 'POST' && url.pathname === '/contains') {
+        // Whether a text (a response, a log, a database file) contains any secret this stand-in issued: an access or refresh
+        // token, live or not, or a device code. The secrets never leave the stand-in; only the answer does.
+        const text = typeof body.text === 'string' ? body.text : '';
+        const secrets = [...issued, ...state.codes.keys()];
+        return send(response, 200, { found: secrets.some(secret => text.includes(secret)), checked: secrets.length, length: text.length });
+    }
+    if (request.method === 'POST' && url.pathname === '/movies') {
+        // Movies this account knows, each with its plays (watched_at: one play then; plays: [iso...] several).
+        for (const movie of body.movies ?? []) {
+            const plays = movie.plays ?? (movie.watched_at ? [movie.watched_at] : []);
+            state.movies = state.movies.filter(seeded => !sameMovie(seeded.ids, movie.ids));
+            state.movies.push({ title: movie.title, year: movie.year, ids: movie.ids, plays: plays.map(minute) });
+        }
+        moviesAt = new Date().toISOString();
+        return send(response, 200, { movies: state.movies });
+    }
+    if (request.method === 'POST' && url.pathname === '/playback') {
+        // Paused titles as Trakt's /sync/playback lists them: { type: movie|episode, progress, paused_at, movie | show+episode }.
+        state.playback = (body.items ?? []).map((item, index) => ({ id: 7000 + index, ...item }));
+        pausedAt = new Date().toISOString();
+        return send(response, 200, { playback: state.playback });
+    }
+    if (request.method === 'POST' && url.pathname === '/collection') {
+        state.collection = { movies: body.movies ?? [], shows: body.shows ?? [] };
+        collectedAt = new Date().toISOString();
+        return send(response, 200, { collection: state.collection });
+    }
     if (request.method === 'POST' && url.pathname === '/mode') {
-        for (const key of ['down', 'rejectRefresh', 'avatar']) if (typeof body[key] === 'boolean') state.mode[key] = body[key];
+        for (const key of ['down', 'rejectRefresh', 'avatar', 'locked']) if (typeof body[key] === 'boolean') state.mode[key] = body[key];
         if (typeof body.username === 'string') state.mode.username = body.username;
         for (const key of ['tokenSeconds', 'pageSize', 'slowGets']) if (Number.isFinite(body[key])) state.mode[key] = body[key];
         if ('failGets' in body) state.mode.failGets = body.failGets;
@@ -320,7 +507,11 @@ const control = createHttpServer(async (request, response) => {
         state.filler = 0;
         state.requests = [];
         state.counters = {};
-        state.mode = { ...state.mode, down: false, rejectRefresh: false, pageSize: 1000, failGets: null, failHistory: null, slowGets: 0, username: 'p13-standin', avatar: true, unknown: [] };
+        state.mode = { ...state.mode, down: false, rejectRefresh: false, pageSize: 1000, failGets: null, failHistory: null, slowGets: 0, username: 'p13-standin', avatar: true, unknown: [], locked: false };
+        state.movies = [];
+        state.playback = [];
+        state.collection = { movies: [], shows: [] };
+        state.scrobbles = [];
         return send(response, 200, { reset: true });
     }
     return send(response, 404, { error: 'not found' });

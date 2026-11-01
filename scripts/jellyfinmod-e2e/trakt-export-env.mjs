@@ -12,10 +12,13 @@
 //   - the environment's lease is held by P13_OWNER (default "Phase 13 Trakt").
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const workspace = new URL('../../../', import.meta.url).pathname;
 const run = (command, args) => execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+// The workspace is the folder that holds the web repository's main checkout (its common git folder's parent), so the runners
+// work from any worktree of it (Phase 14).
+const workspace = dirname(dirname(run('git', ['-C', dirname(fileURLToPath(import.meta.url)), 'rev-parse', '--path-format=absolute', '--git-common-dir']))) + '/';
 const refuse = why => {
     throw new Error(`refusing to run: ${why}`);
 };
