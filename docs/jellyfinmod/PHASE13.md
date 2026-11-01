@@ -1,5 +1,10 @@
 # Phase 13 — offline episode watches to Trakt
 
+> **Superseded by [Phase 14](PHASE14.md) (2026-10-31, D186):** JellyfinMod is now its own Trakt client and the stock Trakt plugin is
+> turned off. The sections below that make the stock plugin the only Trakt writer (its export and import driven by JellyfinMod,
+> its links and settings read, Connect opening its page) describe removed plumbing; Phase 13's outcomes — missed watches reach
+> Trakt at their own time, never twice; the import; Activity with the direction mark — are kept by Phase 14.
+
 **Accepted, 2026-10-31** (both lines; the user's "finish everything" while away stood in for the gate 3 re-check (D184, workspace `reviews/overnight-2026-10-28/DECISIONS.md`)). Outline recorded 2026-10-07; refined and built 2026-10-28 (see *Refinement and
 build* below, which supersedes the outline's proposed behaviour and task list where they differ). Read [PLAN.md](PLAN.md), [PHASE7.md](PHASE7.md) §7.1 (Trakt integration),
 [README.md](README.md) and [UX.md](UX.md) alongside it. The user requested this phase;

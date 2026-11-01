@@ -485,7 +485,8 @@ breakdown in [`PHASE4.md`](PHASE4.md) (plan-ops#8, low, single-source). Current 
 - Phase 13 — offline episode watches to Trakt: **accepted** 2026-10-31 (built 2026-10-28) on branches
   `phase13-trakt-items` (from `main-items`) and `phase13-trakt-stubs` (from `main-stubs`), plugin and web; refinement and
   build in [`PHASE13.md`](PHASE13.md). Owns outgoing episode recovery; Phase 7 Q16 keeps incoming history observations.
-  The stock Trakt plugin stays the only Trakt writer: JellyfinMod schedules its export and reports its state.
+  The stock Trakt plugin stays the only Trakt writer: JellyfinMod schedules its export and reports its state (superseded by
+  Phase 14, whose T6 removed this plumbing).
   Codex review-clean 2026-10-29 for the export; the account bar, the import, the per-title Activity and its direction mark
   followed (D125–D136, D153–D163, D182). Gate 2 passed 2026-10-31 on both lines (live list 103/103, matrix 134/134 in Chromium
   and Chrome); Codex reviewed the additions and re-reviewed their fixes, its last two P3s fixed (PHASE13). Accepted because

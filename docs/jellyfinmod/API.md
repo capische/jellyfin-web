@@ -1212,7 +1212,8 @@ whatever the switch says, and lets an answer through unchanged if it fails):
 
 ## Trakt indicator (Phase 7 Q16)
 
-Health `Capabilities` adds `trakt.history`, and Health gains a `Trakt` block read from the host's own plugin list
+Health `Capabilities` adds `trakt.history`, and Health gains a `Trakt` block (since Phase 14 it says whether the person has a
+Trakt account through JellyfinMod; see *Trakt inside JellyfinMod* below; the original wording follows) read from the host's own plugin list
 (`IPluginManager`, plugin id `4fe3201e-d6ae-4f2e-8917-e12bda571281`, the stock `jellyfin-plugin-trakt`). Only an
 `Active` copy counts; a copy disabled from the Dashboard, uninstalled or waiting for a restart reports
 `Installed: false`. `Version` is included for administrators only; an ordinary user gets `{"Installed":true}`. The web
@@ -1349,81 +1350,39 @@ address unless the hidden XML field `RatingsProviderBaseUrl` points an isolated 
 `RatingsSettings`, `RatingsProviderStates`, `TitleRatings`, `RatingsFetches` (one row per title identity), migrations
 `PhaseNineRatings` and `PhaseNineRatingsIdentity`.
 
-## Missed watches to Trakt (Phase 13)
+## Trakt inside JellyfinMod (Phase 14)
 
-Health `Capabilities` adds `trakt.export`. Administrators only (`Policies.RequiresElevation`; 401 anonymous, 403 for an
-ordinary user). JellyfinMod never calls Trakt: these endpoints report and start the stock Trakt plugin's own export task,
-"Export library to trakt.tv" (`TraktSyncLibraryTask`), which sends each episode played in Jellyfin that has no play on
-Trakt, with Jellyfin's `LastPlayedDate`.
+Replaces Phase 13's *Missed watches to Trakt* API (`/JellyfinMod/Trakt/Export`, capability `trakt.export`, both removed): JellyfinMod
+is its own Trakt client with one built-in Trakt app (D186–D188). Health `Capabilities` adds `trakt.native`. No answer ever carries a
+token: the access and refresh tokens are in the secret store (`acquisition-secrets.json`, mode 0600), never in SQLite, the XML, a
+log, an answer or the browser. Design and build log: [PHASE14.md](PHASE14.md).
 
-`GET /JellyfinMod/Trakt/Export`:
+Every signed-in user, for himself/herself only (the user is read from authentication, never from the request; 401 anonymous):
 
-```json
-{"installed":true,"version":"33.0.0.0","minimumVersion":"33.0.0.0","autoExport":true,"running":false,
- "lastRun":{"status":"Failed","startedAt":"2026-10-28T08:41:02Z","endedAt":"2026-10-28T08:42:33Z"},
- "nextAttemptAt":"2026-10-28T08:57:33Z","failures":1,"quietMinutes":10,
- "users":[{"name":"oleksii","state":"linked","collections":true,"postWatched":true}]}
-```
+- `GET /JellyfinMod/Trakt/Me`: `app` (false when this build has no Trakt app, so nobody can connect), `stock` (administrators only:
+  the stock Trakt plugin `active`, `turned_off` — disabled, still loaded until a restart — or `none`), `stockLoaded` (while true
+  JellyfinMod sends nothing to Trakt but signing in), `viewerName`, `isAdmin`, `account` (omitted when not connected:
+  `traktUsername`, `avatarUrl`, `state` `linked` | `reconnect` | `locked`, `stateSince`, `connectedAt`, `lastSyncAt`,
+  `lastSyncSent`, `lastSyncBrought`, `lastSyncError`, `nextSyncAt`, `syncing`, `firstSyncDone`, `options` — the 14 switches and
+  `excludedLibraries`), `connecting` (while a code waits: `userCode`, `verificationUrl`, `expiresAt`), `outcome` (how the last
+  sign-in ended without linking: `denied`, `used`, `expired`, `failed`), `libraries` (the person's movie and TV libraries),
+  `activity` (the person's titles of the last 30 days, newest first: `at`, `title`, `code`, `kind`, `direction` `to` | `from`,
+  `state` — `playing`, `stopped`, `scrobbled`, `waiting`, `sent`, `removed`, `failed`, `imported`, `unwatched`, `position`,
+  `collection`, `uncollected`, `summary` — and `detail`), `quietMinutes`.
+- `POST /JellyfinMod/Trakt/Me/Connect`: asks Trakt for a device code and waits for the person's approval on trakt.tv in the
+  background (409 `{error}`: `no_app`, `unreachable`, `refused`). `DELETE …/Me/Connect` cancels.
+- `PUT /JellyfinMod/Trakt/Me/Options`: changes only the named options (404 when not connected).
+- `POST /JellyfinMod/Trakt/Me/Sync`: Sync Now, 202 (joins a running sync); 409 `{error}`: `stock_plugin`, `not_connected`, `reconnect`.
+- `DELETE /JellyfinMod/Trakt/Me`: Disconnect (revokes at Trakt, best effort; forgets the tokens and the person's options).
 
-- `refusal` (omitted when none): `not_installed`, `old_plugin` (Trakt plugin older than `minimumVersion`), `unknown`
-  (the plugin's task or settings could not be read), `no_users` (no account has a working sign-in, including when every account needs reconnecting), `unwatched_history`
-  (a linked user has *Post unwatched history* on, so the export would remove Trakt plays). `unknown` also covers a
-  Trakt plugin whose per-user settings lack a field JellyfinMod relies on or carry it with another type. While refused nothing runs by itself and the POST answers 409.
-- `users`: the Jellyfin users the Trakt plugin holds a sign-in for, read-only from its settings in memory: `state` is
-  `linked`, or `reconnect` when it has a refresh token but no access token (a refresh failed and the plugin skips the
-  user until it is authorized again), with `since` (the token's expiry, UTC). Never a token value.
-  Each also carries `userId` (for the Trakt plugin's own `POST /Trakt/Users/{userId}/Deauthorize`, which Disconnect calls:
-  it revokes the sign-in and removes the plugin's entry for the user, so a new link starts from the plugin's defaults),
-  and `traktUsername` and `avatarUrl` when the server has read them: one read-only `GET https://api.trakt.tv/users/settings`
-  per account, once a day or when its link changes, with the token the Trakt plugin holds, which is read on the server
-  only and never logged, stored or returned (D49). The browser loads the avatar from its Trakt address.
-- `activity`: Settings › Trakt's Activity (D125–D127, D134), the newest 200 rows of the last 30 days, newest first, one per
-  title and direction holding its latest state, kept in the plugin's SQLite table `TraktActivity` (pruned to 30 days on each
-  write; `trakt-activity.json` is retired). Each row: `at` (UTC), `user` (the Jellyfin user's name), `title` (a snapshot of
-  the series or movie name, so a deleted item still reads), `code` (`S02E04`; left out for a movie and a count row), `kind`
-  (`episode` or `movie`), `direction` (`to` Trakt or `from` it), `state` and `detail`. States: `playing` and `stopped`
-  (`detail` the percent) while a linked user with the Trakt plugin's Scrobble on plays a title, from the host's own playback
-  events (the plugin reports them to Trakt live; not confirmed), and `scrobbled` when such a play ends played to completion
-  while Post watched history is off (no export follows to send it); `waiting` from a linked user's watch here (reason
-  PlaybackFinished or TogglePlayed, while the account's Post watched history is on); `sent` once a clean export that started
-  after the watch has run; `failed` when that export logged the title as not found on Trakt (matched by its ids, or by season
-  and number when exactly one waiting episode has them; such a run still counts as clean, D135); `imported` (a save that
-  marked an unwatched title watched) and `position` (`detail` minutes; a save that only moved its resume point) from the
-  import's saves with the reason Import, each read against the title's state as the import started (a save that does both
-  is `imported`); only titles the Trakt plugin would sync get `to` rows (its own check: a file not
-  under the account's excluded locations, a movie with an IMDb or TMDB id, an episode with a number whose series has TV
-  ids); `collection` (`detail` the count) for a clean export's
-  collection adds; `summary` (`detail` the count) for more than 50 titles at once (both from the plugin's count lines,
-  which it logs before sending, so a run that is not clean adds neither; a run judged again after a restart does not add
-  them twice, and each run keeps its own, matched by its exact start). A finished play is read from the host's
-  `PlaybackStopped` (played to completion), not from its PlaybackFinished save, which a rewatch stopped early also makes. `nextExportAt`: when the automatic export
-  after the latest watch is due (null when none is, or the switch is off). `lastError`: the last export's Trakt error in a
-  clause (`Trakt answered 500 Internal Server Error`) while that run is not clean. `viewerName`: the signed-in user's name,
-  for the account bar while nobody is linked.
-- `lastRun` is the host's last result of the task (omitted when it never ran). `lastRunConfirmed` is false when that run
-  did not look clean, best effort: the host did not say Completed, or the Trakt plugin logged a Trakt error
-  (`Trakt.ScheduledTasks.SyncLibraryTask`, `Trakt.Api.TraktApi`, ERR or FTL; not a title Trakt answered as not found,
-  D135) in the host's file log while it ran (it
-  completes its task even when Trakt refuses a write); null until JellyfinMod's background check has judged it
-  (within a minute of its end; a status read never reads the log). Such a run is retried;
-  `nextAttemptAt` and `failures` describe that retry (in memory: a restart judges the last run again from the log). The
-  result only paces retries and tells the administrator: the stock export sends whatever Trakt lacks, so the next run
-  repairs a missed one. With the switch on, the export also starts after episode plays, after a reconnect and daily.
+Administrators (`Policies.RequiresElevation`; 403 otherwise): `GET /JellyfinMod/Trakt/Accounts` (everyone with a Trakt account:
+`userId`, `name`, `traktUsername`, `avatarUrl`, `state`, `stateSince`), `DELETE …/Accounts/{userId}` (Disconnect for someone),
+`POST /JellyfinMod/Trakt/StockPlugin` (turns the stock plugin off as the Dashboard's Disable does; `{state}`). The restart is the
+server's own `POST /System/Restart`.
 
-- Both ways: `importEnabled` is the "Also import watches from Trakt" switch (plugin XML `TraktImport`, on by default);
-  `importRefusal` says why JellyfinMod will not run the Trakt plugin's own import ("Import watched states and playback
-  progress from trakt.tv", `TraktSyncFromTraktTask`): the export's refusals except `unwatched_history`, and
-  `unwatched_import` while a linked user's "skip unwatched import" is off in the Trakt plugin (the import would mark
-  unwatched here what Trakt has no play of); `importRunning` while it runs. What an import marked watched in Jellyfin, or
-  the playback positions it set, are `from` rows of `activity`, from the host's own save events with the reason Import (the
-  plugin logs those changes at debug level only).
-
-`POST /JellyfinMod/Trakt/Export` starts the export now, or joins the run already going: 202 with the state above, or 409
-`{"error":"<refusal>"}`. With the import on and allowed it starts the import first, and the export when the import ends.
-`PUT /JellyfinMod/Trakt/Export/Settings` `{"autoExport":bool,"import":bool}` (either may be left out) turns the automatic
-export (plugin XML `TraktAutoExport`, default off) and the import on or off and answers the state. With the automatic export
-on, the import also runs after a reconnect (then the export) and once a day. `TraktExportTestMinutes` (XML only, isolated test
-instances) replaces the 10-minute quiet period and the first retry wait.
+Health's `Trakt` block now says whether Trakt is in use for the requesting person (`Installed`: he/she has a Trakt account) and,
+for administrators, `StockPlugin`. Data: table `TraktAccounts` (migrations `TraktAccounts`, `TraktSyncState`); `TraktActivity`
+and `TraktObservations` are kept. A scheduled task "Sync with Trakt" (`JellyfinModTraktSync`) runs daily at 04:00.
 
 ## Review corrections — 2026-09-18
 

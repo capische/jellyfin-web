@@ -68,8 +68,6 @@ export interface SettingsData {
     ratingsStatus?: any;
     /** The TVs catalogue and the ticked models (`GET /JellyfinMod/Settings/TvModels`, Phase 12); undefined before `copies`. */
     tvModels?: TvModels;
-    /** The Trakt plugin's missed-watch export (`GET /JellyfinMod/Trakt/Export`, Phase 13); undefined on an older plugin. */
-    trakt?: TraktExport;
     /** The signed-in person's own Trakt sign-in (`GET /JellyfinMod/Trakt/Me`, Phase 14); undefined on an older plugin. */
     traktMe?: TraktMe;
 }
@@ -169,66 +167,6 @@ export interface TvModels {
     models: TvModel[];
     selected: string[];
     revision: number;
-}
-
-/** One Jellyfin user the stock Trakt plugin holds a sign-in for (Phase 13). */
-export interface TraktExportUser {
-    /** The Jellyfin user's id, for the Trakt plugin's own Deauthorize (Disconnect). */
-    userId: string;
-    name: string;
-    /** `linked`, or `reconnect` when its sign-in could not be renewed and the plugin skips the user. */
-    state: 'linked' | 'reconnect';
-    since: string | null;
-    collections: boolean;
-    postWatched: boolean;
-    /** The Trakt username and avatar the server read (D49); null until read, or when Trakt has none. */
-    traktUsername?: string | null;
-    avatarUrl?: string | null;
-}
-
-/**
- * One title of the Activity list (D125, D126), newest first; the server leaves null fields out. `direction` is `to` (sent to
- * Trakt) or `from` (brought from it). `state` is `playing`, `stopped` (detail: percent), `waiting`, `sent`, `failed`, `imported`,
- * `position` (detail: minutes), `collection` (detail: count) or `summary` (detail: count, a burst of more than 50 titles).
- */
-export interface TraktActivity {
-    at: string;
-    user: string;
-    title: string;
-    code?: string | null;
-    kind: string;
-    direction: 'to' | 'from';
-    state: string;
-    detail?: number | null;
-}
-
-/** `GET /JellyfinMod/Trakt/Export` (Phase 13). */
-export interface TraktExport {
-    installed: boolean;
-    version: string | null;
-    minimumVersion: string;
-    autoExport: boolean;
-    running: boolean;
-    /** `not_installed`, `old_plugin`, `unknown`, `no_users` or `unwatched_history`. */
-    refusal: string | null;
-    lastRun: { status: string; startedAt: string; endedAt: string } | null;
-    /** False when the plugin completed its task but logged a Trakt error while it ran (a refused write): not delivered. */
-    lastRunConfirmed?: boolean | null;
-    nextAttemptAt: string | null;
-    failures: number;
-    quietMinutes: number;
-    users: TraktExportUser[];
-    activity?: TraktActivity[];
-    /** The "Also import watches from Trakt" switch, why the import is refused (`unwatched_import`), and whether it runs. */
-    importEnabled?: boolean;
-    importRefusal?: string | null;
-    importRunning?: boolean;
-    /** When the automatic export is due (the quiet period after the last watch ended); null when none is due. */
-    nextExportAt?: string | null;
-    /** What went wrong in the last export that did not reach Trakt, such as `Trakt answered 500 Internal Server Error`. */
-    lastError?: string | null;
-    /** The signed-in Jellyfin user's name, for the account bar while nobody is connected (D128). */
-    viewerName?: string | null;
 }
 
 /** `today 14:05`, `yesterday 21:40` or `12 Oct 21:40`: a short local time for the Trakt lines. */

@@ -49,7 +49,7 @@ const headers = (api: Api) => (api.authorizationHeader ? { Authorization: api.au
 export const request = <T>(api: Api, method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, data?: unknown): Promise<T> =>
     requestServer<T>(api, method, BASE + path, data);
 
-/** The same as `request`, for a route of the server or another plugin (the Trakt plugin's Deauthorize): `path` from `/`. */
+/** The same as `request`, for a route of the server (the restart Settings › Trakt offers): `path` from `/`. */
 export const requestServer = async <T>(api: Api, method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, data?: unknown): Promise<T> => {
     try {
         const response = await api.axiosInstance.request<T>({ method, url: api.basePath + path, data, headers: headers(api) });

@@ -158,7 +158,10 @@ now outlined; its outcomes remain full-width. Other specialized content/layouts 
 settings area, the Dashboard page, the detail page and the dialogs. Settings › Trakt's red Disconnect (`link_off`) and the
 group-title disclosure: user approval 2026-10-29 ("Round red icon is fine, go ahead with Trakt build"; decisions D67, D72,
 D74, mockups `reviews/phase13/mockups-v2`); Activity's per-title rows, hint and the main **Connect Trakt**: user approval
-2026-10-29 ("looks good"; D125–D130, mockups `reviews/phase13/mockups-v3`); Activity as a full-width group header with a
+2026-10-29 ("looks good"; D125–D130, mockups `reviews/phase13/mockups-v3`); since Phase 14 Connect Trakt shows the device code
+inline instead of opening the Trakt plugin's page, the red **Turn Off the Trakt Plugin** and grey **Restart Jellyfin Now** join
+the stock-plugin row, and Advanced uses the group-title disclosure (user approval 2026-10-31, "A B C mocks are good", D187,
+mockups `reviews/trakt-native/mockup`); Activity as a full-width group header with a
 Material chevron and its count, the pinned day bands and the time column: user approval 2026-10-30 (D153–D155, D159 option A,
 D162; mockups `reviews/phase13/mockups-v4`); the rows' direction mark in place of the state dot: user approval 2026-10-30
 ("Trakt glyph accepted too"; D182, mockups `reviews/phase13/mockups-v8`, guide [trakt-direction-mark.md](trakt-direction-mark.md)); the

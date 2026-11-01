@@ -418,3 +418,12 @@ reviewed in the same Codex review.
   button beside Ratings Display; the Home reconnect notice per person (`TraktReconnectNotice.tsx` reads `…/Me`, and for
   administrators `…/Accounts`); the accounts of deleted Jellyfin users are disconnected by the sync loop. Advanced's settings are
   obeyed (checked in `t2*`–`t5options`). Runner steps `t5*`.
+- **T6** (Phase 13 plumbing removed): plugin `TraktPluginState`, `TraktExportService`, `TraktExportController` and their DTOs,
+  `PluginConfiguration.TraktAutoExport`/`TraktImport`, capability `trakt.export`, `TraktActivityLog`'s export-judging methods;
+  `TraktObservationListener` records only saves made inside `TraktImport.Saving()` (no reading of the stock plugin's tasks);
+  `GET /JellyfinMod/Trakt/Items/{id}` and Health's `Trakt.Installed` answer whether the person has a Trakt account. Web: the
+  Phase 13 types and constants, runners `trakt-export.mjs` and `trakt-export-matrix.mjs` (folded into `trakt-native.mjs`).
+  Docs: PHASE13 marked superseded, API.md's Phase 13 block replaced, PLAN.md, the buttons guide. The plugin suite
+  `PhaseSevenTraktIntegration` is rewritten for the native import and accounts. Kept on purpose: `TraktExportTestMinutes` (the
+  test pace), the stand-in's acceptance of the stock client id, Phase 7's `q16-trakt.mjs` runner (it drives the stock plugin and
+  is now obsolete; left for its owner to retire).
