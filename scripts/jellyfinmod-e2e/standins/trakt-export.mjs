@@ -63,7 +63,7 @@ let SHOW = P13_SHOW;
 // accounts: access token -> username; refreshTokens: refresh token -> username (one live refresh token per sign-in).
 const state = {
     codes: new Map(), lastCode: null, accessToken: null, tokens: new Map(), refreshTokens: new Map(), revoked: 0,
-    mode: { down: false, rejectRefresh: false, tokenSeconds: 7776000, pageSize: 1000, failGets: null, failHistory: null, slowGets: 0, username: 'p13-standin', avatar: true, unknown: [], locked: false },
+    mode: { down: false, rejectRefresh: false, tokenSeconds: 7776000, pageSize: 1000, failGets: null, failHistory: null, slowGets: 0, username: 'p13-standin', avatar: true, unknown: [], locked: false, open: false },
     plays: [], removals: [], collectionPosts: 0, filler: 0, nextId: 1, requests: [], counters: {},
     movies: [], playback: [], collection: { movies: [], shows: [] }, scrobbles: []
 };
@@ -94,7 +94,9 @@ const syncResponse = (added = 0) => ({
     existing: { movies: 0, episodes: 0 }, not_found: { movies: [], shows: [], episodes: [], seasons: [], people: [] }
 });
 const minute = iso => new Date(Math.floor(new Date(iso).getTime() / 60000) * 60000).toISOString();
-const isShow = ids => !!ids && (['tvdb', 'tmdb', 'imdb'].some(key => ids[key] != null && SHOW.ids[key] != null && String(ids[key]) === String(SHOW.ids[key]))
+// mode.open (a person trying it by hand on an environment's own library): every show is the account's show, and every movie
+// sent is known, so plays and scrobbles of any title land; the checks leave it off.
+const isShow = ids => !!ids && (state.mode.open || ['tvdb', 'tmdb', 'imdb'].some(key => ids[key] != null && SHOW.ids[key] != null && String(ids[key]) === String(SHOW.ids[key]))
     || ids.trakt === SHOW.ids.trakt || ids.slug === SHOW.ids.slug);
 // When the account's watch history last changed, as Trakt's /sync/last_activities reports it.
 let activityAt = new Date().toISOString();
@@ -306,6 +308,7 @@ const handler = async (request, response) => {
             // A movie this account knows (seeded with POST /movies) gets one play at its watched_at; any other is not found.
             let addedMovies = 0;
             for (const movie of body.movies ?? []) {
+                if (state.mode.open && !state.movies.some(seeded => sameMovie(seeded.ids, movie.ids))) state.movies.push({ title: movie.title, year: movie.year, ids: movie.ids, plays: [] });
                 const known = state.movies.find(seeded => sameMovie(seeded.ids, movie.ids));
                 if (!known) {
                     notFound.not_found.movies.push(movie);
@@ -378,6 +381,7 @@ const handler = async (request, response) => {
             state.scrobbles.push({ at: new Date().toISOString(), action, progress, kind: body.movie ? 'movie' : 'episode', ids: (body.movie ?? body.show)?.ids ?? null,
                 season: body.episode?.season ?? null, number: body.episode?.number ?? null, username: account });
             if (state.scrobbles.length > 1000) state.scrobbles.shift();
+            if (state.mode.open && body.movie && !state.movies.some(seeded => sameMovie(seeded.ids, body.movie.ids))) state.movies.push({ title: body.movie.title, year: body.movie.year, ids: body.movie.ids, plays: [] });
             const movie = body.movie ? state.movies.find(seeded => sameMovie(seeded.ids, body.movie.ids)) : null;
             const scrobbled = action === 'stop' && progress >= 80 && (!!movie || (isShow(body.show?.ids) && body.episode?.season !== undefined));
             if (scrobbled && movie) {
@@ -481,7 +485,7 @@ const control = createHttpServer(async (request, response) => {
         return send(response, 200, { collection: state.collection });
     }
     if (request.method === 'POST' && url.pathname === '/mode') {
-        for (const key of ['down', 'rejectRefresh', 'avatar', 'locked']) if (typeof body[key] === 'boolean') state.mode[key] = body[key];
+        for (const key of ['down', 'rejectRefresh', 'avatar', 'locked', 'open']) if (typeof body[key] === 'boolean') state.mode[key] = body[key];
         if (typeof body.username === 'string') state.mode.username = body.username;
         for (const key of ['tokenSeconds', 'pageSize', 'slowGets']) if (Number.isFinite(body[key])) state.mode[key] = body[key];
         if ('failGets' in body) state.mode.failGets = body.failGets;
@@ -512,7 +516,7 @@ const control = createHttpServer(async (request, response) => {
         state.filler = 0;
         state.requests = [];
         state.counters = {};
-        state.mode = { ...state.mode, down: false, rejectRefresh: false, pageSize: 1000, failGets: null, failHistory: null, slowGets: 0, username: 'p13-standin', avatar: true, unknown: [], locked: false };
+        state.mode = { ...state.mode, down: false, rejectRefresh: false, pageSize: 1000, failGets: null, failHistory: null, slowGets: 0, username: 'p13-standin', avatar: true, unknown: [], locked: false, open: false };
         state.movies = [];
         SHOW = P13_SHOW;
         state.playback = [];
