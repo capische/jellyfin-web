@@ -60,6 +60,8 @@ const TraktReconnectNotice: FC = () => {
         queryFn: () => request<TraktPerson[]>(api!, 'GET', 'Trakt/Accounts'),
         enabled: enabled && admin,
         retry: false,
+        staleTime: 0,
+        refetchOnMount: 'always',
         refetchInterval: MINUTE
     });
     if (!enabled || !me.data) return null;

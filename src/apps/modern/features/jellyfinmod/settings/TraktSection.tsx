@@ -146,7 +146,11 @@ export const TraktSection: FC<SectionProps> = props => {
         queryKey: [...traktMeKey(api), 'Accounts'],
         queryFn: () => request<TraktPerson[]>(api, 'GET', 'Trakt/Accounts'),
         enabled: !!me?.isAdmin,
-        retry: false
+        retry: false,
+        // Never the copy a reload restores from the cache: the list is read again on opening, and every minute while open.
+        staleTime: 0,
+        refetchOnMount: 'always',
+        refetchInterval: 60000
     });
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState<NoticeState | null>(null);
