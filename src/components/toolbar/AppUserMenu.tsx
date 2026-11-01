@@ -6,6 +6,7 @@ import DnsIcon from '@mui/icons-material/Dns';
 import Download from '@mui/icons-material/Download';
 import Downloading from '@mui/icons-material/Downloading';
 import StarHalf from '@mui/icons-material/StarHalf';
+import Sync from '@mui/icons-material/Sync';
 import Tune from '@mui/icons-material/Tune';
 import Edit from '@mui/icons-material/Edit';
 import Logout from '@mui/icons-material/Logout';
@@ -17,7 +18,7 @@ import React, { FC, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useQueueVisible } from 'apps/modern/features/jellyfinmod/hooks/useQueue';
-import { useRatingsPreferencesVisible, useSettingsVisible } from 'apps/modern/features/jellyfinmod/hooks/useSettingsVisible';
+import { useRatingsPreferencesVisible, useSettingsVisible, useTraktPageVisible } from 'apps/modern/features/jellyfinmod/hooks/useSettingsVisible';
 import { appHost } from 'components/apphost';
 import { AppFeature } from 'constants/appFeature';
 import { useApi } from 'hooks/useApi';
@@ -45,6 +46,7 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
     const isSettingsVisible = useSettingsVisible();
     // JellyfinMod: every user's choice of rating sources, for a plugin that offers ratings (Phase 9).
     const isRatingsVisible = useRatingsPreferencesVisible();
+    const isTraktVisible = useTraktPageVisible();
 
     const onDownloadManagerClick = useCallback(() => {
         shell.openDownloadManager();
@@ -137,6 +139,20 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
                     </ListItemIcon>
                     <ListItemText>
                         Ratings Display
+                    </ListItemText>
+                </MenuItem>
+            )}
+            {isTraktVisible && (
+                <MenuItem
+                    component={Link}
+                    to='/catalog/trakt'
+                    onClick={onMenuClose}
+                >
+                    <ListItemIcon>
+                        <Sync />
+                    </ListItemIcon>
+                    <ListItemText>
+                        Trakt
                     </ListItemText>
                 </MenuItem>
             )}

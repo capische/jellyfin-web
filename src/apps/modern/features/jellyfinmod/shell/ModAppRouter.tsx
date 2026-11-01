@@ -26,6 +26,7 @@ import DetailsPage from '../routes/DetailsPage';
 import LibraryGridPage from '../routes/LibraryGridPage';
 import SearchPage from '../routes/SearchPage';
 import RatingsPreferencesPage from '../routes/RatingsPreferencesPage';
+import TraktPage from '../routes/TraktPage';
 import SettingsPage from '../settings/SettingsPage';
 import SetupWizardPage from '../settings/SetupWizardPage';
 
@@ -86,6 +87,8 @@ const MOD_ROUTES: RouteObject[] = [
     // page drives a controller's own native fields; every other page keeps its upstream route.
     { path: 'mypreferencesmenu', Component: PrefsMenu },
     { path: 'mypreferencesdisplay', Component: LegacyDisplayPreferences },
+    // Trakt for everyone who is not an administrator (Phase 14, D189): the person's own Trakt account.
+    { path: 'catalog/trakt', Component: TraktPage },
     // The legacy layouts — the TV above all — browse Movies and TV on the modern React grid, the same grid the
     // modern layout reaches through upstream's own routes (PHASE7 decision 13). One grid means every grid feature
     // is built once, and upstream's legacy `movies.js` and `tvshows.js` controllers stay unedited. The modern layout

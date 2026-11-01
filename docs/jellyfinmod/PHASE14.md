@@ -413,3 +413,8 @@ reviewed in the same Codex review.
   only while the stock plugin is not loaded), the per-library switches obeyed by sending, importing and scrobbling, detailed logs
   at Debug. On the 12.2 line a title whose file is gone stays in JellyfinMod's catalog as a placeholder, so the live check removes
   its fixture through Jellyfin's own delete and then the catalog entry. Runner steps `t4*`.
+- **T5** (people surfaces): `/catalog/trakt` (`routes/TraktPage.tsx`, the section in personal form) from a *Trakt* item in the user
+  menu for every signed-in person who is not an administrator (upstream `AppUserMenu.tsx`, its PHASE7 §3.2 row updated) and a TV
+  button beside Ratings Display; the Home reconnect notice per person (`TraktReconnectNotice.tsx` reads `…/Me`, and for
+  administrators `…/Accounts`); the accounts of deleted Jellyfin users are disconnected by the sync loop. Advanced's settings are
+  obeyed (checked in `t2*`–`t5options`). Runner steps `t5*`.

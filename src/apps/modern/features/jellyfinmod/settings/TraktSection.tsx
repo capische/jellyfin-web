@@ -22,15 +22,6 @@ import { clock, TraktActivityGroup } from './TraktActivity';
 
 import '../components/slowSetup.scss';
 
-/** How often the Home notice reads the Phase 13 export's state again (Phase 13; T5 moves the notice to the person). */
-export const TRAKT_POLL_MS = 60000;
-
-/** The Phase 13 export's query, shared by the Home notice (Phase 13 plumbing, removed in T6). */
-export const traktExportKey = (api: Api) => ['JellyfinMod', api.basePath, 'TraktExport'];
-
-/** The stock Trakt plugin's page in the Dashboard (the Phase 13 Home notice's Reconnect; removed in T6). */
-export const TRAKT_PLUGIN_PAGE = '#/configurationpage?name=trakt';
-
 /** The person's own Trakt state (`GET /JellyfinMod/Trakt/Me`, Phase 14), shared by the section and the rail. */
 export const traktMeKey = (api: Api) => ['JellyfinMod', api.basePath, 'TraktMe'];
 

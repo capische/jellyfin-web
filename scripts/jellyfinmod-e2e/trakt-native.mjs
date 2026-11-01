@@ -177,7 +177,7 @@ async function syncNow(who = 'oleksii') {
 // ---- the browser (desktop Chromium, dark theme as the user's account has it)
 let browser = null;
 const responses = [];
-async function openSettings(viewport = { width: 1440, height: 1000 }) {
+async function openSettings({ viewport = { width: 1440, height: 1000 }, who = 'oleksii', hash = '#/catalog/settings?section=trakt' } = {}) {
     browser ??= await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport });
     page.on('response', async response => {
@@ -194,13 +194,18 @@ async function openSettings(viewport = { width: 1440, height: 1000 }) {
             if (await chooser.count()) await chooser.evaluate(node => node.click());
             await field.waitFor({ state: 'visible', timeout: 15000 });
         }
-        await field.fill('oleksii');
+        await field.fill(who);
         await page.waitForTimeout(1200);
-        await field.fill('oleksii');
+        await field.fill(who);
         await page.locator('button:visible').filter({ hasText: 'Sign In' }).first().click();
         await page.waitForFunction(() => location.hash.startsWith('#/home'), undefined, { timeout: 30000 });
     }
-    await page.evaluate(() => { location.hash = '#/catalog/settings?section=trakt'; });
+    if (hash === '#/home') {
+        await page.waitForSelector('.jfmod-homeHero, .homePage', { timeout: 30000 });
+        await page.waitForTimeout(3000);
+        return page;
+    }
+    await page.evaluate(target => { location.hash = target; }, hash);
     await page.waitForSelector('.jfmod-check-section[data-section="trakt"]', { timeout: 30000 });
     await page.waitForTimeout(1500);
     return page;
@@ -806,6 +811,97 @@ const steps = {
         verify('t4logs', 'no token in the log', !(await containsSecret(log)));
         await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { detailedLogs: false });
         await unplay(fx.e1);
+    },
+
+
+    // The other settings obeyed: the two masters, scrobbling off, the import's watched and resume-point switches.
+    async t5options() {
+        await control('/reset', {});
+        await loadFixtures();
+        for (const item of [fx.movie, fx.e1, fx.e2]) await unplay(item);
+        await sleep(6000);
+        // Send my watches off: no scrobble, no mark, no export.
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { sendWatches: false });
+        await play(fx.e1);
+        await markPlayed(fx.movie);
+        await sleep(7000);
+        await syncNow();
+        const quiet = await standin();
+        verify('t5options', '"Send my watches to Trakt" off: no scrobble, no mark, nothing in the sync', quiet.scrobbles.length === 0 && (quiet.counters['/sync/history'] ?? 0) === 0);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { sendWatches: true });
+        for (const item of [fx.movie, fx.e1]) await unplay(item);
+        await sleep(6000);
+        // Scrobbling off: a play to the end is not scrobbled; it waits and the sync sends it.
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { scrobble: false });
+        await play(fx.e1);
+        await until('the title waiting', async () => (await activityOf(fx.e1)) === 'waiting', 20000, 1000);
+        verify('t5options', '"Show what I am watching" off: no scrobble; the watch waits for the sync', (await standin()).scrobbles.length === 0);
+        await until('the sync sends it', async () => (await plays(fx.e1)).length === 1, 150000, 3000);
+        verify('t5options', 'the sync after the quiet time sent it', true);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { scrobble: true });
+        // The import's switches: watched marks off, resume points off, then the master off.
+        await unplay(fx.e1);
+        await sleep(6000);
+        await control('/plays', { plays: [{ season: fx.e2.ParentIndexNumber, number: fx.e2.IndexNumber, watched_at: '2026-09-05T20:00:00Z' }] });
+        await control('/playback', { items: [{ type: 'movie', progress: 25, paused_at: new Date(Date.now() - 60000).toISOString(), movie: { title: fx.movie.Name, ids: { imdb: fx.movie.ProviderIds.Imdb } } }] });
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { importWatched: false, importProgress: false, sendMissing: false });
+        await syncNow();
+        verify('t5options', 'watched marks and resume points off: nothing comes in', !(await userData(fx.e2)).Played && (await userData(fx.movie)).PlaybackPositionTicks === 0);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { importWatched: true, importProgress: true, bringWatches: false });
+        await syncNow();
+        verify('t5options', '"Bring my watches from Trakt" off: nothing comes in', !(await userData(fx.e2)).Played && (await userData(fx.movie)).PlaybackPositionTicks === 0);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { bringWatches: true });
+        await syncNow();
+        verify('t5options', 'back on: the watch and the resume point come in', (await userData(fx.e2)).Played && (await userData(fx.movie)).PlaybackPositionTicks > 0);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { sendMissing: true });
+        for (const item of [fx.movie, fx.e1, fx.e2]) await unplay(item);
+        await call('oleksii', 'POST', `/Users/${sessions.oleksii.id}/Items/${fx.movie.Id}/UserData`, { PlaybackPositionTicks: 0 });
+    },
+
+    // The user menu's Trakt page for a person who is not an administrator; the Home notice per person.
+    async t5people() {
+        await signIn('papa');
+        await call('papa', 'DELETE', '/JellyfinMod/Trakt/Me');
+        let page = await openSettings({ who: 'papa', hash: '#/home' });
+        await page.locator('[aria-controls="app-user-menu"]').first().click();
+        await page.waitForSelector('#app-user-menu', { timeout: 10000 });
+        const menu = await page.locator('#app-user-menu').innerText().catch(() => '');
+        verify('t5people', 'the user menu of a person who is not an administrator has Trakt', /\bTrakt\b/.test(menu) && await page.locator('#app-user-menu a[href$="/catalog/trakt"]').count() === 1, menu.replace(/\n/g, ' | '));
+        record('t5people', 'user menu screenshot', 'INFO', await shot(page, 't5-user-menu'));
+        await page.close();
+        page = await openSettings({ who: 'papa', hash: '#/catalog/trakt' });
+        let text = await sectionText(page);
+        verify('t5people', 'the Trakt page: Connect Trakt, no stock-plugin row, no other people', /papa · not connected to Trakt/.test(text) && !/Trakt plugin is/.test(text) && !/Other people/i.test(text));
+        record('t5people', 'personal page screenshot', 'INFO', await shot(page, 't5-personal-not-connected'));
+        await page.locator('[data-jfmod-trakt-connect]').click();
+        await page.waitForSelector('[data-jfmod-trakt-code]', { timeout: 15000 });
+        await control('/code', { outcome: 'approve', username: 'papa-trakt' });
+        await page.waitForSelector('[data-jfmod-trakt-disconnect="papa"]', { timeout: 20000 });
+        verify('t5people', 'papa connects his/her own account from the page', (await me('papa')).account?.traktUsername === 'papa-trakt');
+        record('t5people', 'personal page linked screenshot', 'INFO', await shot(page, 't5-personal-linked'));
+        await page.close();
+        // Papa's sign-in is refused: his/her Home says so with Reconnect Trakt; oleksii's Home names papa.
+        await call('papa', 'DELETE', '/JellyfinMod/Trakt/Me');
+        await control('/mode', { tokenSeconds: 4 });
+        await connectByApi('papa', 'papa-trakt');
+        await sleep(4500);
+        await control('/mode', { rejectRefresh: true });
+        await me('papa');
+        await until('papa reconnect', async () => (await me('papa')).account?.state === 'reconnect', 15000, 500);
+        await control('/mode', { rejectRefresh: false, tokenSeconds: 7776000 });
+        page = await openSettings({ who: 'papa', hash: '#/home' });
+        await page.waitForSelector('[data-jfmod-trakt-notice]', { timeout: 20000 });
+        text = await page.locator('[data-jfmod-trakt-notice]').innerText();
+        verify('t5people', 'papa\'s Home: his/her sign-in expired, Reconnect Trakt to his/her page', /stopped receiving your watches/.test(text) && await page.locator('[data-jfmod-trakt-notice] a[href="#/catalog/trakt"]').isVisible());
+        record('t5people', 'papa home notice screenshot', 'INFO', await shot(page, 't5-home-notice-person'));
+        await page.close();
+        page = await openSettings({ hash: '#/home' });
+        await page.waitForSelector('[data-jfmod-trakt-notice]', { timeout: 20000 });
+        text = await page.locator('[data-jfmod-trakt-notice]').innerText();
+        verify('t5people', 'the administrator\'s Home names papa (his/her)', /from papa: his\/her sign-in expired\. papa reconnects from Trakt in his\/her own user menu\./.test(text), text);
+        record('t5people', 'admin home notice screenshot', 'INFO', await shot(page, 't5-home-notice-admin'));
+        await page.close();
+        await call('papa', 'DELETE', '/JellyfinMod/Trakt/Me');
     },
 
     // Back to the baseline: the stock plugin on again (as found), nobody connected.

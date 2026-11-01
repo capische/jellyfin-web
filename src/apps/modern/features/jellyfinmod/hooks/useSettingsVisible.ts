@@ -24,3 +24,14 @@ export const useRatingsPreferencesVisible = () => {
     const health = usePluginHealth();
     return window.__jfmodBundle === true && !!user && health.data?.ok === true && health.data.capabilities.includes('ratings');
 };
+
+/**
+ * Whether Trakt belongs in the user menu (Phase 14, D189): every signed-in person who is not an administrator (administrators
+ * have Settings › Trakt), on a plugin with JellyfinMod's own Trakt client, inside the mod entry.
+ */
+export const useTraktPageVisible = () => {
+    const { user } = useApi();
+    const health = usePluginHealth();
+    return window.__jfmodBundle === true && !!user && !user.Policy?.IsAdministrator && health.data?.ok === true
+        && health.data.capabilities.includes('trakt.native');
+};
