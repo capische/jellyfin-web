@@ -615,6 +615,66 @@ const steps = {
         await page.close();
     },
 
+
+    // Bringing: Trakt's watches become watched here with Trakt's time; the 10-minute rule and the higher play count; resume points.
+    async t3import() {
+        for (const item of [fx.movie, fx.e1, fx.e2]) await unplay(item);
+        await sleep(6000);
+        await control('/reset', {});
+        await loadFixtures();
+        await control('/plays', { plays: [{ season: fx.e1.ParentIndexNumber, number: fx.e1.IndexNumber, watched_at: '2026-09-01T20:00:00Z' },
+            { season: fx.e1.ParentIndexNumber, number: fx.e1.IndexNumber, watched_at: '2026-09-01T20:00:00Z' }] });
+        await control('/movies', { movies: [{ title: fx.movie.Name, year: fx.movie.ProductionYear, ids: { imdb: fx.movie.ProviderIds.Imdb, tmdb: Number(fx.movie.ProviderIds.Tmdb) }, watched_at: '2026-09-02T21:00:00Z' }] });
+        const pausedAt = new Date(Date.now() - 60000).toISOString();
+        await control('/playback', { items: [{ type: 'episode', progress: 50, paused_at: pausedAt, show: (await standin()).show, episode: { season: fx.e2.ParentIndexNumber, number: fx.e2.IndexNumber } }] });
+        const adds = (await standin()).counters['/sync/history'] ?? 0;
+        const account = await syncNow();
+        const e1 = await userData(fx.e1);
+        const movie = await userData(fx.movie);
+        verify('t3import', 'a Trakt episode watch becomes watched here with Trakt\'s time and play count', e1.Played && minuteOf(e1.LastPlayedDate) === '2026-09-01T20:00:00.000Z' && e1.PlayCount === 2,
+            `${e1.Played} ${e1.LastPlayedDate} ${e1.PlayCount}`);
+        verify('t3import', 'a Trakt movie watch becomes watched here with Trakt\'s time', movie.Played && minuteOf(movie.LastPlayedDate) === '2026-09-02T21:00:00.000Z', `${movie.Played} ${movie.LastPlayedDate}`);
+        const e2 = await userData(fx.e2);
+        const half = Math.round((fx.e2.RunTimeTicks ?? 0) / 2);
+        verify('t3import', 'a paused title gets its resume point', !e2.Played && Math.abs(e2.PlaybackPositionTicks - half) < 600000000, `${e2.PlaybackPositionTicks} / ${half}`);
+        verify('t3import', 'the sync line counts what it brought', account.lastSyncBrought === 3, String(account.lastSyncBrought));
+        verify('t3import', 'an imported watch is not sent back (no history add)', ((await standin()).counters['/sync/history'] ?? 0) === adds);
+        verify('t3import', 'Activity says marked watched here and the playback position', (await activityOf(fx.e1, 'from')) === 'imported' && (await activityOf(fx.e2, 'from')) === 'position');
+        const indicator = await jf('oleksii', 'GET', `/JellyfinMod/Trakt/Items/${fx.e1.Id}`);
+        verify('t3import', 'the detail page\'s Trakt indicator has the history (Q16)', indicator.installed && indicator.hasHistory, JSON.stringify(indicator));
+        // 10 minutes: a Trakt play 5 minutes newer keeps the time here (the higher count still comes); 30 minutes newer moves it.
+        await control('/plays', { plays: [{ season: fx.e1.ParentIndexNumber, number: fx.e1.IndexNumber, watched_at: '2026-09-01T20:05:00Z' }] });
+        await syncNow();
+        const close = await userData(fx.e1);
+        verify('t3import', 'a Trakt play less than 10 minutes newer keeps the time here, takes the higher count', minuteOf(close.LastPlayedDate) === '2026-09-01T20:00:00.000Z' && close.PlayCount === 3,
+            `${close.LastPlayedDate} ${close.PlayCount}`);
+        await control('/plays', { plays: [{ season: fx.e1.ParentIndexNumber, number: fx.e1.IndexNumber, watched_at: '2026-09-01T20:40:00Z' }] });
+        await syncNow();
+        verify('t3import', 'a Trakt play more than 10 minutes newer moves the time here', minuteOf((await userData(fx.e1)).LastPlayedDate) === '2026-09-01T20:40:00.000Z');
+        // Unchanged Trakt activity and library: the second import reads no list (the paused lists are read only by the import).
+        await syncNow();
+        const before = (await standin()).requests.length;
+        await syncNow();
+        const reads = (await standin()).requests.slice(before).filter(entry => entry.route.startsWith('/sync/playback'));
+        verify('t3import', 'unchanged last_activities and library: the second import makes no list reads', reads.length === 0, `${reads.length} playback read(s)`);
+    },
+
+    // Nothing is marked unwatched here unless the Careful switch is on; then exactly the titles Trakt lacks.
+    async t3unwatched() {
+        await markPlayed(fx.e2);
+        await sleep(7000);
+        await control('/forget', { season: fx.e2.ParentIndexNumber, number: fx.e2.IndexNumber });
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { sendMissing: false });
+        await syncNow();
+        verify('t3unwatched', 'off (the default): a title Trakt has no play of stays watched here', (await userData(fx.e2)).Played);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { importUnwatched: true });
+        await syncNow();
+        verify('t3unwatched', 'on: exactly the title Trakt lacks is marked unwatched here', !(await userData(fx.e2)).Played && (await userData(fx.e1)).Played && (await userData(fx.movie)).Played);
+        verify('t3unwatched', 'Activity says marked unwatched here', (await activityOf(fx.e2, 'from')) === 'unwatched');
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { importUnwatched: false, sendMissing: true });
+        for (const item of [fx.movie, fx.e1, fx.e2]) await unplay(item);
+    },
+
     // Back to the baseline: the stock plugin on again (as found), nobody connected.
     async t1restore() {
         await disconnectEveryone();

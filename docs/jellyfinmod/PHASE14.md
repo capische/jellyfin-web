@@ -404,3 +404,7 @@ reviewed in the same Codex review.
   `TraktActivity` table, new states `scrobbled`, `removed`), migration `TraktSyncState`. Web: Sync Now, the sync line with its
   counts, Activity in personal form. Test pace: the plugin configuration's `TraktExportTestMinutes` (1 = the 10 minutes become 1
   and the retry waits a thirtieth). Runner steps `stockOff`, `t2*`.
+- **T3** (bringing): `TraktImport` in the sync before the export (the `last_activities` gate with the person's options and library,
+  watched marks with Trakt's time, the 10-minute rule, the higher play count, the rewatch reset, resume points, the Careful unwatched
+  import), Q16 observations written by the import, `GET /JellyfinMod/Trakt/Items/{id}` answering for a native account. Activity's
+  time for a brought title is when it was brought. Runner steps `t3*`.
