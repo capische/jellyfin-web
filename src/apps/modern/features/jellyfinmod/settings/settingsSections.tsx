@@ -70,6 +70,63 @@ export interface SettingsData {
     tvModels?: TvModels;
     /** The Trakt plugin's missed-watch export (`GET /JellyfinMod/Trakt/Export`, Phase 13); undefined on an older plugin. */
     trakt?: TraktExport;
+    /** The signed-in person's own Trakt sign-in (`GET /JellyfinMod/Trakt/Me`, Phase 14); undefined on an older plugin. */
+    traktMe?: TraktMe;
+}
+
+/** A person's Trakt options (Phase 14): the two top switches and Advanced's settings. */
+export interface TraktOptions {
+    sendWatches: boolean;
+    bringWatches: boolean;
+    scrobble: boolean;
+    markWatched: boolean;
+    markUnwatched: boolean;
+    sendMissing: boolean;
+    removeUnwatched: boolean;
+    importWatched: boolean;
+    importProgress: boolean;
+    importUnwatched: boolean;
+    collection: boolean;
+    collectionKeep: boolean;
+    collectionDetails: boolean;
+    detailedLogs: boolean;
+    excludedLibraries: string[];
+}
+
+/** `GET /JellyfinMod/Trakt/Me` (Phase 14): the signed-in person's own Trakt account. Never a token. */
+export interface TraktMe {
+    /** False when this plugin build has no Trakt app, so nobody can connect. */
+    app: boolean;
+    /** Administrators only: the stock Trakt plugin, `active`, `turned_off` (until a restart) or `none`. */
+    stock: 'active' | 'turned_off' | 'none' | null;
+    /** True while the stock plugin's assembly is loaded: JellyfinMod sends nothing to Trakt meanwhile. */
+    stockLoaded: boolean;
+    viewerName: string;
+    isAdmin: boolean;
+    account: {
+        traktUsername: string | null;
+        avatarUrl: string | null;
+        state: 'linked' | 'reconnect' | 'locked';
+        stateSince: string;
+        connectedAt: string;
+        lastSyncAt: string | null;
+        options: TraktOptions;
+    } | null;
+    /** The code to enter on trakt.tv while connecting. */
+    connecting: { userCode: string; verificationUrl: string; expiresAt: string } | null;
+    /** How the last sign-in ended without linking. */
+    outcome: 'denied' | 'used' | 'expired' | 'failed' | null;
+    libraries: { id: string; name: string }[];
+}
+
+/** One person on this server with a Trakt account (`GET /JellyfinMod/Trakt/Accounts`, administrators). */
+export interface TraktPerson {
+    userId: string;
+    name: string;
+    traktUsername: string | null;
+    avatarUrl: string | null;
+    state: 'linked' | 'reconnect' | 'locked';
+    stateSince: string;
 }
 
 /** One model of the plugin's TVs catalogue (Phase 12 M30). */
@@ -169,22 +226,17 @@ export const traktWhen = (iso: string | null | undefined) => {
     return `${date.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${time}`;
 };
 
-/** The Trakt section in a line, for the rail and the section's head (Phase 13). */
-export const summariseTrakt = (trakt: TraktExport | undefined): Summary => {
-    if (!trakt) return { kind: 'off', words: 'Not loaded' };
-    if (!trakt.installed) return { kind: 'off', words: 'Trakt plugin not installed' };
-    if (trakt.refusal === 'old_plugin') return { kind: 'warn', words: `Needs Trakt plugin ${trakt.minimumVersion.split('.')[0]}` };
-    const reconnect = trakt.users.filter(user => user.state === 'reconnect');
-    if (reconnect.length) return { kind: 'err', words: `Reconnect needed · ${reconnect.map(user => user.name).join(', ')}` };
-    if (trakt.refusal === 'no_users') return { kind: 'off', words: 'No account linked' };
-    if (trakt.refusal === 'unwatched_history') return { kind: 'warn', words: 'Export refused · post unwatched history is on' };
-    if (trakt.refusal) return { kind: 'warn', words: 'Trakt plugin settings unreadable' };
-    if (trakt.running) return { kind: 'busy', words: 'Exporting now' };
-    if (!trakt.autoExport) return { kind: 'off', words: 'Off · Sync Now works either way' };
-    if (trakt.lastRun && (trakt.lastRun.status !== 'Completed' || trakt.lastRunConfirmed === false)) {
-        return { kind: 'warn', words: trakt.nextAttemptAt ? `Waiting for Trakt · next try ${traktWhen(trakt.nextAttemptAt).replace(/^today /, '')}` : 'Waiting for Trakt' };
-    }
-    return { kind: 'ok', words: trakt.lastRun ? `On · last export ${traktWhen(trakt.lastRun.startedAt)}` : 'On · no export yet' };
+/** The Trakt section in a line, for the rail and the section's head (Phase 14). */
+export const summariseTrakt = (me: TraktMe | undefined): Summary => {
+    if (!me) return { kind: 'off', words: 'Not loaded' };
+    if (me.connecting) return { kind: 'busy', words: 'Connecting' };
+    const account = me.account;
+    if (!account) return { kind: 'off', words: 'Not connected' };
+    if (account.state === 'reconnect') return { kind: 'err', words: 'Sign-in expired · reconnect' };
+    if (account.state === 'locked') return { kind: 'warn', words: 'Locked on Trakt' };
+    if (me.stockLoaded) return { kind: 'warn', words: 'Paused while the Trakt plugin is on' };
+    if (!account.options.sendWatches && !account.options.bringWatches) return { kind: 'off', words: 'Off' };
+    return { kind: 'ok', words: account.lastSyncAt ? `On · last sync ${traktWhen(account.lastSyncAt)}` : 'On · not synced yet' };
 };
 
 /** A TV or movie library and its placeholder switch (`GET /JellyfinMod/Placeholders`). */
@@ -703,7 +755,7 @@ export const summarise = (id: string, data: SettingsData): Summary => {
         case 'retention': return summariseRetention(data);
         case 'automation': return summariseAutomation(data);
         case 'placeholders': return summarisePlaceholders(data.placeholders);
-        case 'trakt': return summariseTrakt(data.trakt);
+        case 'trakt': return summariseTrakt(data.traktMe);
         case 'interface': return summariseInterface(data);
         case 'diagnostics': return summariseDiagnostics(data);
         case 'ratings': return summariseRatings(data);
