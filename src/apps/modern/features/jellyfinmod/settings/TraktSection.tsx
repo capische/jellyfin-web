@@ -223,8 +223,8 @@ export const TraktSection: FC<SectionProps> = props => {
         const account = person.traktUsername ? `the Trakt account ${person.traktUsername}` : 'Trakt';
         ask({
             title: `Disconnect Trakt for ${person.name}?`,
-            text: `Watches of ${person.name} stop going to ${account}, and his/her Trakt settings here are forgotten. Nothing is removed `
-                + `from Trakt. ${person.name} can connect again from his/her own user menu.`,
+            text: `Watches of ${person.name} stop going to ${account}. Nothing is removed from Trakt. ${person.name} can connect again `
+                + 'from Trakt in the user menu.',
             action: 'Disconnect',
             onConfirm: () => run(() => request(api, 'DELETE', `Trakt/Accounts/${person.userId}`), `Trakt is disconnected for ${person.name}.`)
         });
@@ -514,7 +514,7 @@ const PersonRow: FC<{ person: TraktPerson; busy: boolean; disconnect: (person: T
                     {person.state === 'locked' && <StatePill kind='warn'>Locked on Trakt</StatePill>}
                 </span>
                 {person.state === 'reconnect' && (
-                    <div className='fieldDescription'>{`${person.name} reconnects from Trakt in his/her own user menu; his/her Home shows how.`}</div>
+                    <div className='fieldDescription'>{`${person.name} can reconnect from Trakt in the user menu.`}</div>
                 )}
             </div>
             <div className='jfmod-rowactions'>

@@ -143,10 +143,11 @@ diff, the same rule as `SyncLibraryTask`), the import before the export on Sync 
   option has a one-line help). New in this design, for the user's approval: the inline **device code block** (monospace code
   on a 7 % veil, round Copy) and the **band as a group heading** inside Advanced. The device code block gets a guide only if
   a second surface reuses it.
-- **Copy rule, one person (user, 2026-10-31: "it's one person, so use his/her instead").** Jellyfin does not know anyone's
-  gender, so copy that refers to one person by name writes the literal **"his/her"**: "dad reconnects from Trakt in his/her
-  own user menu; his/her Home shows how." Never "his", "her" or "their" alone for one named person. Copy addressed to the
-  reader stays "you/your".
+- **Copy rule, one person (user, 2026-11-01, replacing the 2026-10-31 "his/her" rule: "why it's so long and weird and some
+  gender language … simply say something like 'Trakt connection is lost. Reconnect to Trakt'").** Copy is short and uses no
+  pronouns for a person: name the person or address the reader. The Home notice reads "Your Trakt connection is lost. Reconnect
+  to keep syncing your watches." with Reconnect Trakt; an administrator's Home adds "Trakt connection is lost for papa."; the
+  other-people row reads "papa can reconnect from Trakt in the user menu."
 - **Not connected, the switches look off** (user, 2026-10-31). While nothing is connected (states (a) and (b)) the two top
   switches are drawn **off**, dimmed to 45 % and `aria-disabled`, under "Connect a Trakt account to turn these on."; they turn
   on (their defaults) when the account links. This amends D129's "with their saved values" for this section.

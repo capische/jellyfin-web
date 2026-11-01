@@ -16,19 +16,14 @@ import '../settings/settings.scss';
 import './traktNotice.scss';
 
 const MINUTE = 60000;
-const MINE = 'Trakt stopped receiving your watches: your Trakt sign-in expired and could not be renewed. Watches are kept and sent after you reconnect.';
+const MINE = 'Your Trakt connection is lost. Reconnect to keep syncing your watches.';
 
-/** Who else needs to reconnect, for an administrator's Home (copy about one person says "his/her"). */
-const othersSentence = (others: string[]) => {
-    if (!others.length) return '';
-    const who = others.join(', ');
-    if (others.length === 1) return `Trakt stopped receiving watches from ${who}: his/her sign-in expired. ${who} reconnects from Trakt in his/her own user menu.`;
-    return `Trakt stopped receiving watches from ${who}: their sign-ins expired. Each reconnects from Trakt in his/her own user menu.`;
-};
+/** Who else needs to reconnect, for an administrator's Home: short, and no pronouns about a person (user, 2026-11-01). */
+const othersSentence = (others: string[]) => (others.length ? `Trakt connection is lost for ${others.join(', ')}.` : '');
 
 /**
  * The Home notice while a Trakt sign-in needs reconnecting (Phase 14, D20 moved to the person): Trakt refused to renew the
- * person's sign-in, so nothing is sent or brought for him/her until he/she connects again. The person sees his/her own with
+ * person's sign-in, so nothing is sent or brought for that person until a reconnect. The person sees a notice with
  * Reconnect Trakt (to Settings › Trakt for an administrator, the user menu's Trakt page for everyone else); an administrator's
  * Home also names anyone else who needs it. Nothing shows for a transient outage, which recovers by itself.
  */

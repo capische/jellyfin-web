@@ -894,13 +894,13 @@ const steps = {
         page = await openSettings({ who: 'papa', hash: '#/home' });
         await page.waitForSelector('[data-jfmod-trakt-notice]', { timeout: 20000 });
         text = await page.locator('[data-jfmod-trakt-notice]').innerText();
-        verify('t5people', 'papa\'s Home: his/her sign-in expired, Reconnect Trakt to his/her page', /stopped receiving your watches/.test(text) && await page.locator('[data-jfmod-trakt-notice] a[href="#/catalog/trakt"]').isVisible());
+        verify('t5people', 'papa\'s Home: connection lost, Reconnect Trakt to the personal page', /^Your Trakt connection is lost\. Reconnect to keep syncing your watches\./.test(text) && await page.locator('[data-jfmod-trakt-notice] a[href="#/catalog/trakt"]').isVisible());
         record('t5people', 'papa home notice screenshot', 'INFO', await shot(page, 't5-home-notice-person'));
         await page.close();
         page = await openSettings({ hash: '#/home' });
         await page.waitForSelector('[data-jfmod-trakt-notice]', { timeout: 20000 });
         text = await page.locator('[data-jfmod-trakt-notice]').innerText();
-        verify('t5people', 'the administrator\'s Home names papa (his/her)', /from papa: his\/her sign-in expired\. papa reconnects from Trakt in his\/her own user menu\./.test(text), text);
+        verify('t5people', 'the administrator\'s Home names papa', /Trakt connection is lost for papa\./.test(text) && !/\b(his|her|he|she|him)\b/i.test(text), text);
         record('t5people', 'admin home notice screenshot', 'INFO', await shot(page, 't5-home-notice-admin'));
         await page.close();
         await call('papa', 'DELETE', '/JellyfinMod/Trakt/Me');
