@@ -12,7 +12,7 @@ import '../settings/settings.scss';
 
 /**
  * Trakt for every signed-in person who is not an administrator (Phase 14, D189): the user menu's Trakt item opens this page,
- * the same section the administrator sees in Settings › Trakt, in personal form (no stock-plugin row, no other people).
+ * the same section the administrator sees in Settings › Trakt, in personal form (no stock-plugin row).
  */
 const TraktPage: FC = () => {
     const { api } = useApi();

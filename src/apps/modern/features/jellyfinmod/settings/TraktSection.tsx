@@ -15,7 +15,7 @@ import layoutManager from 'components/layoutManager';
 import { copy as copyText } from 'scripts/clipboard';
 
 import { flatButtonClass } from '../utils/flatButton';
-import { type SectionProps, summariseTrakt, type TraktMe, type TraktOptions, type TraktPerson, traktWhen } from './settingsSections';
+import { type SectionProps, summariseTrakt, type TraktMe, type TraktOptions, traktWhen } from './settingsSections';
 import { problemText, request, requestServer } from './settingsApi';
 import { IconAction, type NoticeState, SectionFrame, StatePill, useConfirm } from './settingsWidgets';
 import { clock, TraktActivityGroup } from './TraktActivity';
@@ -126,8 +126,8 @@ const useMinutesLeft = (expiresAt: string | undefined) => {
  * Settings › Trakt (Phase 14, T1; approved mockups a, b and c in `reviews/trakt-native/mockup`): JellyfinMod's own Trakt
  * connection for the signed-in person. In order: the stock Trakt plugin's row while it is on (administrators); the account
  * bar (Connect Trakt, the code while connecting, or the linked account with Disconnect); the lead; the two top switches and the
- * sync line (drawn off and dimmed until an account links); Advanced, closed; and for administrators the other people on this
- * server. Sync Now and Activity come with T2 and T3.
+ * sync line (drawn off and dimmed until an account links); Advanced, closed; and Activity. Only the person's own account:
+ * nobody sees or disconnects anyone else's here (D193).
  */
 export const TraktSection: FC<SectionProps> = props => {
     const { api, data } = props;
@@ -142,23 +142,11 @@ export const TraktSection: FC<SectionProps> = props => {
         refetchInterval: (query: Query<TraktMe>) => (restarting ? 3000 : traktMePoll(query))
     });
     const me = status.data ?? data.traktMe;
-    const people = useQuery({
-        queryKey: [...traktMeKey(api), 'Accounts'],
-        queryFn: () => request<TraktPerson[]>(api, 'GET', 'Trakt/Accounts'),
-        enabled: !!me?.isAdmin,
-        retry: false,
-        // Never the copy a reload restores from the cache: the list is read again on opening, and every minute while open.
-        staleTime: 0,
-        refetchOnMount: 'always',
-        refetchInterval: 60000
-    });
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState<NoticeState | null>(null);
     const [confirmDialog, ask] = useConfirm();
     const minutesLeft = useMinutesLeft(me?.connecting?.expiresAt);
-    const { refetch: refetchMe } = status;
-    const { refetch: refetchPeople } = people;
-    const refresh = useCallback(() => Promise.all([refetchMe(), refetchPeople()]), [refetchMe, refetchPeople]);
+    const { refetch: refresh } = status;
 
     // The restart is over once the server answers with the plugin gone.
     useEffect(() => {
@@ -219,16 +207,6 @@ export const TraktSection: FC<SectionProps> = props => {
             onConfirm: () => run(() => request(api, 'DELETE', 'Trakt/Me'), 'Trakt is disconnected.')
         });
     }, [api, ask, me?.account?.traktUsername, run]);
-    const disconnectPerson = useCallback((person: TraktPerson) => {
-        const account = person.traktUsername ? `the Trakt account ${person.traktUsername}` : 'Trakt';
-        ask({
-            title: `Disconnect Trakt for ${person.name}?`,
-            text: `Watches of ${person.name} stop going to ${account}. Nothing is removed from Trakt. ${person.name} can connect again `
-                + 'from Trakt in the user menu.',
-            action: 'Disconnect',
-            onConfirm: () => run(() => request(api, 'DELETE', `Trakt/Accounts/${person.userId}`), `Trakt is disconnected for ${person.name}.`)
-        });
-    }, [api, ask, run]);
 
     const turnOff = useCallback(() => ask({
         title: 'Turn off the Trakt plugin?',
@@ -305,7 +283,6 @@ export const TraktSection: FC<SectionProps> = props => {
             </div>
             <AdvancedGroup me={me} options={options} dim={dim} save={save} />
             {account && <TraktActivityGroup me={me} />}
-            {me.isAdmin && <PeopleList people={(people.data ?? []).filter(person => person.name !== me.viewerName)} busy={busy} disconnect={disconnectPerson} />}
             {confirmDialog}
         </SectionFrame>
     );
@@ -484,43 +461,6 @@ const AdvancedGroup: FC<{ me: TraktMe; options: TraktOptions; dim: boolean; save
                         value={options.detailedLogs} dim={dim} save={save} />
                 </div>
             )}
-        </div>
-    );
-};
-
-/** Other people on this server with a Trakt account, for administrators: each one's state and a red Disconnect. */
-const PeopleList: FC<{ people: TraktPerson[]; busy: boolean; disconnect: (person: TraktPerson) => void }> = ({ people, busy, disconnect }) => {
-    if (!people.length) return null;
-    return (
-        <>
-            <div className='jfmod-peopleHead' role='heading' aria-level={4}>Other people on this server</div>
-            <div className='jfmod-blist jfmod-people'>
-                {people.map(person => <PersonRow key={person.userId} person={person} busy={busy} disconnect={disconnect} />)}
-            </div>
-        </>
-    );
-};
-
-const PersonRow: FC<{ person: TraktPerson; busy: boolean; disconnect: (person: TraktPerson) => void }> = ({ person, busy, disconnect }) => {
-    const onDisconnect = useCallback(() => disconnect(person), [disconnect, person]);
-    return (
-        <div className={'jfmod-brow jfmod-traktUser' + (person.state === 'reconnect' ? ' jfmod-brow-err' : '')} data-jfmod-trakt-person={person.name}>
-            <TraktAvatar url={person.avatarUrl} />
-            <div className='jfmod-brow-main'>
-                <strong>{person.name}{person.traktUsername && <span className='jfmod-traktHandle'> · {person.traktUsername} on Trakt</span>}</strong>
-                <span className='jfmod-sub'>
-                    {person.state === 'linked' && <StatePill kind='ok'>Linked</StatePill>}
-                    {person.state === 'reconnect' && <StatePill kind='err'>{`Sign-in expired ${dayWords(person.stateSince)}`}</StatePill>}
-                    {person.state === 'locked' && <StatePill kind='warn'>Locked on Trakt</StatePill>}
-                </span>
-                {person.state === 'reconnect' && (
-                    <div className='fieldDescription'>{`${person.name} can reconnect from Trakt in the user menu.`}</div>
-                )}
-            </div>
-            <div className='jfmod-rowactions'>
-                <IconAction label={`Disconnect Trakt for ${person.name}`} red disabled={busy} onClick={onDisconnect}
-                    data={{ 'jfmod-trakt-disconnect': person.name }}><LinkOffIcon /></IconAction>
-            </div>
         </div>
     );
 };

@@ -1361,7 +1361,7 @@ Every signed-in user, for himself/herself only (the user is read from authentica
 
 - `GET /JellyfinMod/Trakt/Me`: `app` (false when this build has no Trakt app, so nobody can connect), `stock` (administrators only:
   the stock Trakt plugin `active`, `turned_off` — disabled, still loaded until a restart — or `none`), `stockLoaded` (while true
-  JellyfinMod sends nothing to Trakt but signing in), `viewerName`, `isAdmin`, `account` (omitted when not connected:
+  JellyfinMod sends nothing to Trakt but signing in), `viewerName`, `account` (omitted when not connected:
   `traktUsername`, `avatarUrl`, `state` `linked` | `reconnect` | `locked`, `stateSince`, `connectedAt`, `lastSyncAt`,
   `lastSyncSent`, `lastSyncBrought`, `lastSyncError`, `nextSyncAt`, `syncing`, `firstSyncDone`, `options` — the 14 switches and
   `excludedLibraries`), `connecting` (while a code waits: `userCode`, `verificationUrl`, `expiresAt`), `outcome` (how the last
@@ -1375,10 +1375,9 @@ Every signed-in user, for himself/herself only (the user is read from authentica
 - `POST /JellyfinMod/Trakt/Me/Sync`: Sync Now, 202 (joins a running sync); 409 `{error}`: `stock_plugin`, `not_connected`, `reconnect`.
 - `DELETE /JellyfinMod/Trakt/Me`: Disconnect (revokes at Trakt, best effort; forgets the tokens and the person's options).
 
-Administrators (`Policies.RequiresElevation`; 403 otherwise): `GET /JellyfinMod/Trakt/Accounts` (everyone with a Trakt account:
-`userId`, `name`, `traktUsername`, `avatarUrl`, `state`, `stateSince`), `DELETE …/Accounts/{userId}` (Disconnect for someone),
-`POST /JellyfinMod/Trakt/StockPlugin` (turns the stock plugin off as the Dashboard's Disable does; `{state}`). The restart is the
-server's own `POST /System/Restart`.
+Administrators (`Policies.RequiresElevation`; 403 otherwise): `POST /JellyfinMod/Trakt/StockPlugin` (turns the stock plugin off
+as the Dashboard's Disable does; `{state}`). The restart is the server's own `POST /System/Restart`. Nobody, administrators
+included, reads or disconnects anyone else's Trakt account (D193; `…/Trakt/Accounts` was removed).
 
 Health's `Trakt` block now says whether Trakt is in use for the requesting person (`Installed`: he/she has a Trakt account) and,
 for administrators, `StockPlugin`. Data: table `TraktAccounts` (migrations `TraktAccounts`, `TraktSyncState`); `TraktActivity`

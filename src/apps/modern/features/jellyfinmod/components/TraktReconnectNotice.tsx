@@ -9,6 +9,7 @@ import type { TraktExport } from '../settings/settingsSections';
 import { TRAKT_PLUGIN_PAGE, TRAKT_POLL_MS, traktExportKey } from '../settings/TraktSection';
 import { useHomePart } from '../utils/homeHold';
 import type { TraktMe, TraktPerson } from '../settings/settingsSections';
+import type { TraktMe } from '../settings/settingsSections';
 import { traktMeKey } from '../settings/TraktSection';
 
 // The notice is drawn with the settings vocabulary (notice, buttons), like the setup banner.
@@ -18,20 +19,17 @@ import './traktNotice.scss';
 const MINUTE = 60000;
 const MINE = 'Your Trakt connection is lost. Reconnect to keep syncing your watches.';
 
-/** Who else needs to reconnect, for an administrator's Home: short, and no pronouns about a person (user, 2026-11-01). */
-const othersSentence = (others: string[]) => (others.length ? `Trakt connection is lost for ${others.join(', ')}.` : '');
-
 /**
  * The Home notice while a Trakt sign-in needs reconnecting (Phase 14, D20 moved to the person): Trakt refused to renew the
  * person's sign-in, so nothing is sent or brought for that person until a reconnect. The person sees a notice with
- * Reconnect Trakt (to Settings › Trakt for an administrator, the user menu's Trakt page for everyone else); an administrator's
- * Home also names anyone else who needs it. Nothing shows for a transient outage, which recovers by itself.
+ * Reconnect Trakt (to Settings › Trakt for an administrator, the user menu's Trakt page for everyone else). Only the person's
+ * own account counts: nobody's Home shows anyone else's Trakt (D193). Nothing shows for a transient outage, which recovers by
+ * itself.
  */
 const TraktReconnectNotice: FC = () => {
     const { api, user } = useApi();
     const health = usePluginHealth();
     const enabled = !!api && !!user && health.data?.ok === true && health.data.capabilities.includes('trakt.native');
-    const admin = !!user?.Policy?.IsAdministrator;
     // Read again every minute while Home is shown: a sign-in can fail while a TV sits on Home.
     const me = useQuery({
         queryKey: api ? traktMeKey(api) : ['JellyfinMod', 'TraktMe'],
@@ -65,14 +63,15 @@ const TraktReconnectNotice: FC = () => {
     if (!mine && !others.length) return null;
     const page = admin ? '#/catalog/settings?section=trakt' : '#/catalog/trakt';
     const text = [mine ? MINE : '', othersSentence(others)].filter(Boolean).join(' ');
+    if (!enabled || me.data?.account?.state !== 'reconnect') return null;
+    const page = user?.Policy?.IsAdministrator ? '#/catalog/settings?section=trakt' : '#/catalog/trakt';
     return (
         <div className='jfmod-settings padded-left padded-right jfmod-traktNotice'>
             <div className='jfmod-notice jfmod-notice-warn jfmod-setupBanner' role='status' data-jfmod-trakt-notice=''>
                 <i aria-hidden='true' />
-                <span className='jfmod-notice-text'>{text}</span>
+                <span className='jfmod-notice-text'>{MINE}</span>
                 <span className='jfmod-notice-action'>
-                    {mine && <Button variant='contained' href={page}>Reconnect Trakt</Button>}
-                    {!mine && <Button variant='contained' color='inherit' href={page}>Details</Button>}
+                    <Button variant='contained' href={page}>Reconnect Trakt</Button>
                 </span>
             </div>
         </div>

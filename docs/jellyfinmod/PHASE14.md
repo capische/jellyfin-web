@@ -48,7 +48,7 @@ stock option is kept, in plain words, under a closed **Advanced**. Defaults are 
 
 | Stock option (key) | JellyfinMod | Where | Default |
 | --- | --- | --- | --- |
-| User dropdown (`selectUser`) | Gone: the signed-in person's own account. Administrators also see *Other people on this server* (state, Disconnect). | top (admins: list at the end) | — |
+| User dropdown (`selectUser`) | Gone: the signed-in person's own account only, administrators included (D193: nobody sees anyone else's). | top | — |
 | Authorize Device | **Connect Trakt**: the code appears inline with *Open trakt.tv/activate*, Copy and Cancel; the page goes on by itself. | top | — |
 | De-authorize Device | Red round `link_off` **Disconnect** (revokes at Trakt, deletes the tokens and this person's Trakt settings). | top | — |
 | — (new master) | **Send my watches to Trakt**: master for every outgoing watch (scrobble, instant marks, sync of missing watches). | top | on |
@@ -116,21 +116,22 @@ diff, the same rule as `SyncLibraryTask`), the import before the export on Sync 
 - **API** (all `[Authorize]`; tokens never in an answer):
   `GET /JellyfinMod/Trakt/Me` (account, state, options, last sync, connecting code, Activity of this person's titles);
   `POST|DELETE …/Me/Connect`; `PUT …/Me/Options`; `POST …/Me/Sync`; `DELETE …/Me` (Disconnect);
-  administrators: `GET /JellyfinMod/Trakt/Accounts`, `DELETE …/Accounts/{userId}`, `GET|POST /JellyfinMod/Trakt/StockPlugin`
-  (state; POST turns it off). `GET /JellyfinMod/Trakt/Items/{id}` stays. Health capability `trakt.native` replaces `trakt.export`.
+  administrators: `POST /JellyfinMod/Trakt/StockPlugin` (turns it off; its state is in `…/Me`). No endpoint lists or
+  disconnects anyone else's account (D193). `GET /JellyfinMod/Trakt/Items/{id}` stays. Health capability `trakt.native` replaces `trakt.export`.
 - **A deleted Jellyfin user** loses its account row and secret (the periodic user check the listeners already run).
 
 ### 3.2 In the web
 
 - **Settings › Trakt** (step 11, administrators): the stock-plugin row while that plugin is loaded, the account bar, the short
   lead, the two switches, the sync line with Sync Now, **▸ Advanced** (closed, the group-title disclosure; its groups under
-  bands like Activity's days), **▸ Activity** (closed, unchanged), and *Other people on this server* (each person's state and a
-  red Disconnect; only administrators remove, as the plugin rules say).
+  bands like Activity's days) and **▸ Activity** (closed, unchanged). The administrator's own account only: no list of other
+  people and no Disconnect for anyone else (D193, user 2026-11-01: "admin should not care about someone's trakt - remove this
+  part completely").
 - **Everyone else**: a **Trakt** item in the user menu (like *Ratings Display*, every signed-in user, mod entry only) opens
-  `/catalog/trakt`, the same section component in personal mode: no stock-plugin row, no other people. That is the simplest
+  `/catalog/trakt`, the same section component in personal mode: no stock-plugin row. That is the simplest
   surface for people who are not administrators: one menu item, one page, the same layout the administrator sees.
-- The Home reconnect notice goes to the person whose sign-in expired, with *Reconnect* to their own page (an administrator's
-  Home also says when someone else needs it, as D20).
+- The Home reconnect notice goes only to the person whose sign-in expired, with *Reconnect Trakt* to that person's own page; an
+  administrator's Home says nothing about anyone else's Trakt (D193).
 - On the TV the code and `trakt.tv/activate` show large and *Open trakt.tv/activate* is left out (no browser on the TV); the
   page polls until approved. Copy is left out on the TV too.
 - Components reused as their guides say: main / grey / red buttons and the round red `link_off`
@@ -146,8 +147,8 @@ diff, the same rule as `SyncLibraryTask`), the import before the export on Sync 
 - **Copy rule, one person (user, 2026-11-01, replacing the 2026-10-31 "his/her" rule: "why it's so long and weird and some
   gender language … simply say something like 'Trakt connection is lost. Reconnect to Trakt'").** Copy is short and uses no
   pronouns for a person: name the person or address the reader. The Home notice reads "Your Trakt connection is lost. Reconnect
-  to keep syncing your watches." with Reconnect Trakt; an administrator's Home adds "Trakt connection is lost for papa."; the
-  other-people row reads "papa can reconnect from Trakt in the user menu."
+  to keep syncing your watches." with Reconnect Trakt. (The administrator's line "Trakt connection is lost for papa." and the
+  other-people row of D192 were removed with D193.)
 - **Not connected, the switches look off** (user, 2026-10-31). While nothing is connected (states (a) and (b)) the two top
   switches are drawn **off**, dimmed to 45 % and `aria-disabled`, under "Connect a Trakt account to turn these on."; they turn
   on (their defaults) when the account links. This amends D129's "with their saved values" for this section.
@@ -304,14 +305,14 @@ recorded per item; `sync/history/remove` and `sync/collection/remove` applied; 4
 
 **T1 — connect, tokens, disconnect, stock-plugin row (first look)**. Plugin: client, `TraktAccounts` migration, secret store,
 device flow, refresh with the lock and keep-on-failure, `/users/settings`, `…/Me`, `…/Me/Connect`, `…/Me` DELETE (revoke),
-`…/Accounts`, `…/StockPlugin` (detect, disable, restart). Web: the account bar in its three states, the code block, the
+`…/StockPlugin` (detect, disable, restart). Web: the account bar in its three states, the code block, the
 stock-plugin row, the top switches and Sync Now (dimmed until linked), Advanced closed. Acceptance:
 1. As oleksii (empty password) on beta: Connect shows the stand-in's code; approving on the stand-in links within one poll; the
    bar shows the Trakt username and avatar; denied, used and expired codes each end with their sentence and Connect again.
 2. No answer, page, log line or Activity row contains a token (searched in responses, the browser's network log, the server
    log and the SQLite file); the secret file is mode 0600.
-3. A second, non-administrator user connects their own account from the user-menu Trakt page; they cannot read or change
-   oleksii's account (403/404 on another id), anonymous gets 401; the admin's list shows both.
+3. A second, non-administrator user connects their own account from the user-menu Trakt page; each person's `…/Me` shows only
+   that person's account, there is no endpoint for anyone else's (D193), anonymous gets 401.
 4. Refresh: an expired access token is refreshed once under parallel requests (one `/oauth/token` call); with Trakt down during
    the refresh the account stays linked and refreshes when Trakt returns; a rejected refresh shows Reconnect on that person's
    page and Home only, and reconnecting resumes them.
@@ -351,7 +352,7 @@ content if built). Stop and show.
 4. Detailed logs on: request bodies at Debug, no token anywhere.
 
 **T5 — Advanced and the people surfaces**. All 13 settings saved per person and obeyed; the user-menu Trakt page for every
-user; *Other people on this server* with Disconnect for administrators; the Home reconnect notice per person; TV (code large,
+user; the Home reconnect notice per person, never about anyone else (D193); TV (code large,
 no Open button, D-pad through Connect, Cancel, Copy-less code, switches, Advanced and Activity).
 
 **T6 — delete the Phase 13 plumbing and update the docs** (section 3.5); PHASE13 superseded parts, API.md, PLAN.md status,
@@ -395,9 +396,9 @@ reviewed in the same Codex review.
 - **T1** (connect, tokens, disconnect, stock-plugin row): plugin `TraktAccounts` table (migration `TraktAccounts`), `TraktClient`,
   `TraktAccounts` service (device flow, refresh under a per-account lock that never blanks the old tokens, profile, Disconnect),
   `TraktStockPlugin` (the host's plugin list only), `TraktAccountController` (`/JellyfinMod/Trakt/Me`, `Me/Connect`, `Me/Options`,
-  `Accounts`, `StockPlugin`), Health capability `trakt.native`. The Trakt app's id and secret come from the build environment or the
+  `StockPlugin`), Health capability `trakt.native`. The Trakt app's id and secret come from the build environment or the
   repository's ignored `.env` (target `JfmodTraktApp`); a build without them says Connect cannot work. Web: Settings › Trakt rewritten
-  around `…/Me` (states a, b, c; Advanced's 13 settings saved per person; other people for administrators); Restart Jellyfin Now uses
+  around `…/Me` (states a, b, c; Advanced's 13 settings saved per person); Restart Jellyfin Now uses
   the server's own `POST /System/Restart`. Live runner `scripts/jellyfinmod-e2e/trakt-native.mjs` (steps `t1*`).
 - **T2** (sending): `TraktSendService` (scrobble start, pause, start on a skip, stop at 100 or pause at the percent; instant marks
   batched 5 s, the stock bug fixed), `TraktSyncService` (the export diff, the waiting and retry pacing, Sync Now, one run per person),
@@ -416,8 +417,8 @@ reviewed in the same Codex review.
   its fixture through Jellyfin's own delete and then the catalog entry. Runner steps `t4*`.
 - **T5** (people surfaces): `/catalog/trakt` (`routes/TraktPage.tsx`, the section in personal form) from a *Trakt* item in the user
   menu for every signed-in person who is not an administrator (upstream `AppUserMenu.tsx`, its PHASE7 §3.2 row updated) and a TV
-  button beside Ratings Display; the Home reconnect notice per person (`TraktReconnectNotice.tsx` reads `…/Me`, and for
-  administrators `…/Accounts`); the accounts of deleted Jellyfin users are disconnected by the sync loop. Advanced's settings are
+  button beside Ratings Display; the Home reconnect notice per person (`TraktReconnectNotice.tsx` reads `…/Me`); the accounts
+  of deleted Jellyfin users are disconnected by the sync loop. Advanced's settings are
   obeyed (checked in `t2*`–`t5options`). Runner steps `t5*`.
 - **T6** (Phase 13 plumbing removed): plugin `TraktPluginState`, `TraktExportService`, `TraktExportController` and their DTOs,
   `PluginConfiguration.TraktAutoExport`/`TraktImport`, capability `trakt.export`, `TraktActivityLog`'s export-judging methods;
@@ -437,3 +438,10 @@ reviewed in the same Codex review.
   lines. Not run: the retention "watched on another device (Trakt)" read after a native import (code path unchanged: the Import
   reason), a real Trakt account (no app registered yet), the physical TVs. Screenshots in `reviews/phase14/gate2/`. Waiting for the
   user's re-check (gate 3), then the Codex review.
+- **D193** (2026-11-01, both lines): the administrator's view of other people's Trakt is removed. Plugin: `GET` and `DELETE
+  /JellyfinMod/Trakt/Accounts`, `TraktPersonDto` and `…/Me`'s `isAdmin`. Web: Settings › Trakt's *Other people on this server*
+  (`PeopleList`, `PersonRow`, the per-person Disconnect and its confirmation, `.jfmod-peopleHead`, `.jfmod-people`), the
+  administrator's Home sentence about others (`othersSentence`) and its Details button, the `TraktPerson` type and the Accounts
+  query. Runners: `trakt-native.mjs` checks that oleksii's page and Home show nothing of papa while papa is connected or
+  expired, and that `…/Accounts` is gone; `trakt-native-matrix.mjs` state (c) no longer connects a second person. Gate-1
+  screenshots in the workspace's `reviews/phase14/d193/`.

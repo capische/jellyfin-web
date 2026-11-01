@@ -1,6 +1,6 @@
 /* eslint-disable compat/compat, sonarjs/cognitive-complexity, no-await-in-loop, no-console -- a Node live runner, not shipped code */
 // Phase 14 layout matrix: Settings › Trakt in its three states — (a) not connected, (b) the code on the page, (c) connected with
-// Advanced open and another person listed — on computer, phone 390 px, TV 1920×1080 and TV 1280×720 (D-pad, Enter), dark and
+// Advanced open — on computer, phone 390 px, TV 1920×1080 and TV 1280×720 (D-pad, Enter), dark and
 // light, in Playwright's Chromium or Google Chrome (P14_BROWSER=chrome). Each page is audited: no sideways scroll, readable
 // text (4.5:1; the rows dimmed on purpose while nothing is connected are left out), buttons the settings area's size (as Save, 34 px or more); the TV leaves
 // out Open trakt.tv/activate and Copy and shows the code large, and its remote reaches Connect, the code's Cancel, the
@@ -33,17 +33,6 @@ const verify = (where, check, ok, detail = '') => {
     results.push({ where, check, verdict: ok ? 'PASS' : 'FAIL', detail });
     console.log(`${ok ? 'PASS' : 'FAIL'} [${envName}/${tier}/${where}] ${check}${detail ? ' :: ' + detail : ''}`);
 };
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function until(label, check, timeout = 30000, every = 500) {
-    const start = Date.now();
-    for (;;) {
-        const value = await check();
-        if (value) return value;
-        if (Date.now() - start > timeout) throw new Error(`timed out waiting for ${label}`);
-        await sleep(every);
-    }
-}
-
 const sessions = {};
 const header = who => `MediaBrowser Client="JellyfinMod P14", Device="p14m-${who}", DeviceId="p14m-${who}", Version="1"${sessions[who] ? `, Token="${sessions[who]}"` : ''}`;
 async function call(who, method, path, body) {
@@ -56,12 +45,6 @@ async function signIn(who) {
     sessions[who] = (await call(who, 'POST', '/Users/AuthenticateByName', { Username: who, Pw: '' })).json.AccessToken;
 }
 const control = async (path, body) => (await fetch(controlUrl + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })).json();
-const me = async who => (await call(who, 'GET', '/JellyfinMod/Trakt/Me')).json;
-async function connect(who, username) {
-    await call(who, 'POST', '/JellyfinMod/Trakt/Me/Connect');
-    await control('/code', { outcome: 'approve', username });
-    await until(`${who} linked`, async () => (await me(who)).account?.state === 'linked');
-}
 const disconnect = who => call(who, 'DELETE', '/JellyfinMod/Trakt/Me');
 
 async function open(browser, layout, theme) {
@@ -125,7 +108,7 @@ const audit = page => page.evaluate(() => {
         const b = lum(backgroundOf(element));
         return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     };
-    const texts = [...section.querySelectorAll('h2, strong, .jfmod-sub, .fieldDescription, .jfmod-notice-text, .MuiFormControlLabel-label, .jfmod-traktHandle, .jfmod-traktCodeText, .jfmod-advBand, .jfmod-careful, .jfmod-slow, .jfmod-peopleHead, .jfmod-activityTitle, .jfmod-activityCount')]
+    const texts = [...section.querySelectorAll('h2, strong, .jfmod-sub, .fieldDescription, .jfmod-notice-text, .MuiFormControlLabel-label, .jfmod-traktHandle, .jfmod-traktCodeText, .jfmod-advBand, .jfmod-careful, .jfmod-slow, .jfmod-activityTitle, .jfmod-activityCount')]
         .filter(node => node.offsetParent && !node.closest('.jfmod-traktOff'));
     const buttons = [...section.querySelectorAll('button, a.MuiButton-root')].filter(node => node.offsetParent && !node.closest('.jfmod-check-secfoot') &&
         !node.classList.contains('jfmod-activityToggle'));
@@ -163,13 +146,11 @@ async function reachByDown(page, selector, presses = 25) {
 
 const browser = await chromium.launch(tier === 'chrome' ? { headless: true, channel: 'chrome' } : { headless: true });
 await signIn('oleksii');
-await signIn('papa');
 try {
     for (const [layout, theme] of RUNS) {
         const where = `${layout}-${theme}`;
         const tv = !!LAYOUTS[layout].tv;
         await disconnect('oleksii');
-        await disconnect('papa');
         await control('/reset', {});
         await control('/mode', { username: 'kxalex', tokenSeconds: 7776000 });
         const { context, page, errors } = await open(browser, layout, theme);
@@ -194,12 +175,11 @@ try {
             } else {
                 verify(where, 'b: Open trakt.tv/activate and Copy are there', await page.locator('[data-jfmod-trakt-open]').isVisible() && await page.locator('[data-jfmod-trakt-copy]').isVisible());
             }
-            // (c) Connected, Advanced open, another person listed.
+            // (c) Connected, Advanced open.
             await control('/code', { outcome: 'approve', username: 'kxalex' });
             await page.waitForSelector('[data-jfmod-trakt-disconnect="oleksii"]', { timeout: 15000 });
-            await connect('papa', 'papa-trakt');
             await page.reload({ waitUntil: 'domcontentloaded' });
-            await page.waitForSelector('[data-jfmod-trakt-person="papa"]', { timeout: 30000 });
+            await page.waitForSelector('[data-jfmod-trakt-disconnect="oleksii"]', { timeout: 30000 });
             if (theme !== 'dark') await page.evaluate(id => document.documentElement.setAttribute('data-theme', id), theme);
             if (tv) {
                 verify(where, 'c: the remote reaches the first switch', await reachByDown(page, '[data-jfmod-trakt="sendWatches"]'));
@@ -225,7 +205,6 @@ try {
     }
 } finally {
     await disconnect('oleksii');
-    await disconnect('papa');
     await control('/reset', {});
     await browser.close();
 }

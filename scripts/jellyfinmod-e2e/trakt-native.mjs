@@ -98,11 +98,14 @@ async function ensureLinked(who, username) {
     if (!sessions[who]) await signIn(who);
     if ((await me(who)).account?.state !== 'linked') await connectByApi(who, username);
 }
+// The people this runner connects; each disconnects his/her own account (nobody can disconnect anyone else's, D193).
+const PEOPLE = ['oleksii', 'papa'];
 async function disconnectEveryone() {
-    for (const person of await jf('oleksii', 'GET', '/JellyfinMod/Trakt/Accounts')) {
-        await call('oleksii', 'DELETE', `/JellyfinMod/Trakt/Accounts/${person.userId}`);
+    for (const who of PEOPLE) {
+        if (!sessions[who]) await signIn(who);
+        await call(who, 'DELETE', '/JellyfinMod/Trakt/Me');
+        await call(who, 'DELETE', '/JellyfinMod/Trakt/Me/Connect');
     }
-    await call('oleksii', 'DELETE', '/JellyfinMod/Trakt/Me/Connect');
 }
 
 
@@ -246,7 +249,7 @@ const steps = {
             && await page.locator('[data-jfmod-trakt-open]').isVisible() && await page.locator('[data-jfmod-trakt-cancel]').isVisible());
         record('t1shots', 'b screenshot', 'INFO', await shot(page, 'b-device-code'));
 
-        // A second person, so c shows the other-people list (as the mockup's anna).
+        // A second person is connected too: oleksii's page still shows only oleksii's own account (D193).
         await signIn('papa');
         const before = Date.now();
         await control('/code', { userCode: issued, outcome: 'approve', username: 'kxalex' });
@@ -255,14 +258,17 @@ const steps = {
         await connectByApi('papa', 'papa-trakt');
         await page.close();
         page = await openSettings();
-        await page.waitForSelector('[data-jfmod-trakt-person="papa"]', { timeout: 30000 });
+        await page.waitForSelector('[data-jfmod-trakt-disconnect="oleksii"]', { timeout: 30000 });
+        await page.waitForTimeout(2000);
         await page.locator('[data-jfmod-trakt="advanced"] .jfmod-activityToggle').click();
         await page.waitForSelector('.jfmod-traktAdvanced', { timeout: 5000 });
         text = await sectionText(page);
         verify('t1shots', 'c: the bar shows the Trakt username and avatar', /oleksii · kxalex on Trakt/.test(text)
             && await page.locator('.jfmod-traktAccount img.jfmod-traktAvatar').evaluate(img => img.complete && img.naturalWidth > 0));
-        verify('t1shots', 'c: the switches on, Advanced open with its 13 settings, other people listed', await page.locator('[data-jfmod-trakt="sendWatches"] input').isChecked()
-            && await page.locator('.jfmod-traktAdvanced .MuiSwitch-root').count() === 12 + (await me()).libraries.length && /papa · papa-trakt on Trakt/.test(text));
+        verify('t1shots', 'c: the switches on, Advanced open with its 13 settings', await page.locator('[data-jfmod-trakt="sendWatches"] input').isChecked()
+            && await page.locator('.jfmod-traktAdvanced .MuiSwitch-root').count() === 12 + (await me()).libraries.length);
+        verify('t1shots', 'c: no other people while papa is connected: only oleksii\'s own account', (await me('papa')).account?.state === 'linked'
+            && !/papa/i.test(text) && !/^Other people on this server$/m.test(text) && await page.locator('.jfmod-traktUser').count() === 1, text.split('\n').filter(line => /papa/i.test(line)).join(' | '));
         record('t1shots', 'c screenshot', 'INFO', await shot(page, 'c-connected-advanced'));
         // An option saved for this person only.
         await page.locator('[data-jfmod-trakt="collection"] input').click();
@@ -312,7 +318,7 @@ const steps = {
         await page.waitForTimeout(2000);
         await page.close();
         verify('t1secrets', `no JellyfinMod answer in the browser contains a token (${responses.length} answers)`, !(await containsSecret(responses.join('\n'))));
-        const api = [await call('oleksii', 'GET', '/JellyfinMod/Trakt/Me'), await call('oleksii', 'GET', '/JellyfinMod/Trakt/Accounts'), await call('papa', 'GET', '/JellyfinMod/Trakt/Me')];
+        const api = [await call('oleksii', 'GET', '/JellyfinMod/Trakt/Me'), await call('papa', 'GET', '/JellyfinMod/Trakt/Me')];
         verify('t1secrets', 'no API answer contains a token', !(await containsSecret(api.map(answer => answer.text).join('\n'))));
         const log = inContainer('sh', '-c', 'cat /config/log/*.log');
         verify('t1secrets', `the server log contains no token (${log.length} bytes)`, !(await containsSecret(log)));
@@ -328,7 +334,7 @@ const steps = {
         verify('t1secrets', 'the stand-in\'s request log holds no credential', !(await containsSecret(requests)));
     },
 
-    // A non-administrator connects his/her own account and cannot read or change anyone else's.
+    // Each person sees and changes only his/her own account; nobody, administrators included, reads anyone else's (D193).
     async t1people() {
         const papa = await signIn('papa');
         await ensureLinked('oleksii', 'kxalex');
@@ -336,17 +342,15 @@ const steps = {
         verify('t1people', 'papa is not an administrator', papa.admin === false);
         const mine = await me('papa');
         verify('t1people', 'papa sees his/her own account and no stock-plugin state', mine.account?.traktUsername === 'papa-trakt' && mine.stock == null && mine.viewerName === 'papa');
-        const oleksiiId = sessions.oleksii.id;
-        verify('t1people', 'papa cannot list accounts (403)', (await call('papa', 'GET', '/JellyfinMod/Trakt/Accounts')).status === 403);
-        verify('t1people', 'papa cannot disconnect oleksii (403)', (await call('papa', 'DELETE', `/JellyfinMod/Trakt/Accounts/${oleksiiId}`)).status === 403);
         verify('t1people', 'papa cannot turn the stock plugin off (403)', (await call('papa', 'POST', '/JellyfinMod/Trakt/StockPlugin')).status === 403);
-        verify('t1people', 'oleksii is still linked', (await me()).account?.state === 'linked');
-        for (const path of ['/JellyfinMod/Trakt/Me', '/JellyfinMod/Trakt/Accounts']) {
-            verify('t1people', `anonymous ${path} is 401`, (await call(null, 'GET', path)).status === 401);
+        const own = await me();
+        verify('t1people', 'oleksii sees only oleksii\'s own account', own.viewerName === 'oleksii' && own.account?.traktUsername === 'kxalex' && !('isAdmin' in own));
+        for (const who of ['oleksii', 'papa']) {
+            const answer = await call(who, 'GET', '/JellyfinMod/Trakt/Accounts');
+            verify('t1people', `there is no list of everyone's accounts, for ${who} either (${answer.status})`, answer.status === 404 || answer.status === 405);
         }
+        verify('t1people', 'anonymous /JellyfinMod/Trakt/Me is 401', (await call(null, 'GET', '/JellyfinMod/Trakt/Me')).status === 401);
         verify('t1people', 'anonymous Connect is 401', (await call(null, 'POST', '/JellyfinMod/Trakt/Me/Connect')).status === 401);
-        const list = await jf('oleksii', 'GET', '/JellyfinMod/Trakt/Accounts');
-        verify('t1people', 'the administrator\'s list shows both', list.map(person => person.name).sort().join(',') === 'oleksii,papa', list.map(person => person.name).join(','));
     },
 
     // The stock plugin: the row, Turn Off (asks), the restart row, nothing sent while loaded, Restart Jellyfin Now, gone.
@@ -452,9 +456,8 @@ const steps = {
         verify('t1disconnect', 'after a restart oleksii stays disconnected', !(await me()).account);
         await signIn('papa');
         verify('t1disconnect', 'after a restart papa stays linked', (await me('papa')).account?.state === 'linked');
-        // An administrator disconnects someone else.
-        await jf('oleksii', 'DELETE', `/JellyfinMod/Trakt/Accounts/${sessions.papa.id}`);
-        verify('t1disconnect', 'the administrator disconnected papa', !(await me('papa')).account);
+        // Papa disconnects his/her own account; oleksii's disconnect never touched it.
+        verify('t1disconnect', 'papa\'s own Disconnect', (await call('papa', 'DELETE', '/JellyfinMod/Trakt/Me')).status === 204 && !(await me('papa')).account);
     },
 
 
@@ -882,7 +885,7 @@ const steps = {
         verify('t5people', 'papa connects his/her own account from the page', (await me('papa')).account?.traktUsername === 'papa-trakt');
         record('t5people', 'personal page linked screenshot', 'INFO', await shot(page, 't5-personal-linked'));
         await page.close();
-        // Papa's sign-in is refused: his/her Home says so with Reconnect Trakt; oleksii's Home names papa.
+        // Papa's sign-in is refused: his/her Home says so with Reconnect Trakt; oleksii's Home says nothing about papa (D193).
         await call('papa', 'DELETE', '/JellyfinMod/Trakt/Me');
         await control('/mode', { tokenSeconds: 4 });
         await connectByApi('papa', 'papa-trakt');
@@ -897,11 +900,13 @@ const steps = {
         verify('t5people', 'papa\'s Home: connection lost, Reconnect Trakt to the personal page', /^Your Trakt connection is lost\. Reconnect to keep syncing your watches\./.test(text) && await page.locator('[data-jfmod-trakt-notice] a[href="#/catalog/trakt"]').isVisible());
         record('t5people', 'papa home notice screenshot', 'INFO', await shot(page, 't5-home-notice-person'));
         await page.close();
+        verify('t5people', 'papa is still in reconnect for the administrator\'s look', (await me('papa')).account?.state === 'reconnect' && (await me()).account?.state === 'linked');
         page = await openSettings({ hash: '#/home' });
-        await page.waitForSelector('[data-jfmod-trakt-notice]', { timeout: 20000 });
-        text = await page.locator('[data-jfmod-trakt-notice]').innerText();
-        verify('t5people', 'the administrator\'s Home names papa', /Trakt connection is lost for papa\./.test(text) && !/\b(his|her|he|she|him)\b/i.test(text), text);
-        record('t5people', 'admin home notice screenshot', 'INFO', await shot(page, 't5-home-notice-admin'));
+        await page.waitForTimeout(3000);
+        text = await page.locator('.homePage, .jfmod-homeHero').first().innerText().catch(() => '');
+        verify('t5people', 'the administrator\'s Home: no Trakt notice and nothing about papa', await page.locator('[data-jfmod-trakt-notice]').count() === 0
+            && !/Trakt connection is lost|papa/i.test(text));
+        record('t5people', 'admin home screenshot', 'INFO', await shot(page, 't5-home-admin-no-notice'));
         await page.close();
         await call('papa', 'DELETE', '/JellyfinMod/Trakt/Me');
     },
@@ -917,7 +922,9 @@ const steps = {
             await restartEnv();
         }
         verify('t1restore', 'the stock Trakt plugin is active again', (await stockPlugin())?.Status === 'Active' || !plugin, (await stockPlugin())?.Status);
-        verify('t1restore', 'nobody is connected', (await jf('oleksii', 'GET', '/JellyfinMod/Trakt/Accounts')).length === 0);
+        const left = [];
+        for (const who of PEOPLE) if ((await me(who)).account) left.push(who);
+        verify('t1restore', 'nobody is connected', left.length === 0, left.join(','));
         await control('/reset', {});
     }
 };

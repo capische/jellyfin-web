@@ -100,7 +100,6 @@ export interface TraktMe {
     /** True while the stock plugin's assembly is loaded: JellyfinMod sends nothing to Trakt meanwhile. */
     stockLoaded: boolean;
     viewerName: string;
-    isAdmin: boolean;
     account: {
         traktUsername: string | null;
         avatarUrl: string | null;
@@ -136,16 +135,6 @@ export interface TraktMeActivity {
     direction: 'to' | 'from';
     state: string;
     detail?: number | null;
-}
-
-/** One person on this server with a Trakt account (`GET /JellyfinMod/Trakt/Accounts`, administrators). */
-export interface TraktPerson {
-    userId: string;
-    name: string;
-    traktUsername: string | null;
-    avatarUrl: string | null;
-    state: 'linked' | 'reconnect' | 'locked';
-    stateSince: string;
 }
 
 /** One model of the plugin's TVs catalogue (Phase 12 M30). */
