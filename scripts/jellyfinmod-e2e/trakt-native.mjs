@@ -7,6 +7,8 @@
 //
 // Steps (default: all of T1 in order): t1shots t1outcomes t1secrets t1people t1stock t1refresh t1disconnect t1restore.
 // Each step leaves what the next needs; t1restore puts the stock Trakt plugin back on and disconnects every account.
+// A T2-T5 step run without stockOff gets it first: JellyfinMod renews no sign-in and sends nothing while the stock plugin
+// is loaded, so those steps need it off (a lone t5people timed out waiting for papa's reconnect, 2026-11-01).
 // P14_FIRST_LOOK=1 runs only the screenshots (states a, b, c) and leaves the stock plugin and accounts as they were found.
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -931,12 +933,10 @@ const steps = {
 
 const FIRST_LOOK = process.env.P14_FIRST_LOOK === '1';
 const order = process.argv.slice(2).length ? process.argv.slice(2) : (FIRST_LOOK ? ['t1shots'] : Object.keys(steps));
-// A step after stockOff needs the fixtures even when run on its own.
-if (!order.includes('stockOff') && order.some(step => /^t[2-9]/.test(step))) order.unshift('fixtures');
-steps.fixtures = async () => {
-    await ensureLinked('oleksii', 'kxalex');
-    await loadFixtures();
-};
+// A step after stockOff needs what stockOff sets up even when run on its own: the stock plugin off (JellyfinMod renews no
+// sign-in while it is loaded), the test pace, oleksii connected and the fixtures.
+const firstLater = order.findIndex(step => /^t[2-9]/.test(step));
+if (!order.includes('stockOff') && firstLater >= 0) order.splice(firstLater, 0, 'stockOff');
 await signIn('oleksii');
 try {
     for (const step of order) {

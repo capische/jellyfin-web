@@ -443,5 +443,7 @@ reviewed in the same Codex review.
   (`PeopleList`, `PersonRow`, the per-person Disconnect and its confirmation, `.jfmod-peopleHead`, `.jfmod-people`), the
   administrator's Home sentence about others (`othersSentence`) and its Details button, the `TraktPerson` type and the Accounts
   query. Runners: `trakt-native.mjs` checks that oleksii's page and Home show nothing of papa while papa is connected or
-  expired, and that `…/Accounts` is gone; `trakt-native-matrix.mjs` state (c) no longer connects a second person. Gate-1
-  screenshots in the workspace's `reviews/phase14/d193/`.
+  expired, and that `…/Accounts` is gone; `trakt-native-matrix.mjs` state (c) no longer connects a second person. Runner fix: a
+  T2–T5 step run alone now gets `stockOff` first, not only the fixtures (a lone `t5people` timed out waiting for papa's
+  reconnect, because JellyfinMod renews no sign-in while the stock plugin is loaded). Gate-1 screenshots in the workspace's
+  `reviews/phase14/d193/`.
