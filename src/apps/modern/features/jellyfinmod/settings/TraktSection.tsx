@@ -18,6 +18,7 @@ import { flatButtonClass } from '../utils/flatButton';
 import { type SectionProps, summariseTrakt, type TraktMe, type TraktOptions, type TraktPerson, traktWhen } from './settingsSections';
 import { problemText, request, requestServer } from './settingsApi';
 import { IconAction, type NoticeState, SectionFrame, StatePill, useConfirm } from './settingsWidgets';
+import { clock, TraktActivityGroup } from './TraktActivity';
 
 import '../components/slowSetup.scss';
 
@@ -34,7 +35,7 @@ export const TRAKT_PLUGIN_PAGE = '#/configurationpage?name=trakt';
 export const traktMeKey = (api: Api) => ['JellyfinMod', api.basePath, 'TraktMe'];
 
 /** Every 2 seconds while a code waits on trakt.tv (the page goes on by itself once approved), else every minute. */
-export const traktMePoll = (query: Query<TraktMe>) => (query.state.data?.connecting ? 2000 : 60000);
+export const traktMePoll = (query: Query<TraktMe>) => (query.state.data?.connecting || query.state.data?.account?.syncing ? 2000 : 60000);
 
 type Options = Partial<TraktOptions>;
 
@@ -208,6 +209,11 @@ export const TraktSection: FC<SectionProps> = props => {
         run(() => request(api, 'PUT', 'Trakt/Me/Options', change));
     }, [api, linked, run]);
 
+    const syncNow = useCallback(() => {
+        if (!linked || me?.stockLoaded || me?.account?.syncing) return;
+        run(() => request(api, 'POST', 'Trakt/Me/Sync'));
+    }, [api, linked, me?.account?.syncing, me?.stockLoaded, run]);
+
     const disconnectMe = useCallback(() => {
         const account = me?.account?.traktUsername ? `the Trakt account ${me.account.traktUsername}` : 'Trakt';
         ask({
@@ -267,13 +273,11 @@ export const TraktSection: FC<SectionProps> = props => {
     if (!shown && !account && !me.connecting && me.outcome) shown = { kind: 'warn', text: OUTCOME[me.outcome] ?? OUTCOME.failed };
     // Nothing connected: the top switches are drawn off and dimmed; Advanced shows the defaults a new account starts with.
     const dim = !linked;
-    let syncTitle = 'Not synced yet';
-    let syncLine = 'Nothing is sent or brought until a Trakt account is connected.';
-    if (linked) {
-        syncTitle = account?.lastSyncAt ? `Last sync: ${traktWhen(account.lastSyncAt)}` : 'Not synced yet';
-        syncLine = me.stockLoaded ? 'Nothing is sent or brought while the Trakt plugin is on.' :
-            'Syncs by itself every day, and 10 minutes after a watch Trakt missed.';
-    }
+    const { title: syncTitle, line: syncLine } = syncWords(me, linked);
+    const syncRefused = !linked || me.stockLoaded || !!account?.syncing;
+    let syncTip: string | undefined;
+    if (!linked) syncTip = 'Connect a Trakt account first.';
+    else if (me.stockLoaded) syncTip = 'Turn the Trakt plugin off first.';
 
     return (
         <SectionFrame id='trakt' eyebrow={props.eyebrow} title='Trakt' state={summariseTrakt(me)} notice={shown} next={props.next} onGo={props.onGo}>
@@ -297,18 +301,35 @@ export const TraktSection: FC<SectionProps> = props => {
                     <strong data-jfmod-trakt-last=''>{syncTitle}</strong>
                     <span className='jfmod-sub'>{syncLine}</span>
                     <div className='jfmod-inlineactions'>
-                        {/* Sync Now runs with T2 (sending) and T3 (bringing); until then it is shown and refused. */}
-                        <Button variant='contained' color='inherit' aria-disabled title={dim ? 'Connect a Trakt account first.' : 'Sync comes with the next build.'}>
+                        <Button variant='contained' color='inherit' onClick={syncNow} aria-disabled={syncRefused || busy || undefined} title={syncTip}
+                            data-jfmod-trakt-sync=''>
                             Sync Now
                         </Button>
                     </div>
                 </div>
             </div>
             <AdvancedGroup me={me} options={options} dim={dim} save={save} />
+            {account && <TraktActivityGroup me={me} />}
             {me.isAdmin && <PeopleList people={(people.data ?? []).filter(person => person.name !== me.viewerName)} busy={busy} disconnect={disconnectPerson} />}
             {confirmDialog}
         </SectionFrame>
     );
+};
+
+/** The sync row's title and line: the last sync and its counts, a sync running, or why the last one did not finish. */
+const syncWords = (me: TraktMe, linked: boolean) => {
+    const account = me.account;
+    if (!linked || !account) return { title: 'Not synced yet', line: 'Nothing is sent or brought until a Trakt account is connected.' };
+    const quiet = me.quietMinutes ?? 10;
+    let title = 'Not synced yet';
+    if (account.syncing) title = 'Syncing with Trakt now';
+    else if (account.lastSyncError) title = `The last sync did not finish: ${account.lastSyncError}`;
+    else if (account.lastSyncAt) title = `Last sync: ${traktWhen(account.lastSyncAt)} · ${account.lastSyncSent ?? 0} sent, ${account.lastSyncBrought ?? 0} brought`;
+    let line = `Syncs by itself every day, and ${quiet} minute${quiet === 1 ? '' : 's'} after a watch Trakt missed.`;
+    if (me.stockLoaded) line = 'Nothing is sent or brought while the Trakt plugin is on.';
+    else if (account.lastSyncError && account.nextSyncAt) line = `Next try ${clock(account.nextSyncAt)}, then less often, at most every 6 hours.`;
+    else if (!account.firstSyncDone) line = `Older watches go when you press Sync Now once. ${line}`;
+    return { title, line };
 };
 
 /** The stock Trakt plugin's row while it is on, or turned off and waiting for a restart (administrators, D188). */

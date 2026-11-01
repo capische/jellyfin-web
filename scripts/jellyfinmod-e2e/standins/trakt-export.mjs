@@ -54,7 +54,10 @@ const knownClient = id => id === STOCK_ID || id === TEST_ID;
 // A token call (device token, refresh, revoke) of the JellyfinMod app must carry its secret; the stock plugin's is not checked.
 const secretOk = body => body?.client_id === STOCK_ID || (body?.client_id === TEST_ID && same(body?.client_secret, TEST_SECRET));
 
-export const SHOW = { title: 'JellyfinMod P13 Show', year: 2026, ids: { trakt: 9913001, slug: 'jellyfinmod-p13-show', tvdb: '990113', imdb: null, tmdb: null, tvrage: null } };
+const P13_SHOW = { title: 'JellyfinMod P13 Show', year: 2026, ids: { trakt: 9913001, slug: 'jellyfinmod-p13-show', tvdb: '990113', imdb: null, tmdb: null, tvrage: null } };
+// The account's one show (its watch history). Phase 14 names another with POST /mode {show: {title, year, ids}} (a library's own
+// show, such as an environment's Peep Show); /reset brings back Phase 13's fixture show.
+let SHOW = P13_SHOW;
 
 // Device codes by device code: { userCode, outcome: pending|approved|used|denied|expired, slowDown, username, issuedAt }.
 // accounts: access token -> username; refreshTokens: refresh token -> username (one live refresh token per sign-in).
@@ -91,7 +94,8 @@ const syncResponse = (added = 0) => ({
     existing: { movies: 0, episodes: 0 }, not_found: { movies: [], shows: [], episodes: [], seasons: [], people: [] }
 });
 const minute = iso => new Date(Math.floor(new Date(iso).getTime() / 60000) * 60000).toISOString();
-const isShow = ids => !!ids && (String(ids.tvdb) === String(SHOW.ids.tvdb) || ids.trakt === SHOW.ids.trakt || ids.slug === SHOW.ids.slug);
+const isShow = ids => !!ids && (['tvdb', 'tmdb', 'imdb'].some(key => ids[key] != null && SHOW.ids[key] != null && String(ids[key]) === String(SHOW.ids[key]))
+    || ids.trakt === SHOW.ids.trakt || ids.slug === SHOW.ids.slug);
 // When the account's watch history last changed, as Trakt's /sync/last_activities reports it.
 let activityAt = new Date().toISOString();
 const touched = () => { activityAt = new Date().toISOString(); };
@@ -428,7 +432,7 @@ const control = createHttpServer(async (request, response) => {
             // account (a count), revocations, movies, playback, collection and scrobbles. Never a token or a device code.
             codes: [...state.codes.values()].map(code => ({ userCode: code.userCode, outcome: code.outcome, username: code.username })),
             accounts: [...new Set(state.tokens.values())], liveRefreshTokens: [...state.refreshTokens.values()].reduce((counts, user) => ({ ...counts, [user]: (counts[user] ?? 0) + 1 }), {}),
-            revoked: state.revoked, movies: state.movies, playback: state.playback, collection: state.collection, scrobbles: state.scrobbles
+            show: SHOW, revoked: state.revoked, movies: state.movies, playback: state.playback, collection: state.collection, scrobbles: state.scrobbles
         });
     }
     const body = request.method === 'POST' ? await readJson(request) ?? {} : {};
@@ -483,6 +487,7 @@ const control = createHttpServer(async (request, response) => {
         if ('failGets' in body) state.mode.failGets = body.failGets;
         if ('failHistory' in body) state.mode.failHistory = body.failHistory;
         if (Array.isArray(body.unknown)) state.mode.unknown = body.unknown;
+        if (body.show?.ids) SHOW = { title: body.show.title ?? 'Show', year: body.show.year ?? 2000, ids: { trakt: 9914001, slug: 'phase14-show', imdb: null, tmdb: null, tvdb: null, tvrage: null, ...body.show.ids } };
         return send(response, 200, { mode: state.mode });
     }
     if (request.method === 'POST' && url.pathname === '/plays') {
@@ -509,6 +514,7 @@ const control = createHttpServer(async (request, response) => {
         state.counters = {};
         state.mode = { ...state.mode, down: false, rejectRefresh: false, pageSize: 1000, failGets: null, failHistory: null, slowGets: 0, username: 'p13-standin', avatar: true, unknown: [], locked: false };
         state.movies = [];
+        SHOW = P13_SHOW;
         state.playback = [];
         state.collection = { movies: [], shows: [] };
         state.scrobbles = [];

@@ -105,6 +105,75 @@ async function disconnectEveryone() {
     await call('oleksii', 'DELETE', '/JellyfinMod/Trakt/Me/Connect');
 }
 
+
+// ---- fixtures for T2-T4: the environment's own movie and show (Peep Show S01E01-02 are files, the rest placeholders)
+const fx = {};
+async function loadFixtures() {
+    const uid = sessions.oleksii.id;
+    const movies = await jf('oleksii', 'GET', `/Items?userId=${uid}&IncludeItemTypes=Movie&Recursive=true&Fields=ProviderIds,Path`);
+    fx.movie = movies.Items.find(item => item.ProviderIds?.Imdb && item.Path);
+    const series = await jf('oleksii', 'GET', `/Items?userId=${uid}&IncludeItemTypes=Series&Recursive=true&Fields=ProviderIds`);
+    fx.series = series.Items.find(item => item.ProviderIds?.Tvdb);
+    const episodes = await jf('oleksii', 'GET', `/Shows/${fx.series.Id}/Episodes?userId=${uid}&Fields=ProviderIds,Path`);
+    const real = episodes.Items.filter(item => item.LocationType === 'FileSystem').sort((a, b) => (a.ParentIndexNumber - b.ParentIndexNumber) || (a.IndexNumber - b.IndexNumber));
+    [fx.e1, fx.e2] = real;
+    fx.placeholder = episodes.Items.find(item => item.LocationType !== 'FileSystem');
+    fx.libraries = (await me()).libraries;
+    if (!fx.movie || !fx.e1 || !fx.e2) throw new Error('the environment needs a movie with an IMDb id and two episode files of a show with a TVDB id');
+    // The stand-in's account knows this movie (no plays) and this show.
+    await control('/mode', { show: { title: fx.series.Name, year: fx.series.ProductionYear, ids: { tvdb: fx.series.ProviderIds.Tvdb, tmdb: Number(fx.series.ProviderIds.Tmdb), imdb: fx.series.ProviderIds.Imdb } } });
+    await control('/movies', { movies: [{ title: fx.movie.Name, year: fx.movie.ProductionYear, ids: { imdb: fx.movie.ProviderIds.Imdb, tmdb: Number(fx.movie.ProviderIds.Tmdb) } }] });
+}
+const label = item => (item.Type === 'Movie' ? item.Name : `S${item.ParentIndexNumber}E${item.IndexNumber}`);
+const userData = async item => (await jf('oleksii', 'GET', `/Items?userId=${sessions.oleksii.id}&ids=${item.Id}&Fields=UserData`)).Items[0].UserData;
+const unplay = item => call('oleksii', 'DELETE', `/UserPlayedItems/${item.Id}?userId=${sessions.oleksii.id}`);
+const markPlayed = item => call('oleksii', 'POST', `/UserPlayedItems/${item.Id}?userId=${sessions.oleksii.id}`);
+let playSession = 0;
+async function play(item, { stopAt = 1, pause = false, skip = false } = {}) {
+    const session = `p14-${item.Id}-${Date.now()}-${playSession++}`;
+    const runtime = item.RunTimeTicks ?? 12000000000;
+    const report = (path, extra) => jf('oleksii', 'POST', path, { ItemId: item.Id, PlaySessionId: session, CanSeek: true, PlayMethod: 'DirectPlay', ...extra });
+    await report('/Sessions/Playing', { PositionTicks: 0, IsPaused: false });
+    await sleep(1500);
+    if (pause) {
+        await report('/Sessions/Playing/Progress', { PositionTicks: 10000000, IsPaused: true, EventName: 'pause' });
+        await sleep(1200);
+        await report('/Sessions/Playing/Progress', { PositionTicks: 10000000, IsPaused: false, EventName: 'unpause' });
+        await sleep(1200);
+    }
+    if (skip) {
+        await report('/Sessions/Playing/Progress', { PositionTicks: Math.round(runtime * 0.3), IsPaused: false, EventName: 'timeupdate' });
+        await sleep(1200);
+    }
+    await report('/Sessions/Playing/Stopped', { PositionTicks: Math.round(runtime * stopAt) });
+    await sleep(800);
+}
+const plays = async item => {
+    const state = await standin();
+    if (item.Type === 'Movie') return state.movies.find(movie => movie.ids.imdb === item.ProviderIds.Imdb)?.plays ?? [];
+    return state.plays.filter(entry => entry.season === item.ParentIndexNumber && entry.number === item.IndexNumber).map(entry => entry.watched_at);
+};
+const scrobblesOf = (state, item, from = 0) => state.scrobbles.slice(from).filter(entry => (item.Type === 'Movie' ? entry.kind === 'movie' :
+    entry.kind === 'episode' && entry.season === item.ParentIndexNumber && entry.number === item.IndexNumber)).map(entry => `${entry.action}@${Math.round(entry.progress)}`);
+const minuteOf = iso => new Date(Math.floor(new Date(iso).getTime() / 60000) * 60000).toISOString();
+async function modConfig(change) {
+    const mod = (await jf('oleksii', 'GET', '/Plugins')).find(plugin => plugin.Name === 'JellyfinMod');
+    const config = await jf('oleksii', 'GET', `/Plugins/${mod.Id}/Configuration`);
+    change(config);
+    await jf('oleksii', 'POST', `/Plugins/${mod.Id}/Configuration`, config);
+}
+const activityOf = async (item, direction = 'to') => (await me()).activity?.find(row => row.direction === direction &&
+    (item.Type === 'Movie' ? row.title === item.Name : row.code === `S${String(item.ParentIndexNumber).padStart(2, '0')}E${String(item.IndexNumber).padStart(2, '0')}`))?.state;
+async function syncNow(who = 'oleksii') {
+    const before = (await me(who)).account?.lastSyncAt;
+    const answer = await call(who, 'POST', '/JellyfinMod/Trakt/Me/Sync');
+    if (answer.status !== 202) throw new Error(`Sync Now -> ${answer.status} ${answer.text}`);
+    return until('the sync to end', async () => {
+        const account = (await me(who)).account;
+        return !account.syncing && (account.lastSyncAt !== before || account.lastSyncError) ? account : null;
+    }, 120000, 1000);
+}
+
 // ---- the browser (desktop Chromium, dark theme as the user's account has it)
 let browser = null;
 const responses = [];
@@ -381,9 +450,176 @@ const steps = {
         verify('t1disconnect', 'the administrator disconnected papa', !(await me('papa')).account);
     },
 
+
+    // The stock plugin off for everything T2 on (JellyfinMod sends nothing while it is loaded); t1restore turns it on again.
+    async stockOff() {
+        const plugin = await stockPlugin();
+        if (plugin && plugin.Status === 'Active') {
+            await jf('oleksii', 'POST', '/JellyfinMod/Trakt/StockPlugin');
+            await restartEnv();
+        }
+        verify('stockOff', 'the stock plugin is not loaded', (await me()).stockLoaded === false);
+        await modConfig(config => { config.TraktExportTestMinutes = 1; });
+        await control('/reset', {});
+        await control('/mode', { username: 'kxalex', tokenSeconds: 7776000 });
+        await disconnectEveryone();
+        await connectByApi('oleksii', 'kxalex');
+        await loadFixtures();
+        for (const item of [fx.movie, fx.e1, fx.e2, fx.placeholder].filter(Boolean)) await unplay(item);
+        await sleep(6000);
+        await control('/reset', {});
+        await loadFixtures();
+    },
+
+    // Scrobbling: a movie and an episode to the end; a pause and a skip; a stop at 40 %.
+    async t2scrobble() {
+        for (const item of [fx.movie, fx.e1]) {
+            const from = (await standin()).scrobbles.length;
+            const before = Date.now();
+            await play(item);
+            await until(`${label(item)} scrobbled`, async () => (await plays(item)).length >= 1, 30000, 500);
+            const state = await standin();
+            const list = scrobblesOf(state, item, from);
+            const at = (await plays(item))[0];
+            verify('t2scrobble', `${label(item)} to the end: start and stop, one play at the watch time`, list.join(',') === 'start@0,stop@100' &&
+                (await plays(item)).length === 1 && Math.abs(new Date(at).getTime() - before) < 120000, `${list.join(',')} plays ${(await plays(item)).length} at ${at}`);
+            await until(`${label(item)} activity`, async () => (await activityOf(item)) === 'scrobbled', 10000, 500);
+            verify('t2scrobble', `${label(item)} reads "marked watched (as it ended)" in Activity`, true);
+        }
+        const from = (await standin()).scrobbles.length;
+        await play(fx.e2, { pause: true, skip: true, stopAt: 0.4 });
+        await sleep(2000);
+        const list = scrobblesOf(await standin(), fx.e2, from);
+        verify('t2scrobble', 'a pause sends pause, unpausing and a skip send start, a stop at 40 % sends pause', list.join(',') === 'start@0,pause@0,start@0,start@30,pause@40', list.join(','));
+        verify('t2scrobble', 'the stop at 40 % added no play', (await plays(fx.e2)).length === 0);
+        verify('t2scrobble', 'Activity says stopped at 40 %', (await activityOf(fx.e2)) === 'stopped');
+        for (const item of [fx.movie, fx.e1, fx.e2]) await unplay(item);
+        await sleep(6000);
+    },
+
+    // Instant marks: one history add or removal per title after 5 s; the stock bug case; placeholders, excluded libraries.
+    async t2marks() {
+        await control('/reset', {});
+        await loadFixtures();
+        await markPlayed(fx.e1);
+        await sleep(2500);
+        verify('t2marks', 'nothing is sent before the 5 s batch ends', ((await standin()).counters['/sync/history'] ?? 0) === 0);
+        await until('the batch', async () => (await plays(fx.e1)).length === 1, 15000, 500);
+        const data = await userData(fx.e1);
+        verify('t2marks', 'marking watched sends one history add with the last-played time', (await plays(fx.e1)).length === 1 &&
+            minuteOf((await plays(fx.e1))[0]) === minuteOf(data.LastPlayedDate), `${(await plays(fx.e1))[0]} / ${data.LastPlayedDate}`);
+        await unplay(fx.e1);
+        await sleep(7000);
+        verify('t2marks', 'unmarking sends nothing while "Mark unwatched on Trakt" is off (the default)', (await standin()).removals === 0 && (await plays(fx.e1)).length === 1);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { markUnwatched: true });
+        await markPlayed(fx.e1);
+        await sleep(7000);
+        await unplay(fx.e1);
+        await until('the removal', async () => (await standin()).removals === 1, 15000, 500);
+        verify('t2marks', 'with it on, unmarking sends one removal and the play is gone', (await plays(fx.e1)).length === 0);
+        // The stock bug case: watched off, unwatched on: marking watched sends nothing (never a removal).
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { markWatched: false });
+        const removals = (await standin()).removals;
+        const adds = (await standin()).counters['/sync/history'] ?? 0;
+        await markPlayed(fx.e2);
+        await sleep(7000);
+        verify('t2marks', 'with "Mark watched on Trakt" off, marking watched sends nothing (no removal)', (await standin()).removals === removals && ((await standin()).counters['/sync/history'] ?? 0) === adds);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { markWatched: true, markUnwatched: false });
+        await unplay(fx.e2);
+        // A placeholder and an excluded library send nothing.
+        const moviesLibrary = fx.libraries.find(library => library.name === 'Movies');
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { excludedLibraries: [moviesLibrary.id] });
+        const quiet = (await standin()).counters['/sync/history'] ?? 0;
+        if (fx.placeholder) await markPlayed(fx.placeholder);
+        await markPlayed(fx.movie);
+        await sleep(7000);
+        verify('t2marks', 'a placeholder and a title of a switched-off library send nothing', ((await standin()).counters['/sync/history'] ?? 0) === quiet && (await plays(fx.movie)).length === 0);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { excludedLibraries: [] });
+        for (const item of [fx.movie, fx.e1, fx.e2, fx.placeholder].filter(Boolean)) await unplay(item);
+        await sleep(6000);
+    },
+
+    // Trakt down: watches wait, survive a restart, go once when Trakt is back; Sync Now twice and a restart add nothing.
+    async t2offline() {
+        await control('/reset', {});
+        await loadFixtures();
+        await control('/mode', { down: true });
+        const watched = {};
+        for (const item of [fx.e1, fx.e2, fx.movie]) {
+            await play(item);
+            watched[item.Id] = (await userData(item)).LastPlayedDate;
+        }
+        await until('three titles waiting', async () => {
+            const rows = (await me()).activity ?? [];
+            return rows.filter(row => row.state === 'waiting').length === 3;
+        }, 90000, 2000);
+        verify('t2offline', 'playback and watched state are fine here', (await Promise.all([fx.e1, fx.e2, fx.movie].map(userData))).every(data => data.Played));
+        verify('t2offline', 'Activity says waiting for all three', true);
+        await restartEnv();
+        verify('t2offline', 'a restart keeps them waiting', ((await me()).activity ?? []).filter(row => row.state === 'waiting').length === 3);
+        const next = (await me()).account.nextSyncAt;
+        verify('t2offline', 'a sync is due within the test pace (1 min)', !!next && new Date(next).getTime() - Date.now() < 125000, next);
+        await control('/mode', { down: false });
+        await until('the waiting sync', async () => (await Promise.all([fx.e1, fx.e2, fx.movie].map(plays))).every(list => list.length === 1), 240000, 3000);
+        for (const item of [fx.e1, fx.e2, fx.movie]) {
+            verify('t2offline', `${label(item)} sent once at its watch time`, (await plays(item)).length === 1 && minuteOf((await plays(item))[0]) === minuteOf(watched[item.Id]),
+                `${(await plays(item)).join(',')} / ${watched[item.Id]}`);
+        }
+        await until('activity sent', async () => ((await me()).activity ?? []).filter(row => row.state === 'sent').length >= 3, 15000, 1000);
+        verify('t2offline', 'Activity says marked watched for all three', true);
+        await syncNow();
+        await syncNow();
+        await restartEnv();
+        await syncNow();
+        verify('t2offline', 'Sync Now twice and a restart add nothing', (await Promise.all([fx.e1, fx.e2, fx.movie].map(plays))).every(list => list.length === 1));
+    },
+
+    // 429, 500 on a GET and 502 are ridden out; a 500 on a POST is not retried and the next sync repairs it; history on page 2+.
+    async t2errors() {
+        for (const [status, words] of [[429, '429 with Retry-After'], [500, '500 on a read'], [502, '502'], [503, '503']]) {
+            await control('/mode', { failGets: { status, count: 1 } });
+            const account = await syncNow();
+            verify('t2errors', `${words} is ridden out`, !account.lastSyncError, account.lastSyncError ?? '');
+        }
+        await control('/forget', { season: fx.e1.ParentIndexNumber, number: fx.e1.IndexNumber });
+        await control('/mode', { failHistory: { status: 500, count: 1 } });
+        const failed = await syncNow();
+        const posts = (await standin()).requests.filter(entry => entry.route === '/sync/history').length;
+        verify('t2errors', 'a 500 on the history write is not retried and the sync says so', failed.lastSyncError === 'Trakt answered 500', failed.lastSyncError ?? '');
+        await syncNow();
+        verify('t2errors', 'the next sync repairs it: one play', (await plays(fx.e1)).length === 1 && (await standin()).requests.filter(entry => entry.route === '/sync/history').length === posts + 1);
+        await control('/filler', { shows: 300 });
+        await control('/mode', { pageSize: 100 });
+        await syncNow();
+        const pages = (await standin()).requests.filter(entry => entry.route === '/sync/watched/shows' && /page=4/.test(entry.query ?? ''));
+        verify('t2errors', 'the history on the last of 4 pages is found, nothing sent twice', pages.length > 0 && (await plays(fx.e1)).length === 1 && (await plays(fx.e2)).length === 1);
+        await control('/filler', { shows: 0 });
+        await control('/mode', { pageSize: 1000 });
+    },
+
+    // Remove Trakt plays of titles unwatched here (Careful): only those, only when on.
+    async t2remove() {
+        await unplay(fx.e2);
+        await sleep(6000);
+        await syncNow();
+        verify('t2remove', 'off (the default): a title unwatched here keeps its Trakt play', (await plays(fx.e2)).length === 1);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { removeUnwatched: true });
+        await syncNow();
+        verify('t2remove', 'on: the Trakt play of the title unwatched here is removed, the others stay', (await plays(fx.e2)).length === 0 && (await plays(fx.e1)).length === 1 && (await plays(fx.movie)).length === 1);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { removeUnwatched: false });
+        const page = await openSettings();
+        await page.locator('[data-jfmod-trakt="activity"] .jfmod-activityToggle').click();
+        await page.waitForSelector('.jfmod-traktItem', { timeout: 10000 });
+        record('t2remove', 'activity screenshot', 'INFO', await shot(page, 't2-activity'));
+        verify('t2remove', 'the sync row shows the last sync and its counts', /Last sync: today .* sent, \d+ brought/.test(await sectionText(page)));
+        await page.close();
+    },
+
     // Back to the baseline: the stock plugin on again (as found), nobody connected.
     async t1restore() {
         await disconnectEveryone();
+        if (fx.movie) for (const item of [fx.movie, fx.e1, fx.e2, fx.placeholder].filter(Boolean)) await unplay(item);
+        await modConfig(config => { config.TraktExportTestMinutes = 0; });
         const plugin = await stockPlugin();
         if (plugin && plugin.Status !== 'Active') {
             await jf('oleksii', 'POST', `/Plugins/${plugin.Id}/${plugin.Version}/Enable`);
@@ -397,6 +633,12 @@ const steps = {
 
 const FIRST_LOOK = process.env.P14_FIRST_LOOK === '1';
 const order = process.argv.slice(2).length ? process.argv.slice(2) : (FIRST_LOOK ? ['t1shots'] : Object.keys(steps));
+// A step after stockOff needs the fixtures even when run on its own.
+if (!order.includes('stockOff') && order.some(step => /^t[2-9]/.test(step))) order.unshift('fixtures');
+steps.fixtures = async () => {
+    await ensureLinked('oleksii', 'kxalex');
+    await loadFixtures();
+};
 await signIn('oleksii');
 try {
     for (const step of order) {

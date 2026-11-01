@@ -398,3 +398,9 @@ reviewed in the same Codex review.
   repository's ignored `.env` (target `JfmodTraktApp`); a build without them says Connect cannot work. Web: Settings › Trakt rewritten
   around `…/Me` (states a, b, c; Advanced's 13 settings saved per person; other people for administrators); Restart Jellyfin Now uses
   the server's own `POST /System/Restart`. Live runner `scripts/jellyfinmod-e2e/trakt-native.mjs` (steps `t1*`).
+- **T2** (sending): `TraktSendService` (scrobble start, pause, start on a skip, stop at 100 or pause at the percent; instant marks
+  batched 5 s, the stock bug fixed), `TraktSyncService` (the export diff, the waiting and retry pacing, Sync Now, one run per person),
+  `TraktSyncTask` ("Sync with Trakt", daily at 04:00), `TraktClient` retries and paging, Activity from Trakt's answers (kept
+  `TraktActivity` table, new states `scrobbled`, `removed`), migration `TraktSyncState`. Web: Sync Now, the sync line with its
+  counts, Activity in personal form. Test pace: the plugin configuration's `TraktExportTestMinutes` (1 = the 10 minutes become 1
+  and the retry waits a thirtieth). Runner steps `stockOff`, `t2*`.

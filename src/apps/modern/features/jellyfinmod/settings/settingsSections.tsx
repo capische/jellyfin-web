@@ -111,12 +111,33 @@ export interface TraktMe {
         connectedAt: string;
         lastSyncAt: string | null;
         options: TraktOptions;
+        lastSyncSent?: number;
+        lastSyncBrought?: number;
+        lastSyncError?: string | null;
+        nextSyncAt?: string | null;
+        syncing?: boolean;
+        firstSyncDone?: boolean;
     } | null;
     /** The code to enter on trakt.tv while connecting. */
     connecting: { userCode: string; verificationUrl: string; expiresAt: string } | null;
     /** How the last sign-in ended without linking. */
     outcome: 'denied' | 'used' | 'expired' | 'failed' | null;
     libraries: { id: string; name: string }[];
+    /** The person's titles of the last 30 days, newest first. */
+    activity?: TraktMeActivity[];
+    /** The minutes after a watch Trakt missed before the sync sends it. */
+    quietMinutes?: number;
+}
+
+/** One title of the person's Trakt activity (Phase 14). */
+export interface TraktMeActivity {
+    at: string;
+    title: string;
+    code?: string | null;
+    kind: 'movie' | 'episode';
+    direction: 'to' | 'from';
+    state: string;
+    detail?: number | null;
 }
 
 /** One person on this server with a Trakt account (`GET /JellyfinMod/Trakt/Accounts`, administrators). */
@@ -236,6 +257,10 @@ export const summariseTrakt = (me: TraktMe | undefined): Summary => {
     if (account.state === 'locked') return { kind: 'warn', words: 'Locked on Trakt' };
     if (me.stockLoaded) return { kind: 'warn', words: 'Paused while the Trakt plugin is on' };
     if (!account.options.sendWatches && !account.options.bringWatches) return { kind: 'off', words: 'Off' };
+    if (account.syncing) return { kind: 'busy', words: 'Syncing now' };
+    if (account.lastSyncError) {
+        return { kind: 'warn', words: account.nextSyncAt ? `Waiting for Trakt · next try ${traktWhen(account.nextSyncAt).replace(/^today /, '')}` : 'Waiting for Trakt' };
+    }
     return { kind: 'ok', words: account.lastSyncAt ? `On · last sync ${traktWhen(account.lastSyncAt)}` : 'On · not synced yet' };
 };
 
