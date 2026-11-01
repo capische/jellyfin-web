@@ -383,7 +383,9 @@ const steps = {
         const after = await stockPlugin();
         verify('t1stock', 'after the restart the plugin is disabled in GET /Plugins', after?.Status === 'Disabled', after?.Status);
         const tasks = await jf('oleksii', 'GET', '/ScheduledTasks');
-        verify('t1stock', 'its scheduled tasks are gone', !tasks.some(task => /trakt/i.test(task.Key ?? '') || /trakt\.tv/i.test(task.Name ?? '')), tasks.filter(task => /trakt/i.test(task.Name)).map(task => task.Name).join(','));
+        // The stock plugin's tasks (category Trakt); JellyfinMod's own "Sync with Trakt" (category JellyfinMod) stays.
+        const stockTasks = tasks.filter(task => task.Category === 'Trakt' || /^TraktSync/.test(task.Key ?? ''));
+        verify('t1stock', 'its scheduled tasks are gone', stockTasks.length === 0, stockTasks.map(task => task.Name).join(','));
         verify('t1stock', 'the stock state is none', (await me()).stock === 'none' && (await me()).stockLoaded === false);
         await page.close();
     },
