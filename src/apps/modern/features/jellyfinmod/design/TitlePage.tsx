@@ -776,7 +776,8 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const pageArt = environment.art || (environment.type === 'Person' ? model.image : undefined);
     const headArt = redesign ? heroArt : pageArt;
     const ratingsSettled = useRatingsSettled(view);
-    const drawn = useDrawn(!!model.title && !series.pending && ratingsSettled, headArt);
+    // The redesigned head's facts line holds its ratings' room; the older head (season, episode, person) gives it back.
+    const drawn = useDrawn(!!model.title && !series.pending && (redesign || ratingsSettled), headArt);
     useEffect(() => {
         // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
         if (device !== 'tv' || !drawn || focused.current || !model.commands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;
