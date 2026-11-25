@@ -127,7 +127,7 @@ const sentRequests = [];
  * The only writes the run lets reach the server. None of them changes user data beyond the item it names: sign-in and
  * capabilities, playback (item-gated above), user-data writes to items already in the ledger, a stop command to one of
  * this run's own sessions, the Home-settings display preferences, and the mod's catalog browse query (a POST that only
- * reads, for Recently Added). Anything else — marking a season played, say,
+ * reads, for Start Watching). Anything else — marking a season played, say,
  * which would change episodes it does not name — is refused before it is sent and fails the run.
  */
 const refusedWrites = [];
@@ -683,23 +683,23 @@ try {
     }
 
     if (only.includes('recent')) {
-        // Recently Added holds one shape: an episode draws its series' poster, a season says whose it is (ds.t7).
+        // Start Watching holds one shape: an episode draws its series' poster, a season says whose it is (ds.t7).
         await goHome(page);
-        await page.waitForFunction(() => [...document.querySelectorAll('.sect')].some(section => /^Recently Added/.test(section.querySelector('.rowt')?.textContent?.trim() ?? '') && section.querySelector('.cell')), undefined, { timeout: 30000 });
+        await page.waitForFunction(() => [...document.querySelectorAll('.sect')].some(section => /^Start Watching/.test(section.querySelector('.rowt')?.textContent?.trim() ?? '') && section.querySelector('.cell')), undefined, { timeout: 30000 });
         await page.waitForTimeout(1500);
         const cells = await page.evaluate(() => {
-            const section = [...document.querySelectorAll('.sect')].find(node => /^Recently Added/.test(node.querySelector('.rowt')?.textContent?.trim() ?? ''));
+            const section = [...document.querySelectorAll('.sect')].find(node => /^Start Watching/.test(node.querySelector('.rowt')?.textContent?.trim() ?? ''));
             return [...section.querySelectorAll('.cell')].map(cell => {
                 const box = cell.querySelector('.post').getBoundingClientRect();
                 return { id: cell.dataset.id, type: cell.dataset.type, w: Math.round(box.width), h: Math.round(box.height), captionTop: Math.round(cell.querySelector('.capt').getBoundingClientRect().top),
                     lines: [...cell.querySelectorAll('.capt .ln')].map(line => line.textContent.trim()), image: cell.querySelector('.post img')?.src ?? '' };
             });
         });
-        await page.evaluate(() => [...document.querySelectorAll('.sect')].find(node => /^Recently Added/.test(node.querySelector('.rowt')?.textContent?.trim() ?? ''))?.scrollIntoView({ block: 'center' }));
+        await page.evaluate(() => [...document.querySelectorAll('.sect')].find(node => /^Start Watching/.test(node.querySelector('.rowt')?.textContent?.trim() ?? ''))?.scrollIntoView({ block: 'center' }));
         await page.waitForTimeout(800);
         await page.screenshot({ path: path.join(out, 'recent-1920.png') });
         const sizes = [...new Set(cells.map(cell => cell.w + 'x' + cell.h))];
-        record('recent', 'Every cell of Recently Added has one poster size, 2:3', sizes.length === 1 && Math.abs(cells[0].w / cells[0].h - 2 / 3) < 0.02, sizes);
+        record('recent', 'Every cell of Start Watching has one poster size, 2:3', sizes.length === 1 && Math.abs(cells[0].w / cells[0].h - 2 / 3) < 0.02, sizes);
         record('recent', 'Their captions start at one height', new Set(cells.map(cell => cell.captionTop)).size === 1, [...new Set(cells.map(cell => cell.captionTop))]);
         const uid = await userId(page);
         const about = async cell => (await api(page, 'GET', `Items/${cell.id}?userId=${uid}`)).body;

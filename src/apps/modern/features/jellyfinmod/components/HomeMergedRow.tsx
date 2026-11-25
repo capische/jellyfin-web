@@ -108,7 +108,7 @@ const RecentRow: FC<RecentProps> = ({ movieLibraryIds, seriesLibraryIds }) => {
             .sort((a, b) => String(b.DateCreated ?? '').localeCompare(String(a.DateCreated ?? '')) || String(a.Id).localeCompare(String(b.Id)));
         const nativeRows: BrowseRow[] = nativeItems.map(nativeItem => ({ kind: 'native', nativeItem: nativeItem as ItemDto }));
         // Native rows already come from each allowed Latest feed. Only append file-less
-        // catalog rows here or the same native item appears twice in Recently Added.
+        // catalog rows here or the same native item appears twice in Start Watching.
         // A reclaimed title was watched and removed; it is not something recently added (P3.T14).
         // A title with no file that Jellyfin shows through its placeholder (P1.FU26) comes as that item, carrying its entry; it
         // was added when the entry was, and Latest leaves placeholders out.
@@ -136,7 +136,8 @@ const RecentRow: FC<RecentProps> = ({ movieLibraryIds, seriesLibraryIds }) => {
         });
         return uniqueRows.slice(0, 24);
     }, [catalog, latest]);
-    return <RowShell title='Recently Added' rows={rows} loading={latest.some(result => result.isPending)} />;
+    // Named Start Watching beside Continue Watching (the user, 2026-11-25; was Recently Added): what can be started, newest first.
+    return <RowShell title='Start Watching' rows={rows} loading={latest.some(result => result.isPending)} />;
 };
 
 const HomeMergedRow: FC<Props> = props => props.mode === 'continue' ? <ContinueRow {...props} /> : <RecentRow {...props} />;

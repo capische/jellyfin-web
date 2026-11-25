@@ -962,7 +962,7 @@ try {
                 await page.evaluate(update => ApiClient.updateUserConfiguration(update.userId, update.configuration),
                     { userId: originalUserId, configuration });
                 await clearQueryCache();
-                // Recently Added reads POST /JellyfinMod/Browse, which the HTTP cache never serves; a plain reload resets the app.
+                // Start Watching reads POST /JellyfinMod/Browse, which the HTTP cache never serves; a plain reload resets the app.
                 await reload();
                 await page.evaluate(async applied => {
                     const user = await ApiClient.getCurrentUser(false);
@@ -971,7 +971,7 @@ try {
                 await navigate(server + '#/home.html');
             };
             const homeCounts = () => page.evaluate(titles => {
-                const root = Array.from(document.querySelectorAll('.jfmod-homeRowRoot')).find(node => node.querySelector('.sectionTitle')?.textContent.trim() === 'Recently Added');
+                const root = Array.from(document.querySelectorAll('.jfmod-homeRowRoot')).find(node => node.querySelector('.sectionTitle')?.textContent.trim() === 'Start Watching');
                 const labels = Array.from(root?.querySelectorAll('[aria-label]') ?? []).map(node => node.getAttribute('aria-label'));
                 return {
                     duplicate: labels.filter(label => label === titles.duplicateTitle).length,
@@ -992,7 +992,7 @@ try {
             let counts = await waitForHomeCounts(1, 1);
             if (counts.duplicate !== 1 || counts.excluded !== 1) {
                 const browse = await Promise.all([excludedLibraryId, includedLibraryId].map(id => apiRequest('JellyfinMod/Browse', 'POST', browseRequest(id))));
-                throw new Error('Recently Added did not deduplicate accessible provider copies: '
+                throw new Error('Start Watching did not deduplicate accessible provider copies: '
                     + JSON.stringify({ counts, excludedLibraryId, includedLibraryId,
                         browse: browse.map(result => ({ status: result.status, ids: result.body?.items?.map(row => row.entry?.tmdbId) })),
                         homeBrowseRequests: browseRequests.slice(-12), home: await homeRows() }));
@@ -1003,7 +1003,7 @@ try {
             counts = await waitForHomeCounts(1, 0);
             if (counts.duplicate !== 1 || counts.excluded !== 0) {
                 const includedBrowse = await apiRequest('JellyfinMod/Browse', 'POST', browseRequest(includedLibraryId));
-                throw new Error('Recently Added exposed a title from an excluded library: '
+                throw new Error('Start Watching exposed a title from an excluded library: '
                     + JSON.stringify({ counts, duplicateTmdbId, includedLibraryId,
                         includedIds: includedBrowse.body.items.map(row => row.entry?.tmdbId),
                         homeBrowseRequests: browseRequests.slice(-12), home: await homeRows() }));

@@ -30,7 +30,7 @@ const cellShape = (item: ItemDto | undefined, options: CardOptions) => {
     if (item?.Type === 'Person') return 'c';
     if ([CardShape.Backdrop, CardShape.BackdropOverflow, CardShape.Banner].includes(options.shape as CardShape)
         || options.preferThumb || options.preferBanner || options.preferLogo) return 'w';
-    // An episode is its still, except in a row of posters that asks for the parent's: Home's Recently Added.
+    // An episode is its still, except in a row of posters that asks for the parent's: Home's Start Watching.
     return item?.Type === 'Episode' && !options.preferParentPoster ? 'w' : 'p';
 };
 

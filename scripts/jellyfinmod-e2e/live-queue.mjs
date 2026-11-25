@@ -39,7 +39,7 @@ for (const layout of layouts) {
         // An episode's download shows on its series' card in the Shows library.
         const route = (await api(page, 'GET', `JellyfinMod/Entries/${entryId}`)).body?.entry?.mediaType === 'series' ? '#/tv' : '#/movies';
         await page.evaluate(([hash, id]) => { location.hash = hash + '?topParentId=' + id; }, [route, libraryId]);
-        // Wait for the library's route itself (Home also shows the card in Recently Added).
+        // Wait for the library's route itself (Home also shows the card in Start Watching).
         await page.waitForFunction(([hash, name]) => location.hash.startsWith(hash)
             && [...document.querySelectorAll(":is(.card:not(.dm), .cell)")].some(node => (node.textContent ?? '').includes(name)), [route, title], { timeout: 45000 });
         await page.waitForTimeout(1500);
