@@ -114,7 +114,8 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     });
     // useApi has no api for a moment after sign-in: the queries wait (`enabled`), keyed on a stand-in until then.
     const keyApi = api ?? ({ basePath: '' } as Api);
-    const entryId = useQuery({ ...entryIdQuery(keyApi, userId, seriesId), enabled }).data ?? '';
+    const entry = useQuery({ ...entryIdQuery(keyApi, userId, seriesId), enabled });
+    const entryId = entry.data ?? '';
     const detail = useQuery({ ...entryDetailQuery(keyApi, userId, entryId), enabled: enabled && !!entryId });
     const capabilities = usePluginCapabilities(api, enabled);
     const canAcquire = !!user?.Policy?.IsAdministrator && capabilities.includes(RELEASES_CAPABILITY) && !!detail.data;
@@ -145,8 +146,10 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
             .then(() => restoreFocusTo(opener), () => restoreFocusTo(opener));
     }, [api, detail.data, refetch]);
     // The series page's main button follows the selection; Get Another Quality only beside Play (the user, 2026-11-07).
+    // Whether the row, the main button and the cards' marks are still on their way: the page is drawn once they are known.
+    const pending = !!seriesId && (!enabled || natives.isPending || entry.isPending || (!!entryId && detail.isPending));
     return { episodes, selected, selectedIndex, select: setChosen, play, download, canAcquire, active: episodes.length > 0, showsPlay: !!selected?.hasFile,
-        tracks, setTracks };
+        tracks, setTracks, pending };
 };
 export type SeriesModel = ReturnType<typeof useSeriesEpisodes>;
 

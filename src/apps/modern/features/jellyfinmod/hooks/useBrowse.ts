@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { ItemSortBy } from '@jellyfin/sdk/lib/generated-client/models/item-sort-by';
 import { useApi } from 'hooks/useApi';
 import { useUserSettings } from 'hooks/useUserSettings';
 import type { LibraryViewSettings, ParentId } from 'types/library';
@@ -20,7 +21,10 @@ export function useBrowse(viewType: LibraryTab | undefined, libraryId: ParentId,
     const { libraryPageSize } = useUserSettings();
     // This seed only stabilizes shuffle order across pages; it is not a security token.
     // eslint-disable-next-line sonarjs/pseudo-random
-    const [randomSeed] = useState(() => String(Math.random()));
+    const [shuffleSeed] = useState(() => String(Math.random()));
+    // Only a shuffled grid needs a seed of its own visit. Any other order sends one seed, so a library opened again is the
+    // same request and draws from the rows read before while they are read again (the user, 2026-11-25: Shows opened slowly).
+    const randomSeed = settings.SortBy.includes(ItemSortBy.Random) ? shuffleSeed : '0';
     const filters = settings.Filters;
     const request: BrowseRequest = {
         mediaType: viewType === LibraryTab.Series ? 'series' : 'movie',
@@ -58,6 +62,8 @@ export function useBrowse(viewType: LibraryTab | undefined, libraryId: ParentId,
         placeholderData: (previous, previousQuery) => previousQuery?.queryKey[1] === api?.basePath
             && previousQuery?.queryKey[2] === user?.Id && previousQuery?.queryKey[4] === libraryId
             && (previousQuery?.queryKey[5] as BrowseRequest | undefined)?.mediaType === request.mediaType ? previous : undefined,
+        // Rows read before are shown at once and read again every visit: played marks and downloads change between visits.
+        staleTime: 0,
         retry: false
     });
     // A failed background refetch keeps the catalog rows already shown; only a missing plugin (404) or a

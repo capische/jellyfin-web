@@ -689,6 +689,38 @@ const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: boolean
     }, [root, on, tv]);
 };
 
+/**
+ * The page is drawn in one go (the user, 2026-11-25: "the whole page keeps re-adjusting and moving"): hidden, though laid out and
+ * measured, until its name, a series' episodes and the head's picture are in, then shown two frames later, once the fit of the
+ * first screen has run. A second at most, so a slow or failed read never keeps the page away.
+ */
+const useDrawn = (known: boolean, art?: string) => {
+    const [drawn, setDrawn] = useState(false);
+    const [loaded, setLoaded] = useState<string>();
+    useEffect(() => {
+        if (!art) return;
+        const image = new Image();
+        image.onload = image.onerror = () => setLoaded(art);
+        image.src = art;
+        return () => {
+            image.onload = image.onerror = null;
+        };
+    }, [art]);
+    useEffect(() => {
+        const cap = setTimeout(() => setDrawn(true), 1000);
+        return () => clearTimeout(cap);
+    }, []);
+    const ready = known && (!art || loaded === art);
+    useEffect(() => {
+        if (!ready) return;
+        let frame = requestAnimationFrame(() => {
+            frame = requestAnimationFrame(() => setDrawn(true));
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [ready]);
+    return drawn;
+};
+
 /** ds.js head/actbar/sect/season and ds2.js title pages. No controller-owned element is painted here. */
 const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseItemDto }> = ({ view, type: initialType, art: initialArt, item: initialItem }) => {
     const [environment, setEnvironment] = useState<{ type: string; art: string; item?: BaseItemDto }>({ type: initialType, art: initialArt, item: initialItem });
@@ -735,6 +767,7 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const heroArt = item?.BackdropImageTags?.length || item?.ParentBackdropImageTags?.length ? environment.art : undefined;
     const pageArt = environment.art || (environment.type === 'Person' ? model.image : undefined);
     const headArt = redesign ? heroArt : pageArt;
+    const drawn = useDrawn(!!model.title && !series.pending, headArt);
     const lines = redesign && item ? <FactsLine item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings' /></FactsLine> :
         <TitleLines view={view} model={model} type={environment.type} item={item} />;
     const download = !seriesMain && !model.commands.some(command => command.play) && model.downloadKind === 'none';
@@ -751,7 +784,7 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const reading = <TitleReading view={view} type={environment.type} model={model} item={item} redesign={redesign} />;
     // A person's page takes the golden title head and rows on a computer (ds.t15); phone, tablet and TV keep its old head.
     const titleTop = environment.type !== 'Person' || device === 'computer';
-    return <div ref={ref} className={rootClass(titleTop, redesign, seriesMain)}>
+    return <div ref={ref} className={rootClass(titleTop, redesign, seriesMain)} style={drawn ? undefined : { opacity: 0, pointerEvents: 'none' }}>
         <Screen1 redesign={redesign} series={series}><Head titleTop={titleTop} title={model.title} poster={model.image} art={headArt} lines={lines} pill={pill} wide={environment.type === 'Episode'} icon={environment.type === 'Person' ? 'person' : undefined}
             hero={redesign} reading={redesign && reading}>
             <Slot view={view} name='notice' /><Slot view={view} name='tracks' />

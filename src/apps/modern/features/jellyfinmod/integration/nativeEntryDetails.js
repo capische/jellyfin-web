@@ -14,6 +14,7 @@ import { observePlaceholderNote } from './placeholderNote';
 import { moveShuffle } from './shuffleMenu';
 import { titlePage, clearTitlePage } from './titlePage';
 import { getItemBackdropImageUrl } from 'lib/jellyfin-apiclient/utils/backdropImage';
+import { clearBackdrop } from 'components/backdrop/backdrop';
 
 import './placeholderPage.scss';
 
@@ -70,6 +71,9 @@ export default function initializeNativeEntryDetails(view, params) {
     let generation = 0;
     const hide = () => {
         clearTitlePage(view);
+        // Upstream sets the title's Backdrop on the whole window, under the painted page; left there it shows for the frames
+        // between this page and the next (the user, 2026-11-25: "the background blinks" on a click in Cast).
+        clearBackdrop();
         generation++;
         unmount?.();
         unmount = undefined;
@@ -162,6 +166,11 @@ export default function initializeNativeEntryDetails(view, params) {
         // draws at once from what it knows, and a read that finds the item gone still takes the page over (P1.FU16).
         const itemKey = nativeItemKey(api, userId, params.id);
         const known = queryClient.getQueryData(itemKey);
+        // The whole item as last read: a title seen before draws its page from it at once, instead of the page without an item
+        // (the poster head and the Seasons row) until this visit's read answers (the user, 2026-11-25).
+        const seenKey = [...itemKey, 'Seen'];
+        const seen = known && queryClient.getQueryData(seenKey);
+        let arrived = false;
         const missing = error => {
             if (error?.status !== 404 || currentGeneration !== generation) return;
             hide();
@@ -174,12 +183,13 @@ export default function initializeNativeEntryDetails(view, params) {
             return nativeRatingTitle(source);
         });
         ratingTitle.catch(() => undefined);
+        const paint = full => titlePage(view, full.Type, getItemBackdropImageUrl(client, full, { maxWidth: window.innerWidth }) ?? '', full.MediaSources, full);
         const read = fullItem.then(fresh => {
-            if (currentGeneration === generation && fresh) {
-                titlePage(view, fresh.Type, getItemBackdropImageUrl(client, fresh, { maxWidth: window.innerWidth }) ?? '', fresh.MediaSources, fresh);
-            }
+            arrived = true;
+            if (currentGeneration === generation && fresh) paint(fresh);
             const facts = nativeItemFacts(fresh);
             queryClient.setQueryData(itemKey, facts);
+            if (fresh) queryClient.setQueryData(seenKey, fresh);
             return facts;
         });
         if (known) read.catch(missing);
@@ -198,7 +208,8 @@ export default function initializeNativeEntryDetails(view, params) {
             return;
         }
         if (currentGeneration !== generation) return;
-        titlePage(view, item?.Type);
+        if (seen && !arrived) paint(seen);
+        else titlePage(view, item?.Type);
         watchRatingsRow(Promise.resolve(item), api, userId, ratingTitle);
         view.toggleAttribute(PLACEHOLDER_ATTRIBUTE, !!item?.IsPlaceHolder);
         if (item?.Type === 'Season' && item.SeriesId) prefetchNativeEntry(api, userId, item.SeriesId);
