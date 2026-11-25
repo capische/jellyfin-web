@@ -1167,6 +1167,16 @@
     &.open .jfmod-more { float: none; }
 }
 
+/* Safari lays a -webkit-box's children out as stacked boxes and ignores the floats, so the text fell out of view and only "more"
+   showed (the user, 2026-11-25). There a block capped at the lines keeps "more" at the end of the last one; `-apple-system-body`
+   is a font only Safari accepts. */
+@supports (font: -apple-system-body) {
+    .jfds .jfmod-titleTop .jfmod-clamp:not(.open) > .jfmod-clampText {
+        display: block;
+        max-height: calc(var(--jfmod-lines) * 1lh);
+    }
+}
+
 @keyframes jfmod-epCaption {
     from { opacity: 0; }
     to { opacity: 1; }
