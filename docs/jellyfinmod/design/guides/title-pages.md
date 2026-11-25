@@ -43,7 +43,7 @@ keeps the bar's gutter (Bφ² of the bar's B), so their left edges stay aligned.
   (series only; never "TV Series"), B at pitch φ, 76.4% ink, bullets with Bφ⁻¹ either side; Genres three at most, and if the
   line would wrap *Science Fiction* becomes *Sci-Fi*, then genres drop from the end, keeping one (`FactsLine`). Then the ratings
   pill, the action pill, the track controls (each B apart; Bφ⁻¹ on the TV), the tagline and description Bφ¹ under the tracks (cut
-  at 3 lines with **more**; below 1440 px wide, the build's choice, no tagline and 2 lines; the TV 2 lines with its tagline; a movie on a computer takes the hero's room down to Bφ² above its foot and shows the whole text, with no **more**, when it fits, the user 2026-11-25; Safari draws the cut as a block capped at the lines, since it drops the floats of `-webkit-box`), and
+  at 3 lines with **more**; below 1440 px wide, the build's choice, no tagline and 2 lines; the TV 2 lines with its tagline; a movie on a computer shows the whole text with no **more**, the hero growing with it, the user 2026-11-25; Safari draws the cut as a block capped at the lines, since it drops the floats of `-webkit-box`), and
   the **credits on one line** B under it: *Created by* (a movie: *Directed by*) and *Starring* (the first three actors), Bφ¹ apart,
   wrapping Bφ⁻² apart when they must; label 61.8% with Bφ⁻¹ after it, names 400 at 76.4%, linked (plain on the TV).
 - **The remote, and the keyboard on a computer (round 7d, the user 2026-11-17):** the path is the Play row (Play and the buttons
