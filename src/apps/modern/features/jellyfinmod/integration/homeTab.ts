@@ -222,7 +222,10 @@ export default class ModHomeTab {
         mount.after(notice);
         this.traktNoticeMount = notice;
         this.unmountTraktNotice = renderComponent(HomeNotices, {}, notice);
-        this.drawTogether([mount, notice, this.sections]);
+        // With what stands under the rows (the TV's settings buttons), so nothing shows alone and is then pushed down.
+        const under = Array.from(this.sections.parentElement?.children ?? []).filter((node): node is HTMLElement => node instanceof HTMLElement
+            && !!(this.sections!.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));
+        this.drawTogether([mount, notice, this.sections, ...under]);
     }
 
     /**
