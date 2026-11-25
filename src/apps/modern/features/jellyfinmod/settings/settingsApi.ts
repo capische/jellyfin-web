@@ -118,8 +118,7 @@ export const BLOCKER_SENTENCES = new Map<string, string>([
     ['discovery_token_missing', 'No TMDB token is saved, and Jellyfin\'s built-in TMDb connection is unavailable.'],
     ['discovery_unverified', 'The TMDB token has not passed a test since it changed.'],
     ['path_mapping_unverified', 'A path mapping has not been verified.'],
-    ['acquisition_disabled', 'Grabbing is turned off.'],
-    ['acquisition_not_ready', 'Grabbing cannot be turned on yet.'],
+    ['acquisition_not_ready', 'Grabbing is not ready yet.'],
     ['seed_protection_unconfigured', 'Seed protection has no Transmission to read, so reclamation is blocked.'],
     ['retention_selected_user_missing', 'The user retention waits for is unavailable.']
 ]);
@@ -134,7 +133,6 @@ export const BLOCKER_SECTIONS = new Map<string, string>([
     ['no_default_profile', 'profiles'],
     ['discovery_token_missing', 'discovery'],
     ['discovery_unverified', 'discovery'],
-    ['acquisition_disabled', 'grabbing'],
     ['acquisition_not_ready', 'grabbing'],
     ['seed_protection_unconfigured', 'retention'],
     ['retention_selected_user_missing', 'retention']

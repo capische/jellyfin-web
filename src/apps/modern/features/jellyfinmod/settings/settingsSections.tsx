@@ -619,8 +619,9 @@ const summariseTvs = (data: SettingsData): Summary => {
 const summariseGrabbing = (data: SettingsData): Summary => {
     const acquisition = data.acquisition;
     if (!acquisition) return { kind: 'off', words: 'Not loaded' };
-    if (acquisition.enabled) return { kind: 'ok', words: `On · ${acquisition.holdSeconds}s to cancel a grab` };
-    return acquisition.ready ? { kind: 'off', words: 'Off · ready to turn on' } : { kind: 'err', words: `Off · ${acquisition.blockers.length} blocker(s)` };
+    // No switch since "Allow grabs" was removed (user, 2026-11-25): grabs are allowed whenever acquisition is ready.
+    return acquisition.ready ? { kind: 'ok', words: `Ready · ${acquisition.holdSeconds}s to cancel a grab` } :
+        { kind: 'err', words: `Not ready · ${acquisition.blockers.length} blocker(s)` };
 };
 
 const summariseImport = (data: SettingsData): Summary => {
@@ -1558,7 +1559,7 @@ export const ProfilesSection: FC<SectionProps> = props => {
     const presetMissing = presets.some(preset => !preset.added);
     const { run } = section;
     const makeDefault = useCallback((id: string) => run(() => request(api, 'PATCH', 'Settings/Acquisition', {
-        enabled: data.acquisition.enabled, downloadClientId: data.acquisition.downloadClientId ?? null, defaultQualityProfileId: id,
+        downloadClientId: data.acquisition.downloadClientId ?? null, defaultQualityProfileId: id,
         revision: data.acquisition.revision
     }), 'Default changed.'), [run, api, data.acquisition]);
     const add = useCallback(() => setEditing(null), []);
@@ -1697,7 +1698,7 @@ export const GrabbingSection: FC<SectionProps> = props => {
     const { run } = section;
     const save = useCallback(() => run(async () => {
         const saved = await request<any>(api, 'PATCH', 'Settings/Acquisition', {
-            enabled: !!draft.enabled, downloadClientId: draft.downloadClientId ?? null, defaultQualityProfileId: draft.defaultQualityProfileId ?? null,
+            downloadClientId: draft.downloadClientId ?? null, defaultQualityProfileId: draft.defaultQualityProfileId ?? null,
             // Only to a plugin that has it (Phase 12): an older one refuses a field it does not know.
             ...(phones ? { phoneProfileId: draft.phoneProfileId ?? null } : {}),
             revision: draft.revision ?? acquisition.revision
@@ -1719,8 +1720,8 @@ export const GrabbingSection: FC<SectionProps> = props => {
                 </div>
             )}
             <FieldForm fields={[
-                { key: 'enabled', label: 'Allow grabs', type: 'bool', help: `A grab can be cancelled for ${acquisition.holdSeconds ?? 5} seconds before it is sent.` },
-                { key: 'downloadClientId', label: 'Download client', type: 'select', options: data.clients.map(client => ({ value: client.id, label: client.name })) },
+                { key: 'downloadClientId', label: 'Download client', type: 'select', options: data.clients.map(client => ({ value: client.id, label: client.name })),
+                    help: `A grab can be cancelled for ${acquisition.holdSeconds ?? 5} seconds before it is sent.` },
                 { key: 'defaultQualityProfileId', label: 'Default quality profile', type: 'select', options: profileOptions },
                 ...(phones ? [{ key: 'phoneProfileId', label: 'Quality profile for phones', type: 'select' as const, options: profileOptions,
                     help: 'Phones play a title\'s file at 1080p or below. Get Another Quality starts with this profile on a title that has none.' }] : [])

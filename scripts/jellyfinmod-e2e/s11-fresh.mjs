@@ -89,7 +89,7 @@ const saveDialog = async (page, dialog) => {
     if (!closed) throw new Error('the dialog refused to save: ' + (await dialog.locator('.jfmod-notice').innerText().catch(() => '(no notice)')));
     await page.waitForTimeout(1500);
 };
-const grabbingEnabled = async page => (await api(page, 'GET', 'JellyfinMod/Settings/Acquisition')).body.enabled;
+const grabbingReady = async page => (await api(page, 'GET', 'JellyfinMod/Settings/Acquisition')).body.ready;
 
 // ---- libraries: the host's own libraries, created through Jellyfin's API as an administrator ----
 async function libraries() {
@@ -154,14 +154,13 @@ async function wizard() {
         await page.waitForTimeout(1000);
         record('wizard', 'The wizard opens at Discovery with Continue refused', await current(page) === 'discovery' && await refused(cont(page)), { step: await current(page) });
 
-        // Step 5 tried first: the server refuses with 409 acquisition_not_ready and the page shows its blockers verbatim.
+        // Step 5 looked at first: no Allow grabs switch (user, 2026-11-25), and the blockers that keep grabbing not ready are shown.
         await page.locator('.jfmod-step[data-step="enable"]').click();
         const grabbing = section(page, 'grabbing');
         await grabbing.waitFor({ state: 'visible', timeout: 15000 });
-        await setSwitch(grabbing, 'Allow grabs', true);
-        await page.locator('[data-submit="grabbing"]').click();
-        const refused = await waitNotice(page, 'grabbing', /cannot|not ready|blocker|No /i);
-        record('wizard', 'Turning grabbing on before setup is refused with 409 acquisition_not_ready, blockers shown', !await grabbingEnabled(page) && /TMDB|indexer|download client|profile/i.test(refused), refused);
+        const blockers = (await grabbing.locator('.jfmod-blist').first().innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+        record('wizard', 'The Grabbing step before setup has no Allow grabs switch and shows its blockers; grabbing is not ready',
+            !await grabbingReady(page) && await grabbing.getByText('Allow grabs').count() === 0 && /indexer|download client|profile/i.test(blockers), blockers);
 
         // 1 Discovery: a wrong token fails its Test; the secret's Replace, Keep, Clear and Undo; the right token passes.
         await page.locator('.jfmod-step[data-step="discovery"]').click();
@@ -243,17 +242,16 @@ async function clientStep(page) {
         const selected = !selection.reasons.includes('no_download_client');
         record('wizard', 'Saving the first download client selects it, so step 2 can finish inside step 2', selected, { reasons: selection.reasons });
         if (!selected) {
-            // Workaround on the unfixed build: select the client in the Grabbing step, with grabbing left off.
+            // Workaround on the unfixed build: select the client in the Grabbing step.
             await page.locator('.jfmod-step[data-step="enable"]').click();
             const grabbingSection = section(page, 'grabbing');
             await grabbingSection.waitFor({ state: 'visible', timeout: 15000 });
-            await setSwitch(grabbingSection, 'Allow grabs', false);
             await choose(page, grabbingSection, 'Download client', 'JellyfinMod Standin Transmission');
             await page.locator('[data-submit="grabbing"]').click();
             await waitNotice(page, 'grabbing', /Saved/);
             await page.locator('.jfmod-step[data-step="downloadClient"]').click();
             await page.waitForTimeout(2000);
-            record('wizard', 'Workaround: selecting the client in the Grabbing step (grabbing off) clears no_download_client',
+            record('wizard', 'Workaround: selecting the client in the Grabbing step clears no_download_client',
                 !(await stepStatus(page, 'downloadClient')).reasons.includes('no_download_client'));
         }
         // An unverified mapping: its local folder does not exist.
@@ -392,13 +390,9 @@ async function resume() {
         await cont(page).click();
         await page.waitForTimeout(800);
 
-        // 5 Enable, now ready.
-        const grabbing = section(page, 'grabbing');
-        await setSwitch(grabbing, 'Allow grabs', true);
-        await page.locator('[data-submit="grabbing"]').click();
-        await waitNotice(page, 'grabbing', /Saved/);
+        // 5 Grabbing: nothing to turn on, it is ready once every step before it passed.
         await page.waitForFunction(() => document.querySelector('[data-wizard-state]')?.getAttribute('data-wizard-state') === 'done', undefined, { timeout: 30000 });
-        record('resume', 'Grabbing turns on once every step passed', await grabbingEnabled(page) === true);
+        record('resume', 'Grabbing is ready once every step passed, with no switch to turn on', await grabbingReady(page) === true);
         await cont(page).click();
         await page.waitForTimeout(800);
         const final = await setupState(page);

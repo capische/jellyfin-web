@@ -72,7 +72,6 @@ export interface ReleasePickerProps {
 }
 
 const GRAB_REASONS = new Map([
-    ['acquisition_disabled', 'Grabbing is turned off in the plugin settings.'],
     ['grab_active', 'This title already has an active grab.'],
     ['no_verified_indexer', 'No verified indexer is enabled.'],
     ['no_download_client', 'No download client is selected.'],

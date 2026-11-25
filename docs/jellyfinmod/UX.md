@@ -1701,7 +1701,7 @@ kind, with a one-line hint of what it prefers; the live sentence adds the clause
   user menu's *JellyfinMod Settings*, the drawer, the setup banner's *Set Up*); and the wizard's step titles, as
   Jellyfin's own *Scan All Libraries* and *Scheduled Tasks* are. A short article, conjunction or preposition stays lower
   case unless it is the first or last word: a, an, the, and, but, or, nor, as, at, by, for, from, in, into, of, on, to,
-  via, with (*Add from TMDB*, *Import and Seeding*, *Turn Grabbing On*). Product names keep their own spelling
+  via, with (*Add from TMDB*, *Import and Seeding*). Product names keep their own spelling
   (JellyfinMod, TMDB, Prowlarr, Transmission).
 - **Sentence case** for descriptions, help text, field labels, status lines, notices, errors, the rail's subtitles and
   status chips (*Default*, *verified*). Sentences the server sends are shown as they come.
@@ -1744,7 +1744,7 @@ kind, with a one-line hint of what it prefers; the live sentence adds the clause
     on." It is built from the step's blocker codes, the list the rail's state comes from, two joined with "and", three with commas and
     "and"; the instructions are sentence case ("add at least one indexer and turn it on", "save a download client and test it",
     "verify the mapping so hard links work", "add a profile (Add Predefined Profiles gives you 4K, 2K and 1080p) and choose a default
-    with the star on its row", "turn grabbing on"). Discovery has none while Jellyfin's TMDb connection is used (the token is optional).
+    with the star on its row"). Discovery has none while Jellyfin's TMDb connection is used (the token is optional).
     Continue is Save's blue button at the right of the footer, Save beside it (focus order Save, then Continue; on the TV Right from Save
     lands on Continue). While the line shows, Continue is refused with `aria-disabled` (never `disabled`, so it stays a focus stop), at
     about 45 % opacity, with the tooltip "Not yet: <the same sentence>"; pressing it, or Enter on the TV, does nothing. When the step is
@@ -1778,7 +1778,7 @@ kind, with a one-line hint of what it prefers; the live sentence adds the clause
   (the Configured box). An address only Jellyfin's server can resolve (a Docker service name such as `prowlarr`) may not open in
   the person's own browser; the link is offered as it is.
 - **The profile selects name what each profile does (user, 2026-10-24, P4.FU17; the picker's, P4.FU19).** In Grabbing (the
-  wizard's *Turn Grabbing On* step and the settings section, one component) and in the release picker's Quality Profile, each
+  wizard's *Grabbing* step and the settings section, one component) and in the release picker's Quality Profile, each
   option of the open menu is the profile's name (the picker's default as "4K (Default)") over the Quality Profiles row's one-line
   summary ("4K first, then down to 720p · any size · no upgrades"), in the rows' sizes and secondary colour, best first as the
   plugin gives them; a long summary wraps in a narrow menu. The closed select shows the name. The picker's is now the mod's MUI
@@ -1786,7 +1786,7 @@ kind, with a one-line hint of what it prefers; the live sentence adds the clause
 
 ### 12.2 Indexers before the download client, and Found in Prowlarr (P6.FU1, user 2026-10-15)
 
-- **Order.** The setup wizard is Discovery, Indexers, Download Client, Quality Profile, Turn Grabbing On, Optional
+- **Order.** The setup wizard is Discovery, Indexers, Download Client, Quality Profile, Grabbing, Optional
   ("Step 2 of 6" is Indexers); the settings area's rail and the Dashboard page follow the same order. Deep links keep
   their ids (`#/catalog/settings/setup?step=indexers`, `?step=downloadClient`, `#/catalog/settings?section=client`).
 - **Found in Prowlarr.** In the Download Client section, once a Prowlarr source with a saved key exists and the client is

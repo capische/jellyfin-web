@@ -25,7 +25,8 @@ const STEPS: { id: string; title: string; sections: { id: string; Section: FC<Se
     { id: 'indexers', title: 'Indexers', sections: [{ id: 'indexers', Section: IndexersSection }] },
     { id: 'downloadClient', title: 'Download Client', sections: [{ id: 'client', Section: ClientSection }] },
     { id: 'qualityProfile', title: 'Quality Profile', sections: [{ id: 'profiles', Section: ProfilesSection }] },
-    { id: 'enable', title: 'Turn Grabbing On', sections: [{ id: 'grabbing', Section: GrabbingSection }] },
+    // The step id predates the removal of "Allow grabs" (user, 2026-11-25): the step is done once grabbing is ready.
+    { id: 'enable', title: 'Grabbing', sections: [{ id: 'grabbing', Section: GrabbingSection }] },
     { id: 'optional', title: 'Optional', sections: [
         { id: 'retention', Section: RetentionSection }, { id: 'automation', Section: AutomationSection }, { id: 'interface', Section: InterfaceSection }
     ] }
@@ -92,7 +93,6 @@ const INSTRUCTIONS = new Map([
     ['download_client_unverified', 'test the download client'],
     ['download_client_disabled', 'turn the download client on'],
     ['path_mapping_unverified', 'verify the mapping so hard links work'],
-    ['acquisition_disabled', 'turn grabbing on'],
     ['acquisition_not_ready', 'finish the steps before this one']
 ]);
 

@@ -2756,3 +2756,17 @@ The chooser hangs from its own control as wide as its rows, the tick under the c
 end with Video's size last; one file or one audio track has no dropdown; filled marks take no glow (the user's first look,
 2026-11-23); [track dropdown](design/guides/track-dropdown.md). The TV's rows,
 phone, tablet, light, real Chrome and the Codex review are later gates.
+
+## ds.t21 — no Allow grabs switch (2026-11-25)
+
+The user found it confusing that releases could be searched but not grabbed, and chose to drop the switch ("drop",
+2026-11-25). Grabs are allowed once acquisition is ready: a verified indexer, a selected, enabled and tested download client and
+a default quality profile. The 5-second hold stays ("A grab can be cancelled for 5 seconds before it is sent", now the help of
+Grabbing's Download client). Automatic grabs keep their own gate, Automation's *Search and grab on a schedule*, off by default,
+so a fresh install still grabs nothing by itself. The plugin no longer reads its stored `Enabled` column (no migration; an install
+updated with the switch off grabs again), `Settings/Acquisition` answers `enabled` equal to `ready` and PATCH ignores it for
+older webs and scripts; `acquisition_disabled` is gone except as the history sentence of grabs that failed with it. The wizard's
+fifth step keeps its id `enable` and is titled *Grabbing*; the Dashboard page loses its checkbox. Owner: Phase 4 (manual grab),
+with Phase 7's settings and wizard.
+
+**Status 2026-11-25: built (not accepted).** Plugin `fix/stub-cleanup-own-folders`, web `fix/drop-allow-grabs`.

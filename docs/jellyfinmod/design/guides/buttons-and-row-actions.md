@@ -118,7 +118,7 @@ old one's synced indexers with the new one's at once, and says so beside Save: "
 and 7 indexers synced from this one."; a failed sync says it at the top with its code.
 
 Labels in **Title Case** (a short article, conjunction or preposition stays lower case unless first or last: *Add from
-TMDB*, *Turn Grabbing On*); product names keep their spelling. Help, status lines, field labels and notices are sentence case.
+TMDB*, *Import and Seeding*); product names keep their spelling. Help, status lines, field labels and notices are sentence case.
 
 ## Row actions are round icons
 

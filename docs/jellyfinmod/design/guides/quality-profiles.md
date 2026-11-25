@@ -39,7 +39,7 @@ Simple by default, the whole model under Advanced. The 80 % path is open, pick a
 
 ## Profile selects: Default quality profile (Grabbing) and the picker's Quality Profile
 
-- (user, 2026-10-24, P4.FU17 and P4.FU19) In Grabbing (the wizard's *Turn Grabbing On* step and the settings section) and in the
+- (user, 2026-10-24, P4.FU17 and P4.FU19) In Grabbing (the wizard's *Grabbing* step and the settings section) and in the
   release picker, each option of the open menu is two lines: the profile's name in 600 (the picker's default as "4K (Default)")
   over the row's summary (`profileSummary`, the same words as the section's row) at 0.88em in the secondary text colour, a list
   row's sizes. One renderer, `components/detailOptions.tsx` (`detailMenuItems`, `detailLabelOf`; `.jfmod-optdetail`,

@@ -490,8 +490,9 @@ The client Test reads `session-get` only and never adds a torrent.
 `GET /JellyfinMod/Settings/Acquisition` returns `enabled`, `downloadClientId`,
 `defaultQualityProfileId`, `revision`, `ready`, `blockers`, `holdSeconds`,
 `seedProtectionMatchesClient` and the quality vocabulary (`source-resolution` ids such as
-`webdl-1080p`). `PATCH` with `enabled: true` answers 409 `acquisition_not_ready` with the blockers
-until a verified indexer, a verified enabled client and a default profile exist.
+`webdl-1080p`). There is no "Allow grabs" switch (user, 2026-11-25, ds.t21): grabs are allowed once a verified indexer, a
+verified enabled client and a default profile exist, so `enabled` is the same as `ready` and stays only for older webs and
+scripts. `PATCH` accepts and ignores an `enabled` field for the same reason.
 
 `POST /JellyfinMod/Settings/Prowlarr/{id}/Test` takes an optional body `{"apiKey":"…","baseUrl":"…"}` (ds.t9): each value
 given is used in place of the saved one (an address is validated as on save, 400 `invalid_prowlarr_url`), nothing is stored,
@@ -674,7 +675,7 @@ own API key anywhere in it, or the download link itself is never returned.
 `pending` with `holdUntil`; the same key and payload answer 200 with the same operation. A reused key
 with another payload answers 409 `idempotency_conflict`. Other refusals are 404 `search_not_found` /
 `release_not_found`, 410 `search_expired`, 409 `release_rejected`, `grab_active` (with
-`operationId`), `duplicate_hash`, `acquisition_disabled`, `acquisition_not_ready`,
+`operationId`), `duplicate_hash`, `acquisition_not_ready`,
 `destination_not_same_filesystem` or `hash_mismatch`, and 502 `download_host_not_allowed`,
 `redirect_rejected`, `invalid_torrent` or `unsupported_hash`.
 
