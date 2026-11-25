@@ -691,7 +691,7 @@ const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: boolean
 
 /**
  * The page is drawn in one go (the user, 2026-11-25: "the whole page keeps re-adjusting and moving"): hidden, though laid out and
- * measured, until its name, a series' episodes and the head's picture are in, then shown two frames later, once the fit of the
+ * measured, until its name, a series' episodes, its ratings line and the head's picture are in, then shown two frames later, once the fit of the
  * first screen has run. A second at most, so a slow or failed read never keeps the page away.
  */
 const useDrawn = (known: boolean, art?: string) => {
@@ -719,6 +719,22 @@ const useDrawn = (known: boolean, art?: string) => {
         return () => cancelAnimationFrame(frame);
     }, [ready]);
     return drawn;
+};
+
+/**
+ * Whether the ratings line under the title knows what it shows. It keeps a line's room while it reads and gives the room back
+ * when the title has no ratings, which moved the buttons and the text up after the page was shown (a season, an episode).
+ */
+const useRatingsSettled = (view: HTMLElement) => {
+    const [settled, setSettled] = useState(false);
+    useLayoutEffect(() => {
+        const read = () => setSettled(view.hasAttribute('data-jfmod-entry-no-ratings') || !!view.querySelector('[data-ds-slot="ratings"] [data-jfmod-rating-sources]'));
+        const observer = new MutationObserver(read);
+        observer.observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-jfmod-rating-sources', 'data-jfmod-entry-no-ratings'] });
+        read();
+        return () => observer.disconnect();
+    }, [view]);
+    return settled;
 };
 
 /** ds.js head/actbar/sect/season and ds2.js title pages. No controller-owned element is painted here. */
@@ -759,7 +775,8 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const heroArt = item?.BackdropImageTags?.length || item?.ParentBackdropImageTags?.length ? environment.art : undefined;
     const pageArt = environment.art || (environment.type === 'Person' ? model.image : undefined);
     const headArt = redesign ? heroArt : pageArt;
-    const drawn = useDrawn(!!model.title && !series.pending, headArt);
+    const ratingsSettled = useRatingsSettled(view);
+    const drawn = useDrawn(!!model.title && !series.pending && ratingsSettled, headArt);
     useEffect(() => {
         // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
         if (device !== 'tv' || !drawn || focused.current || !model.commands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;

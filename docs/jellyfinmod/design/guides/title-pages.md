@@ -223,6 +223,10 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
   notices know whether they show, a second at most, so nothing arrives above a row already on screen. The TV's settings buttons
   under the rows are held with them. A row's loading cards are as tall as the cards that replace them (`poster-card.md`).
   The title page keeps the one paint: its first screen is fitted to its data, so no placeholder can stand where the content lands.
+- **The ratings line is waited for** (`useRatingsSettled`): it keeps a line's room while it reads and gives it back when the title
+  has none, which moved a season's and an episode's buttons and text up 65 px after the page was shown.
+- **The player's timeline keeps its height** before the times are known (a zero-width strut of the times' size, `_runtime.scss`),
+  so the title and timeline do not jump when playback opens.
 - **Between pages** upstream's full-window Backdrop is cleared when a title page hides, so it never shows for the frames before
   the next page.
 

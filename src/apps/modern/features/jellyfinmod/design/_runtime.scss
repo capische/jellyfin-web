@@ -1521,6 +1521,15 @@ html.layout-tv { --jfmod-barh: calc(24.2px * 3.3819660113 * var(--jfmod-scale, 1
 
     .osdSecondaryMediaInfo:empty { display: none; }
 
+    /* The times are hidden until the player knows them: a strut of their size keeps the line's height, so the title and the
+       timeline do not jump up 0.86em a moment after the player opens (the user, 2026-11-25: no jitter). */
+    .tline::before {
+        content: '\200b';
+        flex: none;
+        width: 0;
+        font-size: 0.854em;
+    }
+
     .tline .track { background: none; }
 
     .track .sliderContainer {
