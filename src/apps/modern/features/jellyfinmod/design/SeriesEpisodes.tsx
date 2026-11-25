@@ -95,10 +95,25 @@ const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: En
     return merged.sort(order);
 };
 
-/** The first episode not watched yet, aired and not a special; the first episode when every one is watched. */
-const firstUnwatched = (episodes: SeriesEpisode[]) => {
-    const index = episodes.findIndex(episode => !episode.played && !episode.airs && episode.season > 0);
-    return index < 0 ? 0 : index;
+/**
+ * The episode a series page opens on (the user, 2026-11-25: "the recent one should win, the one last opened; if no recent, the
+ * first one"): the one played last (`UserData.LastPlayedDate`), or the one after it when that one is finished, so a finished
+ * episode does not offer itself again; the first episode of a show never played, or watched to its end.
+ */
+const lastOpened = (episodes: SeriesEpisode[]) => {
+    let index = -1;
+    let latest = 0;
+    episodes.forEach((episode, at) => {
+        const played = Date.parse(episode.item?.UserData?.LastPlayedDate ?? '');
+        if (played >= latest) {
+            latest = played;
+            index = at;
+        }
+    });
+    if (index < 0) return 0;
+    if (!episodes[index].played) return index;
+    // After the last episode there is none to go on to: a show watched to its end opens on its first episode.
+    return index + 1 < episodes.length ? index + 1 : 0;
 };
 
 /** The series page's episodes, the selected one, and what its main button does (title-pages.md, ds.t14). */
@@ -125,7 +140,7 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     const [chosen, setChosen] = useState<string | undefined>(selectedEpisodeParam);
     useEffect(() => setChosen(selectedEpisodeParam()), [seriesId]);
     let selectedIndex = episodes.findIndex(episode => episode.key === chosen);
-    if (selectedIndex < 0) selectedIndex = firstUnwatched(episodes);
+    if (selectedIndex < 0) selectedIndex = lastOpened(episodes);
     const selected = episodes[selectedIndex] as SeriesEpisode | undefined;
     // The file, audio and subtitles chosen for an episode on the computer's controls (ds.t19); Play sends them as a title page does.
     const [tracks, setTracks] = useState<EpisodeTracks>();
@@ -170,7 +185,14 @@ export const playLine = (ticks: number | null | undefined, position: number, run
  * Play's watch progress (ds.t20, REVIEW.md round 5e/5f): the button filled from the left to position ÷ runtime in the primary,
  * the label drawn again on it in #101010. Only while the title, or the episode on the button, is part-way.
  */
-export const PlayFill: FC<{ percent?: number; children: ReactNode }> = ({ percent, children }) => (percent && percent > 0 && percent < 100 ?
+export const partWay = (percent?: number): percent is number => !!percent && percent > 0 && percent < 100;
+/** Play's word for an item: Resume while it is part-way and not watched, the fill's own rule. */
+export const playWord = (item?: { UserData?: BaseItemDto['UserData']; RunTimeTicks?: number | null }) => {
+    const position = item?.UserData?.Played ? 0 : item?.UserData?.PlaybackPositionTicks ?? 0;
+    const percent = position && item?.RunTimeTicks ? 100 * position / item.RunTimeTicks : undefined;
+    return partWay(percent) ? 'Resume' : 'Play';
+};
+export const PlayFill: FC<{ percent?: number; children: ReactNode }> = ({ percent, children }) => (partWay(percent) ?
     <span className='jfmod-playFill' aria-hidden='true' style={{ clipPath: `inset(0 ${100 - percent}% 0 0)` }}>{children}</span> : null);
 
 /** The series page's main button, first in the pill: Play, Download for an episode with no file, or the air date. */
@@ -187,21 +209,26 @@ export const SeriesMainButton: FC<{ series: SeriesModel }> = ({ series }) => {
         return <button type='button' className='play mainb epb focusable' aria-label={episodeLabel('Download', episode)}
             onClick={event => series.download(episode, event.currentTarget)}><Cloud /><EpisodeCopy word='Download' episode={episode} /></button>;
     }
+    // Resume while the episode is part-way, exactly when the fill shows (the user, 2026-11-25; it replaced "never Resume").
+    const word = partWay(episode.progress) ? 'Resume' : 'Play';
     if (computer) {
-        // "Play" in both states (the user, 2026-11-17): the small line says the time left; playback still resumes.
-        const word = 'Play';
         const label = <><Icon name='play' /><EpisodeCopy word={word} episode={episode} line={playLine(episode.ticks, episode.progress ? episode.item?.UserData?.PlaybackPositionTicks ?? 0 : 0, true)} /></>;
         return <button type='button' className='play epb focusable' aria-label={episodeLabel(word, episode)} onClick={() => series.play(episode)}>
             {label}<PlayFill percent={episode.progress}>{label}</PlayFill></button>;
     }
-    return <button type='button' className='play epb focusable' aria-label={episodeLabel('Play', episode)} onClick={() => series.play(episode)}>
-        <Icon name='play' /><EpisodeCopy word='Play' episode={episode} /></button>;
+    return <button type='button' className='play epb focusable' aria-label={episodeLabel(word, episode)} onClick={() => series.play(episode)}>
+        <Icon name='play' /><EpisodeCopy word={word} episode={episode} /></button>;
 };
 
 const seasonName = (season: number) => (season > 0 ? 'Season ' + season : 'Specials');
 /** An episode's own name; none when the show only numbers them ("Episode 3"). */
 const ownTitle = (episode: SeriesEpisode) => (/^\s*(episode|ep\.?)\s*\d+\s*$/i.test(episode.title) ? '' : episode.title.trim());
-const episodeWords = (word: string, episode: SeriesEpisode) => (episode.number == null ? word : `${word} Episode ${episode.number}`);
+/** An episode as Netflix writes it: `S2:E3`; a special is `Special 3`. */
+export const episodeCode = (season: number | null | undefined, number: number | null | undefined) => {
+    if (number == null) return '';
+    return season && season > 0 ? `S${season}:E${number}` : `Special ${number}`;
+};
+const episodeWords = (word: string, episode: SeriesEpisode) => [word, episodeCode(episode.season, episode.number)].filter(Boolean).join(' ');
 const episodeLabel = (word: string, episode: SeriesEpisode) => [episodeWords(word, episode), ownTitle(episode)].filter(Boolean).join(', ');
 
 /**
@@ -213,8 +240,8 @@ const EpisodeCopy: FC<{ word: string; episode: SeriesEpisode; line?: string }> =
     const runtime = episode.ticks ? datetime.getDisplayDuration(episode.ticks) : '';
     return <span className='epc' title={ownTitle(episode) || undefined}>
         <b>{episodeWords(word, episode)}</b>
-        <span className='ghost' aria-hidden='true'>{word} Episode 88</span>
-        <span className='sm f'>{line ?? <>{seasonName(episode.season)}{runtime && ' · ' + runtime}</>}</span>
+        <span className='ghost' aria-hidden='true'>{episodeWords(word, { ...episode, number: 88 })}</span>
+        <span className='sm f'>{line ?? (runtime || seasonName(episode.season))}</span>
     </span>;
 };
 

@@ -1,5 +1,16 @@
 # Buttons and row actions
 
+**Resume and the episode's code (ds.t20, variant B): approved by the user 2026-11-25 from live screenshots
+(`reviews/dropdown-rethink/png/resume-b-*.png`), built, not accepted; it reverses "never *Resume*" of 2026-11-17.** The main
+button reads **Resume** exactly when its progress fill shows (the title, or the episode on the button, part-way and not
+watched; `playWord`, `partWay`), else **Play**. An episode is named by its code, as Netflix writes it: *Resume S2:E3* over
+*8m left · Ends 3:42 PM*, a not-started one *Play S2:E4* over *22m · Ends 10:49 PM*, one with no file *Download S1:E1* over
+its runtime (a special: *Play Special 3*; `episodeCode`). A movie: *Resume* over *24m left · Ends 9:36 PM*. Home's hero Play
+follows the same rule (*Resume S2:E3*, *Play S2:E4*, *Resume*, *Play*), and so does Play on the older episode and other title
+pages (*Resume* / *Play*). The accessible label is the same words (an episode's with its own name: "Resume S2:E3, Bad News").
+No new sizes: the label stays at B / 700 and the small line at Bφ⁻¹ / 600, as below; the hidden width-setter is the same
+words with episode 88. Where the paragraphs below say *Play Episode 7*, "never Resume" or "Season 1 · 24m", this one wins.
+
 **Play in two lines with its progress (ds.t20, option E): approved by the user 2026-11-15/16, REVIEW.md rounds 6 to 6c, built, not
 accepted, computer only.** On a computer's series and movie pages Play keeps its 3.333em pill and `.epc` two lines (the small line
 Bφ⁻¹ / 600 at 61.8%, Bφ⁻³ under the label; on the TV's title page 85.4 % on the unfilled part too, as on the fill: polish P2,

@@ -18,6 +18,7 @@ import { Root, DesignContext, readEnvironment } from './Root';
 import { Action } from './Action';
 import { useShownUserData } from './useShownUserData';
 import { usePlayedAction } from '../hooks/usePlayedAction';
+import { episodeCode, playWord } from './SeriesEpisodes';
 
 interface Props {
     item: BaseItemDto | ItemDto;
@@ -80,6 +81,8 @@ const HeroBody: FC<Props> = ({ item, backdrop, overview, details, onPlay, error 
     const data = getDataAttributes({ action: ItemAction.Menu, itemId: item.Id, itemServerId: serverId, itemType: item.Type,
         itemMediaType: item.MediaType, itemIsFolder: item.IsFolder, itemUserData: item.UserData });
     const title = item.Type === 'Episode' ? item.SeriesName || item.Name : item.Name;
+    // As the title page's main button: Resume while part-way, and an episode by its code (the user, 2026-11-25).
+    const playLabel = [playWord(item), item.Type === 'Episode' && episodeCode(item.ParentIndexNumber, item.IndexNumber)].filter(Boolean).join(' ');
     // The TV's focus scrolling would centre Play and take the bar off the top of the page: the hero stays at the page's top.
     const holdTop = device === 'tv' ? { 'data-scroll-mode-y': 'custom', onFocusCapture: () => window.scrollTo(0, 0) } : {};
     return <div className='hero2 onart' data-jfmod-hero-id={item.Id} data-jfmod-detail-href={details} {...holdTop} style={{ height }}>
@@ -97,7 +100,7 @@ const HeroBody: FC<Props> = ({ item, backdrop, overview, details, onPlay, error 
             </div>
             {overview && <p>{overview}</p>}
             <ItemsContainer isPlain className='actbar glassy focuscontainer-x'>
-                <Action icon='play' label='Play' title='Play' onClick={onPlay} />
+                <Action icon='play' label={playLabel} title={playLabel} onClick={onPlay} />
                 {device !== 'phone' && <a className='txt focusable' href={details}>More Info</a>}
                 {itemHelper.canMarkPlayed(item) && <Action icon='check' title={watchedLabel({ ...item.UserData, Played: shown.played })} pressed={shown.played}
                     onClick={() => { void toggle('played'); }} />}

@@ -31,7 +31,7 @@ import { formatBytes } from '../constants/queue';
 import { rememberCommandOpener } from '../integration/commandOpener';
 import { deviceMediaSource } from '../integration/deviceSource';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
-import { useSeriesEpisodes, SeriesMainButton, EpisodeStrip, GuestStars, PlayFill, playLine, type SeriesModel } from './SeriesEpisodes';
+import { useSeriesEpisodes, SeriesMainButton, EpisodeStrip, GuestStars, PlayFill, playLine, playWord, type SeriesModel } from './SeriesEpisodes';
 import { About, Credits, FactsLine, useFlowWindow, useNarrowComputer, useFitLines, type AboutFile } from './TitleAbout';
 
 const slots = new WeakMap<HTMLElement, Map<string, HTMLDivElement>>();
@@ -188,10 +188,10 @@ const useTitleCommand = (view: HTMLElement, item?: PlayedItem) => {
     };
 };
 
-// Play never says Resume (the user, 2026-11-17/18); the controller's command still resumes a started item.
+// Play says Resume while the item is part-way (the user, 2026-11-25); the controller's command resumes a started item.
 const commandLabel = (command: TitleCommand, item?: BaseItemDto) => {
     if (command.icon === 'check') return watchedLabel({ ...item?.UserData, Played: command.pressed });
-    return command.play ? 'Play' : command.label;
+    return command.play ? playWord(item) : command.label;
 };
 
 /**
@@ -202,14 +202,13 @@ const MoviePlayLabel: FC<{ item: BaseItemDto }> = ({ item }) => {
     const position = !item.UserData?.Played ? item.UserData?.PlaybackPositionTicks ?? 0 : 0;
     const percent = position && item.RunTimeTicks ? 100 * position / item.RunTimeTicks : undefined;
     const line = playLine(item.RunTimeTicks, position, false);
-    // "Play" in both states (the user, 2026-11-17): the small line says the time left; playback still resumes.
-    const label = <><Icon name='play' /><span className='epc'><b>Play</b>{line && <span className='sm f'>{line}</span>}</span></>;
+    const label = <><Icon name='play' /><span className='epc'><b>{playWord(item)}</b>{line && <span className='sm f'>{line}</span>}</span></>;
     return <>{label}<PlayFill percent={percent}>{label}</PlayFill></>;
 };
 
 const MoviePlay: FC<{ view: HTMLElement; command: TitleCommand; item: BaseItemDto }> = ({ view, command, item }) => {
     const run = useTitleCommand(view, item);
-    return <button type='button' className='play epb jfmod-playE focusable' aria-label='Play' data-ds-command={command.node.className}
+    return <button type='button' className='play epb jfmod-playE focusable' aria-label={playWord(item)} data-ds-command={command.node.className}
         onClick={event => run(command, event.currentTarget)}
         onFocus={event => event.currentTarget.classList.add('focus')} onBlur={event => event.currentTarget.classList.remove('focus')}><MoviePlayLabel item={item} /></button>;
 };
