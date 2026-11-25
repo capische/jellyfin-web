@@ -123,6 +123,10 @@ const RecentRow: FC<RecentProps> = ({ movieLibraryIds, seriesLibraryIds }) => {
                 .map(([provider, id]) => `${item.Type}:${provider.toLowerCase()}:${id}`) :
                 [`${row.entry!.mediaType === 'movie' ? 'Movie' : 'Series'}:tmdb:${row.entry!.tmdbId}`];
             if (!keys.length) keys.push(`native:${item?.Id}`);
+            // Latest lists new episodes and seasons, each drawn as its series' card: one card per series, the newest (the user,
+            // 2026-11-25: East of Eden showed twice).
+            const series = item?.Type === 'Series' ? item.Id : item?.SeriesId;
+            if (series) keys.push(`series:${series}`);
             const duplicate = keys.some(key => seen.has(key));
             keys.forEach(key => {
                 seen.add(key);
