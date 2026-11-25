@@ -34,7 +34,8 @@ export const useFlowWindow = () => useMedia('(max-aspect-ratio: 3999/3000)');
  * Round 7d's fit (the user, 2026-11-17; was the touch-only cut of 2026-11-17): on a series page the hero and the episode row fill
  * the first screen, so the description gives up whole lines, down to one, until the row's foot (the selected card's ring) sits
  * Bφ² above the screen's foot, and takes them back (up to `base`) while the hero has a line's room above its head. Computer and
- * TV alike; a window too short even for one line scrolls.
+ * TV alike; a window too short even for one line scrolls. A movie's description on a computer (no row) takes the hero's room down to
+ * Bφ² above its foot, whole when it fits (the user, 2026-11-25).
  */
 export const useFitLines = (base: number, text: React.RefObject<HTMLElement>, enabled: boolean) => {
     const [lines, setLines] = useState(base);
@@ -45,13 +46,23 @@ export const useFitLines = (base: number, text: React.RefObject<HTMLElement>, en
         const fit = () => {
             const rail = top.querySelector<HTMLElement>('.jfmod-epRow .erail');
             const head = top.querySelector<HTMLElement>('.jfmod-hero .jfmod-titleHead');
-            if (!rail || !head) return;
-            const base0 = parseFloat(getComputedStyle(rail).fontSize);
-            const foot = rail.getBoundingClientRect().bottom + 0.236 * base0 + window.scrollY;
-            const over = foot - (window.innerHeight - 2.6180339887 * base0);
-            // The room the hero leaves under the head (Align Top: between the credits and the season pill).
-            const hero = head.parentElement;
-            const room = hero ? Math.max(0, hero.getBoundingClientRect().bottom - head.getBoundingClientRect().bottom) : 0;
+            const hero = head?.parentElement;
+            if (!head || !hero) return;
+            let over: number;
+            let room: number;
+            if (rail) {
+                const base0 = parseFloat(getComputedStyle(rail).fontSize);
+                const foot = rail.getBoundingClientRect().bottom + 0.236 * base0 + window.scrollY;
+                over = foot - (window.innerHeight - 2.6180339887 * base0);
+                // The room the hero leaves under the head (Align Top: between the credits and the season pill).
+                room = Math.max(0, hero.getBoundingClientRect().bottom - head.getBoundingClientRect().bottom);
+            } else {
+                // A movie (the user, 2026-11-25): the description takes the hero's room, down to Bφ² above its foot, so a text
+                // that fits shows whole with no "more".
+                const limit = hero.getBoundingClientRect().bottom - 2.6180339887 * parseFloat(getComputedStyle(node).fontSize);
+                over = head.getBoundingClientRect().bottom - limit;
+                room = Math.max(0, -over);
+            }
             const pitch = parseFloat(getComputedStyle(node).lineHeight) || 1;
             // Cut from the lines shown (a text shorter than its allowance shows fewer), give back from the allowance.
             const shown = Math.max(1, Math.round(node.getBoundingClientRect().height / pitch));

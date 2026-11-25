@@ -74,6 +74,17 @@ const Labelled: FC<{ parts: InlinePart[]; label?: string }> = ({ parts, label })
 };
 
 /**
+ * The description's line allowance and whether it fits its room: the TV and a narrow computer cut at 2 lines (round 6c), others
+ * at 3; round 7d's fit cuts a series page further, and a movie on a computer takes the hero's room, whole when it fits (the user,
+ * 2026-11-25); a window narrower than 4:3 flows.
+ */
+const fitOf = (redesign: boolean, type: string | undefined, view: { tv: boolean; narrow: boolean; flow: boolean }) => {
+    const movie = redesign && !view.flow && !view.tv && !view.narrow && type === 'Movie';
+    if (movie) return { base: 99, fits: true };
+    return { base: redesign && (view.narrow || view.tv) ? 2 : 3, fits: redesign && !view.flow && type === 'Series' };
+};
+
+/**
  * Phone and tablet cut a long text at `lines` lines with "more" at the end of the last one, and "less" after it in full (the user,
  * 2026-11-10: the description at 3 lines, Tags at 1). A text that fits gets neither. With `computer` a computer cuts it too (ds.t20:
  * Tags on every title page, a series' description); the TV shows it whole.
@@ -504,7 +515,8 @@ const TitleReading: FC<{ view: HTMLElement; type: string; model: TitleModel; ite
     const overview = useRef<HTMLDivElement>(null);
     // The TV cuts the description at 2 lines (round 6c) and keeps its tagline; round 7d's fit cuts further on a series page,
     // except in a window narrower than 4:3, where the page flows.
-    const lines = useFitLines(redesign && (narrow || tv) ? 2 : 3, overview, redesign && !flow && type === 'Series' && model.overview.length > 0);
+    const fit = fitOf(redesign, type, { tv, narrow, flow });
+    const lines = useFitLines(fit.base, overview, fit.fits && model.overview.length > 0);
     return <div className='jfmod-titleReading'>
         {model.originalTitle && <div className='tags'>{model.originalTitle}</div>}
         <div className='jfmod-titleText'>{tagline && <p className='jfmod-tagline'>{model.tagline}</p>}{model.overview.length > 0 && <div ref={overview} className='overview'>
