@@ -1,0 +1,24 @@
+import { useEffect } from 'react';
+
+/**
+ * Home is drawn in one go (the user, 2026-11-25: "everything is supposed to be in place with no moving"): the hero and the
+ * notices under it arrive after the rows and used to push them down. The Home tab holds the page hidden (`homeTab.ts`) until
+ * each part named here has said whether it draws anything.
+ */
+const held = new Set<string>();
+
+const HOME_PARTS = ['hero', 'setup', 'trakt'];
+
+export const holdHome = () => {
+    held.clear();
+    for (const part of HOME_PARTS) held.add(part);
+};
+
+export const homeHeld = () => held.size > 0;
+
+/** A part of Home says it is still reading (`pending`) or has what it draws, which may be nothing. */
+export const useHomePart = (part: string, pending: boolean) => {
+    useEffect(() => {
+        if (!pending) held.delete(part);
+    }, [part, pending]);
+};

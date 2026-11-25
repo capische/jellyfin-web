@@ -5,6 +5,7 @@ import { useApi } from 'hooks/useApi';
 
 import { usePluginHealth } from '../hooks/useEntries';
 import { request, type SetupState } from '../settings/settingsApi';
+import { useHomePart } from '../utils/homeHold';
 
 /**
  * The first-run banner on the mod Home (P7.S10, PHASE7 default 14): administrators only, while setup is neither
@@ -23,6 +24,7 @@ const SetupBanner: FC = () => {
         staleTime: 0,
         refetchOnMount: 'always'
     });
+    useHomePart('setup', health.isPending || (enabled && setup.isPending));
     const dismiss = useCallback(() => {
         void request(api!, 'POST', 'Setup/Dismiss').then(() => setup.refetch());
     }, [api, setup]);

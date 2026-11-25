@@ -7,6 +7,7 @@ import { usePluginHealth } from '../hooks/useEntries';
 import { request } from '../settings/settingsApi';
 import type { TraktExport } from '../settings/settingsSections';
 import { TRAKT_PLUGIN_PAGE, TRAKT_POLL_MS, traktExportKey } from '../settings/TraktSection';
+import { useHomePart } from '../utils/homeHold';
 
 /**
  * The Home notice for administrators while a Trakt account needs reconnecting (Phase 13, Q5): the Trakt plugin's sign-in
@@ -27,6 +28,7 @@ const TraktReconnectNotice: FC = () => {
         refetchOnMount: 'always',
         refetchInterval: TRAKT_POLL_MS
     });
+    useHomePart('trakt', health.isPending || (enabled && status.isPending));
     const names = status.data?.installed ? status.data.users.filter(entry => entry.state === 'reconnect').map(entry => entry.name) : [];
     if (!enabled || !names.length) return null;
     return <div className='noticex' data-ds-notice='trakt' role='status'>

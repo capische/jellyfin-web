@@ -9,6 +9,7 @@ import { renderComponent } from 'utils/reactUtils';
 import HomeHero from '../components/HomeHero';
 import { HomeNotices } from '../design/HomeNotices';
 import { composeHomeSections, unmountHomeRows } from './homeSections';
+import { holdHome, homeHeld } from '../utils/homeHold';
 
 /** How long the TV's first focus waits for the hero before falling back to the first row. */
 const HERO_FOCUS_WAIT_MS = 3000;
@@ -80,6 +81,7 @@ export default class ModHomeTab {
     private traktNoticeMount: HTMLElement | null = null;
     private unmountTraktNotice: (() => void) | null = null;
     private generation = 0;
+    private stopHold: (() => void) | null = null;
     /**
      * The last element focused inside Home. Read at pause rather than `document.activeElement`, because by the time
      * the route unmounts the page the next screen may already have taken focus.
@@ -157,6 +159,7 @@ export default class ModHomeTab {
             unmountHomeRows(this.sections);
             homeSections.destroySections(this.sections);
         }
+        this.stopHold?.();
         this.unmountHero?.();
         this.unmountHero = null;
         this.unmountTraktNotice?.();
@@ -201,6 +204,8 @@ export default class ModHomeTab {
     /** The hero sits above the sections, and only where there is room for it. */
     private mountHero() {
         if (this.heroMount || !this.sections) return;
+        // Before the hero and the notices mount, so each one's first word is heard.
+        holdHome();
         // The TV layout gets the hero too, but the shell has to be able to focus past it; that is why it is a
         // sibling of the sections rather than wrapping them.
         const mount = document.createElement('div');
@@ -216,5 +221,34 @@ export default class ModHomeTab {
         mount.after(notice);
         this.traktNoticeMount = notice;
         this.unmountTraktNotice = renderComponent(HomeNotices, {}, notice);
+        this.drawTogether([mount, notice, this.sections]);
+    }
+
+    /**
+     * The hero, the notices and the rows are shown together (`utils/homeHold.ts`): laid out but hidden until the hero and the
+     * notices know what they draw and the hero's ratings line has settled, so nothing arrives above a row already on screen.
+     * A second at most.
+     */
+    private drawTogether(parts: HTMLElement[]) {
+        parts.forEach(part => {
+            part.style.opacity = '0';
+        });
+        let frame = 0;
+        const show = () => {
+            cancelAnimationFrame(frame);
+            clearTimeout(cap);
+            parts.forEach(part => {
+                part.style.opacity = '';
+            });
+            this.stopHold = null;
+        };
+        const cap = setTimeout(show, 1000);
+        const check = () => {
+            const ratings = parts[0].querySelector('.jfmod-metaRatings');
+            if (!homeHeld() && (!ratings || ratings.querySelector('[data-jfmod-rating-sources]'))) show();
+            else frame = requestAnimationFrame(check);
+        };
+        frame = requestAnimationFrame(check);
+        this.stopHold = show;
     }
 }

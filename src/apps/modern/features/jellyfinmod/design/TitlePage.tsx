@@ -747,14 +747,6 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
             view.removeEventListener('change', read, true);
         };
     }, [view]);
-    useEffect(() => {
-        // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
-        if (device !== 'tv' || focused.current || !model.commands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;
-        if (document.activeElement && document.activeElement !== document.body && !view.contains(document.activeElement)) return;
-        const first = ref.current.querySelector<HTMLElement>('.actbar .play, .actbar button');
-        if (first) focusManager.focus(first);
-        focused.current = true;
-    }, [device, model.commands, view]);
     const item = environment.item;
     const series = useSeriesEpisodes(environment.type === 'Series' ? item : undefined);
     const seriesMain = series.active;
@@ -768,6 +760,14 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const pageArt = environment.art || (environment.type === 'Person' ? model.image : undefined);
     const headArt = redesign ? heroArt : pageArt;
     const drawn = useDrawn(!!model.title && !series.pending, headArt);
+    useEffect(() => {
+        // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
+        if (device !== 'tv' || !drawn || focused.current || !model.commands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;
+        if (document.activeElement && document.activeElement !== document.body && !view.contains(document.activeElement)) return;
+        const first = ref.current.querySelector<HTMLElement>('.actbar .play, .actbar button');
+        if (first) focusManager.focus(first);
+        focused.current = true;
+    }, [device, drawn, model.commands, view]);
     const lines = redesign && item ? <FactsLine item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings' /></FactsLine> :
         <TitleLines view={view} model={model} type={environment.type} item={item} />;
     const download = !seriesMain && !model.commands.some(command => command.play) && model.downloadKind === 'none';

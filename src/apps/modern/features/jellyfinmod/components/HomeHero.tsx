@@ -19,6 +19,7 @@ import type { ItemDto } from 'types/base/models/item-dto';
 
 import { useContinueWatching } from '../hooks/useContinueWatching';
 import { Hero } from '../design/Hero';
+import { useHomePart } from '../utils/homeHold';
 
 /**
  * How many recent titles to consider. Generous on purpose: a library import adds a hundred titles at once, most
@@ -176,6 +177,7 @@ const HomeHero: FC = () => {
     const kept = hasShown ? shown.choice : null;
     const current = decision.pending ? kept : decision.choice;
     const item = current?.item;
+    useHomePart('hero', decision.pending && !current);
     const isEpisode = item?.Type === BaseItemKind.Episode;
     const [playError, setPlayError] = useState<string | null>(null);
 
