@@ -1381,8 +1381,10 @@
     .jfmod-hero:not(.jfmod-heroPlain) .itemName,
     .jfmod-hero:not(.jfmod-heroPlain) .jfmod-titleReading { text-shadow: 0 0 var(--jfmod-s-2) rgba(var(--jfmod-g), 0.764), 0 0 var(--jfmod-s0) rgba(var(--jfmod-g), 0.618); }
 
-    .jfmod-hero:not(.jfmod-heroPlain) .meta,
-    .jfmod-hero:not(.jfmod-heroPlain) .gpk { text-shadow: 0 0 var(--jfmod-s-3) rgba(var(--jfmod-g), 0.854), 0 0 var(--jfmod-s-2) rgba(var(--jfmod-g), 0.764), 0 0 var(--jfmod-s0) rgba(var(--jfmod-g), 0.618); }
+    .jfmod-hero:not(.jfmod-heroPlain) .meta { text-shadow: 0 0 var(--jfmod-s-3) rgba(var(--jfmod-g), 0.854), 0 0 var(--jfmod-s-2) rgba(var(--jfmod-g), 0.764), 0 0 var(--jfmod-s0) rgba(var(--jfmod-g), 0.618); }
+
+    /* The track controls' halo without the wide B layer (the user, 2026-11-25: "black shadow can be a bit smaller"). */
+    .jfmod-hero:not(.jfmod-heroPlain) .gpk { text-shadow: 0 0 var(--jfmod-s-3) rgba(var(--jfmod-g), 0.854), 0 0 var(--jfmod-s-2) rgba(var(--jfmod-g), 0.764); }
 
     /* No Backdrop: the poster whole on the right, as tall as the column. */
     .jfmod-heroPoster {

@@ -27,7 +27,7 @@ OK picks, Back closes, Left and Right stay in it), at the TV's B. The closed con
   **Video's size last** (`.sz`, Bφ⁻½, tabular figures). So the panel is only as wide as its longest row (the user's first look,
   2026-11-23: Peep Show's subtitles 188 px, audio 212; Hack Your Health's subtitles 263, audio 228). The role mark (SDH, FORCED, the
   commentary bubble) moved from the details into the value; the closed control still shows no role mark. The format chips and the
-  rating icons take no glow from the head (`text-shadow: none`, 2026-11-23: it blurred them).
+  rating icons take no glow from the head (`text-shadow: none`, 2026-11-23: it blurred them). The controls' own halo is Bφ⁻³ at 85.4 % and Bφ⁻² at 76.4 %, without the wide B layer the head keeps (the user, 2026-11-25).
 - **One signal per meaning:** current = the tick alone, the name in normal ink (no blue name; the other menus keep theirs, see
   [menus.md](menus.md)); hover = white 8 % fill; keyboard = the fill plus a Bφ⁻⁵ primary ring inside, none after a click.
 - **One file or one audio track: no dropdown** (the user 2026-11-23, at the first look: "I don't think we need to have dropdown at
