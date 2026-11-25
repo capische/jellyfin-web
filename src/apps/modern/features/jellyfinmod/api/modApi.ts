@@ -145,6 +145,16 @@ export const browseEntries = async (api: Api, request: BrowseRequest, options?: 
     return response.data;
 };
 
+/**
+ * The grid's cast line (D260): the first two actors of each native title, by item id, as Jellyfin's People read would give them,
+ * without building whole items. A title with no cast is an empty string; one the user cannot see is absent.
+ */
+export const getCast = async (api: Api, ids: string[], options?: AxiosRequestConfig): Promise<Record<string, string>> => {
+    const response = await api.axiosInstance.post<Record<string, string>>(api.basePath + BASE + '/Browse/Cast', { ids },
+        { ...options, headers: authorization(api) });
+    return response.data;
+};
+
 export const createEntry = async (api: Api, request: CreateEntryRequest, options?: AxiosRequestConfig): Promise<CreateEntryResult> => {
     const response = await api.axiosInstance.post<CreateEntryResult>(api.basePath + BASE + '/Entries', request,
         { ...options, headers: authorization(api) });

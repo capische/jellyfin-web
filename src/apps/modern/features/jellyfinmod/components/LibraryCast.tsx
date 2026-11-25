@@ -1,6 +1,4 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
-import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
-import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { useQuery } from '@tanstack/react-query';
 import React, { type FC, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -9,24 +7,22 @@ import { useApi } from 'hooks/useApi';
 import { useUserSettings } from 'hooks/useUserSettings';
 import type { ItemDto } from 'types/base/models/item-dto';
 
+import { getCast } from '../api/modApi';
 import type { BrowseRow } from '../types/browse';
 
-/** Ids in one request: 100 keep the query string well under the server's 8 KB request line. */
+/** Ids in one request. */
 const CHUNK = 100;
 
-const leads = (people: ItemDto['People']) => (people ?? []).filter(person => person.Type === 'Actor').slice(0, 2)
-    .map(person => person.Name).join(', ');
-
-/** One request per page of the grid, never per title; a page bigger than a chunk takes a request per chunk. */
-const fetchCast = async (api: Api, userId: string, ids: string[], signal: AbortSignal) => {
+/**
+ * One request per page of the grid, never per title; a page bigger than a chunk takes a request per chunk. The plugin answers each
+ * title's two lead actors, as Jellyfin's People read gives them, without building whole items (about 0.3 s for 100 titles on the
+ * Pi, against 1.3 to 1.8 s for the People read).
+ */
+const fetchCast = async (api: Api, ids: string[], signal: AbortSignal) => {
     const chunks: string[][] = [];
     for (let start = 0; start < ids.length; start += CHUNK) chunks.push(ids.slice(start, start + CHUNK));
-    const answers = await Promise.all(chunks.map(chunk => getLibraryApi(api).getItems({
-        userId, ids: chunk, fields: [ItemFields.People], enableImages: false, enableUserData: false
-    }, { signal })));
-    const cast: Record<string, string> = {};
-    for (const { data } of answers) for (const item of data.Items ?? []) if (item.Id) cast[item.Id] = leads(item.People);
-    return cast;
+    const answers = await Promise.all(chunks.map(chunk => getCast(api, chunk, { signal })));
+    return Object.assign({}, ...answers) as Record<string, string>;
 };
 
 interface LibraryCastProps {
@@ -54,7 +50,7 @@ const LibraryCast: FC<LibraryCastProps> = ({ items, rows }) => {
     const idsKey = nativeIds.join();
     const { data: cast } = useQuery({
         queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'LibraryCast', idsKey],
-        queryFn: ({ signal }) => fetchCast(api!, user!.Id!, nativeIds, signal),
+        queryFn: ({ signal }) => fetchCast(api!, nativeIds, signal),
         enabled: !!api && !!user?.Id && !!libraryPageSize && nativeIds.length > 0,
         staleTime: 5 * 60 * 1000
     });

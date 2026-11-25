@@ -209,6 +209,13 @@ plugin-browse-discover#8, low, verified):
   [PHASE1.md](PHASE1.md)).
 - Native rows are always reported as `onDisk` for File filters, regardless of the bound Entry.
 
+`POST /JellyfinMod/Browse/Cast` with `{"ids": ["<item id>", …]}` (at most 1000; more is 400) answers the grid's cast line
+(D260): `{"<item id>": "Lead One, Lead Two"}`, the first two actors of each native title the user may see, in Jellyfin's own
+order (sort order, then list order) and only people with a person item the user may see, exactly as `/Items?ids=…&fields=People`
+filtered to `Type == "Actor"` gives them. A title with no cast is `""`; a title the user cannot see is absent. It reads the
+titles' people in one query instead of building whole items: about 0.36 s for 100 titles on the Pi against 1.3–1.8 s for the
+People read (ds.t22, 2026-11-25).
+
 ## Detail and episodes
 
 `GET /JellyfinMod/Entries/22222222-2222-4222-8222-222222222222`
