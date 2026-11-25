@@ -229,39 +229,53 @@ export default class ModHomeTab {
     }
 
     /**
-     * The hero, the notices and the rows are shown together (`utils/homeHold.ts`): laid out but hidden until the hero and the
-     * notices know what they draw and the hero's ratings line has settled, so nothing arrives above a row already on screen.
-     * A second at most; a hero still being chosen then keeps its room (its height is the window's, `heroHeight`), so it
-     * cannot push the rows when it comes.
+     * Nothing arrives above a row already on screen (`utils/homeHold.ts`). The hero's room is kept from the start (its height
+     * is the window's, `heroHeight`) and the hero is shown in it once it is chosen and its ratings line has settled; the notices
+     * and the rows, laid out but hidden, are shown together as soon as the notices know whether they show (the user,
+     * 2026-11-25: a placeholder is fine, so the rows need not wait for the hero). A second at most for either.
      */
     private drawTogether(parts: HTMLElement[]) {
-        const hero = parts[0];
+        const [hero, ...rest] = parts;
         hero.style.minHeight = heroHeight() + 'px';
         parts.forEach(part => {
             part.style.opacity = '0';
         });
         let frame = 0;
-        const show = () => {
-            parts.forEach(part => {
+        let heroShown = false;
+        let restShown = false;
+        const showHero = () => {
+            hero.style.opacity = '';
+            heroShown = true;
+        };
+        const showRest = () => {
+            rest.forEach(part => {
                 part.style.opacity = '';
             });
+            restShown = true;
         };
-        const cap = setTimeout(show, 1000);
+        const cap = setTimeout(() => {
+            showHero();
+            showRest();
+        }, 1000);
         const stop = () => {
             cancelAnimationFrame(frame);
             clearTimeout(cap);
             clearTimeout(end);
             hero.style.minHeight = '';
-            show();
+            showHero();
+            showRest();
             this.stopHold = null;
         };
         // A part that never answers (a read that hangs) gives the hero's room back after ten seconds.
         const end = setTimeout(stop, 10000);
         const check = () => {
+            const chosen = !homeHeld('hero');
             // Chosen: the hero draws its own height, or there is none and its room closes.
-            if (!homeHeld('hero')) hero.style.minHeight = '';
+            if (chosen) hero.style.minHeight = '';
             const ratings = hero.querySelector('.jfmod-metaRatings');
-            if (!homeHeld() && (!ratings || ratings.querySelector('[data-jfmod-rating-sources]'))) stop();
+            if (!heroShown && chosen && (!ratings || ratings.querySelector('[data-jfmod-rating-sources]'))) showHero();
+            if (!restShown && !homeHeld('setup') && !homeHeld('trakt')) showRest();
+            if (heroShown && restShown && chosen) stop();
             else frame = requestAnimationFrame(check);
         };
         frame = requestAnimationFrame(check);

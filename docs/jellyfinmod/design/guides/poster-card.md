@@ -135,4 +135,4 @@ settings for that view: 2:3 shape, title and year always on, no card layout.
 
 **Corner marks (ds.t4, 2026-11-05, built, not accepted):** the count (or tick) and the file mark sit in one `.corner` row, top right at 0.225em, with the mark 0.183em left of the count. The count grows and pushes the mark along, so no count width can overlap it. The download mark `downloadMark.ts` paints goes into the same row.
 
-**Loading cards (2026-11-25, built, not accepted; computer first look):** a Home row's loading card (`CellSkeleton`, `.jfmod-loadingCell`) is as tall as the card that replaces it: 2B of empty room under its three loading lines (the caption's 2Bφ² less the lines' 2Bφ), so a row never grows when its cards arrive. Phone and TV at their gate.
+**Loading cards (2026-11-25, built, not accepted):** a Home row's loading card (`CellSkeleton`, `.jfmod-loadingCell`) is as tall as the card that replaces it: 2B of empty room under its three loading lines (the caption's 2Bφ² less the lines' 2Bφ), so a row never grows when its cards arrive; the same 2B on every layout at its own B (measured: 36 px computer and tablet, 48.4 px TV, 34.8 px phone).

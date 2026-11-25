@@ -217,11 +217,12 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
   `pending`). Nothing new is drawn while it waits: the ground and the app's own spinner.
 - **A title seen before** draws from the item as last read (`nativeEntryDetails.js`, the `Seen` query key), so it never shows the
   page without an item (the poster head and the Seasons row) first; this visit's read then updates it.
-- **Home is drawn the same way** (`integration/homeTab.ts` `drawTogether`, `utils/homeHold.ts`): the hero, the notices under it
-  and the rows are shown together once the hero is chosen, its ratings line has settled and the setup and Trakt notices know
-  whether they show, a second at most, so nothing arrives above a row already on screen; a hero still being chosen after that
-  keeps its room (its height comes from the window). A row's loading cards are as tall as the cards that replace them
-  (`poster-card.md`).
+- **Home keeps every place from the start** (`integration/homeTab.ts` `drawTogether`, `utils/homeHold.ts`; placeholders allowed,
+  the user 2026-11-25): the hero's room is reserved at once (its height comes from the window) and the hero is shown in it when
+  it is chosen and its ratings line has settled; the notices and the rows are shown together as soon as the setup and Trakt
+  notices know whether they show, a second at most, so nothing arrives above a row already on screen. The TV's settings buttons
+  under the rows are held with them. A row's loading cards are as tall as the cards that replace them (`poster-card.md`).
+  The title page keeps the one paint: its first screen is fitted to its data, so no placeholder can stand where the content lands.
 - **Between pages** upstream's full-window Backdrop is cleared when a title page hides, so it never shows for the frames before
   the next page.
 

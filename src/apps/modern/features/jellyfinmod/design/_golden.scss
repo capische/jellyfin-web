@@ -390,8 +390,8 @@
 .jfmod-homeRowRoot & .tile { padding: calc(var(--jfmod-s1) / 2); }
 
 /* A loading card is as tall as the card that takes its place, so a row never grows under the eye (the user, 2026-11-25): the
-   caption's 2Bφ² less the three loading lines' 2Bφ is 2B (φ² − φ = 1). Computer first look; phone and TV at their gate. */
-.jfmod-homeRowRoot &.dev-computer .jfmod-loadingCell .tile::after {
+   caption's 2Bφ² less the three loading lines' 2Bφ is 2B (φ² − φ = 1), on every layout at its own B. */
+.jfmod-homeRowRoot & .jfmod-loadingCell .tile::after {
     content: '';
     display: block;
     height: 2em;
