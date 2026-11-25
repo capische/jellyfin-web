@@ -2770,3 +2770,38 @@ fifth step keeps its id `enable` and is titled *Grabbing*; the Dashboard page lo
 with Phase 7's settings and wizard.
 
 **Status 2026-11-25: built (not accepted).** Plugin `fix/stub-cleanup-own-folders`, web `fix/drop-allow-grabs`.
+
+## ds.t22 — pages load faster on the production copy (2026-11-25)
+
+The user found pages slow to load ("about a couple of seconds"). Measured on the production copy (28096, the real library) with a
+request timer per endpoint section, the time went to three places; each is fixed without changing any answer (the responses of
+Browse, the entry lookup, the entry detail and the ratings read compared field by field before and after; the cast line of all
+198 titles of Home, Movies and Shows compared name by name):
+
+- **One title's access check listed its whole library.** `LibraryAccess.CanRead` for one entry, the lookup by item, the detail's
+  series and the readable-episode check each read every movie or series of the library to find one id (100–600 ms a request,
+  about four times per title page). `LibraryAccess.NativeItem` runs the same query narrowed to the item's presentation key; a key
+  that holds more than one item still decides through the whole listing.
+- **The detail re-read entry-wide rows per episode.** `VersionReader` reads an entry's import labels, imports, seed releases and
+  keeps once per detail instead of once per on-disk episode.
+- **The grid's cast line** asked Jellyfin for People on 100 items (1.3–1.8 s, after Browse). `POST /JellyfinMod/Browse/Cast`
+  ([API](API.md#combined-browse)) answers the same two names from one people query (about 0.36 s).
+
+| Endpoint (median of 7, warm) | Before | After |
+| --- | --- | --- |
+| Entries?jellyfinItemId, Lupin / Adolescence / a movie | 146 / 32 / 76 ms | 39 / 30 / 33 ms |
+| Entries/{id}, Lupin / Adolescence / a movie | 320 / 162 / 91 ms | 100 / 54 / 48 ms |
+| Ratings/Items/{id}, Lupin / Adolescence / a movie | 143 / 30 / 74 ms | 35 / 29 / 32 ms |
+| Cast line for 100 titles | 1762 ms (People) | 379 ms (Browse/Cast) |
+
+Page data ready (headless Chromium, in-app navigation in a fresh session, median of 5 runs, the deferred watched-date read left
+out): Lupin 706 → 396 ms, Shows with its cast line about 2.4 s → 1.0 s, Movies about 1.6 s → 0.45 s; a repeat visit (cast line
+cached) is unchanged at about 0.5 s for Shows and 0.2 s for Movies. Adolescence and a movie were already bounded by upstream's own
+reads (Similar, the next-up item) and are unchanged. A full reload of Home spent about 0.9 s on the rows' People reads (one run);
+they are Browse/Cast reads of about 0.1 s now.
+
+Left: Browse itself (Shows about 0.45–0.5 s: the library listing and one item DTO per row; Jellyfin's batch DTO call would save
+about half but answers `UserData.Key` differently, so it was not used), upstream's own title-page reads (Similar, the next-up
+item), the cast line still waiting for Browse, `config.json` read once per React root (about 10 small reads a title page).
+
+**Status 2026-11-25: built (not accepted).** Plugin `fix/stub-cleanup-own-folders`, web `perf/page-load`.
