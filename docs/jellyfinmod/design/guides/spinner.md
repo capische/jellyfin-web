@@ -1,5 +1,11 @@
 # Loading spinner
 
+**The start screen outlasts the top bar (ds.t20, the user 2026-11-25: "a gray bar in the middle" while the player loads; built,
+not accepted):** when the video starts, `integration/playbackStart.ts` keeps the black screen until the player's route has
+rendered (`jfmod-chromePlayer` on the root, 618 ms at most), because the top bar leaves a few frames after `playbackstart` and
+its search field showed over the first frames of the film. The loading state stays the spinner alone on black; the spinner
+still hides at `playbackstart`. Errors, cancels, stops and other navigation remove the screen at once, as before.
+
 **dsD (2026-11-04), built, not accepted:** `integration/playbackStart.scss` retains the existing black-screen geometry,
 z-index and timing after deletion of title restyling. The new action pill reaches the original playbackManager path. The overlay,
 spinner and listeners still clear on start/error/cancel/stop, resolved refusal, rejection and navigation. [Validation](../dsD.md).

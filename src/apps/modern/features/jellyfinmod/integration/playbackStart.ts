@@ -16,18 +16,38 @@ export const withPlaybackStart = async <T>(manager: object, local: boolean, star
     root.classList.add('jfmod-startingPlayback');
     loading.show();
     const events = ['playbackstart', 'playbackerror', 'playbackcancelled', 'playbackstop'];
-    const close = () => {
-        screen.remove();
-        if (dismiss !== close) return;
-        dismiss = undefined;
-        root.classList.remove('jfmod-startingPlayback');
-        loading.hide();
-        events.forEach(event => {
-            Events.off(manager, event, close);
+    let held = false;
+    const close = (event?: { type?: string }) => {
+        if (dismiss === close) {
+            dismiss = undefined;
+            root.classList.remove('jfmod-startingPlayback');
+            loading.hide();
+            events.forEach(name => {
+                Events.off(manager, name, close);
+            });
+            window.removeEventListener('hashchange', close);
+            window.removeEventListener('popstate', close);
+            window.removeEventListener('pagehide', close);
+        }
+        if (held) return;
+        // The top bar leaves a few frames after the video starts, when the player's route renders: the black stays until
+        // then, so the bar and its search field never show over the first frames (the user, 2026-11-25: a gray bar).
+        const entersPlayer = event?.type === 'playbackstart' || (event?.type === 'hashchange' && window.location.hash.startsWith('#/video'));
+        if (!entersPlayer || !document.querySelector('.videoPlayerContainer') || root.classList.contains('jfmod-chromePlayer')) {
+            screen.remove();
+            return;
+        }
+        held = true;
+        const release = () => {
+            observer.disconnect();
+            window.clearTimeout(timer);
+            screen.remove();
+        };
+        const observer = new MutationObserver(() => {
+            if (root.classList.contains('jfmod-chromePlayer')) release();
         });
-        window.removeEventListener('hashchange', close);
-        window.removeEventListener('popstate', close);
-        window.removeEventListener('pagehide', close);
+        const timer = window.setTimeout(release, 618);
+        observer.observe(root, { attributes: true, attributeFilter: ['class'] });
     };
     dismiss = close;
     events.forEach(event => {
