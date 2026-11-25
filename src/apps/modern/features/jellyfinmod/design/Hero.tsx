@@ -29,7 +29,7 @@ interface Props {
 }
 
 /** ds.js P.home's H on page.html's frame: a computer's height comes from its window's width, whatever the window's own height. */
-const heroHeight = () => {
+export const heroHeight = () => {
     const width = window.innerWidth;
     let frame = window.innerHeight;
     if (readEnvironment().device === 'computer') {

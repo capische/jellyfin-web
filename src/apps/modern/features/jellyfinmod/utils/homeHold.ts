@@ -14,7 +14,7 @@ export const holdHome = () => {
     for (const part of HOME_PARTS) held.add(part);
 };
 
-export const homeHeld = () => held.size > 0;
+export const homeHeld = (part?: string) => (part ? held.has(part) : held.size > 0);
 
 /** A part of Home says it is still reading (`pending`) or has what it draws, which may be nothing. */
 export const useHomePart = (part: string, pending: boolean) => {

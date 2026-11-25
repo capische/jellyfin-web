@@ -219,8 +219,9 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
   page without an item (the poster head and the Seasons row) first; this visit's read then updates it.
 - **Home is drawn the same way** (`integration/homeTab.ts` `drawTogether`, `utils/homeHold.ts`): the hero, the notices under it
   and the rows are shown together once the hero is chosen, its ratings line has settled and the setup and Trakt notices know
-  whether they show, a second at most, so nothing arrives above a row already on screen. A row's loading cards are as tall as
-  the cards that replace them (2B more under the three loading lines, computer; `_golden.scss`).
+  whether they show, a second at most, so nothing arrives above a row already on screen; a hero still being chosen after that
+  keeps its room (its height comes from the window). A row's loading cards are as tall as the cards that replace them
+  (`poster-card.md`).
 - **Between pages** upstream's full-window Backdrop is cleared when a title page hides, so it never shows for the frames before
   the next page.
 

@@ -7,6 +7,7 @@ import * as userSettings from 'scripts/settings/userSettings';
 import { renderComponent } from 'utils/reactUtils';
 
 import HomeHero from '../components/HomeHero';
+import { heroHeight } from '../design/Hero';
 import { HomeNotices } from '../design/HomeNotices';
 import { composeHomeSections, unmountHomeRows } from './homeSections';
 import { holdHome, homeHeld } from '../utils/homeHold';
@@ -227,28 +228,40 @@ export default class ModHomeTab {
     /**
      * The hero, the notices and the rows are shown together (`utils/homeHold.ts`): laid out but hidden until the hero and the
      * notices know what they draw and the hero's ratings line has settled, so nothing arrives above a row already on screen.
-     * A second at most.
+     * A second at most; a hero still being chosen then keeps its room (its height is the window's, `heroHeight`), so it
+     * cannot push the rows when it comes.
      */
     private drawTogether(parts: HTMLElement[]) {
+        const hero = parts[0];
+        hero.style.minHeight = heroHeight() + 'px';
         parts.forEach(part => {
             part.style.opacity = '0';
         });
         let frame = 0;
         const show = () => {
-            cancelAnimationFrame(frame);
-            clearTimeout(cap);
             parts.forEach(part => {
                 part.style.opacity = '';
             });
-            this.stopHold = null;
         };
         const cap = setTimeout(show, 1000);
+        const stop = () => {
+            cancelAnimationFrame(frame);
+            clearTimeout(cap);
+            clearTimeout(end);
+            hero.style.minHeight = '';
+            show();
+            this.stopHold = null;
+        };
+        // A part that never answers (a read that hangs) gives the hero's room back after ten seconds.
+        const end = setTimeout(stop, 10000);
         const check = () => {
-            const ratings = parts[0].querySelector('.jfmod-metaRatings');
-            if (!homeHeld() && (!ratings || ratings.querySelector('[data-jfmod-rating-sources]'))) show();
+            // Chosen: the hero draws its own height, or there is none and its room closes.
+            if (!homeHeld('hero')) hero.style.minHeight = '';
+            const ratings = hero.querySelector('.jfmod-metaRatings');
+            if (!homeHeld() && (!ratings || ratings.querySelector('[data-jfmod-rating-sources]'))) stop();
             else frame = requestAnimationFrame(check);
         };
         frame = requestAnimationFrame(check);
-        this.stopHold = show;
+        this.stopHold = stop;
     }
 }
