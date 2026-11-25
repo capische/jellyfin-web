@@ -206,6 +206,20 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
 
 **Status: approved 2026-11-06, D288–D295, built, not accepted.** Computer first look only; phone/TV specifics and full acceptance follow the user's first look. These values supersede the older presentation notes below.
 
+## Drawing the page (smoothness, 2026-11-25)
+
+**Status: built, not accepted; first look on the production copy (computer, dark). The user, 2026-11-25: "the background blinks
+… the whole page keeps re-adjusting and moving".** No look changes: the settled page is the approved one.
+
+- **One paint.** A title page is laid out and measured hidden (`opacity: 0` on the page's root inside `.jfds`, so the ground still
+  covers the window) and shown once its name, a series' episodes and entry, and the head's picture are in, two frames later so
+  the first screen's fit has run; after 1 s it is shown with what it has (`TitlePage.tsx` `useDrawn`, `SeriesEpisodes.tsx`
+  `pending`). Nothing new is drawn while it waits: the ground and the app's own spinner.
+- **A title seen before** draws from the item as last read (`nativeEntryDetails.js`, the `Seen` query key), so it never shows the
+  page without an item (the poster head and the Seasons row) first; this visit's read then updates it.
+- **Between pages** upstream's full-window Backdrop is cleared when a title page hides, so it never shows for the frames before
+  the next page.
+
 ## External links (D276/D277)
 
 **Status: approved 2026-11-06, D276/D277, built, not accepted.** The bottom `.links` line shows only sources
