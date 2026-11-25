@@ -1413,6 +1413,10 @@
         padding-bottom: calc(var(--jfmod-s2) + var(--jfmod-s-3));
     }
 
+    /* An open track list hangs over the row (the user, 2026-11-25: Lupin's audio list drew under the episodes): the head rises
+       above the row only while a list is open, so the row stays clickable otherwise. */
+    .jfmod-titleHead.jfmod-listOpen { z-index: 4; }
+
     .jfmod-screenRow + .titlefoot { margin-top: calc(-1 * var(--jfmod-s2)); }
 
     /* The remote's and the keyboard's focus in the Play row and on the track controls: an Bφ⁻³ primary ring on each (the user,

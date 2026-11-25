@@ -220,6 +220,9 @@ export const TrackField: FC<{ kind: TrackKind; name: string; value: ReactNode; e
             if ((event.target as Element).closest('.historyportal, .dialogContainer')) return;
             if (!trigger.current?.contains(event.target as Node) && !list.current?.contains(event.target as Node)) close();
         };
+        // The title head rises over the episode row while its list is open (titleTop.scss, jfmod-listOpen).
+        const head = trigger.current?.closest('.jfmod-titleHead');
+        head?.classList.add('jfmod-listOpen');
         window.addEventListener('keydown', key, true);
         document.addEventListener('pointerdown', outside);
         // The focus leaving the control and its list closes it, so Tab, or the TV remote's arrows, never leave a list open behind
@@ -227,6 +230,7 @@ export const TrackField: FC<{ kind: TrackKind; name: string; value: ReactNode; e
         document.addEventListener('focusin', outside);
         inputManager.on(window, command);
         return () => {
+            head?.classList.remove('jfmod-listOpen');
             window.removeEventListener('keydown', key, true);
             document.removeEventListener('pointerdown', outside);
             document.removeEventListener('focusin', outside);
