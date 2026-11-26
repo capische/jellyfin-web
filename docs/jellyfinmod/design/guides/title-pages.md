@@ -228,7 +228,9 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
   the first screen's fit has run; after 1 s it is shown with what it has (`TitlePage.tsx` `useDrawn`, `SeriesEpisodes.tsx`
   `pending`). Nothing new is drawn while it waits: the ground and the app's own spinner. A series' page also waits for the episode
   stills in the window (`useStillsLoaded`, the user 2026-11-26: a reload of Lupin showed grey stills for a moment), within the
-  same second.
+  same second; those stills load at once instead of lazily, a discovered series' list on its way keeps the page hidden too, and
+  a picture still on its way when the second is up leaves its card's room empty instead of grey (`.jfmod-postWait`; a card with
+  no picture keeps its grey and glyph). The settled page is unchanged.
 - **A title seen before** draws from the item as last read (`nativeEntryDetails.js`, the `Seen` query key), so it never shows the
   page without an item (the poster head and the Seasons row) first; this visit's read then updates it.
 - **Home keeps every place from the start** (`integration/homeTab.ts` `drawTogether`, `utils/homeHold.ts`; placeholders allowed,

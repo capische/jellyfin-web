@@ -732,6 +732,10 @@ const useStillsLoaded = (root: React.RefObject<HTMLElement>, active: boolean) =>
         const check = () => {
             const cards = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-ds-section="episodes"]:not(.jfmod-epLoading) .erail > .cell') ?? [])
                 .filter(card => card.getBoundingClientRect().right > 0 && card.getBoundingClientRect().left < window.innerWidth);
+            // The stills in view load now, not when the hidden page's lazy loading gets to them.
+            for (const image of cards.map(card => card.querySelector<HTMLImageElement>('.post img'))) {
+                if (image?.loading === 'lazy') image.loading = 'eager';
+            }
             // A card without a still draws its glyph at once.
             if (cards.length && cards.every(card => card.querySelector<HTMLImageElement>('.post img')?.complete ?? true)) setLoaded(true);
             else frame = requestAnimationFrame(check);
@@ -801,7 +805,8 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const ratingsSettled = useRatingsSettled(view);
     // The redesigned head's facts line holds its ratings' room; the older head (season, episode, person) gives it back.
     const stillsLoaded = useStillsLoaded(ref, series.active);
-    const drawn = useDrawn(!!model.title && !series.pending && stillsLoaded && (redesign || ratingsSettled), headArt);
+    // A discovered series' list on its way keeps the page hidden too (its loading row is for the one-second cap only).
+    const drawn = useDrawn(!!model.title && !series.pending && !series.loading && stillsLoaded && (redesign || ratingsSettled), headArt);
     useEffect(() => {
         // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
         if (device !== 'tv' || !drawn || focused.current || !model.commands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;

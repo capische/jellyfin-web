@@ -1,5 +1,9 @@
 /* stylelint-disable no-descending-specificity -- ds.t19's controls are shared by computer, phone and tablet after the computer's head. */
 
+/* A picture on its way leaves its card's room empty instead of grey (the user, 2026-11-26: a grey box on a first visit); a card with
+   no picture keeps its grey and glyph. */
+.jfds .jfmod-titleTop .post.jfmod-postWait { background: transparent; }
+
 /* D288-D295, computer first look. Base 1em; values follow ds6.css's phi steps. */
 .jfds .jfmod-titleTop {
     .jfmod-titleHead .itemName { line-height: 1.236; }
