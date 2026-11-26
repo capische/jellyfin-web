@@ -50,6 +50,25 @@ const rememberFocus = (view: HTMLElement, active: HTMLElement | null) => {
     rememberedFocus = { section: slot, selector, index: focusables.indexOf(active) };
 };
 
+/**
+ * Where the page and each row were when the user left Home with a mouse or a touch (the user, 2026-11-26: Back lost the Start
+ * Watching row's place): the page's scroll and every row's, by its slot and its place in the slot. The TV keeps its focus instead,
+ * which brings the row and the page along. Only a Back navigation consumes it.
+ */
+interface ScrollMemory {
+    y: number;
+    rows: Array<{ section: string; index: number; pos: number }>;
+}
+let rememberedScroll: ScrollMemory | null = null;
+
+/** A row's frame: upstream's `emby-scroller` element, or the React scroller's frame, which carries the same two methods. */
+type RowFrame = HTMLElement & { getScrollPosition?: () => number | undefined; scrollToPosition?: (pos: number, immediate?: boolean) => void };
+
+const rowFrames = (view: HTMLElement) => Array.from(view.querySelectorAll<HTMLElement>('.homeSectionsContainer > .verticalSection')).flatMap(section => {
+    const slot = [...section.classList].find(name => /^section\d+$/.test(name)) ?? '';
+    return Array.from(section.querySelectorAll<RowFrame>('.emby-scroller')).map((frame, index) => ({ section: slot, index, frame }));
+});
+
 /** The remembered element, once its row has rendered; the same position in that row if the card itself is gone. */
 const findRemembered = (view: HTMLElement, memory: FocusMemory): HTMLElement | null => {
     const section = view.querySelector<HTMLElement>('.homeSectionsContainer > .verticalSection.' + memory.section);
@@ -91,11 +110,25 @@ export default class ModHomeTab {
     private readonly onFocusIn = (event: FocusEvent) => {
         this.lastFocused = event.target instanceof HTMLElement ? event.target : null;
     };
+    /** The page's and the rows' scroll as last seen while Home was on screen (`rememberedScroll`). */
+    private place: ScrollMemory | null = null;
+    private readonly onScroll = () => {
+        // Once Home's page is gone the scroll is the next page's.
+        if (!this.view.isConnected) return;
+        this.place = { y: window.scrollY, rows: rowFrames(this.view).map(({ section, index, frame }) => ({ section, index, pos: frame.getScrollPosition?.() ?? 0 })) };
+    };
 
     constructor(view: HTMLElement) {
         this.view = view;
         this.sections = view.querySelector<HTMLElement>('.sections');
-        if (layoutManager.tv) view.addEventListener('focusin', this.onFocusIn);
+        if (layoutManager.tv) {
+            view.addEventListener('focusin', this.onFocusIn);
+        } else {
+            window.addEventListener('scroll', this.onScroll, { passive: true });
+            // A row's own scroll: the native one, or the transform's `scrollanimate`; neither bubbles, so caught on the way down.
+            view.addEventListener('scroll', this.onScroll, { capture: true, passive: true });
+            view.addEventListener('scrollanimate', this.onScroll, { capture: true, passive: true });
+        }
     }
 
     onResume(options: { autoFocus?: boolean; refresh?: boolean; restoreFocus?: boolean } = {}) {
@@ -126,6 +159,10 @@ export default class ModHomeTab {
                     userViews: views.Items ?? []
                 });
                 if (current !== this.generation) return;
+                // Back puts the rows and the page where they were as the merged rows draw, not after upstream's sections' reads.
+                const place = options.restoreFocus && !layoutManager.tv ? rememberedScroll : null;
+                rememberedScroll = null;
+                if (place) this.restoreScroll(current, place);
                 // As upstream's loadSections does: once composed (and, on webOS 1.2, once the polyfilled custom elements
                 // have upgraded), every native section fetches its first data. Without it Continue Listening, Continue
                 // Reading, Active Recordings and other libraries' Latest rows stayed empty (whole-review chunk 4c, P2 3).
@@ -145,6 +182,7 @@ export default class ModHomeTab {
 
     onPause() {
         if (layoutManager.tv) rememberFocus(this.view, this.lastFocused);
+        else rememberedScroll = this.place;
         // Not homeSections.pause: the mod's React rows are .itemsContainer too and have no pause of their own.
         this.sections?.querySelectorAll<HTMLElement & { pause?: () => void }>('.itemsContainer').forEach(row => {
             row.pause?.();
@@ -155,6 +193,9 @@ export default class ModHomeTab {
     destroy(keepBackdrop = false) {
         this.generation++;
         this.view.removeEventListener('focusin', this.onFocusIn);
+        window.removeEventListener('scroll', this.onScroll);
+        this.view.removeEventListener('scroll', this.onScroll, { capture: true });
+        this.view.removeEventListener('scrollanimate', this.onScroll, { capture: true });
         this.lastFocused = null;
         if (this.sections) {
             unmountHomeRows(this.sections);
@@ -200,6 +241,46 @@ export default class ModHomeTab {
             return;
         }
         focusManager.autoFocus(this.view);
+    }
+
+    /**
+     * Back to Home puts every row and then the page where they were, each once its cells are in (a row that is too short yet keeps
+     * the scroller at its end, so it is tried again); five seconds at most, and never against the user's own scrolling.
+     */
+    private restoreScroll(generation: number, memory: ScrollMemory) {
+        let rows = memory.rows.filter(row => row.pos > 0);
+        let stopped = false;
+        const stop = () => {
+            stopped = true;
+        };
+        const events = ['wheel', 'touchstart', 'mousedown', 'keydown'];
+        const listen = (on: boolean) => {
+            for (const name of events) {
+                if (on) window.addEventListener(name, stop, { capture: true, passive: true, once: true });
+                else window.removeEventListener(name, stop, { capture: true });
+            }
+        };
+        listen(true);
+        const started = Date.now();
+        const step = () => {
+            if (generation !== this.generation || stopped || Date.now() - started > 5000) {
+                listen(false);
+                return;
+            }
+            const frames = rowFrames(this.view);
+            rows = rows.filter(row => {
+                const frame = frames.find(candidate => candidate.section === row.section && candidate.index === row.index)?.frame;
+                if (!frame?.scrollToPosition || !frame.querySelector('.scrollSlider > [data-id]')) return true;
+                frame.scrollToPosition(row.pos, true);
+                return (frame.getScrollPosition?.() ?? 0) < row.pos - 1;
+            });
+            const room = document.documentElement.scrollHeight - window.innerHeight;
+            if (room >= memory.y - 1) window.scrollTo(0, memory.y);
+            // Every frame, so a row is put back on the frame its cells arrive instead of being seen at its start first.
+            if (rows.length || Math.abs(window.scrollY - memory.y) > 1) requestAnimationFrame(step);
+            else listen(false);
+        };
+        step();
     }
 
     /** The hero sits above the sections, and only where there is room for it. */

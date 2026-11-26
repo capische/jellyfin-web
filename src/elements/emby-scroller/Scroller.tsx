@@ -188,6 +188,11 @@ const Scroller: FC<PropsWithChildren<ScrollerProps>> = ({
         scrollerFactoryRef.current = new ScrollerFactory(frame, options);
         scrollerFactoryRef.current.init();
         scrollerFactoryRef.current.reload();
+        // JellyfinMod: the legacy element's position methods on the frame, so Home can put a row back where it was on Back.
+        Object.assign(frame, {
+            getScrollPosition: () => scrollerFactoryRef.current?.getScrollPosition() ?? 0,
+            scrollToPosition: (pos: number, immediate?: boolean) => scrollerFactoryRef.current?.slideTo(pos, immediate, undefined)
+        });
 
         if (layoutManager.tv && isCenterFocusEnabled) {
             initCenterFocus(frame, scrollerFactoryRef.current);

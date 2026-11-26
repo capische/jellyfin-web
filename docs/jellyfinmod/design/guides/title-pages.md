@@ -223,6 +223,9 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
   it is chosen and its ratings line has settled; the notices and the rows are shown together as soon as the setup and Trakt
   notices know whether they show, a second at most, so nothing arrives above a row already on screen. The TV's settings buttons
   under the rows are held with them. A row's loading cards are as tall as the cards that replace them (`poster-card.md`).
+  **Back to Home puts it back** (the user, 2026-11-26): with a mouse or a touch Home keeps the page's scroll and every row's
+  while it is on screen, and a Back navigation returns each row and then the page there once their cells are in (five seconds at
+  most, never against the user's own scrolling; `homeTab.ts` `restoreScroll`); the TV restores its focus instead.
   The title page keeps the one paint: its first screen is fitted to its data, so no placeholder can stand where the content lands.
 - **The ratings line is waited for on the older head** (season, episode, person; `useRatingsSettled`): it keeps a line's room while it reads and gives it back when the title
   has none, which moved a season's and an episode's buttons and text up 65 px after the page was shown.
