@@ -1465,17 +1465,25 @@
         pointer-events: none;
     }
 
-    /* The computer's strip (Group B, "strip like Cast", the user 2026-11-26): Cast's scroller, its frame without upstream's
-       padding and open to the window's edges as Cast's; the pager is the row's own (SeriesEpisodes.tsx `EpisodeStripRow`). A click
-       grows the selected card over --d1 (0.236 s); the keys keep the 0.486 s glide. */
+    /* The computer's strip (Group B, "strip like Cast", the user 2026-11-26): scrolled natively (a trackpad moves it as smoothly as
+       the page) and open to the window's edges; the gutter is the rail's own padding, so at rest the first card sits on the
+       Season button's line and at the end the last card's right edge on the pager's (SeriesEpisodes.tsx `EpisodeStripRow`). The
+       frame's Bφ⁻³ above and below keeps the rings whole. A click grows the selected card over --d1 (0.236 s). */
     .jfmod-epStrip .jfmod-epFrame {
-        margin: 0;
-        padding: 0;
+        margin: calc(-1 * var(--jfmod-s-3)) calc(-1 * var(--jfmod-gut));
+        padding: var(--jfmod-s-3) 0;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
     }
 
-    .jfmod-epStrip .jfmod-epFrame:not(.scrollX) { overflow: visible; }
+    .jfmod-epStrip .jfmod-epFrame::-webkit-scrollbar { display: none; }
 
-    .jfmod-epStrip .emby-scrollbuttons { display: none; }
+    .jfmod-epStrip .erail {
+        width: max-content;
+        padding: 0 var(--jfmod-gut);
+        touch-action: auto;
+    }
 
     .jfmod-epStrip[data-jfmod-motion='click'] .erail .cell { transition-duration: 0.236s; }
     .jfmod-epStrip[data-jfmod-motion='click'] .erail .cell .capt { animation-duration: 0.236s; }

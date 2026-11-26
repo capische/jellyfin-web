@@ -102,18 +102,20 @@ keeps the bar's gutter (Bφ² of the bar's B), so their left edges stay aligned.
   and the row does not scroll. Its **title is a link to the episode's page**. The arrows page k − 1 cards; the pill names the
   first card's season and jumps to a season. No wider gap before a season's first card (whole cards only).
   **A strip like Cast on the computer (Group B, approved by the user 2026-11-26, built, not accepted; it replaces "whole cards
-  only" there):** every episode in one strip in Cast's own scroller (`EpisodeStripRow`), open to the window's edges as Cast's,
-  so it is filled to the right edge with the last card cut off and never leaves empty room: at the series' end the last card
-  sits at the right gutter with the earlier ones filling the row. The mouse's wheel, trackpad and drag move it as Cast's do;
-  the arrows page it as Cast's (Next brings the last card partly in view to the start, Previous the first partly in view to the
-  end, the scroller's 270 ms ease-out), each page starting on a whole card at the gutter, where episode 1 sits at rest and
-  where the pill's season jump lands too (the user, 2026-11-26), and are dimmed at either end; the left margin is not clipped. A click selects in place, the card growing over --d1
-  (0.236 s); a card near either edge slides in just far enough to show it and Bφ⁴ of its neighbour. The keys keep round 7d's
-  focused-first slide (the selected card in the first slot, 0.486 s on the even ease; anchored at the strip's end). It opens
-  with the selected episode first, or at the strip's end. The pill names the first card wholly in view. The TV keeps the
-  windowed row and its slide, with one card more than fit whole, so its row runs to the window's edge too.
-  **An episode with no still of its own** (one not aired yet, a season TMDB has no pictures for) shows its TMDB still when
-  Jellyfin has none, else the series' Backdrop, never a grey box (the user, 2026-11-26).
+  only" there):** every episode in one strip open to the window's edges, so it is filled to the right edge with the last card
+  cut off and never leaves empty room. It scrolls natively (`EpisodeStripRow`, the gutter is the rail's own padding), so a
+  trackpad, a wheel and shift-wheel move it as smoothly as the page (the user, 2026-11-26: "Scrolling a bit jiggly"; the mouse
+  no longer drags it). **Two lines hold it, as on Netflix** (the user, 2026-11-26): the Season button's left edge and the ‹ ›
+  pager's right edge. A card clicked or focused while partly past the left line slides until its left edge meets the Season
+  button's; one partly past the right line slides until its right edge meets the pager's, the next card showing beyond it so
+  the next click is there; a whole card does not move. Next starts its page on the Season line, Previous ends its page on the
+  pager line; at the far left episode 1 rests on the Season line, at the series' end the last card on the pager line. Every
+  move is one glide of 0.486 s on the even ease, cubic-bezier(0.382, 0, 0.618, 1), stopped by the user's own scrolling; a click
+  grows the card over --d1 (0.236 s). The keys keep round 7d's focused-first slide (the selected card on the Season line;
+  anchored at the strip's end). It opens with the selected episode on the Season line, or at the strip's end. The pill names
+  the first card wholly in view. The TV keeps the windowed row and its slide, with one card more than fit whole, so its row
+  runs to the window's edge too. **An episode with no still of its own** (one not aired yet, a season TMDB has no pictures
+  for) shows its TMDB still when Jellyfin has none, else the series' Backdrop, never a grey box (the user, 2026-11-26).
 - **About ⟨title⟩** at the foot after the rows: row title Bφ¹ / 400 with Bφ² above and B below; two columns 61.8% : 38.2%,
   Bφ² apart; labels 61.8% in a Bφ⁴ column (the file's Bφ³), B before values at 400 / 76.4%, rows Bφ⁻² apart, a wrapped track
   hangs B; words only. Left: Created or Directed by, the details (Writers, Studios, …), Genres, Age rating, Tags, all of them,
