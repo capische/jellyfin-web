@@ -53,6 +53,7 @@ import 'elements/emby-scroller/emby-scroller';
 import 'elements/emby-select/emby-select';
 
 import 'styles/scrollstyles.scss';
+import { sharedItemRead } from 'apps/modern/features/jellyfinmod/integration/sharedItemRead';
 
 /** Item types that use a list view for their children. */
 const LIST_VIEW_TYPES = [
@@ -73,7 +74,8 @@ function getPromise(apiClient, params) {
     const id = params.id;
 
     if (id) {
-        return apiClient.getItem(apiClient.getCurrentUserId(), id);
+        // JellyfinMod: the mod's title page asks for the same item as the page opens; the two share the request.
+        return sharedItemRead(apiClient, apiClient.getCurrentUserId(), id);
     }
 
     if (params.seriesTimerId) {

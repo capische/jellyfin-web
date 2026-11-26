@@ -1,6 +1,7 @@
 import loading from 'components/loading/loading';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { queryClient } from 'utils/query/queryClient';
+import { sharedItemRead } from './sharedItemRead';
 import { renderComponent } from 'utils/reactUtils';
 
 import { getEntries } from '../api/modApi';
@@ -177,7 +178,7 @@ export default function initializeNativeEntryDetails(view, params) {
             const visit = generation;
             handleMissingNativeItem(view, params, error, () => visit === generation);
         };
-        const fullItem = client.getItem(userId, params.id);
+        const fullItem = sharedItemRead(client, userId, params.id);
         // The plugin rates only movies and series (Ratings/Items answers a season, an episode or a person with none): their
         // pages read no ratings and no parent series for the ratings' links (Codex Astra's performance review, A1).
         const rated = type => type === 'Movie' || type === 'Series';
