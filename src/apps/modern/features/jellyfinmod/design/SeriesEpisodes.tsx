@@ -244,10 +244,10 @@ export const SeriesMainButton: FC<{ series: SeriesModel }> = ({ series }) => {
 const seasonName = (season: number) => (season > 0 ? 'Season ' + season : 'Specials');
 /** An episode's own name; none when the show only numbers them ("Episode 3"). */
 const ownTitle = (episode: SeriesEpisode) => (/^\s*(episode|ep\.?)\s*\d+\s*$/i.test(episode.title) ? '' : episode.title.trim());
-/** An episode's code: `S2:Ep.3` (the user, 2026-11-26; was `S2:E3`); a special is `Special 3`. */
+/** An episode's code, as Netflix writes it: `S2:E3` (the user kept it on 2026-11-26 over `S2:Ep.3`); a special is `Special 3`. */
 export const episodeCode = (season: number | null | undefined, number: number | null | undefined) => {
     if (number == null) return '';
-    return season && season > 0 ? `S${season}:Ep.${number}` : `Special ${number}`;
+    return season && season > 0 ? `S${season}:E${number}` : `Special ${number}`;
 };
 const episodeWords = (word: string, episode: SeriesEpisode) => [word, episodeCode(episode.season, episode.number)].filter(Boolean).join(' ');
 const episodeLabel = (word: string, episode: SeriesEpisode) => [episodeWords(word, episode), ownTitle(episode)].filter(Boolean).join(', ');
