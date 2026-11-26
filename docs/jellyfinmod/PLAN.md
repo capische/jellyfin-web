@@ -2743,6 +2743,11 @@ sliding out, the ring cross-fading, held keys carrying on). Matrix on beta in Pl
 high reviewed origin/main-items..0cd51630da (no P1; two P2 and two P3 fixed in the following commit, two delta re-reviews,
 approved). Acceptance: the user's own test on the production copy (28096); the C1 waits for the TV.
 
+**2026-11-26, the user's review of the production copy, built (not accepted):** Play's copy at least Bφ^4.5 so its Ends line
+shows whole (S3:E4 kept); Home's hero Resume with the progress fill; Back to Home restores the page's and the rows' scroll; a
+series' episode row keeps its place with loading cards while its episodes load, and the page waits for the stills in view (no
+grey box); the computer's episode row is a strip like Cast (Group B), each page starting on a whole card at the gutter.
+
 **Built (not accepted), first look on beta (computer and TV).** Round 7d's hero (the Backdrop on the right, melting into the blurred
 ground, plates and glow; no poster in the head, a whole poster on the right when there is no Backdrop), the first screen of hero
 and episode row with the description cut to fit, credits on one line, Play label E with its fill, the big selected card in a
@@ -2805,3 +2810,12 @@ about half but answers `UserData.Key` differently, so it was not used), upstream
 item), the cast line still waiting for Browse, `config.json` read once per React root (about 10 small reads a title page).
 
 **Status 2026-11-25: built (not accepted).** Plugin `fix/stub-cleanup-own-folders`, web `perf/page-load`.
+
+**2026-11-26, Codex Astra's performance review (web, `main-items`), built (not accepted), first look on the production copy:**
+A1 a season's, an episode's and a person's page read no ratings and no parent series for the ratings' links and settle the
+ratings slot when the type is known (first visit, median of 3: season 216 → 171 ms, episode 244 → 172 ms; series reads per
+visit 2 → 1 and 1 → 0); A3 Home holds for its notices only for an administrator (an administrator's reads at the route's
+entry saved nothing and were dropped); A6 the mod and upstream's controller share one in-flight full-item read (2 → 1 per
+first visit; a movie 271 → 225 ms with A1); A7 no stock `/Items` grid query while Browse says the combined grid owns the page
+(each page, sort or letter: 1 → 0, same rows; a first visit keeps both). A2 (the bar spacer's 61 px jump) was not reproduced
+on Home ↔ title, library, search or the `/video` redirect; the player path needs playback and was not run.
