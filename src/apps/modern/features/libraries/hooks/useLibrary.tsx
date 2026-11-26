@@ -10,7 +10,7 @@ import { ItemDtoQueryResult } from 'types/base/models/item-dto-query-result';
 import { LibraryViewSettings } from 'types/library';
 import { LibraryTab } from 'types/libraryTab';
 import { LibraryTabContent } from 'types/libraryTabContent';
-import { useBrowse } from '../../jellyfinmod/hooks/useBrowse';
+import { browseOwnsGrid, useBrowse } from '../../jellyfinmod/hooks/useBrowse';
 
 import { LibraryRoutes } from '../constants/libraryRoutes';
 import { isLibraryPath } from '../utils/path';
@@ -54,13 +54,14 @@ export const LibraryProvider: FC<PropsWithChildren<unknown>> = ({ children }) =>
         getDefaultLibraryViewSettings(settingsViewType)
     );
 
+    const browseResult = useBrowse(viewType, libraryId, viewSettings);
+    // JellyfinMod: no stock grid query while the combined grid is known to own the page.
     const itemsResult = useGetItemsViewByType(
-        viewType,
+        browseOwnsGrid(browseResult.data, viewSettings) ? undefined : viewType,
         libraryId,
         content?.itemType,
         viewSettings
     );
-    const browseResult = useBrowse(viewType, libraryId, viewSettings);
 
     const state = useMemo(() => ({
         ...DEFAULT_LIBRARY_STATE,

@@ -11,6 +11,13 @@ import { RATINGS_CARDS_CAPABILITY } from '../constants/ratings';
 import { usePluginHealth } from './useEntries';
 import { useRatingsPreferences } from './useRatingsPreferences';
 
+/**
+ * Whether the combined grid owns the library page (catalog entries, or a filter only the plugin answers): the stock grid query is
+ * then not sent (Codex Astra's performance review, A7). Before Browse has answered for this library, or when it failed, both run.
+ */
+export const browseOwnsGrid = (data: { hasCatalogEntries?: boolean } | undefined, settings: LibraryViewSettings) =>
+    !!data && !!(data.hasCatalogEntries || settings.Filters?.FileStates?.length || settings.Filters?.RetentionDueWithinDays);
+
 export function useBrowse(viewType: LibraryTab | undefined, libraryId: ParentId, settings: LibraryViewSettings) {
     const { api, user } = useApi();
     const health = usePluginHealth();
