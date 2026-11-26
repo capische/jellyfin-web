@@ -566,7 +566,7 @@ const SeriesAbout: FC<{ view: HTMLElement; model: TitleModel; item: BaseItemDto;
  * row leaves, so the row's foot sits Bφ² above the screen's foot and Cast starts at the fold (titleTop.scss, `jfmod-screen1`).
  */
 const Screen1: FC<{ redesign: boolean; series: SeriesModel; children: React.ReactElement }> = ({ redesign, series, children }) => (redesign ?
-    <div className={'jfmod-screen1' + (series.active ? ' jfmod-screenRow' : '')}>{children}{series.active && <EpisodeStrip series={series} />}</div> : children);
+    <div className={'jfmod-screen1' + (series.active || series.loading ? ' jfmod-screenRow' : '')}>{children}{(series.active || series.loading) && <EpisodeStrip series={series} />}</div> : children);
 
 /** The page root's classes: the golden title head, ds.t20's redesign, and a movie's (top-aligned) hero. */
 const rootClass = (titleTop: boolean, redesign: boolean, seriesMain: boolean) => {
@@ -583,7 +583,7 @@ const AboutFoot: FC<{ view: HTMLElement; model: TitleModel; item: BaseItemDto; s
 const FootRows: FC<{ view: HTMLElement; sections: Sections; series: SeriesModel; serverId?: string | null; strip: boolean }> = ({ view, sections, series, serverId, strip }) => {
     const guestsAfter = sections.filter(section => sectionRank(section.key) < 2).pop();
     const guests = series.active && <GuestStars series={series} serverId={serverId} />;
-    return <>{strip && series.active && <EpisodeStrip series={series} />}{!guestsAfter && guests}
+    return <>{strip && (series.active || series.loading) && <EpisodeStrip series={series} />}{!guestsAfter && guests}
         {sections.map(section => <React.Fragment key={section.key}>{section.cards.some(card => card.row) ?
             <div className='eps plain' data-ds-section={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} />)}</div> :
             <Section title={sectionRank(section.key) === 0 ? 'Cast' : section.title} name={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} />)}</Section>}
@@ -765,6 +765,8 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const item = environment.item;
     const series = useSeriesEpisodes(environment.type === 'Series' ? item : undefined);
     const seriesMain = series.active;
+    // Laid out as a series' while its episodes are on their way, so nothing moves when they arrive (the pill keeps upstream's Play).
+    const seriesPage = series.active || series.loading;
     // ds.t20: a computer's and the TV's series and movie pages take the redesigned head, episode row and About (REVIEW.md rounds 6 to 6c;
     // the TV's row below the head with the glide, the user 2026-11-17).
     const redesign = (device === 'computer' || device === 'tv') && !!item && (environment.type === 'Movie' || environment.type === 'Series');
@@ -785,6 +787,14 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
         if (first) focusManager.focus(first);
         focused.current = true;
     }, [device, drawn, model.commands, view]);
+    // Shown while its episodes were on their way, a series' page had upstream's Play focused; the episodes replace it with the
+    // main button, which takes the focus it leaves behind.
+    useEffect(() => {
+        if (device !== 'tv' || !seriesMain || !focused.current || !ref.current) return;
+        if (document.activeElement && document.activeElement !== document.body) return;
+        const main = ref.current.querySelector<HTMLElement>('.actbar .play');
+        if (main) focusManager.focus(main);
+    }, [device, seriesMain]);
     const lines = redesign && item ? <FactsLine item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings' /></FactsLine> :
         <TitleLines view={view} model={model} type={environment.type} item={item} />;
     const download = !seriesMain && !model.commands.some(command => command.play) && model.downloadKind === 'none';
@@ -797,11 +807,11 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
         {seriesMain && <SeriesMainButton series={series} />}{commands.map(command => (redesign && item && command.play ? <MoviePlay key={command.key} view={view} command={command} item={item} /> :
             <Command key={command.key} view={view} command={command} item={item} download={download && command.icon === 'cloud'} />))}</div>;
     // A series' seasons are the slider's now: no season row (ds.t14).
-    const sections = footSections(model.sections, seriesMain, environment.type);
+    const sections = footSections(model.sections, seriesPage, environment.type);
     const reading = <TitleReading view={view} type={environment.type} model={model} item={item} redesign={redesign} />;
     // A person's page takes the golden title head and rows on a computer (ds.t15); phone, tablet and TV keep its old head.
     const titleTop = environment.type !== 'Person' || device === 'computer';
-    return <div ref={ref} className={rootClass(titleTop, redesign, seriesMain)} style={drawn ? undefined : { opacity: 0, pointerEvents: 'none' }}>
+    return <div ref={ref} className={rootClass(titleTop, redesign, seriesPage)} style={drawn ? undefined : { opacity: 0, pointerEvents: 'none' }}>
         <Screen1 redesign={redesign} series={series}><Head titleTop={titleTop} title={model.title} poster={model.image} art={headArt} lines={lines} pill={pill} wide={environment.type === 'Episode'} icon={environment.type === 'Person' ? 'person' : undefined}
             hero={redesign} reading={redesign && reading}>
             <Slot view={view} name='notice' /><Slot view={view} name='tracks' />

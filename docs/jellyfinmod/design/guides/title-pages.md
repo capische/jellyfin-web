@@ -226,7 +226,13 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
   **Back to Home puts it back** (the user, 2026-11-26): with a mouse or a touch Home keeps the page's scroll and every row's
   while it is on screen, and a Back navigation returns each row and then the page there once their cells are in (five seconds at
   most, never against the user's own scrolling; `homeTab.ts` `restoreScroll`); the TV restores its focus instead.
-  The title page keeps the one paint: its first screen is fitted to its data, so no placeholder can stand where the content lands.
+  The title page keeps the one paint: its first screen is fitted to its data, so no placeholder can stand where the content lands,
+  with one exception: **a series' episode row keeps its place while its episodes are on their way** (the user, 2026-11-26: Peaky
+  Blinders showed no episodes for a couple of seconds). Shown after its second with Jellyfin's episodes or the entry still loading,
+  or the plugin still reading a discovered series' full list, the page is laid out as a series' and the row stands at its own size
+  with loading cards: the season pill's room and blank stills with the poster card's TV glyph (the computer's and the TV's first
+  card at the selected size); the pill keeps upstream's Play until the episodes arrive. With no episodes at all there is no row
+  (`SeriesEpisodes.tsx` `loading`, `LoadingRow`).
 - **The ratings line is waited for on the older head** (season, episode, person; `useRatingsSettled`): it keeps a line's room while it reads and gives it back when the title
   has none, which moved a season's and an episode's buttons and text up 65 px after the page was shown.
 - **The player's timeline keeps its height** before the times are known (a zero-width strut of the times' size, `_runtime.scss`),

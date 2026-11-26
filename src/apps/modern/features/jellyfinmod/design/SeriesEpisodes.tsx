@@ -12,7 +12,7 @@ import globalize from 'lib/globalize';
 import { useApi } from 'hooks/useApi';
 import { entryDetailQuery, entryIdQuery } from '../hooks/useEntries';
 import { RELEASES_CAPABILITY, usePluginCapabilities } from '../hooks/useAcquisition';
-import { openReleasePicker } from '../integration/releasePicker';
+import { loadEpisodeList, openReleasePicker } from '../integration/releasePicker';
 import { restoreFocusTo } from '../integration/stockHeaderButton';
 import { sameItemId } from '../constants/versions';
 import { getTmdbImage, selectedEpisodeParam } from '../utils/entryLinks';
@@ -136,6 +136,22 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     const canAcquire = !!user?.Policy?.IsAdministrator && capabilities.includes(RELEASES_CAPABILITY) && !!detail.data;
     const episodes = useMemo(() => (natives.data && api ? mergeEpisodes(api.basePath, natives.data, detail.data?.episodes) : []),
         [api, natives.data, detail.data?.episodes]);
+    // A series with no episode yet whose full list the plugin is still reading (`episodeListLoaded` false; the page's own load,
+    // shared here): the row holds its place with loading cards instead of the page showing none (the user, 2026-11-26).
+    const listEntry = episodes.length === 0 && detail.data?.episodeListLoaded === false ? entryId : '';
+    const [listDone, setListDone] = useState('');
+    const refetchDetail = detail.refetch;
+    useEffect(() => {
+        if (!api || !listEntry) return;
+        let live = true;
+        const done = () => {
+            if (live) setListDone(listEntry);
+        };
+        loadEpisodeList(api, listEntry).then(() => refetchDetail(), () => undefined).then(done, done);
+        return () => {
+            live = false;
+        };
+    }, [api, listEntry, refetchDetail]);
     // Opened from an episode on Home, that episode starts selected (`seriesEpisodePath`).
     const [chosen, setChosen] = useState<string | undefined>(selectedEpisodeParam);
     useEffect(() => setChosen(selectedEpisodeParam()), [seriesId]);
@@ -163,8 +179,11 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     // The series page's main button follows the selection; Get Another Quality only beside Play (the user, 2026-11-07).
     // Whether the row, the main button and the cards' marks are still on their way: the page is drawn once they are known.
     const pending = !!seriesId && (!enabled || natives.isPending || entry.isPending || (!!entryId && detail.isPending));
-    return { episodes, selected, selectedIndex, select: setChosen, play, download, canAcquire, active: episodes.length > 0, showsPlay: !!selected?.hasFile,
-        tracks, setTracks, pending };
+    // The episodes are still on their way (the page is shown after a second at most): the row keeps its room with loading cards,
+    // and the page is laid out as a series' (the user, 2026-11-26: Peaky Blinders showed no episodes for a couple of seconds).
+    const loading = episodes.length === 0 && (pending || (!!listEntry && listDone !== listEntry));
+    return { episodes, selected, selectedIndex, select: setChosen, play, download, canAcquire, active: episodes.length > 0, loading,
+        showsPlay: !!selected?.hasFile, tracks, setTracks, pending };
 };
 export type SeriesModel = ReturnType<typeof useSeriesEpisodes>;
 
@@ -320,8 +339,19 @@ const seasonAtEdge = (strip: HTMLElement) => {
  * One continuous slider of every episode, with a season pill that follows the scroll and jumps to a season (the user, 2026-11-07,
  * mockup reviews/title-golden/series.html). A season's first card has a wider gap before it; clicking a card selects it.
  */
-export const EpisodeStrip: FC<{ series: SeriesModel }> = ({ series }) => (['computer', 'tv'].includes(useContext(DesignContext) || '') ?
-    <EpisodeRow series={series} /> : <EpisodeSlider series={series} />);
+export const EpisodeStrip: FC<{ series: SeriesModel }> = ({ series }) => {
+    const row = ['computer', 'tv'].includes(useContext(DesignContext) || '');
+    if (!series.episodes.length) return series.loading ? <LoadingRow row={row} /> : null;
+    return row ? <EpisodeRow series={series} /> : <EpisodeSlider series={series} />;
+};
+
+/** The row while the series' episodes are on their way: the season pill's and the cards' room, the row's own size. */
+const LoadingRow: FC<{ row: boolean }> = ({ row }) => <div className={'sect plain estrip' + (row ? ' jfmod-epRow' : '') + ' jfmod-epLoading'}
+    data-ds-section='episodes' aria-busy='true'>
+    <div className='etop'><span className='spill glassy' aria-hidden='true'>Season 1</span></div>
+    <div className='erail' aria-hidden='true'>{Array.from({ length: 8 }, (_, index) => <div key={index} className={'cell w ecard' + (row && !index ? ' sel' : '')}>
+        <div className='tile'><Poster icon='tv' /><div className='capt'><div className='ln t'>&nbsp;</div><div className='ln d'>&nbsp;</div></div></div></div>)}</div>
+</div>;
 
 const PHI = 1.6180339887;
 /** The cards that fit whole in the row, one of them the big selected one: k = 1 + floor((W − Bφ⁶) ÷ (Bφ⁵ + Bφ⁻¹)). */
