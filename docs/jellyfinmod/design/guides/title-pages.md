@@ -106,7 +106,8 @@ keeps the bar's gutter (Bφ² of the bar's B), so their left edges stay aligned.
   so it is filled to the right edge with the last card cut off and never leaves empty room: at the series' end the last card
   sits at the right gutter with the earlier ones filling the row. The mouse's wheel, trackpad and drag move it as Cast's do;
   the arrows page it as Cast's (Next brings the last card partly in view to the start, Previous the first partly in view to the
-  end, the scroller's 270 ms ease-out) and are dimmed at either end. A click selects in place, the card growing over --d1
+  end, the scroller's 270 ms ease-out), each page starting on a whole card at the gutter, where episode 1 sits at rest and
+  where the pill's season jump lands too (the user, 2026-11-26), and are dimmed at either end; the left margin is not clipped. A click selects in place, the card growing over --d1
   (0.236 s); a card near either edge slides in just far enough to show it and Bφ⁴ of its neighbour. The keys keep round 7d's
   focused-first slide (the selected card in the first slot, 0.486 s on the even ease; anchored at the strip's end). It opens
   with the selected episode first, or at the strip's end. The pill names the first card wholly in view. The TV keeps the

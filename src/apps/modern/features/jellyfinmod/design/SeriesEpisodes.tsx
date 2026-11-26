@@ -702,6 +702,26 @@ const pressEpisode = (model: SeriesModel, episode: SeriesEpisode, card: HTMLElem
     else if (!episode.airs && model.canAcquire && episode.entryEpisode) model.download(episode, card);
 };
 
+interface StripPage { left: (index: number) => number; width: (index: number) => number; shown: number; total: number; at: number }
+/** Next: the last card partly in view starts the page (the one after it when it is whole). */
+const nextPage = ({ left, width, shown, total, at }: StripPage) => {
+    let index = 0;
+    while (index < total - 1 && left(index + 1) < at + shown) index++;
+    return left(index) + width(index) <= at + shown + 1 && index < total - 1 ? left(index + 1) : left(index);
+};
+/**
+ * Previous: the first card partly in view (the one before it when it is whole) ends the page, which starts on a whole card at the
+ * gutter, where episode 1 sits at rest (the user, 2026-11-26).
+ */
+const previousPage = ({ left, width, shown, total, at }: StripPage) => {
+    let index = total - 1;
+    while (index > 0 && left(index - 1) + width(index - 1) > at) index--;
+    if (left(index) >= at - 1 && index > 0) index--;
+    let start = index;
+    while (start > 0 && left(start - 1) >= left(index) + width(index) - shown) start--;
+    return left(start);
+};
+
 /** A row's frame: the React scroller's, which carries the legacy element's position methods (Scroller.tsx). */
 type StripFrame = HTMLElement & { getScrollPosition?: () => number; scrollToPosition?: (pos: number, immediate?: boolean) => void };
 
@@ -709,8 +729,8 @@ type StripFrame = HTMLElement & { getScrollPosition?: () => number; scrollToPosi
  * The computer's episode row (ds.t20 Group B, "strip like Cast", the user 2026-11-26): every episode in one strip filled to the
  * window's right edge, the last card cut off to show more follow; the mouse's wheel, trackpad and drag move it as Cast's
  * scroller does (the same scroller), and its arrows page it as Cast's do (the last card partly in view becomes the first, the
- * first partly in view the last, the scroller's own motion). A click selects in place, the card growing over --d1 (0.236 s); a
- * card near either edge slides in just far enough to show it and Bφ⁴ of its neighbour. The keys keep the focused-first slide:
+ * first partly in view the last, the scroller's own motion), each page starting on a whole card at the gutter. A click selects
+ * in place, the card growing over --d1 (0.236 s); a card near either edge slides in just far enough to show it and Bφ⁴ of its neighbour. The keys keep the focused-first slide:
  * the selected card in the first slot, 0.486 s on the even ease; at the series' end the strip stays anchored to its end. A
  * series opens with its selected episode first, or at its end when that is the last few.
  */
@@ -808,16 +828,7 @@ const EpisodeStripRow: FC<{ series: SeriesModel }> = ({ series }) => {
     // As Cast's arrows: Next brings the last card partly in view to the start, Previous the first partly in view to the end.
     const page = (step: number) => {
         const { left, width, shown } = geometry();
-        const at = position();
-        if (step > 0) {
-            let index = 0;
-            while (index < total - 1 && left(index + 1) < at + shown) index++;
-            slide(left(index) + width(index) <= at + shown + 1 && index < total - 1 ? left(index + 1) : left(index));
-        } else {
-            let index = total - 1;
-            while (index > 0 && left(index - 1) + width(index - 1) > at) index--;
-            slide((left(index) >= at - 1 && index > 0 ? left(index - 1) + width(index - 1) : left(index) + width(index)) - shown);
-        }
+        slide((step > 0 ? nextPage : previousPage)({ left, width, shown, total, at: position() }));
     };
     // The keys (and a remote) on a card: Left and Right select the next episode in the first slot; OK plays it; Up to the pill.
     const latest = useRef({ series, total });
