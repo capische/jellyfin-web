@@ -205,12 +205,14 @@ export const playLine = (ticks: number | null | undefined, position: number, run
  * the label drawn again on it in #101010. Only while the title, or the episode on the button, is part-way.
  */
 export const partWay = (percent?: number): percent is number => !!percent && percent > 0 && percent < 100;
-/** Play's word for an item: Resume while it is part-way and not watched, the fill's own rule. */
-export const playWord = (item?: { UserData?: BaseItemDto['UserData']; RunTimeTicks?: number | null }) => {
+type Progressed = { UserData?: BaseItemDto['UserData']; RunTimeTicks?: number | null };
+/** Where an item stopped, as a percentage of its runtime: nothing once watched or never started. */
+export const playPercent = (item?: Progressed) => {
     const position = item?.UserData?.Played ? 0 : item?.UserData?.PlaybackPositionTicks ?? 0;
-    const percent = position && item?.RunTimeTicks ? 100 * position / item.RunTimeTicks : undefined;
-    return partWay(percent) ? 'Resume' : 'Play';
+    return position && item?.RunTimeTicks ? 100 * position / item.RunTimeTicks : undefined;
 };
+/** Play's word for an item: Resume while it is part-way and not watched, the fill's own rule. */
+export const playWord = (item?: Progressed) => (partWay(playPercent(item)) ? 'Resume' : 'Play');
 export const PlayFill: FC<{ percent?: number; children: ReactNode }> = ({ percent, children }) => (partWay(percent) ?
     <span className='jfmod-playFill' aria-hidden='true' style={{ clipPath: `inset(0 ${100 - percent}% 0 0)` }}>{children}</span> : null);
 

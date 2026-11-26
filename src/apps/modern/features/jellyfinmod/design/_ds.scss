@@ -217,6 +217,10 @@ h2.rowt { margin: 0; padding: 1.618em 0 0; font-size: 1.618em; font-weight: 400;
 .hero2 .scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 76.4%; background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.75)); }
 .hero2 .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 9%; background: linear-gradient(var(--ground0), var(--ground)); }
 .hero2 > .bar, .hero2 > .tvbar { position: relative; z-index: 2; }
+/* Home's Resume shows where it stopped, as the title page's Play does (the user, 2026-11-26; buttons-and-row-actions.md): the
+   button filled from the left in the primary to position ÷ runtime, the label drawn again on it in #101010. */
+.hero2 .actbar .play { position: relative; }
+.hero2 .jfmod-playFill { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: inherit; align-items: inherit; justify-content: inherit; padding: inherit; border-radius: inherit; background: #00a4dc; color: #101010; pointer-events: none; }
 /* The top-bar fade (approved, D225–D226): wherever the bar sits over sharp art, black 61.8 % fading to nothing over 6.854em (φ⁴). */
 .hero2 .pic::after, .player .vid::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6.854em; background: linear-gradient(rgba(0, 0, 0, 0.618), rgba(0, 0, 0, 0)); }
 .herotext { position: absolute; z-index: 2; left: 3.3%; right: 3.3%; bottom: 1.618em; color: #fff; }

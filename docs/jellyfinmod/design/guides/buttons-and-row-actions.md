@@ -8,7 +8,10 @@ showed cut off (*1h 2m · Ends 1:53 AM* under *Play S1:E1*, whose width the labe
 88:88 PM*, is 8.4 B), so the line always shows whole and Play and Resume hold one width: the button is 218 px on a computer at
 B = 18 px (was 166 px for Play, 199 px for Resume) and 293 px on the 1920 TV. *Download S1:Ep.1* keeps its label's width (244 px; 328 px on the 1920 TV),
 and a phone, whose small line is the runtime, is unchanged. The other uses of an episode's number (cards, Guest Stars, About,
-Home's card captions) keep `S1:E4`. Where the paragraph below says *S2:E3*, this one wins.
+Home's card captions) keep `S1:E4`. Where the paragraph below says *S2:E3*, this one wins. **Home's hero Resume shows where it
+stopped** (the user, 2026-11-26): the title page's progress fill on the hero's Play, the same rule and values (`PlayFill`,
+`playPercent`: only while the item is part-way and not watched; the button filled from the left to position ÷ runtime in
+`#00a4dc`, its label drawn again on it in `#101010`); the hero's label keeps its one line.
 
 **Resume and the episode's code (ds.t20, variant B): approved by the user 2026-11-25 from live screenshots
 (`reviews/dropdown-rethink/png/resume-b-*.png`), built, not accepted; it reverses "never *Resume*" of 2026-11-17.** The main

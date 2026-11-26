@@ -18,7 +18,8 @@ import { Root, DesignContext, readEnvironment } from './Root';
 import { Action } from './Action';
 import { useShownUserData } from './useShownUserData';
 import { usePlayedAction } from '../hooks/usePlayedAction';
-import { episodeCode, playWord } from './SeriesEpisodes';
+import { Icon } from './Icon';
+import { episodeCode, PlayFill, playPercent, playWord } from './SeriesEpisodes';
 
 interface Props {
     item: BaseItemDto | ItemDto;
@@ -100,7 +101,9 @@ const HeroBody: FC<Props> = ({ item, backdrop, overview, details, onPlay, error 
             </div>
             {overview && <p>{overview}</p>}
             <ItemsContainer isPlain className='actbar glassy focuscontainer-x'>
-                <Action icon='play' label={playLabel} title={playLabel} onClick={onPlay} />
+                {/* Resume shows where it stopped, as the title page's Play does (the user, 2026-11-26). */}
+                <Action icon='play' label={playLabel} title={playLabel} onClick={onPlay}>
+                    <PlayFill percent={playPercent(item)}><Icon name='play' />{playLabel}</PlayFill></Action>
                 {device !== 'phone' && <a className='txt focusable' href={details}>More Info</a>}
                 {itemHelper.canMarkPlayed(item) && <Action icon='check' title={watchedLabel({ ...item.UserData, Played: shown.played })} pressed={shown.played}
                     onClick={() => { void toggle('played'); }} />}
