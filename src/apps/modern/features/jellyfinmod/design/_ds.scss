@@ -97,6 +97,9 @@ button { font: inherit; color: inherit; }
 .actbar .play.epb .epc { display: flex; flex-direction: column; gap: var(--jfmod-s-3); min-width: 0; }
 .actbar .play.epb .epc b, .actbar .play.epb .ghost { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .actbar .play.epb .ghost { height: 0; overflow: hidden; visibility: hidden; margin-top: calc(-1 * var(--jfmod-s-3)); }
+/* With the computer's and the TV's `Ends` line the copy is at least Bφ^4.5 wide (Bφ⁴ × √φ, 8.73 B), the widest line's room
+   ("8h 88m left · Ends 88:88 PM" is 8.4 B), so the line shows whole and Play and Resume hold one width (the user, 2026-11-26). */
+.actbar .play.epb .epc.jfmod-epcLine { min-width: calc(var(--jfmod-s4) * 1.2720196); }
 .actbar .play.epb .sm { width: 0; min-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--jfmod-s-1); line-height: 1.236; }
 .actbar .play.epb .f { font-weight: 600; opacity: 0.618; }
 /* A phone has no room for the words and every action: the button keeps its width and the pill scrolls sideways. */

@@ -1,5 +1,15 @@
 # Buttons and row actions
 
+**The episode's code as S2:Ep.3 and the whole Ends line (ds.t20): the user's review of the production copy, 2026-11-26, built, not
+accepted.** The code reads *S2:Ep.3* (`episodeCode`): *Resume S3:Ep.3*, *Play S3:Ep.4*, *Download S1:Ep.1*, on the series page's
+main button, Home's hero Play and their accessible labels ("Resume S2:Ep.3, Bad News"); a special stays *Special 3*. The small line
+showed cut off (*1h 2m · Ends 1:53 AM* under *Play S1:E1*, whose width the label's ghost set): with the computer's and the TV's
+`Ends` line the copy (`.epc.jfmod-epcLine`) is at least **Bφ^4.5** wide (Bφ⁴ × √φ, 8.73 B; the widest line, *8h 88m left · Ends
+88:88 PM*, is 8.4 B), so the line always shows whole and Play and Resume hold one width: the button is 218 px on a computer at
+B = 18 px (was 166 px for Play, 199 px for Resume) and 293 px on the 1920 TV. *Download S1:Ep.1* keeps its label's width (244 px; 328 px on the 1920 TV),
+and a phone, whose small line is the runtime, is unchanged. The other uses of an episode's number (cards, Guest Stars, About,
+Home's card captions) keep `S1:E4`. Where the paragraph below says *S2:E3*, this one wins.
+
 **Resume and the episode's code (ds.t20, variant B): approved by the user 2026-11-25 from live screenshots
 (`reviews/dropdown-rethink/png/resume-b-*.png`), built, not accepted; it reverses "never *Resume*" of 2026-11-17.** The main
 button reads **Resume** exactly when its progress fill shows (the title, or the episode on the button, part-way and not

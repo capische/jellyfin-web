@@ -80,7 +80,7 @@ keeps the bar's gutter (Bφ² of the bar's B), so their left edges stay aligned.
   its tablet page. A swipe across the episode row pages it as the arrows do (`touch-action: pan-y`), and a tap selects a card as a
   click does (a card with no file shows the cloud disc, which a tap or a click on it opens).
 - **Play (option E):** [buttons-and-row-actions.md](buttons-and-row-actions.md); it reads *Resume* while the title is part-way and names
-  an episode by its code, *Resume S2:E3* / *Play S2:E4* (the user, 2026-11-25; it replaced "never Resume" of 2026-11-17), on the older
+  an episode by its code, *Resume S2:Ep.3* / *Play S2:Ep.4* (the user, 2026-11-25, written *S2:Ep.3* since 2026-11-26; it replaced "never Resume" of 2026-11-17), on the older
   episode and other title pages' Play too (*Resume* / *Play*; the controller's command resumes). Nothing sits beside the action pill.
 - **Polish (P1–P7 of the Astra review, approved by the user 2026-11-21), built, not accepted:** in the light theme the hero's
   glow loses its B-wide layer (title and reading Bφ⁻², facts and tracks Bφ⁻³ and Bφ⁻²); the TV's Play small line 85.4 % on the
@@ -136,7 +136,7 @@ Cards are the poster card's 16:9 cell ([poster-card.md](poster-card.md)): s6 sti
 `24m • ★ 7.9` below, no description. The episode the page was opened on (`episodeId`: on Home, as Netflix does it, a Continue Watching episode with a file plays from its card, resuming one started, and its name opens the series page this way; any other episode on Home opens it from the card; the user, 2026-11-10), else the episode **last opened** (the latest `UserData.LastPlayedDate`; the one after it when that one is finished, so a finished episode does not offer itself again; the first episode of a show never played or watched to its end; the user, 2026-11-25: "the recent one should win, the one last opened; if no recent, the first one"; before that the first unwatched one, which offered Lupin's missing S1:E1 while S3:E1 was in progress), is selected (a 0.236em primary ring and a primary
 title; hover keeps the 0.135em ring) and opens second from the left, or first when the two cards do not both fit in the part of
 the strip the window shows (a phone; the user 2026-11-23, the computer's rule); a click selects. The pill's **main button follows the
-selection**: **Play S2:E4**, or **Resume S2:E3** for an episode in progress (the user, 2026-11-25), **Download S1:E1** (blue, first) for an
+selection**: **Play S2:Ep.4**, or **Resume S2:Ep.3** for an episode in progress (the user, 2026-11-25), **Download S1:Ep.1** (blue, first) for an
 episode with no file, or a disabled **Airs 14 Nov** (clock, hairline, muted ink) for one not aired. The round cloud (Get Another
 Quality) is in the pill only beside Play, before More. Episode Retention, History and the per-episode download lines are gone
 from the series page; the season total under the pill (`0 of 1 episode · 0% · 1 h 58 min left`) is the one download line

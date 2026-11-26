@@ -223,10 +223,10 @@ export const SeriesMainButton: FC<{ series: SeriesModel }> = ({ series }) => {
 const seasonName = (season: number) => (season > 0 ? 'Season ' + season : 'Specials');
 /** An episode's own name; none when the show only numbers them ("Episode 3"). */
 const ownTitle = (episode: SeriesEpisode) => (/^\s*(episode|ep\.?)\s*\d+\s*$/i.test(episode.title) ? '' : episode.title.trim());
-/** An episode as Netflix writes it: `S2:E3`; a special is `Special 3`. */
+/** An episode's code: `S2:Ep.3` (the user, 2026-11-26; was `S2:E3`); a special is `Special 3`. */
 export const episodeCode = (season: number | null | undefined, number: number | null | undefined) => {
     if (number == null) return '';
-    return season && season > 0 ? `S${season}:E${number}` : `Special ${number}`;
+    return season && season > 0 ? `S${season}:Ep.${number}` : `Special ${number}`;
 };
 const episodeWords = (word: string, episode: SeriesEpisode) => [word, episodeCode(episode.season, episode.number)].filter(Boolean).join(' ');
 const episodeLabel = (word: string, episode: SeriesEpisode) => [episodeWords(word, episode), ownTitle(episode)].filter(Boolean).join(', ');
@@ -238,7 +238,8 @@ const episodeLabel = (word: string, episode: SeriesEpisode) => [episodeWords(wor
  */
 const EpisodeCopy: FC<{ word: string; episode: SeriesEpisode; line?: string }> = ({ word, episode, line }) => {
     const runtime = episode.ticks ? datetime.getDisplayDuration(episode.ticks) : '';
-    return <span className='epc' title={ownTitle(episode) || undefined}>
+    // With its `Ends` line the copy is at least Bφ^4.5 wide, so the line shows whole (the user, 2026-11-26: "Ends" was cut off).
+    return <span className={'epc' + (line ? ' jfmod-epcLine' : '')} title={ownTitle(episode) || undefined}>
         <b>{episodeWords(word, episode)}</b>
         <span className='ghost' aria-hidden='true'>{episodeWords(word, { ...episode, number: 88 })}</span>
         <span className='sm f'>{line ?? (runtime || seasonName(episode.season))}</span>
