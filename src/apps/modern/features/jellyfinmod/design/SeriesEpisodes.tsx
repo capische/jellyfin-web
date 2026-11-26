@@ -74,7 +74,7 @@ const matches = (episode: EntryEpisode, item: BaseItemDto) => [episode.jellyfinI
     .some(id => sameItemId(id, item.Id)) || (episode.seasonNumber === item.ParentIndexNumber && episode.episodeNumber === item.IndexNumber);
 
 /** Jellyfin's episodes, joined to the plugin's list where the series has an entry: its file state, air dates and missing episodes. */
-const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: EntryEpisode[] | undefined): SeriesEpisode[] => {
+const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: EntryEpisode[] | undefined, fallback?: string): SeriesEpisode[] => {
     const left = new Set(entryEpisodes ?? []);
     const merged: SeriesEpisode[] = items.map(item => {
         const entryEpisode = entryEpisodes?.find(candidate => left.has(candidate) && matches(candidate, item));
@@ -83,14 +83,15 @@ const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: En
         const hasFile = entryEpisode ? entryEpisode.availability === 'onDisk' : nativeFile;
         const position = item.UserData?.PlaybackPositionTicks ?? 0;
         return { key: item.Id ?? String(item.IndexNumber), season: item.ParentIndexNumber ?? 0, number: item.IndexNumber ?? null,
-            title: item.Name ?? '', ticks: item.RunTimeTicks, rating: item.CommunityRating, image: nativeImage(basePath, item), item, entryEpisode,
+            title: item.Name ?? '', ticks: item.RunTimeTicks, rating: item.CommunityRating,
+            image: nativeImage(basePath, item) ?? getTmdbImage(entryEpisode?.stillPath, 'w500') ?? fallback, item, entryEpisode,
             played: !!item.UserData?.Played, progress: !item.UserData?.Played && position && item.RunTimeTicks ? 100 * position / item.RunTimeTicks : undefined,
             hasFile, airs: hasFile ? undefined : airsLabel(entryEpisode?.airDate ?? item.PremiereDate) };
     });
     // TMDB's specials Jellyfin does not have stay out, as on the stock page (Peep Show lists 45 of them).
     for (const episode of Array.from(left).filter(candidate => candidate.seasonNumber > 0)) {
         merged.push({ key: 'entry:' + episode.id, season: episode.seasonNumber, number: episode.episodeNumber, title: episode.title,
-            ticks: episode.runtimeMinutes ? episode.runtimeMinutes * 600000000 : null, image: getTmdbImage(episode.stillPath, 'w500'),
+            ticks: episode.runtimeMinutes ? episode.runtimeMinutes * 600000000 : null, image: getTmdbImage(episode.stillPath, 'w500') ?? fallback,
             entryEpisode: episode, played: false, hasFile: episode.availability === 'onDisk', airs: airsLabel(episode.airDate) });
     }
     return merged.sort(order);
@@ -135,8 +136,13 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     const detail = useQuery({ ...entryDetailQuery(keyApi, userId, entryId), enabled: enabled && !!entryId });
     const capabilities = usePluginCapabilities(api, enabled);
     const canAcquire = !!user?.Policy?.IsAdministrator && capabilities.includes(RELEASES_CAPABILITY) && !!detail.data;
-    const episodes = useMemo(() => (natives.data && api ? mergeEpisodes(api.basePath, natives.data, detail.data?.episodes) : []),
-        [api, natives.data, detail.data?.episodes]);
+    // An episode with no still of its own (one not aired yet, a season TMDB has no pictures for) shows the series' Backdrop, not a
+    // grey box (the user, 2026-11-26).
+    const backdropTag = series?.BackdropImageTags?.[0];
+    const fallback = api && seriesId && backdropTag ?
+        `${api.basePath}/Items/${encodeURIComponent(seriesId)}/Images/Backdrop/0?fillWidth=640&quality=90&tag=${encodeURIComponent(backdropTag)}` : undefined;
+    const episodes = useMemo(() => (natives.data && api ? mergeEpisodes(api.basePath, natives.data, detail.data?.episodes, fallback) : []),
+        [api, natives.data, detail.data?.episodes, fallback]);
     // A series with no episode yet whose full list the plugin is still reading (`episodeListLoaded` false; the page's own load,
     // shared here): the row holds its place with loading cards instead of the page showing none (the user, 2026-11-26).
     const listEntry = episodes.length === 0 && detail.data?.episodeListLoaded === false ? entryId : '';

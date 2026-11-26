@@ -112,6 +112,8 @@ keeps the bar's gutter (Bφ² of the bar's B), so their left edges stay aligned.
   focused-first slide (the selected card in the first slot, 0.486 s on the even ease; anchored at the strip's end). It opens
   with the selected episode first, or at the strip's end. The pill names the first card wholly in view. The TV keeps the
   windowed row and its slide, with one card more than fit whole, so its row runs to the window's edge too.
+  **An episode with no still of its own** (one not aired yet, a season TMDB has no pictures for) shows its TMDB still when
+  Jellyfin has none, else the series' Backdrop, never a grey box (the user, 2026-11-26).
 - **About ⟨title⟩** at the foot after the rows: row title Bφ¹ / 400 with Bφ² above and B below; two columns 61.8% : 38.2%,
   Bφ² apart; labels 61.8% in a Bφ⁴ column (the file's Bφ³), B before values at 400 / 76.4%, rows Bφ⁻² apart, a wrapped track
   hangs B; words only. Left: Created or Directed by, the details (Writers, Studios, …), Genres, Age rating, Tags, all of them,
