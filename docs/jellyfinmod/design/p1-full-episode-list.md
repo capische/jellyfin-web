@@ -65,6 +65,8 @@ Where this document says "an administrator opens", read "anyone opens".
 
 ## 2. When the list is fetched
 
+**Chosen (the user, 2026-11-26, "Preload everything"): in the background after each catalog reconcile, a minute after start and after every library scan (`EpisodeListPreloader`), one series at a time; a series opened before the preload reaches it still loads its list on first open (`POST Entries/{id}/EpisodeList`). Series still airing are refreshed on every pass. On the production copy the first pass loaded 85 series and refreshed 4 airing ones in 201 s with 369 TMDB requests; the library-wide placeholders, in every client, and the higher unplayed counts are accepted. The recommendation below was the decision until then.**
+
 **Recommended: on demand, the first time an administrator opens the release picker for the series (or the file-less
 entry page), through the existing Refresh endpoint.**
 
