@@ -28,7 +28,9 @@ const TraktReconnectNotice: FC = () => {
         refetchOnMount: 'always',
         refetchInterval: TRAKT_POLL_MS
     });
-    useHomePart('trakt', health.isPending || (enabled && status.isPending));
+    // Anyone but an administrator never sees it: Home need not wait for it (Codex Astra's performance review, A3).
+    const notAdmin = !!user && !user.Policy?.IsAdministrator;
+    useHomePart('trakt', !notAdmin && (health.isPending || (enabled && status.isPending)));
     const names = status.data?.installed ? status.data.users.filter(entry => entry.state === 'reconnect').map(entry => entry.name) : [];
     if (!enabled || !names.length) return null;
     return <div className='noticex' data-ds-notice='trakt' role='status'>

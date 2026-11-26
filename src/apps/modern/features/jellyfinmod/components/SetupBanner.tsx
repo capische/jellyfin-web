@@ -24,7 +24,9 @@ const SetupBanner: FC = () => {
         staleTime: 0,
         refetchOnMount: 'always'
     });
-    useHomePart('setup', health.isPending || (enabled && setup.isPending));
+    // Anyone but an administrator never sees it: Home need not wait for it (Codex Astra's performance review, A3).
+    const notAdmin = !!user && !user.Policy?.IsAdministrator;
+    useHomePart('setup', !notAdmin && (health.isPending || (enabled && setup.isPending)));
     const dismiss = useCallback(() => {
         void request(api!, 'POST', 'Setup/Dismiss').then(() => setup.refetch());
     }, [api, setup]);
