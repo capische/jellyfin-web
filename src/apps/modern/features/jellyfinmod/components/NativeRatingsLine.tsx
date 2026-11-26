@@ -78,7 +78,9 @@ const NativeRatingsLine: FC<NativeRatingsLineProps> = ({ api, userId, itemId, it
     });
     const typeKnown = type !== undefined;
     let wanted: boolean | undefined;
-    if ((typeKnown && !['Movie', 'Series', 'Season', 'Episode'].includes(type ?? '')) || health.isError || (health.isSuccess && !supported)
+    // Only movies and series have the plugin's ratings: a season's, an episode's or a person's row keeps Jellyfin's own star and
+    // settles as soon as its type is known (Codex Astra's performance review, A1).
+    if ((typeKnown && !['Movie', 'Series'].includes(type ?? '')) || health.isError || (health.isSuccess && !supported)
         || (preferences.loaded && !preferences.enabled)) wanted = false;
     else if (typeKnown && supported && preferences.loaded) wanted = true;
     // A failed minute's read keeps the last answer (react-query keeps its data): only a first answer that failed is "none".

@@ -178,10 +178,10 @@ export default function initializeNativeEntryDetails(view, params) {
             handleMissingNativeItem(view, params, error, () => visit === generation);
         };
         const fullItem = client.getItem(userId, params.id);
-        const ratingTitle = fullItem.then(async fresh => {
-            const source = fresh.SeriesId ? await client.getItem(userId, fresh.SeriesId) : fresh;
-            return nativeRatingTitle(source);
-        });
+        // The plugin rates only movies and series (Ratings/Items answers a season, an episode or a person with none): their
+        // pages read no ratings and no parent series for the ratings' links (Codex Astra's performance review, A1).
+        const rated = type => type === 'Movie' || type === 'Series';
+        const ratingTitle = fullItem.then(fresh => (rated(fresh?.Type) ? nativeRatingTitle(fresh) : undefined));
         ratingTitle.catch(() => undefined);
         const paint = full => titlePage(view, full.Type, getItemBackdropImageUrl(client, full, { maxWidth: window.innerWidth }) ?? '', full.MediaSources, full);
         const read = fullItem.then(fresh => {
@@ -197,7 +197,7 @@ export default function initializeNativeEntryDetails(view, params) {
         // page's own reads (Phase 9). Nothing waits for it: the group reserves its place at its first paint, and the page's own
         // state (a placeholder's hidden Play, review 2026-10-28 P2 2) is applied as soon as the item is known.
 
-        prefetchItemRatings(api, userId, params.id).catch(() => undefined);
+        if (!known?.Type || rated(known.Type)) prefetchItemRatings(api, userId, params.id).catch(() => undefined);
         let item;
         let user;
         try {
