@@ -721,6 +721,28 @@ const useDrawn = (known: boolean, art?: string) => {
 };
 
 /**
+ * Whether the episode row's stills in the window have loaded (the user, 2026-11-26: "during refresh on Lupin I have noticed grey
+ * box again"): the page waits for them as for the head's picture, within the same second at most.
+ */
+const useStillsLoaded = (root: React.RefObject<HTMLElement>, active: boolean) => {
+    const [loaded, setLoaded] = useState(false);
+    useEffect(() => {
+        if (!active) return;
+        let frame = 0;
+        const check = () => {
+            const cards = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-ds-section="episodes"]:not(.jfmod-epLoading) .erail > .cell') ?? [])
+                .filter(card => card.getBoundingClientRect().left < window.innerWidth);
+            // A card without a still draws its glyph at once.
+            if (cards.length && cards.every(card => card.querySelector<HTMLImageElement>('.post img')?.complete ?? true)) setLoaded(true);
+            else frame = requestAnimationFrame(check);
+        };
+        frame = requestAnimationFrame(check);
+        return () => cancelAnimationFrame(frame);
+    }, [root, active]);
+    return !active || loaded;
+};
+
+/**
  * Whether the ratings line under the title knows what it shows. It keeps a line's room while it reads and gives the room back
  * when the title has no ratings, which moved the buttons and the text up after the page was shown (a season, an episode).
  */
@@ -778,7 +800,8 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const headArt = redesign ? heroArt : pageArt;
     const ratingsSettled = useRatingsSettled(view);
     // The redesigned head's facts line holds its ratings' room; the older head (season, episode, person) gives it back.
-    const drawn = useDrawn(!!model.title && !series.pending && (redesign || ratingsSettled), headArt);
+    const stillsLoaded = useStillsLoaded(ref, series.active);
+    const drawn = useDrawn(!!model.title && !series.pending && stillsLoaded && (redesign || ratingsSettled), headArt);
     useEffect(() => {
         // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
         if (device !== 'tv' || !drawn || focused.current || !model.commands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;
