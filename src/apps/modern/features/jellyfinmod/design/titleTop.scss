@@ -1461,6 +1461,21 @@
         pointer-events: none;
     }
 
+    /* The computer's strip (Group B, "strip like Cast", the user 2026-11-26): Cast's scroller, its frame without upstream's
+       padding and open to the window's edges as Cast's; the pager is the row's own (SeriesEpisodes.tsx `EpisodeStripRow`). A click
+       grows the selected card over --d1 (0.236 s); the keys keep the 0.486 s glide. */
+    .jfmod-epStrip .jfmod-epFrame {
+        margin: 0;
+        padding: 0;
+    }
+
+    .jfmod-epStrip .jfmod-epFrame:not(.scrollX) { overflow: visible; }
+
+    .jfmod-epStrip .emby-scrollbuttons { display: none; }
+
+    .jfmod-epStrip[data-jfmod-motion='click'] .erail .cell { transition-duration: 0.236s; }
+    .jfmod-epStrip[data-jfmod-motion='click'] .erail .cell .capt { animation-duration: 0.236s; }
+
     /* A movie: the hero is the screen's height, its head at the top (the user, 2026-11-17). */
     &.jfmod-titleMovie .jfmod-hero > .jfmod-titleHead { padding-bottom: var(--jfmod-s2); }
 }

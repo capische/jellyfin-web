@@ -26,6 +26,7 @@ import { ProgressDisc, discState } from './ProgressDisc';
 import { downloadProgress, type DownloadProgress, isUnderWay } from '../constants/queue';
 import { currentRowFor, packEpisodeView, useQueue, useQueueCapability } from '../hooks/useQueue';
 import { TitleRow } from './TitleRow';
+import Scroller from 'elements/emby-scroller/Scroller';
 import { DesignContext } from './Root';
 import focusManager from 'components/focusManager';
 
@@ -342,9 +343,11 @@ const seasonAtEdge = (strip: HTMLElement) => {
  * mockup reviews/title-golden/series.html). A season's first card has a wider gap before it; clicking a card selects it.
  */
 export const EpisodeStrip: FC<{ series: SeriesModel }> = ({ series }) => {
-    const row = ['computer', 'tv'].includes(useContext(DesignContext) || '');
+    const device = useContext(DesignContext);
+    const row = device === 'computer' || device === 'tv';
     if (!series.episodes.length) return series.loading ? <LoadingRow row={row} /> : null;
-    return row ? <EpisodeRow series={series} /> : <EpisodeSlider series={series} />;
+    if (!row) return <EpisodeSlider series={series} />;
+    return device === 'tv' ? <EpisodeRow series={series} /> : <EpisodeStripRow series={series} />;
 };
 
 /** The row while the series' episodes are on their way: the season pill's and the cards' room, the row's own size. */
@@ -652,7 +655,8 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         if (card && document.activeElement !== card) focusManager.focus(card);
     }, [focusKey, first]);
     if (!total) return null;
-    const shown = episodes.slice(first, first + count);
+    // One card more than fit whole, cut off at the window's edge, so the row shows more follow (Group B, the user 2026-11-26).
+    const shown = episodes.slice(first, first + count + 1);
     const season = shown[0]?.season ?? episodes[0].season;
     const page = (step: number) => setStart(Math.max(0, Math.min(first + step * Math.max(1, count - 1), total - count)));
     // A touch screen pages the row with a swipe, as the arrows do (a tablet, the user 2026-11-19); a tap still selects.
@@ -689,6 +693,192 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
                         opener => series.download(episode, opener) : undefined} download={downloads.get(episode.key)} />;
             })}
         </div>
+    </div>;
+};
+
+/** OK on a card plays it at once (resuming one started) or, with no file, does what the head's button does (Download). */
+const pressEpisode = (model: SeriesModel, episode: SeriesEpisode, card: HTMLElement) => {
+    if (episode.hasFile) model.play(episode);
+    else if (!episode.airs && model.canAcquire && episode.entryEpisode) model.download(episode, card);
+};
+
+/** A row's frame: the React scroller's, which carries the legacy element's position methods (Scroller.tsx). */
+type StripFrame = HTMLElement & { getScrollPosition?: () => number; scrollToPosition?: (pos: number, immediate?: boolean) => void };
+
+/**
+ * The computer's episode row (ds.t20 Group B, "strip like Cast", the user 2026-11-26): every episode in one strip filled to the
+ * window's right edge, the last card cut off to show more follow; the mouse's wheel, trackpad and drag move it as Cast's
+ * scroller does (the same scroller), and its arrows page it as Cast's do (the last card partly in view becomes the first, the
+ * first partly in view the last, the scroller's own motion). A click selects in place, the card growing over --d1 (0.236 s); a
+ * card near either edge slides in just far enough to show it and Bφ⁴ of its neighbour. The keys keep the focused-first slide:
+ * the selected card in the first slot, 0.486 s on the even ease; at the series' end the strip stays anchored to its end. A
+ * series opens with its selected episode first, or at its end when that is the last few.
+ */
+const EpisodeStripRow: FC<{ series: SeriesModel }> = ({ series }) => {
+    const section = useRef<HTMLDivElement>(null);
+    const rail = useRef<HTMLDivElement>(null);
+    const pill = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    const [view, setView] = useState({ season: undefined as number | undefined, start: true, end: true });
+    const [motion, setMotion] = useState<'click' | 'key'>('click');
+    const { episodes, selectedIndex } = series;
+    const downloads = useEpisodeDownloads(episodes);
+    const total = episodes.length;
+    const seasons = useMemo(() => [...new Set(episodes.map(episode => episode.season))]
+        .map(number => ({ number, count: episodes.filter(episode => episode.season === number).length })), [episodes]);
+    const frame = () => section.current?.querySelector<StripFrame>('.emby-scroller') ?? null;
+    // Where each card lands once the selection has grown (Bφ⁵ stills Bφ⁻¹ apart, the selected one Bφ⁶): measured from the
+    // design's values, since the cards are still resizing when the strip has to know.
+    const geometry = (selected = selectedIndex) => {
+        const node = rail.current;
+        const base = node ? parseFloat(getComputedStyle(node).fontSize) : 0;
+        const small = base * PHI ** 5;
+        const big = base * PHI ** 6;
+        const gap = base / PHI;
+        const left = (index: number) => index * (small + gap) + (selected >= 0 && selected < index ? big - small : 0);
+        const width = (index: number) => (index === selected ? big : small);
+        const shown = node?.clientWidth ?? 0;
+        const end = Math.max(0, left(total - 1) + width(total - 1) - shown);
+        return { left, width, gap, shown, end, peek: base * PHI ** 4 };
+    };
+    const position = () => frame()?.getScrollPosition?.() ?? 0;
+    const slide = (to: number, glide = false) => {
+        const node = frame();
+        if (!node?.scrollToPosition) return;
+        node.scrollToPosition(Math.max(0, Math.min(to, geometry().end)), false);
+        // The keys' glide (round 7d): the scroller's own move, over 0.486 s on the even ease instead of its 270 ms.
+        const slider = rail.current;
+        if (glide && slider && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            slider.style.transition = 'transform 486ms cubic-bezier(0.382, 0, 0.618, 1)';
+        }
+    };
+    // The pill's season (the first card wholly in view) and the arrows' ends follow the strip.
+    const sync = useCallback(() => {
+        const node = frame();
+        if (!node || !rail.current || !total) return;
+        const at = node.getScrollPosition?.() ?? 0;
+        const { left, end } = geometry();
+        let first = 0;
+        while (first < total - 1 && left(first) < at - 1) first++;
+        setView({ season: episodes[first]?.season, start: at <= 1, end: at >= end - 1 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [episodes, total, selectedIndex]);
+    useEffect(() => {
+        const node = frame();
+        if (!node) return;
+        // The arrows' transform moves it with a mouse; a touch screen scrolls it natively.
+        node.addEventListener('scrollanimate', sync);
+        node.addEventListener('scroll', sync, { passive: true });
+        window.addEventListener('resize', sync);
+        return () => {
+            node.removeEventListener('scrollanimate', sync);
+            node.removeEventListener('scroll', sync);
+            window.removeEventListener('resize', sync);
+        };
+    }, [sync]);
+    // Once per series the strip opens on the episode selected then, in the first slot (or at the strip's end).
+    const seriesKey = episodes[0]?.key ?? '';
+    const placed = useRef('');
+    useEffect(() => {
+        if (!seriesKey || placed.current === seriesKey || !frame()) return;
+        placed.current = seriesKey;
+        const { left, end } = geometry();
+        frame()?.scrollToPosition?.(Math.min(left(Math.max(0, selectedIndex)), end), true);
+        sync();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [seriesKey, selectedIndex, sync]);
+    const close = useCallback(() => setOpen(false), []);
+    useLayoutEffect(() => {
+        if (!open) return;
+        const current = document.querySelector<HTMLElement>('[role="menu"][aria-label="Seasons"] .mi.sel');
+        if (current) focusManager.focus(current);
+    }, [open]);
+    useTvScreen(rail, total > 0, series.selected?.key, false, series.select);
+    // A click selects in place; a card near an edge comes in just far enough to show it and part of its neighbour.
+    const choose = (index: number) => {
+        setMotion('click');
+        series.select(episodes[index].key);
+        const { left, width, gap, shown, peek } = geometry(index);
+        const at = position();
+        const from = left(index) - (index > 0 ? gap + peek : 0);
+        const to = left(index) + width(index) + (index < total - 1 ? gap + peek : 0);
+        if (to > at + shown) slide(to - shown);
+        else if (from < at) slide(from);
+    };
+    // As Cast's arrows: Next brings the last card partly in view to the start, Previous the first partly in view to the end.
+    const page = (step: number) => {
+        const { left, width, shown } = geometry();
+        const at = position();
+        if (step > 0) {
+            let index = 0;
+            while (index < total - 1 && left(index + 1) < at + shown) index++;
+            slide(left(index) + width(index) <= at + shown + 1 && index < total - 1 ? left(index + 1) : left(index));
+        } else {
+            let index = total - 1;
+            while (index > 0 && left(index - 1) + width(index - 1) > at) index--;
+            slide((left(index) >= at - 1 && index > 0 ? left(index - 1) + width(index - 1) : left(index) + width(index)) - shown);
+        }
+    };
+    // The keys (and a remote) on a card: Left and Right select the next episode in the first slot; OK plays it; Up to the pill.
+    const latest = useRef({ series, total });
+    latest.current = { series, total };
+    useEffect(() => {
+        const node = rail.current;
+        if (!node) return;
+        const key = (event: KeyboardEvent) => {
+            const card = (event.target as HTMLElement).closest<HTMLElement>('.cell[data-key]');
+            const { series: model } = latest.current;
+            const index = card ? model.episodes.findIndex(episode => episode.key === card.dataset.key) : -1;
+            if (!card || index < 0) return;
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                const next = Math.max(0, Math.min(model.episodes.length - 1, index + (event.key === 'ArrowRight' ? 1 : -1)));
+                setMotion('key');
+                model.select(model.episodes[next].key);
+                slide(geometry(next).left(next), true);
+                const target = cardOf(node, model.episodes[next].key);
+                if (target) focusManager.focus(target);
+            } else if (event.key === 'Enter') {
+                if (event.target !== card) return;
+                pressEpisode(model, model.episodes[index], card);
+            } else if (event.key === 'ArrowUp') {
+                if (pill.current) focusManager.focus(pill.current);
+            } else {
+                return;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+        };
+        node.addEventListener('keydown', key);
+        return () => node.removeEventListener('keydown', key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [total > 0]);
+    if (!total) return null;
+    const season = view.season ?? episodes[Math.max(0, selectedIndex)]?.season ?? episodes[0].season;
+    const next = episodes.find(episode => episode.airs);
+    return <div ref={section} className='sect plain estrip jfmod-epRow jfmod-epStrip' data-ds-section='episodes' data-jfmod-motion={motion}>
+        <div className='etop'>
+            <button ref={pill} type='button' className='spill glassy focusable' aria-haspopup='menu' aria-expanded={open} onClick={() => setOpen(!open)}>
+                {seasonName(season)}<Icon name='down' /></button>
+            {next && <span className='jfmod-nextEp'><span className='jfmod-creditLabel'>Next episode</span>{next.airs}</span>}
+            <div className={'actbar static glassy arrows' + (view.start && view.end ? ' jfmod-hidden' : '')}>
+                <button type='button' className={'dbtn focusable' + (view.start ? ' off' : '')} disabled={view.start} aria-label='Previous' onClick={() => page(-1)}><Icon name='prev' /></button>
+                <button type='button' className={'dbtn focusable' + (view.end ? ' off' : '')} disabled={view.end} aria-label='Next' onClick={() => page(1)}><Icon name='nextp' /></button>
+            </div>
+        </div>
+        {open && pill.current && <Menu close={close} label='Seasons' anchor={pill.current} anchored>
+            {seasons.map(item => <button type='button' key={item.number} className={'mi focusable' + (item.number === season ? ' sel' : '')} onClick={() => {
+                close();
+                slide(geometry().left(episodes.findIndex(episode => episode.season === item.number)));
+            }}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
+        </Menu>}
+        <Scroller className='jfmod-epFrame' isAllowNativeSmoothScrollEnabled isScrollEventEnabled>
+            <div ref={rail} className='erail scrollSlider focuscontainer-x'>
+                {episodes.map((episode, index) => <EpisodeCard key={episode.key} episode={episode} selected={index === selectedIndex} boundary={false}
+                    onSelect={() => choose(index)}
+                    onDownload={series.canAcquire && !episode.hasFile && !episode.airs && episode.entryEpisode && !inFlight(episode) ?
+                        opener => series.download(episode, opener) : undefined} download={downloads.get(episode.key)} />)}
+            </div>
+        </Scroller>
     </div>;
 };
 

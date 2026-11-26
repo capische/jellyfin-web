@@ -731,7 +731,7 @@ const useStillsLoaded = (root: React.RefObject<HTMLElement>, active: boolean) =>
         let frame = 0;
         const check = () => {
             const cards = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-ds-section="episodes"]:not(.jfmod-epLoading) .erail > .cell') ?? [])
-                .filter(card => card.getBoundingClientRect().left < window.innerWidth);
+                .filter(card => card.getBoundingClientRect().right > 0 && card.getBoundingClientRect().left < window.innerWidth);
             // A card without a still draws its glyph at once.
             if (cards.length && cards.every(card => card.querySelector<HTMLImageElement>('.post img')?.complete ?? true)) setLoaded(true);
             else frame = requestAnimationFrame(check);
