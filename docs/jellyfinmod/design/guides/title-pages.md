@@ -21,7 +21,7 @@ keeps the bar's gutter (Bφ² of the bar's B), so their left edges stay aligned.
   at Bφ², 23.6 % at Bφ³, gone at Bφ⁴) and the bar (76.4 % at the top, 61.8 % at its foot, gone Bφ³ under it). **Plates** behind
   the text, each as wide as its text plus a Bφ⁴ fade to the right: 38.2 % behind title, facts, ratings, actions and tracks
   (fading over Bφ³ above and below); 0 → 14.6 % → 38.2 % → 61.8 % → 76.4 % behind the description and credits, down to the stills.
-  The title and reading glow with the ground (`0 0 Bφ⁻² 76.4 %, 0 0 B 61.8 %`; facts and tracks one tighter layer at 85.4 %).
+  The title and reading glow with the ground (`0 0 Bφ⁻² 76.4 %, 0 0 B 61.8 %`); facts and tracks one tighter layer at 85.4 % and no B layer, the facts line exactly the track controls' halo (`0 0 Bφ⁻³ 85.4 %, 0 0 Bφ⁻² 76.4 %`; the user's choice of 2026-11-26).
   **No Backdrop:** the poster is the blurred ground and stands whole on the right, as tall as the column (an `<img>`, width auto),
   no plates. webOS 6: one mask per plate (the other fade in its background), no `aspect-ratio`, `inset`, flex `gap` or `min()`.
   Named exceptions: the 23.6 % / 14.6 % box (window proportions), 2:3 poster, 16:9 stills.
