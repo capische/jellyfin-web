@@ -111,7 +111,8 @@ button { font: inherit; color: inherit; }
 &:not(html):not(.dev-phone) .actbar .play.round { min-width: 0; }
 .actbar .play.round svg { width: 1.6em; height: 1.6em; margin: 0; }
 .actbar .dbtn.focus, .actbar .play.focus { position: relative; z-index: 1; }
-&.layout-tv .actbar .play.focus { box-shadow: 0 0 0 0.15em var(--primary); transform: scale(1.08); }
+/* Play's TV focus is its ring alone, no growth (the user, 2026-11-26: a movie's Play the size of a series'). */
+&.layout-tv .actbar .play.focus { box-shadow: 0 0 0 0.15em var(--primary); }
 /* A round button's TV focus: the primary Bφ⁻³ ring outside it, no fill and no growth, on every page (the user, 2026-11-18). */
 &.layout-tv .actbar .dbtn.focus, &.layout-tv .actbar .dbtn:focus { position: relative; z-index: 1; box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary); }
 .actbar .sep { width: 1px; height: 1.618em; margin: 0 0.382em; background: currentColor; opacity: 0.2; }
