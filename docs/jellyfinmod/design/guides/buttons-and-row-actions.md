@@ -37,7 +37,7 @@ the TV a focused round button shows that ring alone, with no blue fill and no gr
 2026-11-18: "selection on TV should be circle not fill"; on every TV page, below). The time is the locale's
 (24-hour where it is). **Progress fill:** only while the title, or the episode on the button, is part-way: the button's own box
 filled from the left to position ÷ runtime in `#00a4dc`, the label drawn again on it in `#101010`, its small line at 85.4%
-(`PlayFill`, `.jfmod-playFill`, clipped with `clip-path`). No separate *Ends* beside the pill. Phone, tablet and TV keep ds.t18.
+(`PlayFill`, `.jfmod-playFill`, clipped with `clip-path`). No separate *Ends* beside the pill. The TV's title page has the same Play at the TV's B (below); phone and tablet keep ds.t18.
 
 **Video row actions moved to More (ds.t12): approved by the user 2026-11-07, built, not accepted.** A Video list row has no
 History, Keep or Remove buttons any more, on every layout; they are the title More menu's Selected Version entries
@@ -46,7 +46,7 @@ History, Keep or Remove buttons any more, on every layout; they are the title Mo
 
 **Golden action pill (ds.t10): approved by the user 2026-11-07, 18px base, built, not accepted.** Title head, computer layout only:
 values in [title-pages.md](title-pages.md) (Play s0 words and min width s4, icon buttons s2 with s1 glyphs, pill padding s-2 on every side so the ends nest;
-Play's 3.333em / 3em / 85.4% and the 40 px minimum kept). Phone, tablet and TV keep the values below.
+Play's 3.333em / 3em / 85.4% and the 40 px minimum kept). **The TV's title page draws the same golden pill at the TV's B** (`.jfmod-titleE` is set on a computer and the TV; B = 24.2 px at 1920 × 1080, 16.13 px at 1280 × 720): Play *Resume S3:E1* is 267 × 81 at B = 24.2, its side padding B and corners 3B, following B, and the remote's focus is the primary Bφ⁻³ ring (5.7 px), no white ring (checked on the build of 2026-11-26). Phone and tablet keep the values below (Play 3.333em high with 3em corners at their root: 45 px, 40.2 px corners, 13.4 px side padding).
 
 
 **Series main button names its episode (ds.t18): approved by the user 2026-11-08 (first look on beta), built, not accepted.**
