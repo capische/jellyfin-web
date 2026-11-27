@@ -57,6 +57,11 @@ button { font: inherit; color: inherit; }
 &.dev-tablet .art, &.dev-computer .art, &.dev-tv .art { filter: blur(40px) brightness(0.4) saturate(1.1); }
 &:not(html)[data-theme='light'].dev-tablet .art, &:not(html)[data-theme='light'].dev-computer .art, &:not(html)[data-theme='light'].dev-tv .art { filter: blur(40px) brightness(1.25) saturate(0.8); opacity: 0.55; }
 .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 38.2%; background: linear-gradient(var(--ground0), var(--ground)); }
+/* A phone's title head grows as its lines arrive; the blurred art and its fade hold their top edge so nothing shifts (the user,
+   2026-11-26: CLS 0.25 on Mercy). The art's top is Bφ³ above the ground, about today's −8 %; the fade covers the whole ground,
+   clear for its first 61.8 %, which draws the same 38.2 % fade. */
+&.dev-phone .ground.onart > .art { top: -4.236em; bottom: -8%; height: auto; }
+&.dev-phone .ground.onart > .fade { top: 0; height: auto; background: linear-gradient(var(--ground0) 61.8%, var(--ground)); }
 .ground > .bar, .ground > .tvbar, .ground > .dhead, .ground > .actbar, .ground > .pad { position: relative; z-index: 2; }
 
 /* ---- head (detail, series, season, person): poster-first and centred on the phone, poster left of one column elsewhere ---- */

@@ -9,7 +9,9 @@ built, not accepted, first look on beta (computer and TV, dark).** B on a comput
 the season pill's 40 px floor and the Dolby lockup's 16 px scale with it (40/18 B, 16/18 B). The bar keeps its own B and the page
 keeps the bar's gutter (Bφ² of the bar's B), so their left edges stay aligned. 24.2 px on the TV (16.13 px on a
 1280 × 720 screen, in proportion to its height; the bar keeps its own B), unchanged; every value Bφⁿ. The phone keeps its page
-(`.jfmod-titleE` is set on a computer and the TV). Code: `design/Head.tsx` (`Hero`), `TitlePage.tsx` (`Screen1`), `TitleAbout.tsx`
+(`.jfmod-titleE` is set on a computer and the TV). On the phone the head's blurred art and its fade hold their top edge while the head fills in (the user,
+2026-11-26: Mercy's page shifted, CLS 0.25): the art's top is Bφ³ above the ground, about the old −8 %, and the fade covers the
+whole ground, clear for its first 61.8 % (`_ds.scss`), so the crop looks as before and nothing moves. Code: `design/Head.tsx` (`Hero`), `TitlePage.tsx` (`Screen1`), `TitleAbout.tsx`
 (`useFitLines`), `SeriesEpisodes.tsx` (`EpisodeRow`, `useTvScreen`, `useTvKeys`), `titleTop.scss` (the ds.t20 and round 7d blocks).
 
 - **Hero (round 7d), no poster in the head.** The ground runs up under the bar. The Backdrop covers a box from 23.6 % (φ⁻³) of the
