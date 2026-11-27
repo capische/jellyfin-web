@@ -1506,8 +1506,8 @@
     .gpk { text-shadow: 0 0 var(--jfmod-s-3) rgba(var(--jfmod-g), 0.854), 0 0 var(--jfmod-s-2) rgba(var(--jfmod-g), 0.764); }
 }
 
-/* The episode cards' second line (polish P5, the user 2026-11-21): the bullet at 61.8 % (φ⁻¹), the star Bφ⁻¹ centred on the
-   score; the title and the score unchanged. */
+/* The episode cards' second line (polish P5, the user 2026-11-21): the bullet at 61.8 % (φ⁻¹), the star the caption's own size
+   (1em, B: the user's choice of 2026-11-26, it was Bφ⁻¹ and looked tiny) centred on the score; the title and the score unchanged. */
 .jfds.dev-computer:not(.layout-tv) .jfmod-titleTop.jfmod-titleE .jfmod-epRow .capt .ln.d,
 .jfds.layout-tv .jfmod-titleTop.jfmod-titleE .jfmod-epRow .capt .ln.d {
     .bullet { opacity: 0.618; }
@@ -1518,8 +1518,8 @@
     }
 
     .star svg {
-        width: var(--jfmod-s-1);
-        height: var(--jfmod-s-1);
+        width: 1em;
+        height: 1em;
     }
 }
 
