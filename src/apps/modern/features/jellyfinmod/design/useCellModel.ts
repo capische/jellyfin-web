@@ -15,7 +15,7 @@ import type { ItemDto } from 'types/base/models/item-dto';
 import type { CardOptions } from 'types/cardOptions';
 import type { BrowseRow } from '../types/browse';
 import { FileState } from '../types/entry';
-import { getEntryPath, getTmdbImage, seriesEpisodePath } from '../utils/entryLinks';
+import { getEntryPath, getTmdbImage, seriesEpisodePath, seriesSeasonPath } from '../utils/entryLinks';
 import { useCardHasNoFile, useCardRelease } from '../integration/cardGetRelease';
 import { useEntryDownload } from '../components/FileStateMark';
 import { useQueueVisible } from '../hooks/useQueue';
@@ -50,11 +50,15 @@ const visibleRating = (rating: Rating | null | undefined) => rating && isKnownSc
 const savedFlag = (saved: { item: ItemDto; value: boolean } | undefined, item: ItemDto | undefined, fallback: boolean) =>
     saved && saved.item === item ? saved.value : fallback;
 
+/** A season's card on Home opens its series page on that season's episode to watch (the user, 2026-11-26; `seriesSeasonPath`). */
+const isHomeSeason = (item: ItemDto | undefined) => item?.Type === 'Season' && !!item.SeriesId && typeof item.IndexNumber === 'number';
+
 /**
  * An episode on Home, as Netflix does it (the user, 2026-11-10): in Continue Watching (the wide row) the card plays, resuming one
  * already started, and its name opens the series page with it selected; elsewhere, or with no file, the card opens that page.
  */
 const homeEpisodeAction = (item: ItemDto | undefined, options: CardOptions, noFile: boolean) => {
+    if (options.context === 'home' && isHomeSeason(item)) return ItemAction.None;
     if (options.context !== 'home' || item?.Type !== 'Episode' || !item.SeriesId) return undefined;
     if (noFile || options.shape !== CardShape.Backdrop) return ItemAction.None;
     return !item.UserData?.Played && (item.UserData?.PlaybackPositionTicks ?? 0) > 0 ? ItemAction.Resume : ItemAction.Play;
@@ -112,7 +116,9 @@ export const useCellModel = (row: BrowseRow, options: CardOptions, alwaysShowCou
         context: options.context, parentId: options.parentId, itemUserData: item.UserData }) : {};
     const open = () => {
         if (!item && entry && !pending) window.location.hash = '#' + getEntryPath(entry.id, options.serverId ?? undefined);
-        if (item && homeAction === ItemAction.None) window.location.hash = seriesEpisodePath(item, options.serverId);
+        if (item && homeAction === ItemAction.None) {
+            window.location.hash = isHomeSeason(item) ? seriesSeasonPath(item, options.serverId) : seriesEpisodePath(item, options.serverId);
+        }
     };
     const download = (event: MouseEvent<HTMLElement>) => {
         event.preventDefault();

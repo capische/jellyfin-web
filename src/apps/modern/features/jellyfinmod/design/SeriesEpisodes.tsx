@@ -15,7 +15,7 @@ import { RELEASES_CAPABILITY, usePluginCapabilities } from '../hooks/useAcquisit
 import { loadEpisodeList, openReleasePicker } from '../integration/releasePicker';
 import { restoreFocusTo } from '../integration/stockHeaderButton';
 import { sameItemId } from '../constants/versions';
-import { getTmdbImage, selectedEpisodeParam } from '../utils/entryLinks';
+import { getTmdbImage, selectedEpisodeParam, selectedSeasonParam } from '../utils/entryLinks';
 import { type EntryEpisode, FileState } from '../types/entry';
 import { BrowseCell } from './BrowsePage';
 import { Icon, Cloud } from './Icon';
@@ -117,6 +117,12 @@ const lastOpened = (episodes: SeriesEpisode[]) => {
     return index + 1 < episodes.length ? index + 1 : 0;
 };
 
+/** A season opened from its card: its first episode not yet watched, else its first; -1 when the season has none. */
+const firstToWatchIn = (episodes: SeriesEpisode[], season: number) => {
+    const unwatched = episodes.findIndex(episode => episode.season === season && !episode.played);
+    return unwatched >= 0 ? unwatched : episodes.findIndex(episode => episode.season === season);
+};
+
 /** The series page's episodes, the selected one, and what its main button does (title-pages.md, ds.t14). */
 export const useSeriesEpisodes = (series?: BaseItemDto) => {
     const { api, user } = useApi();
@@ -160,8 +166,14 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     }, [api, listEntry, refetchDetail]);
     // Opened from an episode on Home, that episode starts selected (`seriesEpisodePath`).
     const [chosen, setChosen] = useState<string | undefined>(selectedEpisodeParam);
-    useEffect(() => setChosen(selectedEpisodeParam()), [seriesId]);
+    // Opened from a season's card on Home, that season's episode to watch starts selected (`seriesSeasonPath`).
+    const [inSeason, setInSeason] = useState<number | undefined>(selectedSeasonParam);
+    useEffect(() => {
+        setChosen(selectedEpisodeParam());
+        setInSeason(selectedSeasonParam());
+    }, [seriesId]);
     let selectedIndex = episodes.findIndex(episode => episode.key === chosen);
+    if (selectedIndex < 0 && inSeason !== undefined) selectedIndex = firstToWatchIn(episodes, inSeason);
     if (selectedIndex < 0) selectedIndex = lastOpened(episodes);
     const selected = episodes[selectedIndex] as SeriesEpisode | undefined;
     // The file, audio and subtitles chosen for an episode on the computer's controls (ds.t19); Play sends them as a title page does.

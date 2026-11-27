@@ -20,6 +20,7 @@ import type { ItemDto } from 'types/base/models/item-dto';
 import { useContinueWatching } from '../hooks/useContinueWatching';
 import { Hero } from '../design/Hero';
 import { useHomePart } from '../utils/homeHold';
+import { seriesEpisodePath } from '../utils/entryLinks';
 
 /**
  * How many recent titles to consider. Generous on purpose: a library import adds a hundred titles at once, most
@@ -208,8 +209,9 @@ const HomeHero: FC = () => {
     if (!item?.Id || !current || !api) return null;
     const image = current.backdrop;
     const backdrop = `${api.basePath}/Items/${encodeURIComponent(image.id)}/Images/Backdrop/0?tag=${encodeURIComponent(image.tag)}&quality=90`;
-    // More info opens what the Continue watching card opens: the episode for an episode, the title otherwise.
-    const details = appRouter.getRouteUrl(item).substring(1);
+    // More Info opens the title page: an episode's series with that episode selected, as a Continue Watching card's name does
+    // (`seriesEpisodePath`; the user, 2026-11-26: "More Info should go to title page with the episode selected").
+    const details = isEpisode && item.SeriesId ? seriesEpisodePath(item, serverId).substring(1) : appRouter.getRouteUrl(item).substring(1);
     const overview = item.Overview || (isEpisode && item.SeriesId ? series.data?.get(item.SeriesId)?.Overview : undefined);
     return <Hero item={item} backdrop={backdrop} overview={overview} details={'#' + details} onPlay={onPlay} error={playError} />;
 };

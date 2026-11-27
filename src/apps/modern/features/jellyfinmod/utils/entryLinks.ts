@@ -36,3 +36,17 @@ export const preconnectTmdbImages = () => {
     tmdbHint.href = 'https://image.tmdb.org';
     document.head.appendChild(tmdbHint);
 };
+
+/**
+ * A series page opened from a season's card on Home (the user, 2026-11-26): `inSeason=N` selects that season's first episode not
+ * yet watched, or its first when all are (`selectedSeasonParam`).
+ */
+export const seriesSeasonPath = (season: { SeriesId?: string | null; IndexNumber?: number | null }, serverId?: string | null) =>
+    '#/details?id=' + encodeURIComponent(season.SeriesId ?? '') + '&inSeason=' + (season.IndexNumber ?? 0)
+    + (serverId ? '&serverId=' + encodeURIComponent(serverId) : '');
+
+/** The season a series page was opened on (`seriesSeasonPath`), if any. */
+export const selectedSeasonParam = () => {
+    const value = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('inSeason');
+    return value !== null && /^\d+$/.test(value) ? Number(value) : undefined;
+};
