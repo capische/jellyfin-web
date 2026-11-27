@@ -194,19 +194,6 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
 export type SeriesModel = ReturnType<typeof useSeriesEpisodes>;
 
 /**
- * Play's second line on a computer (ds.t20, option E, the user 2026-11-16): `runtime · Ends 10:49 PM` (a movie: `Ends 11:00 PM`,
- * its runtime is on the facts line), part-way `32m left · Ends 10:32 PM` (`1h 12m left` over an hour). The time follows the
- * locale's clock (24-hour where it is). No runtime, no line.
- */
-export const playLine = (ticks: number | null | undefined, position: number, runtime: boolean) => {
-    if (!ticks) return '';
-    const left = Math.max(0, ticks - position);
-    const ends = 'Ends ' + datetime.getDisplayTime(new Date(Date.now() + left / 10000));
-    if (position) return `${datetime.getDisplayDuration(left)} left · ${ends}`;
-    return runtime ? `${datetime.getDisplayDuration(ticks)} · ${ends}` : ends;
-};
-
-/**
  * Play's watch progress (ds.t20, REVIEW.md round 5e/5f): the button filled from the left to position ÷ runtime in the primary,
  * the label drawn again on it in #101010. Only while the title, or the episode on the button, is part-way.
  */
@@ -239,7 +226,7 @@ export const SeriesMainButton: FC<{ series: SeriesModel }> = ({ series }) => {
     // Resume while the episode is part-way, exactly when the fill shows (the user, 2026-11-25; it replaced "never Resume").
     const word = partWay(episode.progress) ? 'Resume' : 'Play';
     if (computer) {
-        const label = <><Icon name='play' /><EpisodeCopy word={word} episode={episode} line={playLine(episode.ticks, episode.progress ? episode.item?.UserData?.PlaybackPositionTicks ?? 0 : 0, true)} /></>;
+        const label = <><Icon name='play' /><EpisodeCopy word={word} episode={episode} /></>;
         return <button type='button' className='play epb focusable' aria-label={episodeLabel(word, episode)} onClick={() => series.play(episode)}>
             {label}<PlayFill percent={episode.progress}>{label}</PlayFill></button>;
     }
@@ -259,19 +246,14 @@ const episodeWords = (word: string, episode: SeriesEpisode) => [word, episodeCod
 const episodeLabel = (word: string, episode: SeriesEpisode) => [episodeWords(word, episode), ownTitle(episode)].filter(Boolean).join(', ');
 
 /**
- * The main button's words in two rows (the user, 2026-11-08): the action and number, then the season and runtime (on a
- * computer `line`, ds.t20). The episode's own name is on its card in the rail, so here it is only the hover hint. A hidden
- * "… Episode 88" sets the width, so the button holds still from episode to episode.
+ * The main button's words, one line (the user, 2026-11-26: "The length in buttons - remove it"; the runtime and the time left
+ * are on the episode's card and in a movie's details): the action and the episode's code. Its own name is the hover hint. A
+ * hidden "… 88" sets the width, so the button holds still from episode to episode.
  */
-const EpisodeCopy: FC<{ word: string; episode: SeriesEpisode; line?: string }> = ({ word, episode, line }) => {
-    const runtime = episode.ticks ? datetime.getDisplayDuration(episode.ticks) : '';
-    // With its `Ends` line the copy is at least Bφ^4.5 wide, so the line shows whole (the user, 2026-11-26: "Ends" was cut off).
-    return <span className={'epc' + (line ? ' jfmod-epcLine' : '')} title={ownTitle(episode) || undefined}>
-        <b>{episodeWords(word, episode)}</b>
-        <span className='ghost' aria-hidden='true'>{episodeWords(word, { ...episode, number: 88 })}</span>
-        <span className='sm f'>{line ?? (runtime || seasonName(episode.season))}</span>
-    </span>;
-};
+const EpisodeCopy: FC<{ word: string; episode: SeriesEpisode }> = ({ word, episode }) => <span className='epc' title={ownTitle(episode) || undefined}>
+    <b>{episodeWords(word, episode)}</b>
+    <span className='ghost' aria-hidden='true'>{episodeWords(word, { ...episode, number: 88 })}</span>
+</span>;
 
 /** A file is on its way: the card's progress ring says so (the user, 2026-11-07, ds.t16); no Download meanwhile. */
 const inFlight = (episode: SeriesEpisode) => [FileState.Searching, FileState.Grabbed, FileState.Downloading].includes(episode.entryEpisode?.state ?? FileState.None);

@@ -1,12 +1,13 @@
 # Buttons and row actions
 
-**The whole Ends line (ds.t20): the user's review of the production copy, 2026-11-26, built, not accepted.** The code stays
-*S2:E3* (`episodeCode`; *S2:Ep.3* was tried on the copy the same day and the user kept *S2:E3* with the wider button). The small
-line showed cut off (*1h 2m · Ends 1:53 AM* under *Play S1:E1*, whose width the label's ghost set): with the computer's and the
-TV's `Ends` line the copy (`.epc.jfmod-epcLine`) is at least **Bφ^4.5** wide (Bφ⁴ × √φ, 8.73 B; the widest line, *8h 88m left ·
-Ends 88:88 PM*, is 8.4 B), so the line always shows whole and Play and Resume hold one width: the button is 218 px on a computer
-at B = 18 px (was 166 px for Play, 199 px for Resume) and 293 px on the 1920 TV; *Download S1:E1* is 227 px (306 px on the 1920
-TV), and a phone, whose small line is the runtime, is unchanged. **Home's hero Resume shows where it
+**Play in one line (ds.t20): the user's review of the production copy, 2026-11-26, built, not accepted.** "The length in buttons -
+remove it, movies have in details and episode got in the bottom part": Play and Resume carry no second line any more (no time
+left, no *Ends*, no runtime) on any title page, on every layout, and Download likewise; the button reads only *Resume S3:E1*,
+*Play S2:E4*, *Download S1:E1*, *Play* or *Resume*, keeps its progress fill, its 3.333em pill and its approved minimum width
+(s4, `.actbar .play`), and its width follows from the label, the hidden "… 88" holding it still from episode to episode (the
+Bφ^4.5 floor that kept the *Ends* line whole that morning went with the line). The code stays *S2:E3* (`episodeCode`; *S2:Ep.3*
+was tried on the copy the same day and the user kept *S2:E3*). Where the paragraphs below describe the small line (*8m left ·
+Ends 3:42 PM*, *Play over Ends 11:00 PM*, the TV's 85.4 %), this one wins. **Home's hero Resume shows where it
 stopped** (the user, 2026-11-26): the title page's progress fill on the hero's Play, the same rule and values (`PlayFill`,
 `playPercent`: only while the item is part-way and not watched; the button filled from the left to position ÷ runtime in
 `#00a4dc`, its label drawn again on it in `#101010`); the hero's label keeps its one line.

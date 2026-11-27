@@ -79,7 +79,7 @@ keeps the bar's gutter (Bφ² of the bar's B), so their left edges stay aligned.
   tabletAsComputer`), so it fits in landscape and flows in portrait as a computer window of that shape; the rest of the app keeps
   its tablet page. A swipe across the episode row pages it as the arrows do (`touch-action: pan-y`), and a tap selects a card as a
   click does (a card with no file shows the cloud disc, which a tap or a click on it opens).
-- **Play (option E):** [buttons-and-row-actions.md](buttons-and-row-actions.md); it reads *Resume* while the title is part-way and names
+- **Play (option E, one line since 2026-11-26):** [buttons-and-row-actions.md](buttons-and-row-actions.md); it reads *Resume* while the title is part-way and names
   an episode by its code, *Resume S2:E3* / *Play S2:E4* (the user, 2026-11-25; it replaced "never Resume" of 2026-11-17), on the older
   episode and other title pages' Play too (*Resume* / *Play*; the controller's command resumes). Nothing sits beside the action pill.
 - **Polish (P1–P7 of the Astra review, approved by the user 2026-11-21), built, not accepted:** in the light theme the hero's
@@ -96,7 +96,7 @@ keeps the bar's gutter (Bφ² of the bar's B), so their left edges stay aligned.
   Bφ⁻¹ apart, top-aligned; the row a fixed height, the selected still's, so nothing under it moves while a selection
   animates (the user, 2026-11-17). **Whole cards only:** k = 1 + ⌊(W − Bφ⁶) ÷ (Bφ⁵ + Bφ⁻¹)⌋
   (B grows with a computer's screen, so the count follows the window and B), the rest empty; the row opens at min(selected, N − k), so the selected episode sits near the
-  start with earlier ones behind it. A click on a card selects it (Play, Ends and the track controls follow at once) and the
+  start with earlier ones behind it. A click on a card selects it (Play and the track controls follow at once) and the
   change is animated: the new card grows Bφ⁵ → Bφ⁶ while the old one shrinks and the cards after them slide, over the mod's
   0.486 s (φ^-1.5) and cubic-bezier(0.382, 0, 0.618, 1), each caption fading in at its new place, band or under the still; instant with reduced motion,
   and the row does not scroll. Its **title is a link to the episode's page**. The arrows page k − 1 cards; the pill names the

@@ -31,7 +31,7 @@ import { formatBytes } from '../constants/queue';
 import { rememberCommandOpener } from '../integration/commandOpener';
 import { deviceMediaSource } from '../integration/deviceSource';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
-import { useSeriesEpisodes, SeriesMainButton, EpisodeStrip, GuestStars, PlayFill, playLine, playWord, type SeriesModel } from './SeriesEpisodes';
+import { useSeriesEpisodes, SeriesMainButton, EpisodeStrip, GuestStars, PlayFill, playPercent, playWord, type SeriesModel } from './SeriesEpisodes';
 import { About, Credits, FactsLine, useFlowWindow, useNarrowComputer, useFitLines, type AboutFile } from './TitleAbout';
 
 const slots = new WeakMap<HTMLElement, Map<string, HTMLDivElement>>();
@@ -195,15 +195,12 @@ const commandLabel = (command: TitleCommand, item?: BaseItemDto) => {
 };
 
 /**
- * A movie's Play on a computer (ds.t20, option E): Play over `Ends 11:00 PM` (part-way `52m left · Ends 9:36 PM`), the
- * button filled to the position while part-way. The item's own position and runtime, as the controller's Play resumes it.
+ * A movie's Play on a computer (ds.t20, option E): Play, or Resume while part-way, one line (the user, 2026-11-26: the time left
+ * is in the details), the button filled to the position while part-way, as the controller's Play resumes it.
  */
 const MoviePlayLabel: FC<{ item: BaseItemDto }> = ({ item }) => {
-    const position = !item.UserData?.Played ? item.UserData?.PlaybackPositionTicks ?? 0 : 0;
-    const percent = position && item.RunTimeTicks ? 100 * position / item.RunTimeTicks : undefined;
-    const line = playLine(item.RunTimeTicks, position, false);
-    const label = <><Icon name='play' /><span className='epc'><b>{playWord(item)}</b>{line && <span className='sm f'>{line}</span>}</span></>;
-    return <>{label}<PlayFill percent={percent}>{label}</PlayFill></>;
+    const label = <><Icon name='play' /><span className='epc'><b>{playWord(item)}</b></span></>;
+    return <>{label}<PlayFill percent={playPercent(item)}>{label}</PlayFill></>;
 };
 
 const MoviePlay: FC<{ view: HTMLElement; command: TitleCommand; item: BaseItemDto }> = ({ view, command, item }) => {

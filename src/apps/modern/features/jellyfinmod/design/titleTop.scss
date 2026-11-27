@@ -472,13 +472,8 @@
         text-underline-offset: var(--jfmod-s-5);
     }
 
-    /* Play, option E: two lines (`.epc`); a movie's small line sets its own width (no ghost). */
+    /* Play, option E: one line (`.epc`, the user 2026-11-26), over its progress fill. */
     .actbar .play { position: relative; }
-
-    .actbar .play.jfmod-playE .sm {
-        width: auto;
-        min-width: 0;
-    }
 
     /* The watch progress: the button filled from the left in the primary, the label drawn again on it in #101010 (6.7 : 1 in
        both themes), its small line at 85.4 %. The fill is the button's own box, clipped at the position. */
@@ -497,8 +492,6 @@
         color: #101010;
         pointer-events: none;
     }
-
-    .jfmod-playFill .f { opacity: 0.854; }
 
     /* The episode row, full width under the head (round 6): the 40 px season pill, Bφ⁻² to the stills; small stills Bφ⁵ with
        their lines under them, the selected one Bφ⁶ with its lines in a card-glass band; Bφ⁻¹ apart, top-aligned; the row as
@@ -1529,9 +1522,6 @@
         height: var(--jfmod-s-1);
     }
 }
-
-/* The TV's Play: its small line at 85.4 % (1 − φ⁻⁴) on the unfilled part too, as on the fill (polish P2, the user 2026-11-21). */
-.jfds.layout-tv .jfmod-titleTop.jfmod-titleE .jfmod-hero .actbar .play .epc .sm { opacity: 0.854; }
 
 /* The light theme's ink without color-mix() (webOS 6): dark, as --text at 76.4 % and 61.8 % (the legacy pills keep their dark
    glass; Codex review of 1cfb7e7fec, P2). */
