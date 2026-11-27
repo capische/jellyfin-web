@@ -15,7 +15,7 @@ import { PACKS_CAPABILITY, RELEASES_CAPABILITY, usePluginCapabilities } from '..
 import { FileState } from '../types/entry';
 import { lastKnown } from '../utils/lastKnown';
 import { announce } from './announce';
-import { registerCardMenuItem } from './moreMenuItem';
+import { DOWNLOAD_ANCHORS, registerCardMenuItem } from './moreMenuItem';
 import { openReleasePickerForEntry } from './releasePicker';
 import { restoreFocusTo } from './stockHeaderButton';
 
@@ -418,6 +418,8 @@ const CardGetRelease: FC = () => {
                 id: 'jfmod-more-getRelease',
                 name: known?.target?.label ?? 'Download',
                 icon: 'cloud_download',
+                // In the first group, after the download item (the user, 2026-11-26, every More menu); Delete stays last.
+                after: DOWNLOAD_ANCHORS,
                 run: () => openFor({ itemId, type }, element)
             });
         });

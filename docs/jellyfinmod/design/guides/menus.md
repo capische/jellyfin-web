@@ -1,5 +1,12 @@
 # Menus and action sheets
 
+**Get Another Quality and Download in every More menu (the user, 2026-11-26), built, not accepted.** The mod's item, **Get Another
+Quality** on a title with a file or the plugin's **Download** on one without, sits in the menu's first group, right after the
+download item (a series' **Download All**, upstream's **Download** on an item that has it), else right after **Add to Playlist**;
+Delete stays last. The same in every More menu: a title page's own (movie, series, season, episode) and every card's (Home's
+Continue Watching and rows, library grids, Search, the title pages' episode, season and Next Up cards), on every layout. Code:
+`DOWNLOAD_ANCHORS` and `after` in `integration/moreMenuItem.ts`, the card item in `integration/cardGetRelease.tsx`.
+
 **Selected Version group (ds.t12): approved by the user 2026-11-07, built, not accepted, gate 1 on beta.** The title's More menu
 ends with a group for the file the Video field has selected: a divider, the caption **Selected Version** (`.cap0`), a context line
 (the resolution in 600, then its video and size at .854em, 70 %; `.jfmod-menuContext`), then **File History**, **Keep This Version**

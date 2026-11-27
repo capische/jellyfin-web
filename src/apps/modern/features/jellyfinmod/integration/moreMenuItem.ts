@@ -78,7 +78,7 @@ export interface MoreMenuItem {
     /** A divider before the item. */
     divider?: boolean;
     section?: MoreMenuSection;
-    /** Stock items it follows, the first one present wins (`downloadall`, `addtoplaylist`); appended when none is there. */
+    /** Stock items it follows, the first one present wins (`downloadall`, `download`, `addtoplaylist`); appended when none is there. */
     after?: string[];
     /** Runs the choice; `opener` is the More button the menu opened from. */
     run: (opener?: Element | null) => void;
@@ -89,11 +89,19 @@ export interface CardMenuEntry {
     name: string;
     icon?: string;
     id: string;
+    /** As `MoreMenuItem.after`. */
+    after?: string[];
     run: () => void;
 }
 
 /** Asked for each card menu: the card's Jellyfin item id and type (`Movie`, `Series`, `Season`, `Episode`). */
 export type CardMenuItem = (card: { itemId: string; type: string; element: HTMLElement }) => Promise<CardMenuEntry | null>;
+
+/**
+ * Where Get Another Quality and the plugin's Download go in any More menu (the user, 2026-11-26): the first group, right after
+ * the download item (a series' Download All, upstream's Download), else after Add to Playlist. Delete stays last.
+ */
+export const DOWNLOAD_ANCHORS = ['downloadall', 'download', 'addtoplaylist'];
 
 const ITEM_ID = 'jfmod-more-item';
 const CARD_TYPES = new Set(['Movie', 'Series', 'Season', 'Episode']);

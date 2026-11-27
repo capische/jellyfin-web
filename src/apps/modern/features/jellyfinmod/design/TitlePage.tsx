@@ -25,7 +25,7 @@ import { TrackField, ChooseRow } from './TrackField';
 import { readTitle, runTitleCommand, type TitleCard, type TitleCommand, type InlinePart, type TitleTrack } from './titleModel';
 import { DesignMediaMarks, QuietTrack, videoQuiet } from './MediaMarks';
 import { findSource, linesOfSize, sameItemId, streamMarks } from '../constants/versions';
-import { registerMoreMenuItem } from '../integration/moreMenuItem';
+import { DOWNLOAD_ANCHORS, registerMoreMenuItem } from '../integration/moreMenuItem';
 import { getLanguageNames, getMediaSources } from '../api/modApi';
 import { TrackLanguage, TrackText } from '../components/TrackDropdown';
 import { formatBytes } from '../constants/queue';
@@ -213,8 +213,8 @@ const useAnotherQualityItem = (view: HTMLElement, command: TitleCommand | undefi
             id: 'jfmod-more-another-quality',
             name: 'Get Another Quality',
             icon: 'cloud_download',
-            // In the first group, after Download All, or after Add to Playlist where there is none (the user, 2026-11-26).
-            after: ['downloadall', 'addtoplaylist'],
+            // In the first group, after the download item, else after Add to Playlist (the user, 2026-11-26; DOWNLOAD_ANCHORS).
+            after: DOWNLOAD_ANCHORS,
             matches: options => {
                 const button = options.positionTo as HTMLElement | null | undefined;
                 return !!button && view.contains(button) && !!button.closest('.jfmod-dsTitleHost .actbar')

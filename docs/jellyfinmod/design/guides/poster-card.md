@@ -43,7 +43,9 @@ proposal status). Physical webOS performance and the remaining layouts await acc
 
 ## Watched date and Download (D288–D295)
 
-The card's Download action reads **Download** (the disc, More); **Get Another Quality** is unchanged. Since ds.t11 (above) the foot pill has no cloud. On a computer its played check
+The card's Download action reads **Download** (the disc, More); **Get Another Quality** is unchanged. In the card's More both sit in the
+first group, right after the download item (Download All, upstream's Download), else after Add to Playlist, Delete last (the
+user, 2026-11-26; [menus.md](menus.md)). Since ds.t11 (above) the foot pill has no cloud. On a computer its played check
 shows the [shared design tip](info-tip.md), `data-tip` and matching `aria-label`, never native `title`:
 `Watched <medium locale date>`, adding ` · N times` from 2 plays. Read the item's own `UserData.LastPlayedDate` and
 `PlayCount`; no date says Watched, unplayed says Mark Played. No inferred date from a series' episodes.

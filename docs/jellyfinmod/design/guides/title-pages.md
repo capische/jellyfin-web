@@ -290,8 +290,8 @@ and the status slot is empty. A user without download permission sees the slim N
 line and no Download. Active states retain the compact paper card ([download block](download-block.md)).
 With a file to play, the cloud is not in the pill (the user's choice of 2026-11-26, the cards' ds.t11 rule on the title page;
 before, it sat at the pill's end, 2026-11-07): the pill is Play (or Resume), trailer, Played, Favourite, More, and More has
-**Get Another Quality** in its first group, right after Download All (after Add to Playlist on a movie, which has none; Delete
-stays last), which opens the same Get a Release dialog the cloud opened (a series' whole series, as the cloud did); movie, series (for the selected episode),
+**Get Another Quality** in its first group, right after the download item (a series' Download All, upstream's Download on an item
+that has it), else after Add to Playlist; Delete stays last (`DOWNLOAD_ANCHORS`, every More menu, [menus.md](menus.md)), which opens the same Get a Release dialog the cloud opened (a series' whole series, as the cloud did); movie, series (for the selected episode),
 season and episode pages, every layout. With no file, Download stays the blue main button.
 
 A played title with a valid `UserData.LastPlayedDate` ends its metadata with a blue 1.236em check, 0.236em before
