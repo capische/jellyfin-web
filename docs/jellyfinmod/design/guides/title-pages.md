@@ -152,8 +152,9 @@ Cards are the poster card's 16:9 cell ([poster-card.md](poster-card.md)): s6 sti
 title; hover keeps the 0.135em ring) and opens second from the left, or first when the two cards do not both fit in the part of
 the strip the window shows (a phone; the user 2026-11-23, the computer's rule); a click selects. The pill's **main button follows the
 selection**: **Play S2:E4**, or **Resume S2:E3** for an episode in progress (the user, 2026-11-25), **Download S1:E1** (blue, first) for an
-episode with no file, or a disabled **Airs 14 Nov** (clock, hairline, muted ink) for one not aired. The round cloud (Get Another
-Quality) is in the pill only beside Play, before More. Episode Retention, History and the per-episode download lines are gone
+episode with no file, or a disabled **Airs 14 Nov** (clock, hairline, muted ink) for one not aired. With a file the round cloud is no
+longer in the pill: More has **Get Another Quality** for the selected episode (the user's choice of 2026-11-26, the cards' ds.t11
+rule), opening the same Get a Release dialog. Episode Retention, History and the per-episode download lines are gone
 from the series page; the season total under the pill (`0 of 1 episode · 0% · 1 h 58 min left`) is the one download line
 (the user, 2026-11-07). On a computer, hovering a card of an aired episode with no file and nothing on its way shows the poster
 card's glass disc with the cloud: it opens the same Get a Release dialog as Download with that episode preselected in its scope
@@ -287,8 +288,10 @@ below facts; keep only sources without ratings (D276), none on TV.
 For a title with no file and no active download, Download is the blue `.play.mainb` with the cloud glyph, first in the pill,
 and the status slot is empty. A user without download permission sees the slim Not Downloaded line; Unaired shows its date
 line and no Download. Active states retain the compact paper card ([download block](download-block.md)).
-With a file to play, the cloud (it gets another quality) sits at the pill's end, after the heart and before More (the user,
-2026-11-07: "it goes to the end"): Play, trailer, Played, Favourite, Download, More.
+With a file to play, the cloud is not in the pill (the user's choice of 2026-11-26, the cards' ds.t11 rule on the title page;
+before, it sat at the pill's end, 2026-11-07): the pill is Play (or Resume), trailer, Played, Favourite, More, and More has
+**Get Another Quality**, which opens the same Get a Release dialog the cloud opened; movie, series (for the selected episode),
+season and episode pages, every layout. With no file, Download stays the blue main button.
 
 A played title with a valid `UserData.LastPlayedDate` ends its metadata with a blue 1.236em check, 0.236em before
 `Watched <medium locale date>` at 85.4%. The user's build brief includes ` · N times` from `PlayCount >= 2` on this line

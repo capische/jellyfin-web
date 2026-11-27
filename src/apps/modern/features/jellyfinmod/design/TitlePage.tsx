@@ -24,7 +24,8 @@ import { TitleRow as Section } from './TitleRow';
 import { TrackField, ChooseRow } from './TrackField';
 import { readTitle, runTitleCommand, type TitleCard, type TitleCommand, type InlinePart, type TitleTrack } from './titleModel';
 import { DesignMediaMarks, QuietTrack, videoQuiet } from './MediaMarks';
-import { findSource, linesOfSize, streamMarks } from '../constants/versions';
+import { findSource, linesOfSize, sameItemId, streamMarks } from '../constants/versions';
+import { registerMoreMenuItem } from '../integration/moreMenuItem';
 import { getLanguageNames, getMediaSources } from '../api/modApi';
 import { TrackLanguage, TrackText } from '../components/TrackDropdown';
 import { formatBytes } from '../constants/queue';
@@ -153,6 +154,14 @@ const footSections = (sections: Sections, seriesMain: boolean, type: string) => 
     .sort((a, b) => sectionRank(a.key) - sectionRank(b.key));
 const pillCommands = (commands: TitleCommand[], seriesMain: boolean, seriesPlay: boolean, downloadKind?: string) => commands.filter(command => (seriesMain ?
     !command.play && (command.icon !== 'cloud' || seriesPlay) : command.icon !== 'cloud' || downloadKind !== 'unaired'));
+/** The pill's commands, and the cloud that goes to More instead: with something to play it is "Get Another Quality" there; with
+ * no file it stays the blue Download (the user, 2026-11-26). */
+const splitPill = (all: TitleCommand[], seriesMain: boolean, seriesPlay: boolean, downloadKind: string | undefined, download: boolean) => {
+    const listed = pillCommands(all, seriesMain, seriesPlay, downloadKind);
+    const hasPlay = seriesMain ? seriesPlay : all.some(command => command.play);
+    const anotherQuality = !download && hasPlay ? listed.find(command => command.icon === 'cloud') : undefined;
+    return { commands: listed.filter(command => command !== anotherQuality), anotherQuality };
+};
 const factClass = (fact: { badge: boolean; star: boolean; critic: boolean }) => {
     if (fact.badge) return 'badge';
     if (fact.star) return 'star';
@@ -186,6 +195,35 @@ const useTitleCommand = (view: HTMLElement, item?: PlayedItem) => {
             run();
         }
     };
+};
+
+/**
+ * With a file, the round cloud is no longer in the pill: More has "Get Another Quality", which runs the same command (the user,
+ * 2026-11-26, the cards' ds.t11 rule on the title page). Registered on this page's own header More for its own item.
+ */
+const useAnotherQualityItem = (view: HTMLElement, command: TitleCommand | undefined, item?: BaseItemDto) => {
+    const run = useTitleCommand(view, item);
+    const latest = useRef({ command, run });
+    latest.current = { command, run };
+    const itemId = item?.Id ?? '';
+    const on = !!command;
+    useEffect(() => {
+        if (!on || !itemId) return;
+        return registerMoreMenuItem({
+            id: 'jfmod-more-another-quality',
+            name: 'Get Another Quality',
+            icon: 'cloud_download',
+            matches: options => {
+                const button = options.positionTo as HTMLElement | null | undefined;
+                return !!button && view.contains(button) && !!button.closest('.jfmod-dsTitleHost .actbar')
+                    && !!button.getAttribute('data-ds-command')?.split(' ').includes('btnMoreCommands') && sameItemId(itemId, options.item?.Id);
+            },
+            run: opener => {
+                const { command: current, run: runCommand } = latest.current;
+                if (current) runCommand(current, (opener as HTMLElement | null) ?? view);
+            }
+        }) ?? undefined;
+    }, [view, on, itemId]);
 };
 
 // Play says Resume while the item is part-way (the user, 2026-11-25); the controller's command resumes a started item.
@@ -823,8 +861,9 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const lines = redesign && item ? <FactsLine item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings' /></FactsLine> :
         <TitleLines view={view} model={model} type={environment.type} item={item} />;
     const download = !seriesMain && !model.commands.some(command => command.play) && model.downloadKind === 'none';
-    // A series page's main button follows the selected episode; Get Another Quality only beside Play (the user, 2026-11-07).
-    const commands = pillCommands(model.commands, seriesMain, series.showsPlay, model.downloadKind);
+    // A series page's main button follows the selected episode.
+    const { commands, anotherQuality } = splitPill(model.commands, seriesMain, series.showsPlay, model.downloadKind, download);
+    useAnotherQualityItem(view, anotherQuality, item);
     if (download) commands.sort((a, b) => Number(b.icon === 'cloud') - Number(a.icon === 'cloud'));
     // With something to play, Download gets another quality: the rarer action goes last, before More (the user, 2026-11-07).
     else commands.sort((a, b) => rankLast(a) - rankLast(b));
