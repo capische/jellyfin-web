@@ -234,7 +234,10 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
   stills in the window (`useStillsLoaded`, the user 2026-11-26: a reload of Lupin showed grey stills for a moment), within the
   same second; those stills load at once instead of lazily, a discovered series' list on its way keeps the page hidden too, and
   a picture still on its way when the second is up leaves its card's room empty instead of grey (`.jfmod-postWait`; a card with
-  no picture keeps its grey and glyph). The settled page is unchanged.
+  no picture keeps its grey and glyph). The settled page is unchanged. **Nothing of upstream's template paints first** (the user,
+  2026-11-26: a full-width grey bar flashed on a reload, upstream's `.detailRibbon`): the template is hidden from the moment the
+  view is inserted until the item's type says who paints the page (`titlePage.ts` `TITLE_STOCK`, three seconds at most),
+  and a season's or an episode list's still on its way leaves its room empty instead of grey.
 - **A title seen before** draws from the item as last read (`nativeEntryDetails.js`, the `Seen` query key), so it never shows the
   page without an item (the poster head and the Seasons row) first; this visit's read then updates it.
 - **Home keeps every place from the start** (`integration/homeTab.ts` `drawTogether`, `utils/homeHold.ts`; placeholders allowed,

@@ -13,7 +13,7 @@ import TraktIndicator from '../components/TraktIndicator';
 import { TRAKT_ITEM_TYPES } from '../constants/trakt';
 import { observePlaceholderNote } from './placeholderNote';
 import { moveShuffle } from './shuffleMenu';
-import { titlePage, clearTitlePage } from './titlePage';
+import { titlePage, clearTitlePage, holdTitleTemplate, TITLE_STOCK } from './titlePage';
 import { getItemBackdropImageUrl } from 'lib/jellyfin-apiclient/utils/backdropImage';
 import { clearBackdrop } from 'components/backdrop/backdrop';
 
@@ -29,6 +29,7 @@ const PLACEHOLDER_ATTRIBUTE = 'data-jfmod-placeholder';
  * redirects nor touches the loading indicator (whole-review chunk 4c, P2 5).
  */
 async function handleMissingNativeItem(view, params, error, isCurrent) {
+    view.classList.add(TITLE_STOCK);
     if (error?.status !== 404 || !params.id) return;
     const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
     const api = client && ServerConnections.getApi(client.serverId());
@@ -150,6 +151,7 @@ export default function initializeNativeEntryDetails(view, params) {
     };
     const show = async () => {
         hide();
+        holdTitleTemplate(view);
         const currentGeneration = generation;
         const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
         const api = client && ServerConnections.getApi(client.serverId());

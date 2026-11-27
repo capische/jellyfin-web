@@ -6,8 +6,26 @@ import type { BaseItemDto, MediaSourceInfo } from '@jellyfin/sdk/lib/generated-c
 const visits = new WeakMap<HTMLElement, { type: string; art: string; item?: BaseItemDto; host: HTMLElement; unmount: () => void; cleanup?: () => void }>();
 
 /** Keep the legacy template as the controller's private state; React owns the painted page. */
+/**
+ * A title page's template paints nothing until the item's type says who paints the page (the user, 2026-11-26: a grey bar flashed
+ * on a reload, upstream's `.detailRibbon` showing for a frame or two before the mod's page took the view over). It is hidden by
+ * the stylesheet from the moment the view is inserted (`_runtime.scss`); `TITLE_STOCK` gives it back to a type the mod does not
+ * paint, a missing item, or a page nothing answers for in three seconds.
+ */
+export const TITLE_STOCK = 'jfmod-dsTitleStock';
+
+export const holdTitleTemplate = (view: HTMLElement) => {
+    view.classList.remove(TITLE_STOCK);
+    setTimeout(() => {
+        if (!view.classList.contains('jfmod-dsTitle')) view.classList.add(TITLE_STOCK);
+    }, 3000);
+};
+
 export const titlePage = (view: HTMLElement, type: string, image?: string, sources?: MediaSourceInfo[], item?: BaseItemDto) => {
-    if (!['Movie', 'Series', 'Season', 'Episode', 'Person'].includes(type)) return;
+    if (!['Movie', 'Series', 'Season', 'Episode', 'Person'].includes(type)) {
+        view.classList.add(TITLE_STOCK);
+        return;
+    }
     if (sources) setTitleSources(view, sources);
     view.classList.add('jfmod-titlePage', 'jfmod-dsTitle', 'jfmod-dsPage');
     // The bar lights the library this title belongs to.

@@ -4,6 +4,9 @@
    no picture keeps its grey and glyph. */
 .jfds .jfmod-titleTop .post.jfmod-postWait { background: transparent; }
 
+/* The same for a season's and an episode list's stills (the user, 2026-11-26: grey boxes for a frame on The Empress, Season 3). */
+.jfds .jfmod-titleTop .ep .still:has(> .jfmod-postWait) { background: transparent; }
+
 /* D288-D295, computer first look. Base 1em; values follow ds6.css's phi steps. */
 .jfds .jfmod-titleTop {
     .jfmod-titleHead .itemName { line-height: 1.236; }

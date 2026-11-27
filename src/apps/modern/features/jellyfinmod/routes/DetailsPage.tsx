@@ -6,6 +6,8 @@ import viewManager from 'components/viewManager/viewManager';
 import globalize from 'lib/globalize';
 import type { RestoreViewFailResponse } from 'types/viewManager';
 
+import { holdTitleTemplate } from '../integration/titlePage';
+
 /**
  * Mod detail dispatcher. Movie, series, season, episode and person pages paint the approved design's React markup.
  * The original template remains a hidden controller host: upstream owns native data, commands and track/playback state;
@@ -37,6 +39,7 @@ const loadController = async (): Promise<ControllerFactory> => {
     ]);
 
     return function DetailController(view, params) {
+        holdTitleTemplate(view);
         if (params.entryId) {
             initializeEntryDetails(view, params);
             return;

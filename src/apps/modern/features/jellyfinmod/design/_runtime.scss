@@ -818,6 +818,11 @@ html.layout-tv { --jfmod-barh: calc(24.2px * 3.3819660113 * var(--jfmod-scale, 1
 .page.jfmod-dsTitle { padding-top: 0 !important; }
 .jfmod-dsTitle > :not(.jfmod-dsTitleHost):not(.jfmod-entryDetailsRoot) { display: none; }
 .jfmod-dsTitle > .jfmod-entryDetailsRoot { display: none; }
+
+/* Until the item says who paints the page, its template paints nothing, from the moment the view is inserted (`titlePage.ts`
+   TITLE_STOCK gives it back to a page the mod does not paint): upstream's grey ribbon showed for a frame or two on a reload (the
+   user, 2026-11-26). */
+.page.itemDetailPage:not(.jfmod-dsTitle):not(.jfmod-dsTitleStock) > :not(.jfmod-dsTitleHost):not(.jfmod-entryDetailsRoot) { visibility: hidden; }
 .jfmod-legacyDs .page.jfmod-dsTitle { padding-top: var(--jfmod-barh) !important; }
 
 .jfmod-dsTitle .ground {
