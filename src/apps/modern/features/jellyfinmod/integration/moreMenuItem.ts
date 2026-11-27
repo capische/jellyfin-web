@@ -78,6 +78,8 @@ export interface MoreMenuItem {
     /** A divider before the item. */
     divider?: boolean;
     section?: MoreMenuSection;
+    /** Stock items it follows, the first one present wins (`downloadall`, `addtoplaylist`); appended when none is there. */
+    after?: string[];
     /** Runs the choice; `opener` is the More button the menu opened from. */
     run: (opener?: Element | null) => void;
 }
@@ -143,14 +145,28 @@ const cardOf = (positionTo: Element | null | undefined) => {
 };
 
 /** Shows the stock sheet with the given items appended and returns what was chosen (the mod item, if it was one). */
-const showWith = <T extends Omit<SheetItem, 'name'> & { name: string }>(stock: SheetShow, self: unknown,
+const sheetEntries = (item: Omit<SheetItem, 'name'> & { name: string }): SheetItem[] => [
+    ...(item.divider ? [{ divider: true }] : []),
+    { id: sheetIdOf(item), name: item.name, icon: item.icon, disabled: item.disabled, title: item.title, danger: item.danger,
+        section: item.section }
+];
+
+/** The stock items with the added ones: each after the first stock item it names that is there, the rest at the end. */
+const placeAdded = <T extends Omit<SheetItem, 'name'> & { name: string; after?: string[] }>(stockItems: SheetItem[], added: T[]) => {
+    const items = [...stockItems];
+    const rest: SheetItem[] = [];
+    for (const item of added) {
+        const anchor = item.after?.map(id => items.findIndex(entry => entry.id === id)).find(index => index >= 0);
+        if (anchor === undefined) rest.push(...sheetEntries(item));
+        else items.splice(anchor + 1, 0, ...sheetEntries(item));
+    }
+    return [...items, ...rest];
+};
+
+const showWith = <T extends Omit<SheetItem, 'name'> & { name: string; after?: string[] }>(stock: SheetShow, self: unknown,
     options: Parameters<SheetShow>[0], added: T[]) => stock.call(self, {
     ...options,
-    items: [...options.items, ...added.flatMap(item => [
-        ...(item.divider ? [{ divider: true }] : []),
-        { id: sheetIdOf(item), name: item.name, icon: item.icon, disabled: item.disabled, title: item.title, danger: item.danger,
-            section: item.section }
-    ])]
+    items: placeAdded(options.items, added)
 }).then(id => ({ id, chosen: added.find(item => sheetIdOf(item) === id) ?? null }));
 
 /** A card's menu: the registered card items that claim this card, appended; the chosen one runs once the sheet closes. */

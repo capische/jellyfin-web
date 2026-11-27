@@ -213,6 +213,8 @@ const useAnotherQualityItem = (view: HTMLElement, command: TitleCommand | undefi
             id: 'jfmod-more-another-quality',
             name: 'Get Another Quality',
             icon: 'cloud_download',
+            // In the first group, after Download All, or after Add to Playlist where there is none (the user, 2026-11-26).
+            after: ['downloadall', 'addtoplaylist'],
             matches: options => {
                 const button = options.positionTo as HTMLElement | null | undefined;
                 return !!button && view.contains(button) && !!button.closest('.jfmod-dsTitleHost .actbar')

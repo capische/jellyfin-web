@@ -8,7 +8,8 @@ left, no *Ends*, no runtime) on any title page, on every layout, and Download li
 Bφ^4.5 floor that kept the *Ends* line whole that morning went with the line). The code stays *S2:E3* (`episodeCode`; *S2:Ep.3*
 was tried on the copy the same day and the user kept *S2:E3*). Where the paragraphs below describe the small line (*8m left ·
 Ends 3:42 PM*, *Play over Ends 11:00 PM*, the TV's 85.4 %), this one wins. With a file the title page's pill holds no round
-cloud: More has **Get Another Quality** (the user's choice of 2026-11-26; [title-pages.md](title-pages.md)). **Home's hero Resume shows where it
+cloud: More has **Get Another Quality**, after Download All or Add to Playlist (the user's choice of 2026-11-26;
+[title-pages.md](title-pages.md)). **Home's hero Resume shows where it
 stopped** (the user, 2026-11-26): the title page's progress fill on the hero's Play, the same rule and values (`PlayFill`,
 `playPercent`: only while the item is part-way and not watched; the button filled from the left to position ÷ runtime in
 `#00a4dc`, its label drawn again on it in `#101010`); the hero's label keeps its one line.
