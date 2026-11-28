@@ -272,6 +272,30 @@ series whose stored TMDB `status` (kept in the entry's metadata) is not `Ended` 
 catalog reconcile and every six hours. A series between seasons whose refresh fails waits a day, remembered in memory only (no
 mark is written); one still airing, or never loaded, tries again on every pass.
 
+## Home: Continue Watching and Start Watching (nr.t5)
+
+Both rows are built on the server and kept per user exactly as New Releases is (the user, 2026-11-28: "also cache Continue Watching
+and Start Watching the same way"): same cache, same drops, same build guard, `Server-Timing` `cache;desc=hit|miss`. One answer is
+kept per user and row, for the parameters it was last asked with. Both answer `{"Items": [<BaseItemDto>…], "TotalRecordCount": n,
+"StartIndex": 0}` with the items as `/Items` answers them for the user, `[Authorize]`, read-only; anonymous is 401. The web reads
+them first and builds the row itself, as before, only when the read fails (an older plugin answers 404).
+
+- `GET /JellyfinMod/Home/ContinueWatching?resume=true&nextUp=true&nextUpDateCutoff=YYYY-MM-DD&rewatching=false`: the web's former
+  merge moved as it was. Resume: 12 video items, newest played first, the libraries `LatestItemsExcludes` leaves out left out,
+  placeholders left out. Next Up: 24, with the cutoff day the browser computes from "Max days in Next Up" and its rewatching
+  setting, placeholders kept for display (as `jfmodPlaceholders=true`). A resumed item wins over the same Next Up episode; newest
+  first, a resumed item by when it was last played, a Next Up episode by when the user last played any episode of its show (the
+  user's last 100 played episodes, each show not among them read on its own when that batch is full), each falling back to when
+  the item was added; the first 24. A feed Home does not show is `false`. A bad cutoff is 400.
+- `GET /JellyfinMod/Home/StartWatching?libraryIds=<id>,<id>`: the movie and TV libraries Home shows; only those the user can read
+  are read. Each one's Latest (16, grouped as `/Items/Latest` groups, played left out when the user hides them, placeholders left
+  out), only what has a file (a series or season with no episode file but placeholders is left out), newest added first, one card
+  per title (its TMDB, TVDB or IMDb id) and per series, the first 24. A bad id is 400.
+
+Continue Watching is dropped on every user-data save of that user, a progress report included, so a new resume position shows on
+the next load (a progress report builds nothing ahead, as playback reports every few seconds). A movie's change drops these two
+rows only; a catalog save only New Releases.
+
 ## Detail and episodes
 
 `GET /JellyfinMod/Entries/22222222-2222-4222-8222-222222222222`
