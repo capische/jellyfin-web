@@ -35,7 +35,8 @@ const JellyfinModQueryClientEventHandler: FC = () => {
         void queryClient.invalidateQueries({ queryKey: ['User', user.Id, 'NextUp'] });
         if (api) {
             // ContinueWatching holds the show play dates Next Up is ordered by.
-            const userDataSurfaces = new Set(['HomeHero', 'HomeRecent', 'ContinueWatching', 'Browse', 'SearchBrowse', 'EntryDetail']);
+            // NewReleases: a play anywhere moves the user's furthest episode, so its cards and Continue Watching's agree again.
+            const userDataSurfaces = new Set(['HomeHero', 'HomeRecent', 'ContinueWatching', 'NewReleases', 'Browse', 'SearchBrowse', 'EntryDetail']);
             void queryClient.invalidateQueries({
                 predicate: query => query.queryKey[0] === 'JellyfinMod'
                     && query.queryKey[1] === api.basePath
