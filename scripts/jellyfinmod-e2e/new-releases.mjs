@@ -1,7 +1,9 @@
 /* eslint-disable compat/compat, no-restricted-globals, @stylistic/max-statements-per-line, no-empty-function, sonarjs/cognitive-complexity -- a Node acceptance runner, not shipped code */
 /* global window, document, ApiClient, localStorage, location, getComputedStyle */
 // New Releases (NEW-RELEASES.md, nr.t3 and nr.t4) in a real browser against a running mod instance with the plugin's endpoint,
-// signed in as oleksii with an empty password. Read-only: it opens pages and clicks cards, and changes nothing on the server.
+// signed in as oleksii with an empty password. Read-only: it opens pages and clicks cards, and changes nothing on the server, except
+// the Watched step, which runs only on a local environment, only on a card of a named fixture show, and puts the episode's user
+// data (played, position, play count, last played) back as it found it, whatever happens.
 //   - Home: the row right under Start Watching, its title, count and three view icons, the corner dates (`AIRED 24 DEC`, `'25`
 //     when not this year, the same day in a time zone west of UTC), its cards the endpoint's first 20 newest first;
 //   - Continue Watching: no placeholder of a show the row shows, and the row has no show Continue Watching plays;
@@ -12,13 +14,16 @@
 //
 //   JELLYFINMOD_TEST_URL=http://<host>:<port>/   a mod instance (18096, 28096, 48096) or a local environment on 127.0.0.1
 //   [JELLYFINMOD_WEB_PATH=/web/]  [JELLYFINMOD_BROWSER=chromium|chrome]  [JELLYFINMOD_LAYOUTS=desktop,tv1080,mobile]
-//   [JELLYFINMOD_SHOTS=<folder>]
+//   [JELLYFINMOD_SHOTS=<folder>]  [JELLYFINMOD_NR_FIXTURES=<series name>,…]  the local environment's fixture shows the Watched
+//   step may mark; without it the step is skipped
 import { chromium } from 'playwright';
 
 const origin = new URL(process.env.JELLYFINMOD_TEST_URL ?? (() => { throw new Error('JELLYFINMOD_TEST_URL is required'); })());
+// Port 8096 is production on any host, a tunnel or a forward to it included (review P1, 2026-11-28).
+if (origin.port === '8096') throw new Error('Never production');
 const loopback = ['127.0.0.1', 'localhost'].includes(origin.hostname);
 if (!loopback && !['18096', '28096', '48096'].includes(origin.port)) throw new Error('Runs on the mod instances or a local environment only');
-if (origin.port === '8096' && !loopback) throw new Error('Never production');
+const FIXTURES = new Set((process.env.JELLYFINMOD_NR_FIXTURES ?? '').split(',').map(value => value.trim()).filter(Boolean));
 const WEB_PATH = process.env.JELLYFINMOD_WEB_PATH ?? '/web/';
 const SHOTS = process.env.JELLYFINMOD_SHOTS ?? '.';
 const tier = process.env.JELLYFINMOD_BROWSER ?? 'chromium';
@@ -41,6 +46,8 @@ const record = (label, check, pass, detail) => {
 };
 
 const norm = id => String(id ?? '').replace(/-/g, '').toLowerCase();
+// Every series item of a card's show (a show in two libraries has two), as the app compares them.
+const seriesOf = card => (card.seriesIds?.length ? card.seriesIds : [card.seriesId]).map(norm);
 
 async function signIn(page, beforeSubmit) {
     await page.goto(new URL(WEB_PATH, origin).href, { waitUntil: 'domcontentloaded' });
@@ -198,11 +205,11 @@ async function run(browser, layout) {
         const cw = home.rows.find(row => /Continue Watching/.test(row.title ?? ''));
         const cwItems = cw?.ids.length ? (await apiGet(page, `Users/${await page.evaluate(() => ApiClient.getCurrentUserId())}/Items?Ids=${cw.ids.join(',')}`))?.Items ?? [] : [];
         const playing = new Set(cwItems.filter(item => !item.IsPlaceHolder && item.SeriesId).map(item => norm(item.SeriesId)));
-        const expected = answer.items.filter(card => !playing.has(norm(card.seriesId))).slice(0, 20);
+        const expected = answer.items.filter(card => !seriesOf(card).some(id => playing.has(id))).slice(0, 20);
         const shown = home.rows[nrIndex].ids.map(norm);
         record(name, 'the row draws the endpoint\'s cards newest first, the first 20, without a show Continue Watching plays',
             JSON.stringify(shown) === JSON.stringify(expected.map(card => norm(card.itemId))), { shown: shown.length, expected: expected.length });
-        const rowSeries = new Set(expected.map(card => norm(card.seriesId)));
+        const rowSeries = new Set(expected.flatMap(seriesOf));
         const doubled = cwItems.filter(item => item.IsPlaceHolder && rowSeries.has(norm(item.SeriesId)));
         record(name, 'Continue Watching leaves out the placeholder of a show the row shows', doubled.length === 0, doubled.map(item => item.SeriesName));
         const user = await page.evaluate(() => ApiClient.getCurrentUserId());
@@ -294,29 +301,53 @@ async function run(browser, layout) {
             record(name, `Back returns to Home (${kind})`, (await page.evaluate(() => location.hash)).startsWith('#/home'), await page.evaluate(() => location.hash));
         }
 
-        // Watched in the foot pill takes the card out of the row; unplayed brings it back (check 13). Only on a local
-        // environment, which this changes and then restores; never on a shared instance.
-        if (loopback && layout === 'desktop') {
-            await go(page, '#/home');
-            await waitForRow(page);
-            const card = expected[0];
-            const cell = page.locator(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${card.item.Id}"]`);
-            await cell.hover();
-            await cell.locator('[data-ds-action="played"]').click();
-            await page.waitForTimeout(400);
-            const confirm = page.locator('.dialogContainer button, .jfds .dlg button').filter({ hasText: /Mark|Played|OK|Yes/ }).first();
-            if (await confirm.isVisible().catch(() => false)) await confirm.click();
-            const gone = await page.waitForFunction(id => !document.querySelector(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${id}"]`), card.item.Id,
-                { timeout: 20000 }).then(() => true, () => false);
-            record(name, 'Watched in the foot pill takes the card out of the row', gone);
-            await page.evaluate(async id => {
-                await fetch(ApiClient.getUrl(`UserPlayedItems/${id}`, { userId: ApiClient.getCurrentUserId() }), { method: 'DELETE',
-                    headers: { Authorization: `MediaBrowser Token="${ApiClient.accessToken()}"` } });
-            }, card.item.Id);
-            // The un-mark went past the app (a raw request), so the page is loaded again to read the rows afresh.
+        // Watched in the foot pill takes the card out of the row; unplayed brings it back (check 13). Only on a local environment and
+        // an episode card of a named fixture show; the episode's user data is read first and put back in `finally` (review P1).
+        const fixture = expected.find(card => card.kind === 'episode' && FIXTURES.has(card.seriesName));
+        if (loopback && layout === 'desktop' && !fixture) console.log(`SKIP [${name}] Watched in the foot pill: no episode card of a JELLYFINMOD_NR_FIXTURES show`);
+        if (loopback && layout === 'desktop' && fixture) {
+            const itemId = fixture.item.Id;
+            const saved = await page.evaluate(async id => {
+                const reply = await fetch(ApiClient.getUrl(`UserItems/${id}/UserData`, { userId: ApiClient.getCurrentUserId() }),
+                    { headers: { Authorization: `MediaBrowser Token="${ApiClient.accessToken()}"` } });
+                return reply.ok ? reply.json() : null;
+            }, itemId);
+            if (!saved) throw new Error('could not read the fixture episode\'s user data, so the Watched step does not run');
+            try {
+                await go(page, '#/home');
+                await waitForRow(page);
+                const cell = page.locator(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${itemId}"]`);
+                await cell.hover();
+                await cell.locator('[data-ds-action="played"]').click();
+                await page.waitForTimeout(400);
+                const confirm = page.locator('.dialogContainer button, .jfds .dlg button').filter({ hasText: /Mark|Played|OK|Yes/ }).first();
+                if (await confirm.isVisible().catch(() => false)) await confirm.click();
+                const gone = await page.waitForFunction(id => !document.querySelector(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${id}"]`), itemId,
+                    { timeout: 20000 }).then(() => true, () => false);
+                record(name, 'Watched in the foot pill takes the card out of the row', gone);
+            } finally {
+                // Unplayed clears played, position, play count and last played; then whatever the episode had is written back.
+                await page.evaluate(async ({ id, data }) => {
+                    const headers = { Authorization: `MediaBrowser Token="${ApiClient.accessToken()}"`, 'Content-Type': 'application/json' };
+                    const userId = ApiClient.getCurrentUserId();
+                    await fetch(ApiClient.getUrl(`UserPlayedItems/${id}`, { userId }), { method: 'DELETE', headers });
+                    if (data.Played || data.PlaybackPositionTicks || data.PlayCount || data.LastPlayedDate) {
+                        await fetch(ApiClient.getUrl(`UserItems/${id}/UserData`, { userId }), { method: 'POST', headers, body: JSON.stringify({
+                            Played: data.Played, PlaybackPositionTicks: data.PlaybackPositionTicks, PlayCount: data.PlayCount,
+                            LastPlayedDate: data.LastPlayedDate
+                        }) });
+                    }
+                }, { id: itemId, data: saved });
+            }
+            const restored = await page.evaluate(async id => (await fetch(ApiClient.getUrl(`UserItems/${id}/UserData`, { userId: ApiClient.getCurrentUserId() }),
+                { headers: { Authorization: `MediaBrowser Token="${ApiClient.accessToken()}"` } })).json(), itemId);
+            const same = ['Played', 'PlaybackPositionTicks', 'PlayCount', 'LastPlayedDate'].every(key => (restored[key] ?? null) === (saved[key] ?? null));
+            record(name, 'the episode\'s user data is back as it was (played, position, play count, last played)', same,
+                { saved: [saved.Played, saved.PlaybackPositionTicks, saved.PlayCount], restored: [restored.Played, restored.PlaybackPositionTicks, restored.PlayCount] });
+            // The restore went past the app (a raw request), so the page is loaded again to read the rows afresh.
             await page.reload({ waitUntil: 'domcontentloaded' });
             await page.waitForFunction(() => { try { return !!ApiClient.getCurrentUserId(); } catch { return false; } }, undefined, { timeout: 30000 });
-            const back = await page.waitForFunction(id => !!document.querySelector(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${id}"]`), card.item.Id,
+            const back = await page.waitForFunction(id => !!document.querySelector(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${id}"]`), itemId,
                 { timeout: 30000 }).then(() => true, () => false);
             record(name, 'marked unplayed again, the card comes back', back);
         }
@@ -404,11 +435,19 @@ async function run(browser, layout) {
         record(name, 'a plain #/newreleases opens List: the last view is not remembered',
             await page.evaluate(() => document.querySelector('#jfmodNewReleasesPage .jfmod-nrPage')?.dataset.jfmodView) === 'b');
         if (tv) {
-            await page.locator('#jfmodNewReleasesPage .jfmod-nrArow').first().focus();
-            await page.keyboard.press('ArrowDown');
-            await page.waitForTimeout(300);
-            const second = await page.evaluate(() => [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrArow')].indexOf(document.activeElement));
-            record(name, 'TV: the D-pad walks the List\'s rows', answer.total < 2 || second >= 1, second);
+            // Down from a row's link goes to its buttons, then to the next row's link.
+            await page.locator('#jfmodNewReleasesPage .jfmod-nrAlink').first().focus();
+            const walk = [];
+            for (let press = 0; press < 2; press++) {
+                await page.keyboard.press('ArrowDown');
+                await page.waitForTimeout(300);
+                walk.push(await page.evaluate(() => {
+                    const rows = [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrArow')];
+                    const active = document.activeElement;
+                    return `${rows.findIndex(row => row.contains(active))}:${active?.classList.contains('jfmod-nrAlink') ? 'link' : active?.getAttribute('aria-label') ?? active?.textContent?.trim()}`;
+                }));
+            }
+            record(name, 'TV: the D-pad walks the List\'s rows, a row\'s buttons between them', answer.total < 2 || walk.includes('1:link'), walk);
             await shot('page-tv-focus');
         }
         record(name, 'no page errors', errors.length === 0, errors);
