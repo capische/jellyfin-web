@@ -170,27 +170,47 @@
     font-weight: 600;
 }
 
+/* The row is a link (the still and the text) and its buttons beside it. The link's own layer (::before) spans the whole row, under
+   its content, so a click anywhere but on a button opens the release and the hover and focus paint the row as one box. */
 .jfds .jfmod-nrArow {
-    display: flex;
-    align-items: flex-start;
+    position: relative;
+    z-index: 0;
     margin: 0 calc(-1 * var(--jfmod-s-2));
     padding: var(--jfmod-s-2);
     border-radius: var(--jfmod-s-1);
-    cursor: pointer;
-    outline: none;
 }
 
 .jfds .jfmod-nrArow + .jfmod-nrArow { margin-top: var(--jfmod-s-1); }
-.jfds.dev-computer .jfmod-nrArow:hover { background: rgba(255, 255, 255, 0.05); }
-.jfds[data-theme='light'].dev-computer .jfmod-nrArow:hover { background: rgba(0, 0, 0, 0.04); }
+
+.jfds .jfmod-nrAlink {
+    display: flex;
+    align-items: flex-start;
+    color: inherit;
+    text-decoration: none;
+    outline: none;
+}
+
+.jfds .jfmod-nrAlink::before {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: var(--jfmod-s-1);
+    content: '';
+}
+
+.jfds.dev-computer .jfmod-nrArow:hover .jfmod-nrAlink::before { background: rgba(255, 255, 255, 0.05); }
+.jfds[data-theme='light'].dev-computer .jfmod-nrArow:hover .jfmod-nrAlink::before { background: rgba(0, 0, 0, 0.04); }
 
 /* Two rules, never one list: webOS 6 (Chromium 79) has no :focus-visible and would drop the TV half with it. */
-.jfds.layout-tv .jfmod-nrArow:focus {
+.jfds.layout-tv .jfmod-nrAlink:focus::before {
     background: var(--tint);
     box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary);
 }
 
-.jfds .jfmod-nrArow:focus-visible {
+.jfds .jfmod-nrAlink:focus-visible::before {
     background: var(--tint);
     box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary);
 }
@@ -244,10 +264,11 @@
     -webkit-line-clamp: 2;
 }
 
+/* Under the text, as before: past the still and its gap. */
 .jfds .jfmod-nrActs {
     display: flex;
     align-items: center;
-    margin-top: var(--jfmod-s-1);
+    margin: var(--jfmod-s-1) 0 0 calc(var(--jfmod-s6) + var(--jfmod-s1));
 }
 
 .jfds .jfmod-nrActs > * + * { margin-left: var(--jfmod-s-2); }
@@ -318,10 +339,12 @@
 .jfds.dev-phone .jfmod-nrDate .dd { font-size: var(--jfmod-s0); }
 
 .jfds.dev-phone .jfmod-nrArow {
-    display: block;
     margin: 0;
     padding: 0;
 }
+
+.jfds.dev-phone .jfmod-nrAlink { display: block; }
+.jfds.dev-phone .jfmod-nrActs { margin-left: 0; }
 
 .jfds.dev-phone .jfmod-nrArow + .jfmod-nrArow { margin-top: var(--jfmod-s0); }
 
