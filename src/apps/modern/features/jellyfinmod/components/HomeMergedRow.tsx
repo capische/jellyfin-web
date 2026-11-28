@@ -85,11 +85,15 @@ const RecentRow: FC<RecentProps> = ({ movieLibraryIds, seriesLibraryIds }) => {
         userId: user?.Id, parentId, limit: 16, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.ProviderIds], imageTypeLimit: 1,
         enableImageTypes: [ImageType.Primary, ImageType.Backdrop, ImageType.Thumb]
     }), enabled: !!api && !!user?.Id })) });
-    const noFile = useNoFileIds();
+    const { ids: noFile, failed } = useNoFileIds();
     const rows = useMemo<BrowseRow[]>(() => {
-        if (!noFile) return [];
+        if (!noFile && !failed) return [];
+        // With the no-file list unread (its read failed), a series or season cannot be checked for a file: only the titles that
+        // are files themselves show until it reads (review P2, 2026-11-28).
+        const onDisk = (item: { Id?: string | null; Type?: string | null; IsPlaceHolder?: boolean | null }) => !!item.Id && !item.IsPlaceHolder
+            && (noFile ? !noFile.has(item.Id.replace(/-/g, '').toLowerCase()) : item.Type !== 'Series' && item.Type !== 'Season');
         const nativeItems = latest.flatMap(result => result.data ?? [])
-            .filter(item => item.Id && !item.IsPlaceHolder && !noFile.has(item.Id.replace(/-/g, '').toLowerCase()))
+            .filter(onDisk)
             .sort((a, b) => String(b.DateCreated ?? '').localeCompare(String(a.DateCreated ?? '')) || String(a.Id).localeCompare(String(b.Id)));
         const seen = new Set<string>();
         return nativeItems.filter(item => {
@@ -107,8 +111,8 @@ const RecentRow: FC<RecentProps> = ({ movieLibraryIds, seriesLibraryIds }) => {
             });
             return !duplicate;
         }).slice(0, 24).map(nativeItem => ({ kind: 'native', nativeItem: nativeItem as ItemDto }));
-    }, [latest, noFile]);
-    return <RowShell title='Start Watching' rows={rows} loading={!noFile || latest.some(result => result.isPending)} />;
+    }, [latest, noFile, failed]);
+    return <RowShell title='Start Watching' rows={rows} loading={(!noFile && !failed) || latest.some(result => result.isPending)} />;
 };
 
 const HomeMergedRow: FC<Props> = props => props.mode === 'continue' ? <ContinueRow {...props} /> : <RecentRow {...props} />;

@@ -518,12 +518,15 @@ export const useCardRelease = (itemId?: string | null, type?: string | null) => 
     return { open: enabled && target !== null ? open : null, prepare, label: target?.label || 'Download' };
 };
 
-/** The series, seasons and placeholder items with no file, as normalised ids (`emptyFoldersQuery`); undefined until read, empty if the read failed. */
+/**
+ * The series, seasons and placeholder items with no file, as normalised ids (`emptyFoldersQuery`): `ids` once read; `failed` when
+ * the read failed (it is not retried), which is not an empty list: nothing about series and seasons is known then.
+ */
 export const useNoFileIds = () => {
     const { api, user } = useApi();
-    const { data: ids, isError } = useQuery(emptyFoldersQuery(api, user?.Id));
-    // A failed read (it is not retried) counts as an empty list, so a row waiting on it is not left loading (review P3-1).
-    return useMemo(() => (ids || isError ? new Set(ids ?? []) : undefined), [ids, isError]);
+    const { data, isError } = useQuery(emptyFoldersQuery(api, user?.Id));
+    const ids = useMemo(() => (data ? new Set(data) : undefined), [data]);
+    return { ids, failed: !data && isError };
 };
 
 export const useCardHasNoFile = (itemId?: string | null) => {
