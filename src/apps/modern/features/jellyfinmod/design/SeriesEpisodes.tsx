@@ -1040,7 +1040,8 @@ const EpisodeSlider: FC<{ series: SeriesModel }> = ({ series }) => {
     // The selected card opens second, its previous episode at the left edge, or first when the two do not both fit in the part of
     // the strip the window shows (a phone; the computer's rule, the user 2026-11-23); once per series.
     const placed = useRef('');
-    const first = episodes[0]?.key ?? '';
+    // Again once the plugin's list has merged in, which can move the selected card (the page is still hidden until then).
+    const first = (episodes[0]?.key ?? '') + (series.pending ? ':early' : '');
     useLayoutEffect(() => {
         const node = strip.current;
         if (!node || !first || placed.current === first) return;
