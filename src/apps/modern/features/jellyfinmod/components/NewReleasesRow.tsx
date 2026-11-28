@@ -6,7 +6,7 @@ import { useApi } from 'hooks/useApi';
 import type { ItemDto } from 'types/base/models/item-dto';
 
 import { useContinueWatching } from '../hooks/useContinueWatching';
-import { airedLabel, NEW_RELEASES_VIEWS, newReleasesPath, type NewReleaseCard, type NewReleasesView, ROW_CAP, sameId,
+import { airedLabel, NEW_RELEASES_VIEWS, newReleasesPath, type NewReleaseCard, type NewReleasesView, ROW_CAP, sameId, seriesIdsOf,
     useNewReleases } from '../hooks/useNewReleases';
 import type { BrowseRow } from '../types/browse';
 import { Icon } from '../design/Icon';
@@ -34,9 +34,9 @@ export const useNewReleasesRow = ({ includeResume, includeNextUp, enabled = true
     const data = enabled ? releases.data : undefined;
     const cards = useMemo(() => {
         const playing = new Set(continuing.items.filter(item => !item.IsPlaceHolder && item.SeriesId).map(item => sameId(item.SeriesId)));
-        return (data?.items ?? []).filter(card => !playing.has(sameId(card.seriesId))).slice(0, ROW_CAP);
+        return (data?.items ?? []).filter(card => !seriesIdsOf(card).some(id => playing.has(id))).slice(0, ROW_CAP);
     }, [data, continuing.items]);
-    const shownSeries = useMemo(() => new Set(cards.map(card => sameId(card.seriesId))), [cards]);
+    const shownSeries = useMemo(() => new Set(cards.flatMap(seriesIdsOf)), [cards]);
     return {
         cards, shownSeries, total: data?.total ?? 0, data, releases, continuing,
         // Settled: New Releases answered or failed (an older plugin, or none), or is not shown at all (a disabled query stays

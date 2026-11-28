@@ -7,6 +7,8 @@ import type { ItemDto } from 'types/base/models/item-dto';
 /** One New Releases card (NEW-RELEASES.md §3): a season out in full, or the latest aired episode not on disk. */
 export interface NewReleaseCard {
     seriesId: string;
+    /** Every series item of the show the user may use (a show in two libraries has two); an older plugin sends none. */
+    seriesIds?: string[];
     itemId: string;
     kind: 'season' | 'episode';
     seasonNumber: number;
@@ -54,6 +56,9 @@ export const newReleasesPath = (view?: NewReleasesView) => '#' + NEW_RELEASES_RO
 
 /** A Jellyfin id as the server writes it in one place or another (with or without dashes), for comparing. */
 export const sameId = (id?: string | null) => (id ?? '').replace(/-/g, '').toLowerCase();
+
+/** The show's series ids, normalised for comparison: every copy, or the card's own series when the plugin names none. */
+export const seriesIdsOf = (card: NewReleaseCard) => (card.seriesIds?.length ? card.seriesIds : [card.seriesId]).map(sameId);
 
 /**
  * Every card and the upcoming episodes in one read, shared by the Home row, Continue Watching's de-duplication and the page: the
