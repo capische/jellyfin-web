@@ -98,8 +98,8 @@ const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: En
 
 /**
  * The episode a series page opens on (the user, 2026-11-25: "the recent one should win, the one last opened; if no recent, the
- * first one"): the one played last (`UserData.LastPlayedDate`), or the one after it when that one is finished, so a finished
- * episode does not offer itself again; the first episode of a show never played, or watched to its end.
+ * first one"): the one played last (`UserData.LastPlayedDate`), or the next aired regular episode when that one is finished, so a
+ * finished episode does not offer itself again; the first episode of a show never played, watched to its end, or up to date.
  */
 const lastOpened = (episodes: SeriesEpisode[]) => {
     let index = -1;
@@ -113,8 +113,11 @@ const lastOpened = (episodes: SeriesEpisode[]) => {
     });
     if (index < 0) return 0;
     if (!episodes[index].played) return index;
-    // After the last episode there is none to go on to: a show watched to its end opens on its first episode.
-    return index + 1 < episodes.length ? index + 1 : 0;
+    // The next regular episode that has aired. After the last one there is none to go on to (Specials and episodes not aired yet
+    // do not count): a show watched to its end, or one the viewer is up to date on, opens on its first episode.
+    const next = episodes.findIndex((episode, at) => at > index && episode.season !== 0 && !episode.airs);
+    if (next >= 0) return next;
+    return Math.max(0, episodes.findIndex(episode => episode.season !== 0));
 };
 
 /** A season opened from its card: its first episode not yet watched, else its first; -1 when the season has none. */
