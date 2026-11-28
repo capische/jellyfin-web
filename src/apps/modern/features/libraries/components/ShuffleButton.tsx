@@ -23,6 +23,9 @@ interface ShuffleButtonProps {
     isTextVisible: boolean
     libraryViewSettings: LibraryViewSettings
     disabled?: boolean
+    /** JellyfinMod: the combined grid's own state, when it owns the page and the stock query does not run. */
+    isPending?: boolean
+    totalRecordCount?: number
 }
 
 const ShuffleButton: FC<ShuffleButtonProps> = ({
@@ -34,11 +37,13 @@ const ShuffleButton: FC<ShuffleButtonProps> = ({
     hasFilters,
     isTextVisible,
     libraryViewSettings,
-    disabled = false
+    disabled = false,
+    isPending: pendingOverride,
+    totalRecordCount: totalOverride
 }) => {
     const { itemsResult } = useLibrary();
-    const isPending = itemsResult?.isPending ?? true;
-    const totalRecordCount = itemsResult?.data?.TotalRecordCount ?? 0;
+    const isPending = pendingOverride ?? itemsResult?.isPending ?? true;
+    const totalRecordCount = totalOverride ?? itemsResult?.data?.TotalRecordCount ?? 0;
 
     const shuffle = useCallback(() => {
         // For the Homevideos library Videos tab, pass items directly to playback since

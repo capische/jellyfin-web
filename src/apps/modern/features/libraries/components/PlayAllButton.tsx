@@ -22,6 +22,9 @@ interface PlayAllButtonProps {
     isTextVisible: boolean
     libraryViewSettings: LibraryViewSettings
     disabled?: boolean
+    /** JellyfinMod: the combined grid's own state, when it owns the page and the stock query does not run. */
+    isPending?: boolean
+    totalRecordCount?: number
 }
 
 const PlayAllButton: FC<PlayAllButtonProps> = ({
@@ -33,11 +36,13 @@ const PlayAllButton: FC<PlayAllButtonProps> = ({
     hasFilters,
     isTextVisible,
     libraryViewSettings,
-    disabled = false
+    disabled = false,
+    isPending: pendingOverride,
+    totalRecordCount: totalOverride
 }) => {
     const { itemsResult } = useLibrary();
-    const isPending = itemsResult?.isPending ?? true;
-    const totalRecordCount = itemsResult?.data?.TotalRecordCount ?? 0;
+    const isPending = pendingOverride ?? itemsResult?.isPending ?? true;
+    const totalRecordCount = totalOverride ?? itemsResult?.data?.TotalRecordCount ?? 0;
 
     const play = useCallback(() => {
         // For the Homevideos library Videos tab, pass items directly to playback since

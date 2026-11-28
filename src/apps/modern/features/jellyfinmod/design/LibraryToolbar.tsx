@@ -51,8 +51,9 @@ export const LibraryToolbar: FC = () => {
     const pending = browseResult?.isSelectingSource || (combined ? browseResult?.isPending : itemsResult?.isPending);
     const items = combined ? combined.items.flatMap(row => row.kind === 'native' ? [row.nativeItem] : []) : itemsResult?.data?.Items ?? [];
     const filters = !!viewSettings.Alphabet || Object.values(viewSettings.Filters ?? {}).some(value => !!value);
+    // The toolbar's own state, not the stock query's: that one does not run while the combined grid owns the page (P2-1).
     const fields = { item, items, viewType: content.viewType, collectionType, hasFilters: filters,
-        isTextVisible: true, libraryViewSettings: viewSettings,
+        isTextVisible: true, libraryViewSettings: viewSettings, isPending: !!pending, totalRecordCount: total,
         disabled: !!pending || !!combined && !!viewSettings.Filters?.FileStates?.length && !viewSettings.Filters.FileStates.includes('onDisk') };
     const start = viewSettings.StartIndex ?? 0;
     const next = () => setViewSettings(previous => ({ ...previous, StartIndex: start + libraryPageSize }));
