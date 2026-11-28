@@ -2857,3 +2857,13 @@ entry saved nothing and were dropped); A6 the mod and upstream's controller shar
 first visit; a movie 271 → 225 ms with A1); A7 no stock `/Items` grid query while Browse says the combined grid owns the page
 (each page, sort or letter: 1 → 0, same rows; a first visit keeps both). A2 (the bar spacer's 61 px jump) was not reproduced
 on Home ↔ title, library, search or the `/video` redirect; the player path needs playback and was not run.
+
+## nr — New Releases on Home (2026-11-28)
+
+A Home row under Start Watching: the aired seasons and episodes not on disk of shows the user has watched, a season out in full as
+one card, a season airing as its latest aired episode not on disk, each labelled `Aired 24 Dec` (`'25` when not this year), newest
+first until watched, the first 20 on Home and every card on the New Releases page (`#/newreleases`, List, Calendar and Posters
+views, List by default). A card's placeholder next episode leaves Continue Watching (D284 narrowed, the user 2026-11-28). Owner:
+P7.S6 (Home rows) for the web, Phase 1's catalog for the refresh and the endpoint. Plan: [NEW-RELEASES.md](NEW-RELEASES.md).
+
+**Status 2026-11-28: planned; build started overnight on the user's instruction.** Plugin and web `feat/new-releases`.
