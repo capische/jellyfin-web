@@ -27,8 +27,11 @@ import '../design/newReleases.scss';
 import '../design/newReleasesPage.scss';
 
 const locale = () => globalize.getCurrentDateTimeLocale();
-const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/** A month's name in the user's locale (0 is January). */
+const monthName = (month: number) => new Date(Date.UTC(2026, month, 1)).toLocaleDateString(locale(), { month: 'long', timeZone: 'UTC' });
+/** The weekdays from Monday in the user's locale (1 Jan 2024 was a Monday). */
+const weekdays = (style: 'short' | 'narrow') => [0, 1, 2, 3, 4, 5, 6].map(index =>
+    new Date(Date.UTC(2024, 0, 1 + index)).toLocaleDateString(locale(), { weekday: style, timeZone: 'UTC' }));
 
 const posterOptions = {
     shape: CardShape.Portrait, preferThumb: false, preferParentPoster: true, overlayText: false, showTitle: true, showParentTitle: true,
@@ -200,7 +203,7 @@ const PostersView: FC<{ cards: NewReleaseCard[] }> = ({ cards }) => {
             <button key={value} type='button' className='jfmod-nrChip focusable' aria-pressed={filter === value}
                 onClick={() => setFilter(value)}>{label} {count}</button>)}</div>
         <ItemsContainer isPlain className='jfmod-nrWall' queryKey={options.queryKey}>{months.map(group => <section key={group.key} className='jfmod-nrMonth'>
-            <h2>{MONTHS_LONG[group.month - 1]}{group.year !== new Date().getFullYear() ? ' ' + group.year : ''}<span>{group.cards.length}</span></h2>
+            <h2>{monthName(group.month - 1)}{group.year !== new Date().getFullYear() ? ' ' + group.year : ''}<span>{group.cards.length}</span></h2>
             <div className='jfmod-nrGrid'>{group.cards.map(card => <Cell key={card.itemId} row={releaseRow(card)} options={options} />)}</div>
         </section>)}</ItemsContainer>
     </>;
@@ -260,23 +263,29 @@ const CalendarView: FC<{ cards: NewReleaseCard[]; upcoming: UpcomingEpisode[] }>
     const days: string[] = [];
     for (let index = 0; index < 42; index++) days.push(dateKey(new Date(first + (index - lead) * 864e5)));
     const inMonth = (date: string) => Number(date.split('-')[1]) === month.month + 1;
-    while (days.length > 35 && days.slice(-7).every(date => !inMonth(date))) days.splice(-7);
+    // Only the weeks that hold a day of the month (a 28-day February from a Monday is four).
+    while (days.slice(-7).every(date => !inMonth(date))) days.splice(-7);
     const monthStart = dateKey(new Date(first));
     const older = cards.filter(card => card.airDate < monthStart).length;
-    const move = (by: number) => setMonth(value => {
-        const next = new Date(Date.UTC(value.year, value.month + by, 1));
-        return { year: next.getUTCFullYear(), month: next.getUTCMonth() };
-    });
+    const move = (by: number) => {
+        const next = new Date(Date.UTC(month.year, month.month + by, 1));
+        setMonth({ year: next.getUTCFullYear(), month: next.getUTCMonth() });
+        // The phone's chosen day follows the month: today in this month, else the month's first day with a release, else its first.
+        const prefix = dateKey(next).slice(0, 8);
+        const firstWith = [...byDay.keys()].filter(date => date.startsWith(prefix)).sort((a, b) => a.localeCompare(b))[0];
+        setSelected(today.startsWith(prefix) ? today : firstWith ?? dateKey(next));
+    };
     const backToToday = () => {
         const [year, value] = today.split('-').map(Number);
         setMonth({ year, month: value - 1 });
         setSelected(today);
     };
-    const previousName = MONTHS_LONG[(month.month + 11) % 12];
+    const previousName = monthName((month.month + 11) % 12);
+    const nextName = monthName((month.month + 1) % 12);
     const nav = <div className='jfmod-nrMnav'>
         <button type='button' className='dbtn focusable' aria-label={previousName} data-tip={previousName} onClick={() => move(-1)}><Icon name='prev' /></button>
-        <h2>{MONTHS_LONG[month.month]} {month.year}</h2>
-        <button type='button' className='dbtn focusable' aria-label={MONTHS_LONG[(month.month + 1) % 12]} data-tip={MONTHS_LONG[(month.month + 1) % 12]}
+        <h2>{monthName(month.month)} {month.year}</h2>
+        <button type='button' className='dbtn focusable' aria-label={nextName} data-tip={nextName}
             onClick={() => move(1)}><Icon name='nextp' /></button>
         <button type='button' className='jfmod-nrChip focusable' onClick={backToToday}>Today</button>
         {!phone && <span className='jfmod-nrLegend'><span><i />Aired, not watched</span><span><i className='soon' />Coming up</span></span>}
@@ -286,7 +295,7 @@ const CalendarView: FC<{ cards: NewReleaseCard[]; upcoming: UpcomingEpisode[] }>
     if (phone) {
         const list = byDay.get(selected) ?? [];
         return <div className='jfmod-nrCal phone'>{nav}
-            <div className='jfmod-nrGridm'>{WEEKDAYS.map(day => <div key={day} className='wd'>{day[0]}</div>)}{days.map(date => {
+            <div className='jfmod-nrGridm'>{weekdays('narrow').map((day, index) => <div key={`wd${String(index)}`} className='wd'>{day}</div>)}{days.map(date => {
                 const events = byDay.get(date) ?? [];
                 return <button key={date} type='button' className={'day' + (inMonth(date) ? '' : ' out') + (date === today ? ' today' : '')
                     + (date === selected ? ' sel' : '') + (events.length && events.every(event => event.soon) ? ' soon' : '')}
@@ -303,7 +312,7 @@ const CalendarView: FC<{ cards: NewReleaseCard[]; upcoming: UpcomingEpisode[] }>
         </div>;
     }
     return <div className='jfmod-nrCal'>{nav}
-        <div className='jfmod-nrGridm'>{WEEKDAYS.map(day => <div key={day} className='wd'>{day}</div>)}{days.map(date => {
+        <div className='jfmod-nrGridm'>{weekdays('short').map(day => <div key={day} className='wd'>{day}</div>)}{days.map(date => {
             const events = byDay.get(date) ?? [];
             const expanded = open.has(date);
             const number = Number(date.split('-')[2]);
@@ -317,6 +326,12 @@ const CalendarView: FC<{ cards: NewReleaseCard[]; upcoming: UpcomingEpisode[] }>
         })}</div>
         {olderLine}
     </div>;
+};
+
+/** Back to where the page was opened from; Home when it was opened directly (a bookmark, a new tab), with nothing to go back to. */
+const goBack = () => {
+    if (window.history.length > 1) window.history.back();
+    else window.location.hash = '#/home';
 };
 
 /**
@@ -341,7 +356,7 @@ const NewReleasesPage: FC = () => {
     return <Page id='jfmodNewReleasesPage' title='New Releases' className='mainAnimatedPage libraryPage allLibraryPage noSecondaryNavPage'>
         <div className='plain jfmod-nrPage' data-jfmod-view={view}>
             <div className='jfmod-nrPhead'>
-                <button type='button' className='dbtn focusable jfmod-nrBack' aria-label='Back' onClick={() => window.history.back()}><Icon name='back' /></button>
+                <button type='button' className='dbtn focusable jfmod-nrBack' aria-label='Back' onClick={goBack}><Icon name='back' /></button>
                 <h1>New Releases</h1>
                 {!releases.isPending && !releases.isError && <span className='jfmod-nrSub'>
                     {total} show{total === 1 ? '' : 's'} you watch with something new · newest first</span>}
