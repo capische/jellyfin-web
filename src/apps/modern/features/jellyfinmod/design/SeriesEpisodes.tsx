@@ -722,8 +722,9 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
     const count = useRowCount(row, total > 0);
     const [start, setStart] = useState<number>();
     const swipeFrom = useRef<number>();
-    // Once per series the row opens on the episode selected then; selecting another later never moves the row.
-    const seriesKey = episodes[0]?.key ?? '';
+    // Once per series the row opens on the episode selected then, again once the plugin's list has merged in (it can add cards; the
+    // page is still hidden until then); selecting another later never moves the row.
+    const seriesKey = (episodes[0]?.key ?? '') + (series.pending ? ':early' : '');
     const opened = useRef({ key: '', index: 0 });
     if (opened.current.key !== seriesKey) opened.current = { key: seriesKey, index: Math.max(0, selectedIndex) };
     useEffect(() => setStart(undefined), [seriesKey]);
@@ -910,8 +911,9 @@ const EpisodeStripRow: FC<{ series: SeriesModel }> = ({ series }) => {
     }, [sync]);
     // A selection re-renders the strip mid-glide: only leaving the page stops it.
     useEffect(() => () => cancelAnimationFrame(glide.current), []);
-    // Once per series the strip opens on the episode selected then, on the Season line (or at the strip's end).
-    const seriesKey = episodes[0]?.key ?? '';
+    // Once per series the strip opens on the episode selected then, on the Season line (or at the strip's end); again once the
+    // plugin's list has merged in, which can add cards (the page is still hidden until then).
+    const seriesKey = (episodes[0]?.key ?? '') + (series.pending ? ':early' : '');
     const placed = useRef('');
     useLayoutEffect(() => {
         const node = frame.current;
@@ -943,21 +945,22 @@ const EpisodeStripRow: FC<{ series: SeriesModel }> = ({ series }) => {
         slide((step > 0 ? nextPage : previousPage)({ left, width, shown, total, at: position() }));
     };
     // The keys (and a remote) on a card: Left and Right select the next episode on the Season line; OK plays it; Up to the pill.
-    const latest = useRef({ series, total });
-    latest.current = { series, total };
+    // The handler is bound once: it reads the current list, its geometry and its glide through this ref.
+    const latest = useRef({ series, total, geometry, slide });
+    latest.current = { series, total, geometry, slide };
     useEffect(() => {
         const node = rail.current;
         if (!node) return;
         const key = (event: KeyboardEvent) => {
             const card = (event.target as HTMLElement).closest<HTMLElement>('.cell[data-key]');
-            const { series: model } = latest.current;
+            const { series: model, geometry: place, slide: glideTo } = latest.current;
             const index = card ? model.episodes.findIndex(episode => episode.key === card.dataset.key) : -1;
             if (!card || index < 0) return;
             if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                 const next = Math.max(0, Math.min(model.episodes.length - 1, index + (event.key === 'ArrowRight' ? 1 : -1)));
                 setMotion('key');
                 model.select(model.episodes[next].key);
-                slide(geometry(next).left(next), next);
+                glideTo(place(next).left(next), next);
                 // The glide places the card: the browser's own focus scrolling would fight it.
                 cardOf(node, model.episodes[next].key)?.focus({ preventScroll: true });
             } else if (event.key === 'Enter') {
