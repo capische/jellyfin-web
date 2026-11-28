@@ -149,7 +149,7 @@ const ListView: FC<{ cards: NewReleaseCard[] }> = ({ cards }) => {
         const sorted = [...cards].sort((a, b) => b.airDate.localeCompare(a.airDate) || a.seriesName.localeCompare(b.seriesName));
         const result: { date: string; cards: NewReleaseCard[] }[] = [];
         for (const card of sorted) {
-            const last = result.at(-1);
+            const last = result[result.length - 1];
             if (last?.date === card.airDate) last.cards.push(card);
             else result.push({ date: card.airDate, cards: [card] });
         }
@@ -191,7 +191,7 @@ const PostersView: FC<{ cards: NewReleaseCard[] }> = ({ cards }) => {
     for (const card of shown) {
         const [year, month] = card.airDate.split('-').map(Number);
         const key = `${year}-${month}`;
-        const last = months.at(-1);
+        const last = months[months.length - 1];
         if (last?.key === key) last.cards.push(card);
         else months.push({ key, year, month, cards: [card] });
     }
