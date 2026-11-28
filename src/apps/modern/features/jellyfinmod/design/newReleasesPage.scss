@@ -1,0 +1,651 @@
+/* The New Releases page (nr.t4; plan docs/jellyfinmod/NEW-RELEASES.md §5 and §8, mockup workspace reviews/new-releases/page.html,
+   approved by the user 2026-11-28): the List (B, the default; design/guides/new-releases-list-row.md), Posters (C) and Calendar (A)
+   views. The golden scale of _golden.scss, as newReleases.scss. Named exceptions: 2:3 posters and 16:9 stills, the 40 px touch
+   minimum, the Calendar's tag at B/2 (the mockup's). webOS-safe: no min()/max(), no flex gap. */
+
+/* stylelint-disable no-descending-specificity -- the views' rules follow the header's in reading order. */
+
+/* ---------------------------------------------------------------------------------------------------------------------------
+   The page: back, the title at Bφ², the count line, and the three icons in one paper pill (Bφ⁻³ padding), on the page gutter. */
+.jfds .jfmod-nrPage {
+    padding: var(--jfmod-s0) var(--jfmod-gut) var(--jfmod-s3);
+    font-size: var(--jfmod-s0);
+    line-height: 1.618;
+}
+
+.jfds .jfmod-nrPhead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.jfds .jfmod-nrPhead > * + * { margin-left: var(--jfmod-s0); }
+
+.jfds .jfmod-nrPhead h1 {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--jfmod-s2);
+    font-weight: 700;
+    line-height: 1;
+}
+
+.jfds .jfmod-nrBack {
+    width: var(--jfmod-s2);
+    min-width: 40px;
+    height: var(--jfmod-s2);
+    min-height: 40px;
+}
+
+.jfds .jfmod-nrBack svg {
+    width: var(--jfmod-s1);
+    height: var(--jfmod-s1);
+}
+
+.jfds .jfmod-nrSub { opacity: 0.764; }
+.jfds .jfmod-nrSp { flex: 1; }
+
+.jfds .jfmod-nrPhead .jfmod-nrIcons {
+    padding: var(--jfmod-s-3);
+    border-radius: var(--jfmod-s2);
+    background: var(--paper);
+}
+
+.jfds.dev-phone .jfmod-nrPhead h1 { font-size: var(--jfmod-s1); }
+
+.jfds.dev-phone .jfmod-nrPhead .jfmod-nrSub {
+    flex-basis: 100%;
+    order: 5;
+    margin: var(--jfmod-s-2) 0 0;
+    font-size: var(--jfmod-s-1);
+}
+
+.jfds .jfmod-nrStatus {
+    margin-top: var(--jfmod-s2);
+    opacity: 0.764;
+}
+
+/* Chips and small links: paper pills Bφ² high, the pressed one white 85.4 %. */
+.jfds .jfmod-nrChip {
+    display: inline-flex;
+    align-items: center;
+    height: var(--jfmod-s2);
+    min-height: 40px;
+    padding: 0 var(--jfmod-s0);
+    border: 0;
+    border-radius: var(--jfmod-s2);
+    background: var(--paper);
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.jfds .jfmod-nrChip[aria-pressed='true'] {
+    background: rgba(255, 255, 255, 0.854);
+    color: #101010;
+}
+
+.jfds[data-theme='light'] .jfmod-nrChip[aria-pressed='true'] {
+    background: rgba(16, 16, 16, 0.854);
+    color: #fff;
+}
+
+.jfds .jfmod-nrLink {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--primary);
+    font: inherit;
+    cursor: pointer;
+}
+
+.jfds.layout-tv .jfmod-nrChip:focus,
+.jfds.layout-tv .jfmod-nrLink:focus,
+.jfds.layout-tv .jfmod-nrBack:focus,
+.jfds.layout-tv .jfmod-nrMnav .dbtn:focus {
+    box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary);
+    outline: none;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------
+   B, the List: a date column Bφ⁴ wide (weekday, the day at Bφ², the month, Today / Yesterday / 3 days ago), Bφ¹ before the rows;
+   a row is a Bφ⁶ still, Bφ¹ before the text (the series at Bφ¹ 700, the season or the episode, two lines of overview, the actions). */
+
+/* An items container (for More's menu) lays its children in a row by default; these are blocks. */
+.jfds .jfmod-nrList.itemsContainer,
+.jfds .jfmod-nrWall.itemsContainer { display: block; }
+
+.jfds .jfmod-nrList { margin-top: var(--jfmod-s1); }
+
+.jfds .jfmod-nrYear {
+    margin: var(--jfmod-s1) 0 var(--jfmod-s-2);
+    font-size: var(--jfmod-s1);
+    font-weight: 400;
+    opacity: 0.764;
+}
+
+.jfds .jfmod-nrGrp {
+    display: flex;
+    padding: var(--jfmod-s0) 0;
+    border-top: 1px solid var(--hair);
+}
+
+.jfds .jfmod-nrGrp > div:last-child {
+    flex: 1;
+    min-width: 0;
+}
+
+.jfds .jfmod-nrDate {
+    position: sticky;
+    top: var(--jfmod-bar);
+    flex: none;
+    align-self: flex-start;
+    width: var(--jfmod-s4);
+    margin-right: var(--jfmod-s1);
+    padding-top: var(--jfmod-s-3);
+}
+
+.jfds .jfmod-nrDate .wd,
+.jfds .jfmod-nrDate .mm {
+    font-size: var(--jfmod-s-1);
+    font-weight: 600;
+    letter-spacing: var(--jfmod-s-6);
+    text-transform: uppercase;
+    opacity: 0.764;
+}
+
+.jfds .jfmod-nrDate .dd {
+    font-size: var(--jfmod-s2);
+    font-weight: 700;
+    line-height: 1;
+}
+
+.jfds .jfmod-nrDate .mm { margin-top: var(--jfmod-s-3); }
+
+.jfds .jfmod-nrDate .jfmod-nrRel {
+    margin-top: var(--jfmod-s-3);
+    color: var(--primary);
+    font-size: var(--jfmod-s-1);
+    font-weight: 600;
+}
+
+.jfds .jfmod-nrArow {
+    display: flex;
+    align-items: flex-start;
+    margin: 0 calc(-1 * var(--jfmod-s-2));
+    padding: var(--jfmod-s-2);
+    border-radius: var(--jfmod-s-1);
+    cursor: pointer;
+    outline: none;
+}
+
+.jfds .jfmod-nrArow + .jfmod-nrArow { margin-top: var(--jfmod-s-1); }
+.jfds.dev-computer .jfmod-nrArow:hover { background: rgba(255, 255, 255, 0.05); }
+.jfds[data-theme='light'].dev-computer .jfmod-nrArow:hover { background: rgba(0, 0, 0, 0.04); }
+
+.jfds .jfmod-nrArow:focus-visible,
+.jfds.layout-tv .jfmod-nrArow:focus {
+    background: var(--tint);
+    box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary);
+}
+
+.jfds .jfmod-nrStill {
+    flex: none;
+    width: var(--jfmod-s6);
+    margin-right: var(--jfmod-s1);
+    font-size: var(--jfmod-s0);
+}
+
+.jfds .jfmod-nrStill .post img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.jfds .jfmod-nrTx {
+    flex: 1;
+    min-width: 0;
+    max-width: var(--jfmod-s8);
+}
+
+.jfds .jfmod-nrTx h3 {
+    margin: 0;
+    font-size: var(--jfmod-s1);
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.jfds .jfmod-nrL2 {
+    margin-top: var(--jfmod-s-3);
+    font-weight: 600;
+    opacity: 0.854;
+}
+
+.jfds .jfmod-nrL2 span {
+    font-weight: 400;
+    opacity: 0.764;
+}
+
+.jfds .jfmod-nrTx p {
+    display: -webkit-box;
+    margin: var(--jfmod-s-2) 0 0;
+    overflow: hidden;
+    opacity: 0.764;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.jfds .jfmod-nrActs {
+    display: flex;
+    align-items: center;
+    margin-top: var(--jfmod-s-1);
+}
+
+.jfds .jfmod-nrActs > * + * { margin-left: var(--jfmod-s-2); }
+
+.jfds .jfmod-nrActs .rb {
+    width: var(--jfmod-s2);
+    min-width: 40px;
+    height: var(--jfmod-s2);
+    min-height: 40px;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+.jfds .jfmod-nrActs .rb svg {
+    width: var(--jfmod-s1);
+    height: var(--jfmod-s1);
+    fill: currentColor;
+}
+
+.jfds.layout-tv .jfmod-nrActs .rb:focus,
+.jfds.layout-tv .jfmod-nrDl:focus {
+    box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary);
+    outline: none;
+}
+
+/* Download: Play's white, Bφ² high, the cloud at Bφ¹ (the hero's Download). */
+.jfds .jfmod-nrDl {
+    display: inline-flex;
+    align-items: center;
+    height: var(--jfmod-s2);
+    min-height: 40px;
+    padding: 0 var(--jfmod-s0) 0 var(--jfmod-s-1);
+    border: 0;
+    border-radius: var(--jfmod-s2);
+    background: rgba(255, 255, 255, 0.854);
+    color: #101010;
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.jfds[data-theme='light'] .jfmod-nrDl {
+    background: rgba(16, 16, 16, 0.854);
+    color: #fff;
+}
+
+.jfds .jfmod-nrDl svg {
+    width: var(--jfmod-s1);
+    height: var(--jfmod-s1);
+    margin-right: var(--jfmod-s-2);
+}
+
+/* The phone: the date on one line above, the still full width, no overview. */
+.jfds.dev-phone .jfmod-nrGrp { display: block; }
+
+.jfds.dev-phone .jfmod-nrDate {
+    position: static;
+    display: flex;
+    align-items: baseline;
+    width: auto;
+    margin: 0 0 var(--jfmod-s-2);
+}
+
+.jfds.dev-phone .jfmod-nrDate > * + * { margin: 0 0 0 var(--jfmod-s-2); }
+.jfds.dev-phone .jfmod-nrDate .dd { font-size: var(--jfmod-s0); }
+
+.jfds.dev-phone .jfmod-nrArow {
+    display: block;
+    margin: 0;
+    padding: 0;
+}
+
+.jfds.dev-phone .jfmod-nrArow + .jfmod-nrArow { margin-top: var(--jfmod-s0); }
+
+.jfds.dev-phone .jfmod-nrArow .jfmod-nrStill.cell {
+    width: 100%;
+    margin: 0 0 var(--jfmod-s-2);
+}
+
+.jfds.dev-phone .jfmod-nrTx h3 { font-size: var(--jfmod-s0); }
+.jfds.dev-phone .jfmod-nrTx p { display: none; }
+
+/* ---------------------------------------------------------------------------------------------------------------------------
+   C, Posters: the row's cards, Bφ¹ apart (each cell padded half), under month headings at Bφ¹ with the count; six a row on a
+   computer and the TV, four on a tablet, two on a phone. */
+.jfds .jfmod-nrChips {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: var(--jfmod-s0);
+}
+
+.jfds .jfmod-nrChips > * { margin: 0 var(--jfmod-s-2) var(--jfmod-s-2) 0; }
+
+.jfds .jfmod-nrMonth { margin-top: var(--jfmod-s1); }
+
+.jfds .jfmod-nrMonth h2 {
+    display: flex;
+    align-items: baseline;
+    margin: 0 0 calc(var(--jfmod-s0) - var(--jfmod-s1) / 2);
+    font-size: var(--jfmod-s1);
+    font-weight: 400;
+    line-height: 1;
+}
+
+.jfds .jfmod-nrMonth h2 span {
+    margin-left: var(--jfmod-s-1);
+    font-size: var(--jfmod-s0);
+    opacity: 0.618;
+}
+
+.jfds .jfmod-nrGrid {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0 calc(var(--jfmod-s1) / -2);
+}
+
+.jfds .jfmod-nrGrid .cell {
+    width: 16.666%;
+    font-size: var(--jfmod-s0);
+}
+
+.jfds .jfmod-nrGrid .tile { padding: calc(var(--jfmod-s1) / 2); }
+.jfds.dev-tablet .jfmod-nrGrid .cell { width: 25%; }
+.jfds.dev-phone .jfmod-nrGrid { margin: 0 calc(var(--jfmod-s-1) / -2); }
+.jfds.dev-phone .jfmod-nrGrid .cell { width: 50%; }
+.jfds.dev-phone .jfmod-nrGrid .tile { padding: 0 calc(var(--jfmod-s-1) / 2) var(--jfmod-s0); }
+
+/* ---------------------------------------------------------------------------------------------------------------------------
+   A, the Calendar: one month, weeks from Monday, each day at least Bφ⁵ + B tall; a release a Bφ² poster with two lines and a
+   tag (Full season, Airs 3 Dec), the coming ones at 61.8 %; two a day, then +N more. */
+.jfds .jfmod-nrCal { margin-top: var(--jfmod-s1); }
+
+.jfds .jfmod-nrMnav {
+    display: flex;
+    align-items: center;
+    margin-bottom: var(--jfmod-s0);
+}
+
+.jfds .jfmod-nrMnav > * + * { margin-left: var(--jfmod-s-1); }
+
+.jfds .jfmod-nrMnav h2 {
+    min-width: var(--jfmod-s5);
+    margin: 0 var(--jfmod-s-2);
+    font-size: var(--jfmod-s1);
+    font-weight: 400;
+    line-height: 1;
+    text-align: center;
+}
+
+.jfds .jfmod-nrMnav .dbtn {
+    width: var(--jfmod-s2);
+    min-width: 40px;
+    height: var(--jfmod-s2);
+    min-height: 40px;
+    background: var(--paper);
+}
+
+.jfds .jfmod-nrMnav .dbtn svg {
+    width: var(--jfmod-s1);
+    height: var(--jfmod-s1);
+}
+
+.jfds .jfmod-nrLegend {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    font-size: var(--jfmod-s-1);
+    opacity: 0.764;
+}
+
+.jfds .jfmod-nrLegend > span + span { margin-left: var(--jfmod-s0); }
+
+.jfds .jfmod-nrLegend i {
+    display: inline-block;
+    width: var(--jfmod-s-1);
+    height: var(--jfmod-s-1);
+    margin-right: var(--jfmod-s-3);
+    border-radius: 50%;
+    background: var(--text);
+    vertical-align: middle;
+}
+
+.jfds .jfmod-nrLegend i.soon { opacity: 0.382; }
+
+.jfds .jfmod-nrGridm {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-top: 1px solid var(--hair);
+    border-left: 1px solid var(--hair);
+}
+
+.jfds .jfmod-nrGridm .wd {
+    padding: var(--jfmod-s-2) var(--jfmod-s-1);
+    border-right: 1px solid var(--hair);
+    border-bottom: 1px solid var(--hair);
+    font-size: var(--jfmod-s-1);
+    font-weight: 600;
+    letter-spacing: var(--jfmod-s-6);
+    text-transform: uppercase;
+    opacity: 0.618;
+}
+
+.jfds .jfmod-nrGridm .day {
+    min-width: 0;
+    min-height: calc(var(--jfmod-s5) + var(--jfmod-s0));
+    padding: var(--jfmod-s-2);
+    border-right: 1px solid var(--hair);
+    border-bottom: 1px solid var(--hair);
+}
+
+.jfds .jfmod-nrGridm .day.out { background: rgba(255, 255, 255, 0.02); }
+.jfds .jfmod-nrGridm .day.out .dn { opacity: 0.618; }
+
+.jfds .jfmod-nrGridm .dn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--jfmod-s1);
+    height: var(--jfmod-s1);
+    margin-bottom: var(--jfmod-s-3);
+    font-weight: 600;
+}
+
+.jfds .jfmod-nrGridm .day.today .dn {
+    padding: 0 var(--jfmod-s-2);
+    border-radius: var(--jfmod-s1);
+    background: var(--primary);
+    color: #fff;
+}
+
+.jfds .jfmod-nrEv {
+    display: flex;
+    align-items: flex-start;
+    margin: 0 calc(-1 * var(--jfmod-s-3)) var(--jfmod-s-4);
+    padding: var(--jfmod-s-3);
+    border-radius: var(--jfmod-s-2);
+    cursor: pointer;
+    outline: none;
+}
+
+.jfds.dev-computer .jfmod-nrEv:hover { background: rgba(255, 255, 255, 0.07); }
+
+.jfds .jfmod-nrEv:focus-visible,
+.jfds.layout-tv .jfmod-nrEv:focus { box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary); }
+
+.jfds .jfmod-nrEv.soon { opacity: 0.618; }
+
+.jfds .jfmod-nrEv .th {
+    flex: none;
+    width: var(--jfmod-s2);
+    height: calc(var(--jfmod-s2) * 1.5);
+    margin-right: var(--jfmod-s-2);
+    border-radius: var(--jfmod-s-3);
+    background: var(--paper) center / cover no-repeat;
+}
+
+.jfds .jfmod-nrEv .tx {
+    min-width: 0;
+    font-size: var(--jfmod-s-1);
+    line-height: 1.4;
+}
+
+.jfds .jfmod-nrEv .tx b,
+.jfds .jfmod-nrEv .tx > span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jfds .jfmod-nrEv .tx b {
+    font-size: var(--jfmod-s0);
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.jfds .jfmod-nrEv .tx > span { opacity: 0.764; }
+
+.jfds .jfmod-nrEv .tag {
+    display: inline-block;
+    margin-top: var(--jfmod-s-4);
+    padding: 0 var(--jfmod-s-2);
+    border-radius: var(--jfmod-s1);
+    background: var(--tint);
+    font-size: calc(var(--jfmod-s0) * 0.5);
+    font-style: normal;
+    font-weight: 600;
+    letter-spacing: var(--jfmod-s-7);
+    text-transform: uppercase;
+}
+
+.jfds .jfmod-nrEv.soon .tag {
+    padding: 0;
+    background: none;
+}
+
+.jfds .jfmod-nrLink.more {
+    padding-left: var(--jfmod-s-3);
+    font-size: var(--jfmod-s-1);
+}
+
+.jfds .jfmod-nrOlder {
+    margin-top: var(--jfmod-s1);
+    opacity: 0.764;
+}
+
+/* The Calendar on a phone: the month as a grid of tiny posters, the chosen day's list under it. */
+.jfds .jfmod-nrCal.phone .jfmod-nrGridm { border: 0; }
+
+.jfds .jfmod-nrCal.phone .wd {
+    padding: var(--jfmod-s-3) 0;
+    border: 0;
+    text-align: center;
+}
+
+.jfds .jfmod-nrCal.phone .day {
+    min-height: 0;
+    padding: var(--jfmod-s-4) var(--jfmod-s-5) var(--jfmod-s-3);
+    border: 0;
+    border-radius: var(--jfmod-s-2);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: center;
+}
+
+.jfds .jfmod-nrCal.phone .day .dn {
+    display: block;
+    margin: 0 auto var(--jfmod-s-4);
+    font-size: var(--jfmod-s-1);
+}
+
+.jfds .jfmod-nrCal.phone .day.today .dn { display: inline-flex; }
+
+.jfds .jfmod-nrCal.phone .day .th {
+    position: relative;
+    display: block;
+    width: 62%;
+    margin: 0 auto;
+    padding-top: 93%;
+    border-radius: var(--jfmod-s-4);
+    background: var(--paper) center / cover no-repeat;
+}
+
+.jfds .jfmod-nrCal.phone .day .th em {
+    position: absolute;
+    top: -14%;
+    right: -30%;
+    padding: 0 var(--jfmod-s-4);
+    border-radius: var(--jfmod-s0);
+    background: var(--primary);
+    color: #fff;
+    font-size: calc(var(--jfmod-s0) * 0.5);
+    font-style: normal;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.jfds .jfmod-nrCal.phone .day.sel { background: var(--tint); }
+.jfds .jfmod-nrCal.phone .day.soon .th { opacity: 0.5; }
+.jfds .jfmod-nrDlist { margin-top: var(--jfmod-s0); }
+
+.jfds .jfmod-nrDlist h3 {
+    margin: 0 0 var(--jfmod-s-1);
+    font-size: var(--jfmod-s0);
+    font-weight: 600;
+}
+
+/* The phone's page header: the back button goes (the phone's own back and the bar lead out), so the title and the switcher's three
+   40 px icons, with no gaps, keep one line; the count line under them (as the row's header, an approved exception to the φ steps). */
+.jfds.dev-phone .jfmod-nrBack { display: none; }
+.jfds.dev-phone .jfmod-nrPhead > * + * { margin-left: var(--jfmod-s-1); }
+
+.jfds.dev-phone .jfmod-nrPhead > h1,
+.jfds.dev-phone .jfmod-nrPhead > .jfmod-nrSp,
+.jfds.dev-phone .jfmod-nrPhead > .jfmod-nrSub { margin-left: 0; }
+
+.jfds.dev-phone .jfmod-nrPhead .jfmod-nrIcons .dbtn {
+    width: 40px;
+    height: 40px;
+}
+
+.jfds.dev-phone .jfmod-nrPhead .jfmod-nrIcons .dbtn + .dbtn { margin-left: 0; }
+
+/* The phone's month bar: the month at B 600 on one line, the arrows and Today at 40 px. */
+.jfds.dev-phone .jfmod-nrMnav h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: var(--jfmod-s0);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.jfds.dev-phone .jfmod-nrMnav .dbtn {
+    width: 40px;
+    height: 40px;
+}
+
+.jfds.dev-phone .jfmod-nrMnav .jfmod-nrChip {
+    height: 40px;
+    padding: 0 var(--jfmod-s-1);
+}

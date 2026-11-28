@@ -2866,4 +2866,5 @@ first until watched, the first 20 on Home and every card on the New Releases pag
 views, List by default). A card's placeholder next episode leaves Continue Watching (D284 narrowed, the user 2026-11-28). Owner:
 P7.S6 (Home rows) for the web, Phase 1's catalog for the refresh and the endpoint. Plan: [NEW-RELEASES.md](NEW-RELEASES.md).
 
-**Status 2026-11-28: planned; build started overnight on the user's instruction.** Plugin and web `feat/new-releases`.
+**Status 2026-11-28: built (not accepted).** nr.t0–nr.t4 on plugin and web `feat/new-releases` (deviations in
+[NEW-RELEASES.md](NEW-RELEASES.md)); waiting for the user's test on the production copy, then the reviews.

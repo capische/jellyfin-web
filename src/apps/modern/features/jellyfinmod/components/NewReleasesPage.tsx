@@ -1,0 +1,357 @@
+import { useQueryClient } from '@tanstack/react-query';
+import React, { type FC, type KeyboardEvent, type MouseEvent, useContext, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+
+import { setCardData } from 'components/cardbuilder/cardBuilder';
+import { CardShape } from 'components/cardbuilder/utils/shape';
+import Page from 'components/Page';
+import globalize from 'lib/globalize';
+import ItemsContainer from 'elements/emby-itemscontainer/ItemsContainer';
+import { ItemAction } from 'constants/itemAction';
+import { useApi } from 'hooks/useApi';
+import { useTogglePlayedMutation } from 'apps/modern/features/libraries/hooks/api/useTogglePlayed';
+import type { ItemDto } from 'types/base/models/item-dto';
+import { getDataAttributes } from 'utils/items';
+
+import { airedLabel, dayMonth, dayOf, daysAgo, type NewReleaseCard, type NewReleasesView, todayString, type UpcomingEpisode,
+    useNewReleases, yearMark } from '../hooks/useNewReleases';
+import { usePlayedAction } from '../hooks/usePlayedAction';
+import { useCardRelease } from '../integration/cardGetRelease';
+import { PLACEHOLDER_NOTE } from '../integration/placeholderNote';
+import { seriesEpisodePath, seriesSeasonPath } from '../utils/entryLinks';
+import { Cell } from '../design/Cell';
+import { Cloud, Icon } from '../design/Icon';
+import { DesignContext, Root } from '../design/Root';
+import { NewReleasesIcons, releaseRow } from './NewReleasesRow';
+import '../design/newReleases.scss';
+import '../design/newReleasesPage.scss';
+
+const locale = () => globalize.getCurrentDateTimeLocale();
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+const posterOptions = {
+    shape: CardShape.Portrait, preferThumb: false, preferParentPoster: true, overlayText: false, showTitle: true, showParentTitle: true,
+    showDetailsMenu: true, overlayPlayButton: true, context: 'home', centerText: true, allowBottomPadding: false, showYear: true, lines: 2
+};
+
+/** Where a card opens: an episode its series page with it selected, a season its series page on that season (as on Home). */
+const cardPath = (card: NewReleaseCard, serverId?: string | null) => (card.kind === 'season' ?
+    seriesSeasonPath({ SeriesId: card.item.SeriesId ?? card.seriesId, IndexNumber: card.seasonNumber }, serverId) :
+    seriesEpisodePath({ SeriesId: card.item.SeriesId ?? card.seriesId, Id: card.item.Id }, serverId));
+
+const upcomingPath = (episode: UpcomingEpisode, serverId?: string | null) =>
+    seriesSeasonPath({ SeriesId: episode.seriesId, IndexNumber: episode.seasonNumber }, serverId);
+
+const releaseCount = (count: number) => {
+    if (!count) return 'nothing';
+    return `${count} release${count === 1 ? '' : 's'}`;
+};
+
+const enter = (open: () => void) => (event: KeyboardEvent<HTMLElement>) => {
+    if (event.target !== event.currentTarget || event.key !== 'Enter') return;
+    event.preventDefault();
+    open();
+};
+
+const stop = (event: MouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+};
+
+const secondLine = (card: NewReleaseCard) => {
+    if (card.kind === 'season') return `Season ${card.seasonNumber}`;
+    return `S${card.seasonNumber}:E${card.episodeNumber}${card.title ? ' · ' + card.title : ''}`;
+};
+
+const overviewOf = (item: ItemDto) => {
+    const text = (item.Overview ?? '').replace(PLACEHOLDER_NOTE, '').trim();
+    return text || undefined;
+};
+
+const seriesPoster = (basePath: string, seriesId: string, height = 240) =>
+    `${basePath}/Items/${encodeURIComponent(seriesId)}/Images/Primary?fillHeight=${height}&quality=90`;
+
+/** A List row's 16:9 still: an episode's own, else the series' backdrop. */
+const stillOf = (basePath: string, card: NewReleaseCard) => {
+    const item = card.item;
+    if (card.kind === 'episode' && item.Id && item.ImageTags?.Primary) {
+        return `${basePath}/Items/${item.Id}/Images/Primary?fillWidth=640&quality=90&tag=${encodeURIComponent(item.ImageTags.Primary)}`;
+    }
+    if (item.ParentBackdropItemId && item.ParentBackdropImageTags?.[0]) {
+        return `${basePath}/Items/${item.ParentBackdropItemId}/Images/Backdrop?fillWidth=640&quality=90&tag=${encodeURIComponent(item.ParentBackdropImageTags[0])}`;
+    }
+    return `${basePath}/Items/${encodeURIComponent(card.seriesId)}/Images/Backdrop?fillWidth=640&quality=90`;
+};
+
+/** Mark Played on a card outside `Cell`: the same save, confirmation for a season, and refresh of the user's rows. */
+const usePlayed = (item: ItemDto) => {
+    const { api, user } = useApi();
+    const queryClient = useQueryClient();
+    const played = useTogglePlayedMutation();
+    const run = usePlayedAction();
+    return (event: MouseEvent<HTMLElement>) => {
+        stop(event);
+        if (!item.Id) return;
+        const itemId = item.Id;
+        void run({ ...item, UserData: { ...item.UserData, Played: false } }, async () => {
+            await played.mutateAsync({ itemId, isPlayed: false });
+            await Promise.all([['JellyfinMod', api?.basePath, user?.Id], ['User', user?.Id]].map(queryKey =>
+                queryClient.invalidateQueries({ queryKey })));
+        }).catch(error => console.error(error));
+    };
+};
+
+/** A List row (the new date-grouped row component, design guide new-releases-list-row.md). */
+const ListRow: FC<{ card: NewReleaseCard }> = ({ card }) => {
+    const { api, serverId } = useApi();
+    const item = card.item;
+    const release = useCardRelease(item.Id, item.Type);
+    const markPlayed = usePlayed(item);
+    const [failed, setFailed] = useState(false);
+    const open = () => {
+        window.location.hash = cardPath(card, serverId);
+    };
+    const data = getDataAttributes({ action: ItemAction.None, itemServerId: item.ServerId ?? serverId, itemId: item.Id, itemType: item.Type,
+        itemMediaType: item.MediaType, itemIsFolder: item.IsFolder, context: 'home', itemUserData: item.UserData });
+    const overview = overviewOf(item);
+    const still = api ? stillOf(api.basePath, card) : undefined;
+    return <div className='jfmod-nrArow focusable' tabIndex={0} role='link' aria-label={`${card.seriesName}, ${secondLine(card)}`} {...data}
+        onClick={open} onKeyDown={enter(open)} onMouseEnter={release.prepare} onFocus={release.prepare}>
+        <div className='cell w jfmod-nrStill' data-id={item.Id} data-jfmod-nofile=''><div className='tile'><span className='post'>
+            {still && !failed ? <img src={still} loading='lazy' alt='' onError={() => setFailed(true)} /> : <Icon name='tv' className='fallback' />}
+            <span className='corner' />
+        </span></div></div>
+        <div className='jfmod-nrTx'>
+            <h3>{card.seriesName}</h3>
+            <div className='jfmod-nrL2'>{card.kind === 'season' ?
+                <>Season {card.seasonNumber} <span>· all {card.episodeCount} episodes · {airedLabel(card.airDate)}</span></> :
+                <>{secondLine(card)} <span>· {airedLabel(card.airDate)}</span></>}</div>
+            {overview && <p>{overview}</p>}
+            <div className='jfmod-nrActs'>
+                {release.open && <button type='button' className='jfmod-nrDl focusable' onClick={event => {
+                    stop(event);
+                    release.open?.(event.currentTarget);
+                }}><Cloud />{release.label}</button>}
+                <button type='button' className='rb focusable' aria-label='Mark Played' data-tip='Mark Played' onClick={markPlayed}><Icon name='check' /></button>
+                <button type='button' className='rb focusable itemAction' data-action={ItemAction.Menu} aria-label='More' data-tip='More'><Icon name='more' /></button>
+            </div>
+        </div>
+    </div>;
+};
+
+/** B, the List (the default): grouped by the day each release aired, newest first, a year heading where the year changes. */
+const ListView: FC<{ cards: NewReleaseCard[] }> = ({ cards }) => {
+    const groups = useMemo(() => {
+        const sorted = [...cards].sort((a, b) => b.airDate.localeCompare(a.airDate) || a.seriesName.localeCompare(b.seriesName));
+        const result: { date: string; cards: NewReleaseCard[] }[] = [];
+        for (const card of sorted) {
+            const last = result.at(-1);
+            if (last?.date === card.airDate) last.cards.push(card);
+            else result.push({ date: card.airDate, cards: [card] });
+        }
+        return result;
+    }, [cards]);
+    let year = new Date().getFullYear();
+    return <ItemsContainer isPlain className='jfmod-nrList'>{groups.map(group => {
+        const [groupYear] = group.date.split('-').map(Number);
+        const heading = groupYear !== year ? <h2 className='jfmod-nrYear'>{groupYear}</h2> : null;
+        year = groupYear;
+        const ago = daysAgo(group.date);
+        let relative = '';
+        if (ago === 0) relative = 'Today';
+        else if (ago === 1) relative = 'Yesterday';
+        else if (ago > 1 && ago < 7) relative = `${ago} days ago`;
+        const day = dayOf(group.date);
+        return <React.Fragment key={group.date}>{heading}<div className='jfmod-nrGrp'>
+            <div className='jfmod-nrDate'>
+                <div className='wd'>{day.toLocaleDateString(locale(), { weekday: 'short', timeZone: 'UTC' })}</div>
+                <div className='dd'>{day.getUTCDate()}</div>
+                <div className='mm'>{day.toLocaleDateString(locale(), { month: 'short', timeZone: 'UTC' })}{yearMark(group.date)}</div>
+                {relative && <div className='jfmod-nrRel'>{relative}</div>}
+            </div>
+            <div>{group.cards.map(card => <ListRow key={card.itemId} card={card} />)}</div>
+        </div></React.Fragment>;
+    })}</ItemsContainer>;
+};
+
+/** C, Posters: the row's own cards in a grid under month headings, with All / Full seasons / New episodes. */
+const PostersView: FC<{ cards: NewReleaseCard[] }> = ({ cards }) => {
+    const { api, user, serverId } = useApi();
+    const [filter, setFilter] = useState<'all' | 'season' | 'episode'>('all');
+    const options = { ...posterOptions, serverId, queryKey: ['JellyfinMod', api?.basePath, user?.Id] };
+    // By the date each card shows, newest first, as the List; under the month of that date.
+    const shown = cards.filter(card => filter === 'all' || card.kind === filter)
+        .sort((a, b) => b.airDate.localeCompare(a.airDate) || a.seriesName.localeCompare(b.seriesName));
+    setCardData(shown.map(card => card.item), options);
+    const months: { key: string; year: number; month: number; cards: NewReleaseCard[] }[] = [];
+    for (const card of shown) {
+        const [year, month] = card.airDate.split('-').map(Number);
+        const key = `${year}-${month}`;
+        const last = months.at(-1);
+        if (last?.key === key) last.cards.push(card);
+        else months.push({ key, year, month, cards: [card] });
+    }
+    const chips: [typeof filter, string, number][] = [['all', 'All', cards.length],
+        ['season', 'Full seasons', cards.filter(card => card.kind === 'season').length],
+        ['episode', 'New episodes', cards.filter(card => card.kind === 'episode').length]];
+    return <>
+        <div className='jfmod-nrChips' role='group' aria-label='Show'>{chips.map(([value, label, count]) =>
+            <button key={value} type='button' className='jfmod-nrChip focusable' aria-pressed={filter === value}
+                onClick={() => setFilter(value)}>{label} {count}</button>)}</div>
+        <ItemsContainer isPlain className='jfmod-nrWall' queryKey={options.queryKey}>{months.map(group => <section key={group.key} className='jfmod-nrMonth'>
+            <h2>{MONTHS_LONG[group.month - 1]}{group.year !== new Date().getFullYear() ? ' ' + group.year : ''}<span>{group.cards.length}</span></h2>
+            <div className='jfmod-nrGrid'>{group.cards.map(card => <Cell key={card.itemId} row={releaseRow(card)} options={options} />)}</div>
+        </section>)}</ItemsContainer>
+    </>;
+};
+
+type CalendarEvent = { date: string; card?: NewReleaseCard; soon?: UpcomingEpisode };
+
+const eventName = (event: CalendarEvent) => event.card?.seriesName ?? event.soon!.seriesName;
+const eventSeries = (event: CalendarEvent) => event.card?.seriesId ?? event.soon!.seriesId;
+const eventLine = (event: CalendarEvent) => {
+    if (event.card) return event.card.kind === 'season' ? `Season ${event.card.seasonNumber} · ${event.card.episodeCount} episodes` : secondLine(event.card);
+    const soon = event.soon!;
+    return `S${soon.seasonNumber}:E${soon.episodeNumber}${soon.title ? ' · ' + soon.title : ''}`;
+};
+
+const CalendarEventView: FC<{ event: CalendarEvent }> = ({ event }) => {
+    const { api, serverId } = useApi();
+    const open = () => {
+        window.location.hash = event.card ? cardPath(event.card, serverId) : upcomingPath(event.soon!, serverId);
+    };
+    let tag: string | null = null;
+    if (event.soon) tag = airedLabel(event.soon.airDate, 'Airs');
+    else if (event.card?.kind === 'season') tag = 'Full season';
+    return <div className={'jfmod-nrEv focusable' + (event.soon ? ' soon' : '')} tabIndex={0} role='link'
+        aria-label={`${eventName(event)}, ${eventLine(event)}`} onClick={open} onKeyDown={enter(open)}>
+        <span className='th' style={api ? { backgroundImage: `url('${seriesPoster(api.basePath, eventSeries(event), 160)}')` } : undefined} />
+        <span className='tx'><b>{eventName(event)}</b><span>{eventLine(event)}</span>{tag && <i className='tag'>{tag}</i>}</span>
+    </div>;
+};
+
+const dateKey = (date: Date) => `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+
+/** A, the Calendar: one month from Monday, two releases a day then `+N more`, the coming episodes faded; ‹ › and Today by month. */
+const CalendarView: FC<{ cards: NewReleaseCard[]; upcoming: UpcomingEpisode[] }> = ({ cards, upcoming }) => {
+    const { api } = useApi();
+    const phone = useContext(DesignContext) === 'phone';
+    const today = todayString();
+    const [month, setMonth] = useState(() => {
+        const [year, value] = today.split('-').map(Number);
+        return { year, month: value - 1 };
+    });
+    const [open, setOpen] = useState<Set<string>>(new Set());
+    const [selected, setSelected] = useState(today);
+    const byDay = useMemo(() => {
+        const days = new Map<string, CalendarEvent[]>();
+        const add = (event: CalendarEvent) => {
+            const list = days.get(event.date) ?? [];
+            list.push(event);
+            days.set(event.date, list);
+        };
+        for (const card of cards) add({ date: card.airDate, card });
+        for (const soon of upcoming) add({ date: soon.airDate, soon });
+        return days;
+    }, [cards, upcoming]);
+    const first = Date.UTC(month.year, month.month, 1);
+    const lead = (new Date(first).getUTCDay() + 6) % 7;
+    const days: string[] = [];
+    for (let index = 0; index < 42; index++) days.push(dateKey(new Date(first + (index - lead) * 864e5)));
+    const inMonth = (date: string) => Number(date.split('-')[1]) === month.month + 1;
+    while (days.length > 35 && days.slice(-7).every(date => !inMonth(date))) days.splice(-7);
+    const monthStart = dateKey(new Date(first));
+    const older = cards.filter(card => card.airDate < monthStart).length;
+    const move = (by: number) => setMonth(value => {
+        const next = new Date(Date.UTC(value.year, value.month + by, 1));
+        return { year: next.getUTCFullYear(), month: next.getUTCMonth() };
+    });
+    const backToToday = () => {
+        const [year, value] = today.split('-').map(Number);
+        setMonth({ year, month: value - 1 });
+        setSelected(today);
+    };
+    const previousName = MONTHS_LONG[(month.month + 11) % 12];
+    const nav = <div className='jfmod-nrMnav'>
+        <button type='button' className='dbtn focusable' aria-label={previousName} data-tip={previousName} onClick={() => move(-1)}><Icon name='prev' /></button>
+        <h2>{MONTHS_LONG[month.month]} {month.year}</h2>
+        <button type='button' className='dbtn focusable' aria-label={MONTHS_LONG[(month.month + 1) % 12]} data-tip={MONTHS_LONG[(month.month + 1) % 12]}
+            onClick={() => move(1)}><Icon name='nextp' /></button>
+        <button type='button' className='jfmod-nrChip focusable' onClick={backToToday}>Today</button>
+        {!phone && <span className='jfmod-nrLegend'><span><i />Aired, not watched</span><span><i className='soon' />Coming up</span></span>}
+    </div>;
+    const olderLine = older > 0 && <p className='jfmod-nrOlder'>{older} older release{older === 1 ? '' : 's'} in earlier months ·{' '}
+        <button type='button' className='jfmod-nrLink focusable' onClick={() => move(-1)}>‹ {previousName}</button></p>;
+    if (phone) {
+        const list = byDay.get(selected) ?? [];
+        return <div className='jfmod-nrCal phone'>{nav}
+            <div className='jfmod-nrGridm'>{WEEKDAYS.map(day => <div key={day} className='wd'>{day[0]}</div>)}{days.map(date => {
+                const events = byDay.get(date) ?? [];
+                return <button key={date} type='button' className={'day' + (inMonth(date) ? '' : ' out') + (date === today ? ' today' : '')
+                    + (date === selected ? ' sel' : '') + (events.length && events.every(event => event.soon) ? ' soon' : '')}
+                aria-label={`${dayMonth(date)}, ${events.length} release${events.length === 1 ? '' : 's'}`} onClick={() => setSelected(date)}>
+                    <span className='dn'>{Number(date.split('-')[2])}</span>
+                    {events.length > 0 && api && <span className='th' style={{ backgroundImage: `url('${seriesPoster(api.basePath, eventSeries(events[0]), 120)}')` }}>
+                        {events.length > 1 && <em>{events.length}</em>}</span>}
+                </button>;
+            })}</div>
+            <div className='jfmod-nrDlist'><h3>{dayOf(selected).toLocaleDateString(locale(), { weekday: 'short', timeZone: 'UTC' })} {dayMonth(selected)}
+                {' · '}{releaseCount(list.length)}</h3>
+            {list.map(event => <CalendarEventView key={event.card?.itemId ?? `${event.soon!.seriesId}-${event.soon!.seasonNumber}-${event.soon!.episodeNumber}`} event={event} />)}</div>
+            {olderLine}
+        </div>;
+    }
+    return <div className='jfmod-nrCal'>{nav}
+        <div className='jfmod-nrGridm'>{WEEKDAYS.map(day => <div key={day} className='wd'>{day}</div>)}{days.map(date => {
+            const events = byDay.get(date) ?? [];
+            const expanded = open.has(date);
+            const number = Number(date.split('-')[2]);
+            return <div key={date} className={'day' + (inMonth(date) ? '' : ' out') + (date === today ? ' today' : '')}>
+                <span className='dn'>{number}{number === 1 ? ' ' + dayOf(date).toLocaleDateString(locale(), { month: 'short', timeZone: 'UTC' }) : ''}</span>
+                {(expanded ? events : events.slice(0, 2)).map(event =>
+                    <CalendarEventView key={event.card?.itemId ?? `${event.soon!.seriesId}-${event.soon!.seasonNumber}-${event.soon!.episodeNumber}`} event={event} />)}
+                {events.length > 2 && !expanded && <button type='button' className='jfmod-nrLink more focusable'
+                    onClick={() => setOpen(value => new Set(value).add(date))}>+{events.length - 2} more</button>}
+            </div>;
+        })}</div>
+        {olderLine}
+    </div>;
+};
+
+/**
+ * The New Releases page (nr.t4, `#/newreleases?view=a|b|c`): every card, in one of three views, List by default. The view comes
+ * from the address every time; the switcher changes it in place, so Back returns to where the page was opened from.
+ */
+const NewReleasesPage: FC = () => {
+    const [params, setParams] = useSearchParams();
+    const requested = params.get('view');
+    const view: NewReleasesView = requested === 'a' || requested === 'c' ? requested : 'b';
+    const releases = useNewReleases();
+    const pick = (next: NewReleasesView) => setParams(next === 'b' ? {} : { view: next }, { replace: true });
+    const cards = releases.data?.items ?? [];
+    const total = releases.data?.total ?? 0;
+    let body: React.ReactNode;
+    if (releases.isPending) body = <p className='jfmod-nrStatus' role='status'>Loading…</p>;
+    else if (releases.isError) body = <p className='jfmod-nrStatus' role='status'>New Releases need a newer JellyfinMod plugin on this server.</p>;
+    else if (!cards.length && view !== 'a') body = <p className='jfmod-nrStatus' role='status'>Nothing new from the shows you watch.</p>;
+    else if (view === 'a') body = <CalendarView cards={cards} upcoming={releases.data?.upcoming ?? []} />;
+    else if (view === 'c') body = <PostersView cards={cards} />;
+    else body = <ListView cards={cards} />;
+    return <Page id='jfmodNewReleasesPage' title='New Releases' className='mainAnimatedPage libraryPage allLibraryPage noSecondaryNavPage'>
+        <div className='plain jfmod-nrPage' data-jfmod-view={view}>
+            <div className='jfmod-nrPhead'>
+                <button type='button' className='dbtn focusable jfmod-nrBack' aria-label='Back' onClick={() => window.history.back()}><Icon name='back' /></button>
+                <h1>New Releases</h1>
+                {!releases.isPending && !releases.isError && <span className='jfmod-nrSub'>
+                    {total} show{total === 1 ? '' : 's'} you watch with something new · newest first</span>}
+                <span className='jfmod-nrSp' />
+                <NewReleasesIcons pressed={view} onPick={pick} />
+            </div>
+            {body}
+        </div>
+    </Page>;
+};
+
+const DesignNewReleasesPage: FC = () => <Root><NewReleasesPage /></Root>;
+export default DesignNewReleasesPage;

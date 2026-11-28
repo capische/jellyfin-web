@@ -38,6 +38,7 @@ The design rulebook, how the components fit together: [GUIDELINES.md](../GUIDELI
 | [ratings.md](ratings.md) | the ratings group (on a computer its own glass pill under the metadata, ds.t10), its linked popup, the card rating and Refresh Ratings (D276/D277 built, not accepted; earlier Phase 9 accepted) | the movie and series detail pages, Movies and TV cards, the settings area's Ratings section |
 | [search-card.md](search-card.md) | the search grid's card: seamless cells padded 1em, lit paper on hover and TV focus, the + shown on hover as a library poster's Play or cloud, the three-line caption, full matches with 100 or more votes first by date, the rest by votes (D253); the same cell with a two-line caption in the browse pages' rows (approved 2026-11-01, D200–D203; first look approved D232; built, not accepted) | the search page, the browse pages of a TMDB title |
 | [trakt-direction-mark.md](trakt-direction-mark.md) | the Trakt disc with the direction: up sent to Trakt, down brought from it, pending dashed, failed red (accepted 2026-10-31) | Settings › Trakt's Activity rows |
+| [new-releases-list-row.md](new-releases-list-row.md) | the New Releases page's List row: a sticky date column, a still, the series, the season or episode with its aired date, two lines of overview, Download, Mark Played, More (approved 2026-11-28, built, not accepted) | the New Releases page (List, its default view) |
 | [sign-in.md](sign-in.md) | native glass sign-in form, wrong-password state and public users | the mod login route |
 
 ## How to use a guide

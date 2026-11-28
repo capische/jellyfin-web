@@ -1,0 +1,369 @@
+/* eslint-disable compat/compat, no-restricted-globals, @stylistic/max-statements-per-line, no-empty-function, sonarjs/cognitive-complexity -- a Node acceptance runner, not shipped code */
+/* global window, document, ApiClient, localStorage, location, getComputedStyle */
+// New Releases (NEW-RELEASES.md, nr.t3 and nr.t4) in a real browser against a running mod instance with the plugin's endpoint,
+// signed in as oleksii with an empty password. Read-only: it opens pages and clicks cards, and changes nothing on the server.
+//   - Home: the row right under Start Watching, its title, count and three view icons, the corner dates (`AIRED 24 DEC`, `'25`
+//     when not this year, the same day in a time zone west of UTC), its cards the endpoint's first 20 newest first;
+//   - Continue Watching: no placeholder of a show the row shows, and the row has no show Continue Watching plays;
+//   - a click on an episode card opens its series page with it selected, a season card on that season; Back returns to Home;
+//   - the title opens the page in List; the three icons open Calendar, List and Posters; the page's switcher moves between them in
+//     place; a plain `#/newreleases` is List again (nothing remembered); the Calendar's coming episodes are faded with `AIRS`;
+//   - phone: the title and the three icons on one line, no count; TV: the D-pad goes title → Calendar → List → Posters → the row.
+//
+//   JELLYFINMOD_TEST_URL=http://<host>:<port>/   a mod instance (18096, 28096, 48096) or a local environment on 127.0.0.1
+//   [JELLYFINMOD_WEB_PATH=/web/]  [JELLYFINMOD_BROWSER=chromium|chrome]  [JELLYFINMOD_LAYOUTS=desktop,tv1080,mobile]
+//   [JELLYFINMOD_SHOTS=<folder>]
+import { chromium } from 'playwright';
+
+const origin = new URL(process.env.JELLYFINMOD_TEST_URL ?? (() => { throw new Error('JELLYFINMOD_TEST_URL is required'); })());
+const loopback = ['127.0.0.1', 'localhost'].includes(origin.hostname);
+if (!loopback && !['18096', '28096', '48096'].includes(origin.port)) throw new Error('Runs on the mod instances or a local environment only');
+if (origin.port === '8096' && !loopback) throw new Error('Never production');
+const WEB_PATH = process.env.JELLYFINMOD_WEB_PATH ?? '/web/';
+const SHOTS = process.env.JELLYFINMOD_SHOTS ?? '.';
+const tier = process.env.JELLYFINMOD_BROWSER ?? 'chromium';
+const layouts = (process.env.JELLYFINMOD_LAYOUTS ?? 'desktop,tv1080,mobile').split(',').filter(Boolean);
+const LAYOUTS = {
+    // West of UTC on purpose: the label prints TMDB's date, never the day before (check 10).
+    desktop: { viewport: { width: 1440, height: 900 }, timezoneId: 'America/Los_Angeles', locale: 'en-AU' },
+    mobile: {
+        viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'en-AU',
+        userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
+    },
+    tv1080: { viewport: { width: 1920, height: 1080 }, tv: true, locale: 'en-AU' }
+};
+
+const results = [];
+const record = (label, check, pass, detail) => {
+    const verdict = pass ? 'PASS' : 'FAIL';
+    results.push({ label, check, verdict, detail });
+    console.log(`${verdict} [${label}] ${check}${detail === undefined ? '' : ' · ' + JSON.stringify(detail).slice(0, 700)}`);
+};
+
+const norm = id => String(id ?? '').replace(/-/g, '').toLowerCase();
+
+async function signIn(page) {
+    await page.goto(new URL(WEB_PATH, origin).href, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.ApiClient, undefined, { timeout: 30000 });
+    await page.waitForFunction(() => {
+        try { return !!ApiClient.getCurrentUserId() || /login|selectuser|selectserver/.test(location.hash); } catch { return false; }
+    }, undefined, { timeout: 30000 });
+    if (await page.evaluate(() => { try { return !!ApiClient.getCurrentUserId(); } catch { return false; } })) return;
+    const field = page.locator('#txtManualName');
+    if (!await field.isVisible().catch(() => false)) {
+        const chooser = page.locator('.btnManual').first();
+        await chooser.waitFor({ state: 'attached', timeout: 20000 }).catch(() => {});
+        if (await chooser.count()) await chooser.evaluate(node => node.click());
+        await field.waitFor({ state: 'visible', timeout: 15000 });
+    }
+    await page.waitForTimeout(1000);
+    await field.fill('oleksii');
+    await page.locator('#txtManualPassword').fill('');
+    await page.locator('button:visible').filter({ hasText: 'Sign In' }).first().click();
+    await page.waitForFunction(() => { try { return !!ApiClient.getCurrentUserId(); } catch { return false; } }, undefined, { timeout: 30000 });
+    await page.waitForFunction(() => location.hash.startsWith('#/home'), undefined, { timeout: 30000 });
+}
+
+const apiGet = (page, path) => page.evaluate(async url => {
+    const response = await fetch(ApiClient.getUrl(url), { headers: { Authorization: `MediaBrowser Token="${ApiClient.accessToken()}"` } });
+    return response.ok ? response.json() : null;
+}, path);
+
+const go = async (page, hash) => {
+    await page.evaluate(target => { location.hash = target; }, hash);
+    await page.waitForTimeout(600);
+};
+
+/** The Home rows by title, each with its cards' item ids, and the New Releases row's header and corner labels. */
+const readHome = page => page.evaluate(() => {
+    const home = document.querySelector('.page:not(.hide) .homeSectionsContainer') ?? document;
+    const sections = [...home.querySelectorAll('.sect')].filter(section => !section.hidden);
+    const rows = sections.map(section => ({
+        title: section.querySelector('h2.rowt .jfmod-nrGo')?.textContent?.trim() ?? section.querySelector('h2.rowt')?.textContent?.trim(),
+        ids: [...section.querySelectorAll('.cell[data-id]')].map(cell => cell.dataset.id),
+        nr: !!section.closest('.jfmod-nrRow')
+    }));
+    const nr = home.querySelector('.jfmod-nrRow .sect');
+    const marks = nr ? [...nr.querySelectorAll('.cell[data-id]')].map(cell => {
+        const mark = cell.querySelector('.corner > .cmark.air');
+        return { id: cell.dataset.id, text: mark?.textContent ?? null, shown: mark ? getComputedStyle(mark).textTransform : null,
+            cloud: !!cell.querySelector('.corner > .mark') };
+    }) : [];
+    const icons = nr ? [...nr.querySelectorAll('.jfmod-nrIcons a')].map(link => ({ href: link.getAttribute('href'), label: link.getAttribute('aria-label') })) : [];
+    return { rows, marks, icons, count: nr?.querySelector('.jfmod-nrCount')?.textContent ?? null,
+        countShown: nr ? getComputedStyle(nr.querySelector('.jfmod-nrCount') ?? nr).display !== 'none' : null,
+        tile: nr?.querySelector('.jfmod-nrAll')?.textContent ?? null };
+});
+
+async function waitForRow(page) {
+    await page.waitForFunction(() => {
+        const nr = document.querySelector('.page:not(.hide) .jfmod-nrRow .sect');
+        return !!nr && nr.querySelectorAll('.cell[data-id]').length > 0 && !nr.querySelector('.jfmod-loadingCell');
+    }, undefined, { timeout: 45000 });
+    await page.waitForTimeout(1200);
+}
+
+async function run(browser, layout) {
+    const name = `${layout}, ${tier}`;
+    const tv = !!LAYOUTS[layout].tv;
+    const options = { ...LAYOUTS[layout] };
+    delete options.tv;
+    const context = await browser.newContext(options);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(String(error.message).slice(0, 200)));
+    const shot = (file, fullPage = false) => page.screenshot({ path: `${SHOTS}/${tier}-${layout}-${file}.png`, fullPage }).catch(() => {});
+    try {
+        await signIn(page);
+        if (tv) {
+            await page.evaluate(() => localStorage.setItem('layout', 'tv'));
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.waitForFunction(() => { try { return !!ApiClient.getCurrentUserId(); } catch { return false; } }, undefined, { timeout: 30000 });
+        }
+        const answer = await apiGet(page, 'JellyfinMod/Home/NewReleases?limit=0&upcoming=true');
+        record(name, 'the endpoint answers the signed-in user with cards', !!answer?.items?.length, answer && { total: answer.total, upcoming: answer.upcoming?.length });
+        if (!answer?.items?.length) return;
+        await go(page, '#/home');
+        await waitForRow(page);
+        const home = await readHome(page);
+        const titles = home.rows.map(row => row.title);
+        const startIndex = titles.findIndex(title => /Start Watching/.test(title ?? ''));
+        const nrIndex = home.rows.findIndex(row => row.nr);
+        record(name, 'the row is right under Start Watching, titled New Releases', nrIndex >= 0 && nrIndex === startIndex + 1 &&
+            /^New Releases/.test(home.rows[nrIndex].title ?? ''), titles);
+
+        // Continue Watching's cards: which play and which are placeholders.
+        const cw = home.rows.find(row => /Continue Watching/.test(row.title ?? ''));
+        const cwItems = cw?.ids.length ? (await apiGet(page, `Users/${await page.evaluate(() => ApiClient.getCurrentUserId())}/Items?Ids=${cw.ids.join(',')}`))?.Items ?? [] : [];
+        const playing = new Set(cwItems.filter(item => !item.IsPlaceHolder && item.SeriesId).map(item => norm(item.SeriesId)));
+        const expected = answer.items.filter(card => !playing.has(norm(card.seriesId))).slice(0, 20);
+        const shown = home.rows[nrIndex].ids.map(norm);
+        record(name, 'the row draws the endpoint\'s cards newest first, the first 20, without a show Continue Watching plays',
+            JSON.stringify(shown) === JSON.stringify(expected.map(card => norm(card.itemId))), { shown: shown.length, expected: expected.length });
+        const rowSeries = new Set(expected.map(card => norm(card.seriesId)));
+        const doubled = cwItems.filter(item => item.IsPlaceHolder && rowSeries.has(norm(item.SeriesId)));
+        record(name, 'Continue Watching leaves out the placeholder of a show the row shows', doubled.length === 0, doubled.map(item => item.SeriesName));
+        const user = await page.evaluate(() => ApiClient.getCurrentUserId());
+        const nextUp = await apiGet(page, `Shows/NextUp?userId=${user}&limit=24&jfmodPlaceholders=true&enableResumable=false`);
+        const takenOver = (nextUp?.Items ?? []).filter(item => item.IsPlaceHolder && rowSeries.has(norm(item.SeriesId))).map(item => item.SeriesName);
+        record(name, 'there was a Next Up placeholder for a show in the row to leave out (the de-duplication is exercised)', takenOver.length > 0, takenOver);
+
+        const byId = new Map(answer.items.map(card => [norm(card.itemId), card]));
+        // The expected label in the browser's own locale (en-AU writes `June`, `Sept`), from TMDB's day at UTC.
+        const labels = await page.evaluate(dates => Object.fromEntries(dates.map(date => {
+            const [year, month, day] = date.split('-').map(Number);
+            const text = new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(navigator.language, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+            return [date, `AIRED ${text}${year === new Date().getFullYear() ? '' : ` '${String(year).slice(2)}`}`.toUpperCase()];
+        })), answer.items.map(card => card.airDate));
+        const wrong = home.marks.filter(mark => mark.text?.toUpperCase() !== labels[byId.get(norm(mark.id))?.airDate ?? ''] || mark.shown !== 'uppercase' || mark.cloud);
+        record(name, 'every card shows its corner date (AIRED 24 DEC, \'25 when not this year) in caps, in place of the cloud, on TMDB\'s day',
+            home.marks.length > 0 && wrong.length === 0, { sample: home.marks.slice(0, 3).map(mark => mark.text), wrong: wrong.slice(0, 3) });
+        record(name, 'the header holds the three view icons: Calendar, List, Posters', JSON.stringify(home.icons.map(icon => icon.label)) ===
+            JSON.stringify(['Calendar', 'List', 'Posters']) && home.icons[0].href === '#/newreleases?view=a' && home.icons[1].href === '#/newreleases' &&
+            home.icons[2].href === '#/newreleases?view=c', home.icons);
+        if (layout === 'mobile') {
+            const line = await page.evaluate(() => {
+                const head = document.querySelector('.page:not(.hide) .jfmod-nrRow h2.rowt');
+                const title = head.querySelector('.jfmod-nrGo').getBoundingClientRect();
+                const icons = [...head.querySelectorAll('.jfmod-nrIcons .dbtn')].map(icon => icon.getBoundingClientRect());
+                return { title: [title.top, title.bottom, title.width], icons: icons.map(icon => [icon.top, icon.width, icon.right]), width: window.innerWidth };
+            });
+            record(name, 'phone: the title and the three 40 px icons on one line, the count hidden', !home.countShown &&
+                line.icons.every(icon => Math.abs(icon[0] - line.icons[0][0]) < 1 && Math.round(icon[1]) === 40) &&
+                line.icons[0][0] < line.title[1] && line.icons[2][2] <= line.width, line);
+        } else {
+            record(name, 'the count shows the number of cards', home.count === String(answer.total), home.count);
+        }
+        await page.locator('.page:not(.hide) .jfmod-nrRow').scrollIntoViewIfNeeded().catch(() => {});
+        await page.waitForTimeout(800);
+        await shot('row');
+        await page.locator('.page:not(.hide) .jfmod-nrRow').screenshot({ path: `${SHOTS}/${tier}-${layout}-row-only.png` }).catch(() => {});
+
+        if (tv) {
+            // The D-pad: the row's title, then Calendar, List and Posters from left to right, then down into the row.
+            await page.locator('.page:not(.hide) .jfmod-nrGo').focus();
+            const steps = [];
+            const focused = () => page.evaluate(() => {
+                const active = document.activeElement;
+                if (active?.classList.contains('jfmod-nrGo')) return 'title';
+                if (active?.classList.contains('jfmod-nrIcon')) return active.getAttribute('aria-label');
+                if (active?.closest('.jfmod-nrRow .sect') && active.classList.contains('cell')) return 'row';
+                return active?.className ?? null;
+            });
+            steps.push(await focused());
+            for (let index = 0; index < 3; index++) {
+                await page.keyboard.press('ArrowRight');
+                await page.waitForTimeout(300);
+                steps.push(await focused());
+            }
+            await page.keyboard.press('ArrowDown');
+            await page.waitForTimeout(400);
+            steps.push(await focused());
+            record(name, 'TV: the D-pad goes title → Calendar → List → Posters → the row', JSON.stringify(steps) ===
+                JSON.stringify(['title', 'Calendar', 'List', 'Posters', 'row']), steps);
+            await page.locator('.page:not(.hide) .jfmod-nrRow h2.rowt').screenshot({ path: `${SHOTS}/${tier}-${layout}-header-focus.png` }).catch(() => {});
+            await page.keyboard.press('Enter');
+            await page.waitForTimeout(1500);
+            record(name, 'TV: Enter on a card opens its series page', /#\/details\?id=/.test(await page.evaluate(() => location.hash)), await page.evaluate(() => location.hash));
+            await page.keyboard.press('Backspace');
+            await page.waitForTimeout(1500);
+            if (!(await page.evaluate(() => location.hash)).startsWith('#/home')) await page.goBack();
+            await page.waitForTimeout(1000);
+        }
+
+        // Clicks: an episode card and a season card open the series page on the right episode or season.
+        for (const kind of ['episode', 'season']) {
+            const card = expected.find(value => value.kind === kind);
+            if (!card) { record(name, `a ${kind} card to click`, false, 'none on Home'); continue; }
+            await go(page, '#/home');
+            await waitForRow(page);
+            const cell = page.locator(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${card.item.Id}"]`);
+            await cell.scrollIntoViewIfNeeded();
+            await cell.locator('.capt').click();
+            await page.waitForTimeout(1500);
+            const hash = await page.evaluate(() => location.hash);
+            const series = norm(card.item.SeriesId ?? card.seriesId);
+            const ok = kind === 'episode' ? norm(new URLSearchParams(hash.split('?')[1]).get('id')) === series &&
+                norm(new URLSearchParams(hash.split('?')[1]).get('episodeId')) === norm(card.itemId)
+                : norm(new URLSearchParams(hash.split('?')[1]).get('id')) === series && new URLSearchParams(hash.split('?')[1]).get('inSeason') === String(card.seasonNumber);
+            record(name, `a click on ${kind === 'episode' ? 'an episode card opens its series page with it selected' : 'a season card opens its series page on that season'}`, ok, hash);
+            await page.goBack();
+            await page.waitForTimeout(1200);
+            record(name, `Back returns to Home (${kind})`, (await page.evaluate(() => location.hash)).startsWith('#/home'), await page.evaluate(() => location.hash));
+        }
+
+        // Watched in the foot pill takes the card out of the row; unplayed brings it back (check 13). Only on a local
+        // environment, which this changes and then restores; never on a shared instance.
+        if (loopback && layout === 'desktop') {
+            await go(page, '#/home');
+            await waitForRow(page);
+            const card = expected[0];
+            const cell = page.locator(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${card.item.Id}"]`);
+            await cell.hover();
+            await cell.locator('[data-ds-action="played"]').click();
+            await page.waitForTimeout(400);
+            const confirm = page.locator('.dialogContainer button, .jfds .dlg button').filter({ hasText: /Mark|Played|OK|Yes/ }).first();
+            if (await confirm.isVisible().catch(() => false)) await confirm.click();
+            const gone = await page.waitForFunction(id => !document.querySelector(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${id}"]`), card.item.Id,
+                { timeout: 20000 }).then(() => true, () => false);
+            record(name, 'Watched in the foot pill takes the card out of the row', gone);
+            await page.evaluate(async id => {
+                await fetch(ApiClient.getUrl(`UserPlayedItems/${id}`, { userId: ApiClient.getCurrentUserId() }), { method: 'DELETE',
+                    headers: { Authorization: `MediaBrowser Token="${ApiClient.accessToken()}"` } });
+            }, card.item.Id);
+            // The un-mark went past the app (a raw request), so the page is loaded again to read the rows afresh.
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.waitForFunction(() => { try { return !!ApiClient.getCurrentUserId(); } catch { return false; } }, undefined, { timeout: 30000 });
+            const back = await page.waitForFunction(id => !!document.querySelector(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${id}"]`), card.item.Id,
+                { timeout: 30000 }).then(() => true, () => false);
+            record(name, 'marked unplayed again, the card comes back', back);
+        }
+
+        // The page: the title opens List; the icons open their views; the switcher moves in place; nothing remembered.
+        await go(page, '#/home');
+        await waitForRow(page);
+        await page.locator('.page:not(.hide) .jfmod-nrGo').click();
+        await page.waitForSelector('#jfmodNewReleasesPage .jfmod-nrArow', { timeout: 30000 });
+        await page.waitForTimeout(800);
+        const list = await page.evaluate(() => ({
+            view: document.querySelector('#jfmodNewReleasesPage .jfmod-nrPage')?.dataset.jfmodView,
+            rows: document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrArow').length,
+            pressed: [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrIcons .dbtn')].map(button => button.getAttribute('aria-pressed')),
+            hash: location.hash
+        }));
+        record(name, 'the title opens the page in List, every card a row, List pressed', list.view === 'b' && list.rows === answer.total &&
+            JSON.stringify(list.pressed) === JSON.stringify(['false', 'true', 'false']), list);
+        await shot('list');
+        await shot('list-full', true);
+        await page.locator('#jfmodNewReleasesPage .jfmod-nrIcons .dbtn[aria-label="Calendar"]').click();
+        await page.waitForSelector('#jfmodNewReleasesPage .jfmod-nrGridm', { timeout: 15000 });
+        await page.waitForTimeout(1200);
+        const calendar = await page.evaluate(() => ({
+            hash: location.hash, view: document.querySelector('#jfmodNewReleasesPage .jfmod-nrPage')?.dataset.jfmodView,
+            month: document.querySelector('#jfmodNewReleasesPage .jfmod-nrMnav h2')?.textContent,
+            soon: [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrEv.soon')].map(event => ({
+                tag: event.querySelector('.tag')?.textContent, opacity: getComputedStyle(event).opacity })),
+            events: document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrEv').length,
+            phoneDays: document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrCal.phone .day').length
+        }));
+        const now = new Date();
+        const thisMonth = now.toLocaleDateString('en-AU', { month: 'long' }) + ' ' + now.getFullYear();
+        const upcomingThisMonth = (answer.upcoming ?? []).filter(episode => Number(episode.airDate.split('-')[1]) === now.getMonth() + 1 &&
+            Number(episode.airDate.split('-')[0]) === now.getFullYear());
+        record(name, 'the switcher moves to Calendar in place, on the current month', /^#\/newreleases\?view=a/.test(calendar.hash) && calendar.view === 'a' &&
+            calendar.month === thisMonth, calendar);
+        if (layout !== 'mobile') {
+            record(name, 'Calendar: this month\'s coming episodes are faded with AIRS', upcomingThisMonth.length === 0 ||
+                calendar.soon.length > 0 && calendar.soon.every(event => /^Airs /i.test(event.tag ?? '') && Number(event.opacity) < 0.7), { expected: upcomingThisMonth.length, soon: calendar.soon.slice(0, 3) });
+        }
+        await shot('calendar');
+        await shot('calendar-full', true);
+        if (upcomingThisMonth.length || calendar.events) {
+            const event = page.locator('#jfmodNewReleasesPage .jfmod-nrEv').first();
+            if (await event.count()) {
+                await event.scrollIntoViewIfNeeded();
+                await event.click();
+                await page.waitForTimeout(1500);
+                record(name, 'a Calendar release opens its series page', /#\/details\?id=/.test(await page.evaluate(() => location.hash)), await page.evaluate(() => location.hash));
+                await page.goBack();
+                await page.waitForSelector('#jfmodNewReleasesPage', { timeout: 15000 });
+                await page.waitForTimeout(800);
+            }
+        }
+        await page.locator('#jfmodNewReleasesPage .jfmod-nrIcons .dbtn[aria-label="Posters"]').click();
+        await page.waitForSelector('#jfmodNewReleasesPage .jfmod-nrGrid .cell[data-id]', { timeout: 15000 });
+        await page.waitForTimeout(1200);
+        const posters = await page.evaluate(() => ({
+            hash: location.hash, cells: document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrGrid .cell[data-id]').length,
+            chips: [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrChip')].map(chip => chip.textContent),
+            months: [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrMonth h2')].map(heading => heading.textContent)
+        }));
+        record(name, 'Posters: every card under month headings, with All / Full seasons / New episodes', /view=c/.test(posters.hash) &&
+            posters.cells === answer.total && posters.chips.length === 3 && /^All/.test(posters.chips[0]), posters);
+        await shot('posters');
+        await shot('posters-full', true);
+        // The page was opened from Home once; Back from it goes home, not through each view.
+        await page.goBack();
+        await page.waitForTimeout(1500);
+        record(name, 'Back from the page returns to Home (the switcher replaced the view in place)', (await page.evaluate(() => location.hash)).startsWith('#/home'),
+            await page.evaluate(() => location.hash));
+        // Each Home icon opens its own view; a plain address is List again.
+        for (const [labelText, view, selector] of [['Calendar', 'a', '.jfmod-nrGridm'], ['Posters', 'c', '.jfmod-nrGrid'], ['List', 'b', '.jfmod-nrList']]) {
+            await go(page, '#/home');
+            await waitForRow(page);
+            await page.locator(`.page:not(.hide) .jfmod-nrRow .jfmod-nrIcons a[aria-label="${labelText}"]`).click();
+            await page.waitForSelector(`#jfmodNewReleasesPage ${selector}`, { timeout: 15000 });
+            const opened = await page.evaluate(() => document.querySelector('#jfmodNewReleasesPage .jfmod-nrPage')?.dataset.jfmodView);
+            record(name, `Home's ${labelText} icon opens the page in ${labelText}`, opened === view, opened);
+        }
+        await go(page, '#/home');
+        await go(page, '#/newreleases');
+        await page.waitForSelector('#jfmodNewReleasesPage .jfmod-nrPage', { timeout: 15000 });
+        record(name, 'a plain #/newreleases opens List: the last view is not remembered',
+            await page.evaluate(() => document.querySelector('#jfmodNewReleasesPage .jfmod-nrPage')?.dataset.jfmodView) === 'b');
+        if (tv) {
+            await page.locator('#jfmodNewReleasesPage .jfmod-nrArow').first().focus();
+            await page.keyboard.press('ArrowDown');
+            await page.waitForTimeout(300);
+            const second = await page.evaluate(() => [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrArow')].indexOf(document.activeElement));
+            record(name, 'TV: the D-pad walks the List\'s rows', answer.total < 2 || second >= 1, second);
+            await shot('page-tv-focus');
+        }
+        record(name, 'no page errors', errors.length === 0, errors);
+    } catch (error) {
+        record(name, 'the run finished', false, String(error.message ?? error).slice(0, 400));
+        await shot('error');
+    } finally {
+        await context.close();
+    }
+}
+
+const browser = await chromium.launch(tier === 'chrome' ? { channel: 'chrome', headless: true } : { headless: true });
+try {
+    for (const layout of layouts) await run(browser, layout);
+} finally {
+    await browser.close();
+}
+const failed = results.filter(result => result.verdict === 'FAIL');
+console.log(`\n${results.length - failed.length} of ${results.length} checks passed${failed.length ? '; failed: ' + failed.map(result => `[${result.label}] ${result.check}`).join(' | ') : ''}`);
+process.exit(failed.length ? 1 : 0);

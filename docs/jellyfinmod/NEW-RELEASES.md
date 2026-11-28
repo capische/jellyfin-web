@@ -1,8 +1,20 @@
 # New Releases on Home — plan
 
-**Status 2026-11-28: approved, building.** The user approved the plan and the mockup (workspace `reviews/new-releases/page.html`) and
-asked for the build overnight ("start building New Releases after the merge"), with the four gates run together for the morning
-test: no first look between slices, on the user's instruction. Every answer the user gave is written into this plan (§9).
+**Status 2026-11-28: built (not accepted).** The user approved the plan and the mockup (workspace `reviews/new-releases/page.html`)
+and asked for the build overnight, with the gates run together for the morning test (no first look between slices, on the user's
+instruction). nr.t1–nr.t4 are built on plugin and web `feat/new-releases`; the plugin scenario and the browser runner pass
+(computer, TV 1920, phone 375); acceptance (§7) waits for the user's test on the production copy. Where the build differs from
+this plan:
+
+- One read serves the row, Continue Watching's de-duplication and the page: the web asks `limit=0&upcoming=true` once and the row
+  takes the first 20 (the server sorts every card to cap them anyway), so the three never disagree.
+- The page holds every card; only the Home row leaves out a show Continue Watching plays.
+- Each card carries its Jellyfin item, so no second read; the season card also says how many episodes the season has.
+- The List and Posters views group by the date the card shows (`airDate`); the row orders by `sortDate`, as planned.
+- The Calendar's `+N more` opens the rest of that day in place; the List's download ring is the still's (the card's corner mark
+  and disc), not a ring beside Download.
+- On a phone the page's header has no back button (the phone's own back and the bar lead out): with it, the title and the
+  switcher did not fit one line at 375 px. The switcher's icons there are 40 px with no gaps, as the row's header.
 
 **The request (the user, 2026-11-28):** "New Released - the goal of it - the section under Start Watching and it will have
 TV Shows that I have watched and they got new seasons or started showing new episodes. I think if there is a full seasons

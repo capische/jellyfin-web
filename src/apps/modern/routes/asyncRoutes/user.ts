@@ -9,6 +9,8 @@ export const ASYNC_USER_ROUTES: AsyncRoute[] = [
     { path: 'music', type: AppType.Modern },
     { path: 'books', type: AppType.Modern },
     { path: 'catalog/queue', type: AppType.Modern },
+    // JellyfinMod: the New Releases page (nr.t4), beside the queue's.
+    { path: 'newreleases', type: AppType.Modern },
     { path: 'musicvideos', type: AppType.Modern },
     { path: 'boxsets', type: AppType.Modern },
     { path: 'playlists', type: AppType.Modern },
