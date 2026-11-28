@@ -501,10 +501,10 @@ const cardState = (card: TitleCard) => {
     return <DownloadMark kind={mark.kind} progress={mark.progress} size={card.row ? 'row' : 'card'} link={mark.link} />;
 };
 
-const CardStill: FC<{ card: TitleCard }> = ({ card }) => <div className='still'><Poster src={card.image} icon='tv' className='stillimage' />
+const CardStill: FC<{ card: TitleCard }> = ({ card }) => <Poster src={card.image} icon='tv' className='stillimage' frame='still'>
     {card.played && <span className='pill2 tick'><Icon name='check' /></span>}
     {card.downloadProgress && <span className='prog' data-ds-progress=''><i className='dl' style={{ width: card.downloadProgress }} /></span>}
-    {card.progress && <span className='prog'><i style={{ width: card.progress }} /></span>}</div>;
+    {card.progress && <span className='prog'><i style={{ width: card.progress }} /></span>}</Poster>;
 
 const CardCorner: FC<{ card: TitleCard; state: React.ReactNode }> = ({ card, state }) => <span className='corner'>
     {card.played && <span className='pill2 tick'><Icon name='check' /></span>}

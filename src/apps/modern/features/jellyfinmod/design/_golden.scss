@@ -1107,18 +1107,25 @@
         position: relative;
         flex: 1 1 auto;
         justify-content: center;
-        height: max(44px, calc(1em + var(--jfmod-s-3) + var(--jfmod-sm) + 2 * var(--jfmod-s-2)));
+
+        /* At least 44 px, without max() (review P3-3). */
+        height: calc(1em + var(--jfmod-s-3) + var(--jfmod-sm) + 2 * var(--jfmod-s-2));
+        min-height: 44px;
         margin: 0;
         line-height: 1;
     }
 
+    /* The lines Bφ⁻³ apart by a margin, not flex gap (review P3-3); the episode's hidden "… 88" keeps no room. */
     .play .epc {
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-        gap: var(--jfmod-s-3);
+        gap: 0;
         line-height: 1;
     }
+
+    .play .epc .ghost { margin-top: 0; }
+    .jfmod-pin { margin-top: var(--jfmod-s-3); }
 
     .jfmod-playFill {
         position: absolute;
