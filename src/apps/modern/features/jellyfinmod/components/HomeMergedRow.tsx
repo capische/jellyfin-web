@@ -9,11 +9,9 @@ import { CardShape } from 'components/cardbuilder/utils/shape';
 import { useApi } from 'hooks/useApi';
 import type { ItemDto } from 'types/base/models/item-dto';
 
-import { browseEntries } from '../api/modApi';
 import { useContinueWatching } from '../hooks/useContinueWatching';
-import { usePluginHealth } from '../hooks/useEntries';
+import { useNoFileIds } from '../integration/cardGetRelease';
 import type { BrowseRow } from '../types/browse';
-import { FileState } from '../types/entry';
 import { Cell, CellSkeleton } from '../design/Cell';
 import { Root } from '../design/Root';
 import { Section } from '../design/Section';
@@ -75,73 +73,42 @@ const ContinueRow: FC<ContinueProps> = ({ includeResume, includeNextUp }) => {
     return <RowShell title='Continue Watching' rows={items.map(nativeItem => ({ kind: 'native', nativeItem }))} wide loading={!answered} motionReady={settled} />;
 };
 
-/** A Browse row that is a title's placeholder item standing for its entry (P1.FU26). */
-const isPlaceholderRow = (row: BrowseRow) => row.kind === 'native' && !!row.entry?.placeholderItemId
-    && row.entry.placeholderItemId.replace(/-/g, '').toLowerCase() === row.nativeItem.Id?.replace(/-/g, '').toLowerCase();
-
+/**
+ * Start Watching (the user, 2026-11-25; was Recently Added): what can be started, newest first. Only titles on disk (the user,
+ * 2026-11-28): Jellyfin's Latest items alone, no catalog entries; Latest also lists seasons and series it knows from metadata with
+ * no episode file (The Empress S3, East of Eden), which the cards' no-file list (`useNoFileIds`) leaves out.
+ */
 const RecentRow: FC<RecentProps> = ({ movieLibraryIds, seriesLibraryIds }) => {
     const { api, user } = useApi();
-    const health = usePluginHealth();
     const libraryIds = [...movieLibraryIds, ...seriesLibraryIds];
     const latest = useQueries({ queries: libraryIds.map(parentId => ({ ...getLatestMediaQuery(api, {
         userId: user?.Id, parentId, limit: 16, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.ProviderIds], imageTypeLimit: 1,
         enableImageTypes: [ImageType.Primary, ImageType.Backdrop, ImageType.Thumb]
     }), enabled: !!api && !!user?.Id })) });
-    const scopes = [...movieLibraryIds.map(targetLibraryId => ({ mediaType: 'movie' as const, targetLibraryId })),
-        ...seriesLibraryIds.map(targetLibraryId => ({ mediaType: 'series' as const, targetLibraryId }))];
-    const catalog = useQueries({ queries: scopes.map(({ mediaType, targetLibraryId }) => ({
-        queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'HomeRecent', mediaType, targetLibraryId],
-        queryFn: ({ signal }: { signal: AbortSignal }) => browseEntries(api!, {
-            mediaType, targetLibraryId, sortBy: ['DateCreated'], sortOrder: 'Descending', startIndex: 0, limit: 24,
-            state: [],
-            filters: {
-                genres: [], years: [], officialRatings: [], tags: [], studioIds: [], status: [], seriesStatus: [],
-                features: [], videoBasicFilter: [], videoTypes: [], audioLanguages: [], subtitleLanguages: []
-            }
-        }, { signal }),
-        enabled: !!api && !!user?.Id && health.data?.ok === true,
-        retry: false
-    })) });
+    const noFile = useNoFileIds();
     const rows = useMemo<BrowseRow[]>(() => {
+        if (!noFile) return [];
         const nativeItems = latest.flatMap(result => result.data ?? [])
-            .filter(item => item.Id)
+            .filter(item => item.Id && !item.IsPlaceHolder && !noFile.has(item.Id.replace(/-/g, '').toLowerCase()))
             .sort((a, b) => String(b.DateCreated ?? '').localeCompare(String(a.DateCreated ?? '')) || String(a.Id).localeCompare(String(b.Id)));
-        const nativeRows: BrowseRow[] = nativeItems.map(nativeItem => ({ kind: 'native', nativeItem: nativeItem as ItemDto }));
-        // Native rows already come from each allowed Latest feed. Only append file-less
-        // catalog rows here or the same native item appears twice in Start Watching.
-        // A reclaimed title was watched and removed; it is not something recently added (P3.T14).
-        // A title with no file that Jellyfin shows through its placeholder (P1.FU26) comes as that item, carrying its entry; it
-        // was added when the entry was, and Latest leaves placeholders out.
-        const entryRows = catalog.flatMap(result => result.data?.items ?? [])
-            .filter(row => row.kind === 'entry' || isPlaceholderRow(row))
-            .filter(row => row.entry?.state !== FileState.Reclaimed);
         const seen = new Set<string>();
-        const uniqueRows = [...nativeRows, ...entryRows].filter(row => {
-            const item = row.kind === 'native' ? row.nativeItem : undefined;
-            const keys = item ? Object.entries(item.ProviderIds ?? {})
+        return nativeItems.filter(item => {
+            const keys = Object.entries(item.ProviderIds ?? {})
                 .filter(([provider, id]) => id && ['tmdb', 'tvdb', 'imdb'].includes(provider.toLowerCase()))
-                .map(([provider, id]) => `${item.Type}:${provider.toLowerCase()}:${id}`) :
-                [`${row.entry!.mediaType === 'movie' ? 'Movie' : 'Series'}:tmdb:${row.entry!.tmdbId}`];
-            if (!keys.length) keys.push(`native:${item?.Id}`);
+                .map(([provider, id]) => `${item.Type}:${provider.toLowerCase()}:${id}`);
+            if (!keys.length) keys.push(`native:${item.Id}`);
             // Latest lists new episodes and seasons, each drawn as its series' card: one card per series, the newest (the user,
             // 2026-11-25: East of Eden showed twice).
-            const series = item?.Type === 'Series' ? item.Id : item?.SeriesId;
+            const series = item.Type === 'Series' ? item.Id : item.SeriesId;
             if (series) keys.push(`series:${series}`);
             const duplicate = keys.some(key => seen.has(key));
             keys.forEach(key => {
                 seen.add(key);
             });
             return !duplicate;
-        });
-        uniqueRows.sort((left, right) => {
-            const leftDate = left.kind === 'native' && !isPlaceholderRow(left) ? left.nativeItem.DateCreated : left.entry?.addedAt;
-            const rightDate = right.kind === 'native' && !isPlaceholderRow(right) ? right.nativeItem.DateCreated : right.entry?.addedAt;
-            return String(rightDate ?? '').localeCompare(String(leftDate ?? ''));
-        });
-        return uniqueRows.slice(0, 24);
-    }, [catalog, latest]);
-    // Named Start Watching beside Continue Watching (the user, 2026-11-25; was Recently Added): what can be started, newest first.
-    return <RowShell title='Start Watching' rows={rows} loading={latest.some(result => result.isPending)} />;
+        }).slice(0, 24).map(nativeItem => ({ kind: 'native', nativeItem: nativeItem as ItemDto }));
+    }, [latest, noFile]);
+    return <RowShell title='Start Watching' rows={rows} loading={!noFile || latest.some(result => result.isPending)} />;
 };
 
 const HomeMergedRow: FC<Props> = props => props.mode === 'continue' ? <ContinueRow {...props} /> : <RecentRow {...props} />;

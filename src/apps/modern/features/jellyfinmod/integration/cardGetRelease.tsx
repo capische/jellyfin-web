@@ -3,7 +3,7 @@ import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-ite
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import React, { type FC, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { type FC, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import layoutManager from 'components/layoutManager';
 
@@ -516,6 +516,13 @@ export const useCardRelease = (itemId?: string | null, type?: string | null) => 
         });
     };
     return { open: enabled && target !== null ? open : null, prepare, label: target?.label || 'Download' };
+};
+
+/** The series, seasons and placeholder items with no file, as normalised ids (`emptyFoldersQuery`); undefined until read. */
+export const useNoFileIds = () => {
+    const { api, user } = useApi();
+    const { data: ids } = useQuery(emptyFoldersQuery(api, user?.Id));
+    return useMemo(() => (ids ? new Set(ids) : undefined), [ids]);
 };
 
 export const useCardHasNoFile = (itemId?: string | null) => {

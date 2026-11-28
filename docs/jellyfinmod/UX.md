@@ -1186,6 +1186,12 @@ Entries with no file appear in Recently added — that is the point of the entry
 download does — carrying the same mark as everywhere else; clicking one opens the entry, where
 **Search releases** is. Everything else on Home is untouched.
 
+**Superseded (user, 2026-11-28):** the row, now named **Start Watching**, shows only titles on disk:
+Jellyfin's Latest items alone, one card per series, newest first, leaving out the seasons and
+series Latest knows only from metadata with no episode file (the cards' no-file list). File-less
+entries and placeholder titles are no longer listed there (`HomeMergedRow` `RecentRow`); they stay
+in the library grids and Search.
+
 **Proposed (review 2026-09-18, not user-approved):** ordering rules for the merged rows and the
 hero, tracked as W10 and W12 in `PHASE1.md` and T14 in `PHASE3.md`
 ([`REVIEW-2026-09-18.md`](REVIEW-2026-09-18.md)):
@@ -1200,7 +1206,7 @@ hero, tracked as W10 and W12 in `PHASE1.md` and T14 in `PHASE3.md`
 - Recently added sorts grouped series by `DateLastMediaAdded`, falling back to `DateCreated`, so a
   batch of new episodes of an old show is not buried (web-home-rules-tv#6, medium, verified).
 - Reclaimed entries are excluded from Recently added; only file-less *wanted* entries appear there
-  (critic-journeys#5, low, single-source).
+  (critic-journeys#5, low, single-source); since 2026-11-28 no file-less entry appears there at all.
 - The hero honours Latest exclusions, shows Play only when `canPlay` allows it, uses translated
   labels and follows the selected theme (web-home-rules-tv#7, low, single-source).
 
