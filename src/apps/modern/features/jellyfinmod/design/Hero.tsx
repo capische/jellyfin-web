@@ -1,6 +1,8 @@
-import React, { type FC, useContext, useLayoutEffect, useState } from 'react';
+import React, { type FC, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 import { watchedLabel } from '../utils/watched';
+import { registerCardMenuItem } from '../integration/moreMenuItem';
+import { sameItemId } from '../constants/versions';
 import itemHelper from 'components/itemHelper';
 import ItemsContainer from 'elements/emby-itemscontainer/ItemsContainer';
 import { setCardData } from 'components/cardbuilder/cardBuilder';
@@ -19,7 +21,7 @@ import { Action } from './Action';
 import { useShownUserData } from './useShownUserData';
 import { usePlayedAction } from '../hooks/usePlayedAction';
 import { Icon } from './Icon';
-import { episodeCode, PlayFill, PlayTime, playPercent, playWord, resumeTicks } from './SeriesEpisodes';
+import { episodeCode, PlayFill, PlaySmall, PlayTime, playPercent, playWord, resumeTicks, useInsideFit } from './SeriesEpisodes';
 
 interface Props {
     item: BaseItemDto | ItemDto;
@@ -41,6 +43,34 @@ export const heroHeight = () => {
         else if (width >= 1920) frame = 1080;
     }
     return Math.round(frame * (frame <= 720 ? 0.764 : 0.618));
+};
+
+/**
+ * A phone's Home hero (S · split row, the user 2026-11-28, pa=2): More Info and Mark Played leave the row for the top of its More,
+ * as card items of the hero's own More (`data-jfmod-hero-more`), in the mockup's order.
+ */
+const useHeroMenuItems = (on: boolean, item: Pick<BaseItemDto, 'UserData'> & { Id?: string | null }, details: string, played: boolean, togglePlayed: () => void) => {
+    const latest = useRef({ details, played, togglePlayed });
+    latest.current = { details, played, togglePlayed };
+    const itemId = item.Id ?? '';
+    const canMark = itemHelper.canMarkPlayed(item);
+    useEffect(() => {
+        if (!on || !itemId) return;
+        const ours = (element: HTMLElement, id: string) => element.hasAttribute('data-jfmod-hero-more') && sameItemId(id, itemId);
+        const removers = [
+            registerCardMenuItem(({ itemId: id, element }) => Promise.resolve(ours(element, id) ? {
+                id: 'jfmod-more-moreInfo', name: 'More Info', icon: 'info', first: true,
+                run: () => { window.location.hash = latest.current.details; }
+            } : null)),
+            canMark ? registerCardMenuItem(({ itemId: id, element }) => Promise.resolve(ours(element, id) ? {
+                id: 'jfmod-more-markPlayed', name: watchedLabel({ ...item.UserData, Played: latest.current.played }), icon: 'check', first: true,
+                run: () => latest.current.togglePlayed()
+            } : null)) : null
+        ];
+        return () => removers.forEach(remove => {
+            remove?.();
+        });
+    }, [on, itemId, canMark, item.UserData]);
 };
 
 /** ds.js Home hero and actbar, supplied by HomeHero's existing choice/play logic. */
@@ -84,26 +114,35 @@ const HeroBody: FC<Props> = ({ item, backdrop, overview, details, onPlay, error 
     const title = item.Type === 'Episode' ? item.SeriesName || item.Name : item.Name;
     // As the title page's main button: Resume while part-way, and an episode by its code (the user, 2026-11-25).
     const playLabel = [playWord(item), item.Type === 'Episode' && episodeCode(item.ParentIndexNumber, item.IndexNumber)].filter(Boolean).join(' ');
+    // S · split row (the user, 2026-11-28): Play and its time in one glass, More Info and the round actions in a second; the time is
+    // what Play plays, a movie's or an episode's (a series' Play picks its episode later, so it has none). Beside Play on a computer,
+    // the TV and a tablet; inside it on a phone, where only ♥ and ⋮ stay beside it and More Info and Mark Played go to More.
+    const split = device === 'phone' ? 'inside' : 'stack';
+    const inside = split === 'inside';
+    const timed = item.Type === 'Movie' || item.Type === 'Episode';
+    const ticks = timed ? item.RunTimeTicks : undefined;
+    const text = useRef<HTMLDivElement>(null);
+    useInsideFit(text, inside);
+    useHeroMenuItems(inside, item, details, shown.played, () => {
+        void toggle('played');
+    });
+    const label = inside ? <span className='epc'><b>{playLabel}</b><PlaySmall ticks={ticks} position={resumeTicks(item)} /></span> : playLabel;
     // Resume shows where it stopped, as the title page's Play does (the user, 2026-11-26).
-    const play = <Action icon='play' label={playLabel} title={playLabel} onClick={onPlay}>
-        <PlayFill percent={playPercent(item)}><Icon name='play' />{playLabel}</PlayFill></Action>;
+    const play = <Action icon='play' label={label} title={playLabel} onClick={onPlay}>
+        <PlayFill percent={playPercent(item)}><Icon name='play' />{label}</PlayFill></Action>;
     const actions = <>
         {device !== 'phone' && <a className='txt focusable' href={details}>More Info</a>}
-        {itemHelper.canMarkPlayed(item) && <Action icon='check' title={watchedLabel({ ...item.UserData, Played: shown.played })} pressed={shown.played}
+        {!inside && itemHelper.canMarkPlayed(item) && <Action icon='check' title={watchedLabel({ ...item.UserData, Played: shown.played })} pressed={shown.played}
             onClick={() => { void toggle('played'); }} />}
         {itemHelper.canRate(item) && <Action icon='heart' title={shown.favorite ? 'Favorite' : 'Add to Favorites'} pressed={shown.favorite}
             onClick={() => { void toggle('favorite'); }} />}
-        <span {...data} className='itemAction' data-action={ItemAction.Menu}><Action icon='more' title='More' onClick={() => undefined} /></span>
+        <span {...data} className='itemAction' data-action={ItemAction.Menu} data-jfmod-hero-more={inside ? '' : undefined}><Action icon='more' title='More' onClick={() => undefined} /></span>
     </>;
-    // S · split row on a computer (the user, 2026-11-28): Play and its time in one glass, More Info and the round actions in a
-    // second. The time is what Play plays: a movie's or an episode's; a series' Play picks its episode later, so its lines stay empty.
-    const split = device === 'computer';
-    const timed = item.Type === 'Movie' || item.Type === 'Episode';
     // The TV's focus scrolling would centre Play and take the bar off the top of the page: the hero stays at the page's top.
     const holdTop = device === 'tv' ? { 'data-scroll-mode-y': 'custom', onFocusCapture: () => window.scrollTo(0, 0) } : {};
     return <div className='hero2 onart' data-jfmod-hero-id={item.Id} data-jfmod-detail-href={details} {...holdTop} style={{ height }}>
         <div className='pic' style={{ backgroundImage: `url("${backdrop}")` }} /><div className='scrim' /><div className='foot' />
-        <div className='herotext'>
+        <div className='herotext' ref={text}>
             <h1 id='jfmod-homeHero-title'>{device === 'phone' ? <a href={details}>{title}</a> : title}</h1>
             <div className='meta'>
                 {item.Type === 'Episode' && <span data-jfmod-hero-episode>{itemHelper.getDisplayName(item)}</span>}
@@ -115,11 +154,9 @@ const HeroBody: FC<Props> = ({ item, backdrop, overview, details, onPlay, error 
                     title={Promise.resolve(nativeRatingTitle(item))} knownType={item.Type} itemType={Promise.resolve(item.Type ?? undefined)} /></span>}
             </div>
             {overview && <p>{overview}</p>}
-            <ItemsContainer isPlain className={'actbar focuscontainer-x' + (split ? ' jfmod-split' : ' glassy')}>
-                {split ? <>
-                    <div className='jfmod-glP glassy'>{play}<PlayTime ticks={timed ? item.RunTimeTicks : undefined} position={resumeTicks(item)} /></div>
-                    <div className='jfmod-glA glassy'>{actions}</div>
-                </> : <>{play}{actions}</>}
+            <ItemsContainer isPlain className={'actbar focuscontainer-x jfmod-split' + (inside ? ' jfmod-inside' : '')}>
+                <div className='jfmod-glP glassy'>{play}{!inside && <PlayTime ticks={ticks} position={resumeTicks(item)} />}</div>
+                <div className='jfmod-glA glassy'>{actions}</div>
             </ItemsContainer>
             {error && <p role='status'>{error} <a href={details}>More Info</a></p>}
         </div>

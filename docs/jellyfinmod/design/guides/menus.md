@@ -1,11 +1,15 @@
 # Menus and action sheets
 
-**Play from Start in More (the user, 2026-11-28: "A, keep play from start in ⋮"), built, not accepted, gate 1, computer only.** A
+**Play from Start in More (the user, 2026-11-28: "A, keep play from start in ⋮"; gate 1 approved the same day), built, not accepted,
+gate 2, every layout.** A
 part-way title's rewind (upstream's play from the start, `btnReplay`) is not a round button in the split row's actions glass any
 more: the title page's own More menu has **Play from Start** as its first item, by the play actions (as a card's menu starts
 with Resume and Play All from Here), shown only while the title is part-way, as the button was; it runs the same command.
 `data-id="jfmod-more-playFromStart"`, the rewind glyph. Code: `first` in `integration/moreMenuItem.ts`, `PLAY_FROM_START` and
-`usePillMenuItem` in `design/TitlePage.tsx`.
+`usePillMenuItem` in `design/TitlePage.tsx`. **On a phone** (the user, 2026-11-28, "looks good" for ♥ ⋮ with the time inside Play)
+the title page's More starts with Play from Start (part-way only), **Play Trailer** (`jfmod-more-playTrailer`) and **Mark Played**
+/ **Mark Unplayed** (`jfmod-more-markPlayed`), in that order, each running the button it replaces; the Home hero's More starts
+with **More Info** (`jfmod-more-moreInfo`) and **Mark Played** (`jfmod-more-markPlayed`), its card items (`data-jfmod-hero-more`).
 
 **Get Another Quality and Download in every More menu (the user, 2026-11-26), built, not accepted.** The mod's item, **Get Another
 Quality** on a title with a file or the plugin's **Download** on one without, sits in the menu's first group, right after the

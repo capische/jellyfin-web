@@ -93,6 +93,8 @@ export interface CardMenuEntry {
     id: string;
     /** As `MoreMenuItem.after`. */
     after?: string[];
+    /** As `MoreMenuItem.first`. */
+    first?: boolean;
     run: () => void;
 }
 
@@ -148,7 +150,8 @@ const sheetIdOf = (item: { id?: string }) => item.id ?? ITEM_ID;
 
 /** The movie, series, season or episode card a sheet opens from (its More button, or the card itself), if any. */
 const cardOf = (positionTo: Element | null | undefined) => {
-    const card = positionTo instanceof Element ? positionTo.closest<HTMLElement>('.card[data-id], .cell[data-id], .ep[data-id]') : null;
+    // A phone's Home hero More counts as its item's card (`data-jfmod-hero-more`: its Mark Played and More Info, S · split row).
+    const card = positionTo instanceof Element ? positionTo.closest<HTMLElement>('.card[data-id], .cell[data-id], .ep[data-id], [data-jfmod-hero-more][data-id]') : null;
     const type = card?.getAttribute('data-type') ?? '';
     const itemId = card?.getAttribute('data-id');
     return card && itemId && CARD_TYPES.has(type) ? { itemId, type, element: card } : null;

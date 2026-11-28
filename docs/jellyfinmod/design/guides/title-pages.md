@@ -298,6 +298,9 @@ season and episode pages, every layout. With no file, Download stays the blue ma
 On a computer the pill is split in two glasses, Play with its time (two lines at Bφ^-0.5 / 400, both at 85.4 % ink: the user,
 2026-11-28, "use the same color for left as for ends") and then the round actions (S · split row, the user 2026-11-28; values in [buttons-and-row-actions.md](buttons-and-row-actions.md)); a part-way title's rewind (upstream's play from
 the start) leaves the pill for More as **Play from Start**, its first item (the user, 2026-11-28: "keep play from start in ⋮").
+The TV has the same row at its B and a tablet on its own pill; the phone has the time inside Play and only ♥ and ⋮ beside it, the
+trailer and Mark Played at the top of More (gate 1 approved 2026-11-28; the phone's design "looks good"; values in
+[buttons-and-row-actions.md](buttons-and-row-actions.md), [menus.md](menus.md)).
 
 A played title with a valid `UserData.LastPlayedDate` ends its metadata with a blue 1.236em check, 0.236em before
 `Watched <medium locale date>` at 85.4%. The user's build brief includes ` · N times` from `PlayCount >= 2` on this line

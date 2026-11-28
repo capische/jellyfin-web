@@ -15,10 +15,19 @@ round buttons (Bφ² boxes, Bφ¹ glyphs) are concentric with them: the title pa
 title's rewind is not here: it is **Play from Start**, first in More, [menus.md](menus.md)); the hero's
 **More Info** (a text pill, Bφ² high, B / 600, Bφ⁰ padding) then Played, Favourite, More. **No file:** Play is Download as
 today, with no time, alone in its glass (Bφ⁻² all round). The text is never a focus stop, and one focus row holds both glasses,
-so the keys go Play → the next action across the gap. TV (its build at gate 2) and phone (the user is choosing among three
-variants) keep the one pill for now. Code: `PlayTime`, `SeriesPlayTime`, `resumeTicks` in `design/SeriesEpisodes.tsx`,
-`TitlePill` in `TitlePage.tsx`, `Hero.tsx`; styles `.jfmod-split`, `.jfmod-glP`, `.jfmod-glA` (`titleTop.scss`, `_golden.scss`),
-`.jfmod-playTime` (`_golden.scss`). It brings the time back beside the button, not in it: *Play in one line* below stands.
+so the keys go Play → the next action across the gap.
+**The TV, a tablet and the phone (gate 1 approved by the user 2026-11-28, "approve"; the phone's design "looks good" the same day;
+built, not accepted, gate 2).** The TV has the same row at its own B (24.2 px at 1920 × 1080, 16.13 px at 1280 × 720) in its no-blur
+glass; the D-pad goes Play → trailer (Home: More Info) → ✓ → ♥ → ⋮ and Back works as before. A tablet's page has the computer's
+row on its own pill (Play and the round buttons 45 px, the pill's 0.382 em padding, the time at B's Bφ^-0.5); it fits at 768 px,
+and at 1024 px the page is a computer's. **The phone** (mockup `?p=s&layout=phone&pt=inside&pa=2`): the time is inside Play, the
+label then Bφ⁻³ then one small line, *5m left · Ends 11:21 PM* (*40m · Ends …*, *1h 40m · Ends …*), at Bφ^-0.5 (13.7 px) / 400 in
+the label's ink at 85.4 % (#101010 on the grey and on the fill), stepping down to Bφ⁻¹ (10.75 px) where the row does not fit at
+13.7 px; its widest form (digits as 8s, *Ends 88:88 PM*) holds the width; the pill is max(44 px, the two lines + 2 Bφ⁻²) and
+keeps its fill. Play grows in its glass; ♥ and ⋮ stand in a second glass Bφ⁰ after it, as tall; Play from Start, the trailer
+(Home: More Info) and Mark Played go to the top of More ([menus.md](menus.md)). No file: Download, one line, no time. Code: `PlayTime`, `SeriesPlayTime`, `resumeTicks` in `design/SeriesEpisodes.tsx`,
+`PlaySmall` (the phone's line), `useInsideFit` in `SeriesEpisodes.tsx`, `TitlePill` in `TitlePage.tsx`, `Hero.tsx`; styles `.jfmod-split`, `.jfmod-inside`,
+`.jfmod-glP`, `.jfmod-glA` (`titleTop.scss`, `_golden.scss`), `.jfmod-playTime`, `.jfmod-pin` (`_golden.scss`). It brings the time back beside the button, not in it: *Play in one line* below stands.
 
 **Play in one line (ds.t20): the user's review of the production copy, 2026-11-26, built, not accepted.** "The length in buttons -
 remove it, movies have in details and episode got in the bottom part": Play and Resume carry no second line any more (no time

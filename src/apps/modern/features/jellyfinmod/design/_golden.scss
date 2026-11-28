@@ -402,8 +402,9 @@
 
 .jfmod-playTime .t2 { margin-top: var(--jfmod-s-3); }
 
-/* The Home hero's split row on a computer: the title page's two glasses (titleTop.scss), More Info first in the second. */
-&.dev-computer:not(.layout-tv) .herotext {
+/* The Home hero's split row on a computer, the TV and a tablet: the title page's two glasses (titleTop.scss), More Info first in the
+   second. */
+&:not(.dev-phone) .herotext {
     .actbar.jfmod-split {
         padding: 0;
         border-radius: 0;
@@ -1037,3 +1038,114 @@
         height: var(--jfmod-s1);
     }
 }
+
+/* S · split row on a tablet's title page (the user, 2026-11-28: the computer's row where it fits; it does at 768 px): the tablet's
+   own pill (Play and its round buttons 45 px at the page's 0.9 em, the pill's 0.382 em padding) in two glasses, the time Bφ⁻¹ after
+   Play at B's Bφ^-0.5, the glass ending Bφ⁰ after it, Bφ⁰ between the glasses. */
+&.dev-tablet .jfmod-titleTop {
+    .actbar.jfmod-split {
+        align-items: stretch;
+        padding: 0;
+        border-radius: 0;
+        background: none;
+    }
+
+    .jfmod-glP,
+    .jfmod-glA {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        box-sizing: border-box;
+        border-radius: 3em;
+    }
+
+    .jfmod-glP { padding: 0.382em var(--jfmod-s0) 0.382em 0.382em; }
+    .jfmod-glP.nf { padding-right: 0.382em; }
+    .jfmod-glP .play { margin-right: 0; }
+
+    .jfmod-glA {
+        margin-left: var(--jfmod-s0);
+        padding: 0 0.382em;
+    }
+}
+
+/* S · split row on a phone (the user, 2026-11-28, "looks good"; mockup p=s&layout=phone&pt=inside&pa=2): Play grows in its glass
+   with the time inside it, the label then Bφ⁻³ then one small line at Bφ^-0.5 (13.7 px), Bφ⁻¹ (10.75 px) where the row does not fit
+   (`data-pis="b"`, TitlePage.tsx), 400, the label's ink at 85.4 % (#101010 on the grey and on the fill); the pill is the two lines
+   plus Bφ⁻² above and below, at least 44 px; ♥ and ⋮ in a second glass Bφ⁰ after it, as tall. No file: Download, one line. */
+&.dev-phone .actbar.jfmod-inside {
+    --jfmod-sm: calc(var(--jfmod-s0) * 0.7861514);
+
+    display: flex;
+    align-items: stretch;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+
+    &[data-pis='b'] { --jfmod-sm: var(--jfmod-s-1); }
+
+    .jfmod-glP,
+    .jfmod-glA {
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+        border-radius: 99em;
+    }
+
+    .jfmod-glP {
+        flex: 1 1 auto;
+        padding: var(--jfmod-s-2);
+    }
+
+    .jfmod-glA {
+        flex: none;
+        margin-left: var(--jfmod-s0);
+        padding: 0 calc(var(--jfmod-s-2) + 0.5px);
+    }
+
+    .jfmod-glP .play {
+        position: relative;
+        flex: 1 1 auto;
+        justify-content: center;
+        height: max(44px, calc(1em + var(--jfmod-s-3) + var(--jfmod-sm) + 2 * var(--jfmod-s-2)));
+        margin: 0;
+        line-height: 1;
+    }
+
+    .play .epc {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--jfmod-s-3);
+        line-height: 1;
+    }
+
+    .jfmod-playFill {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: inherit;
+        align-items: inherit;
+        justify-content: inherit;
+        padding: inherit;
+        border-radius: inherit;
+        background: #00a4dc;
+        color: #101010;
+        pointer-events: none;
+    }
+}
+
+.jfmod-pin {
+    display: inline-grid;
+    font-size: var(--jfmod-sm);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+    opacity: 0.854;
+}
+
+.jfmod-pin > span { grid-area: 1 / 1; }
+.jfmod-pin .jfmod-tg { visibility: hidden; }

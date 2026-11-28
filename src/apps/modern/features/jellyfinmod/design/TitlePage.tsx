@@ -32,7 +32,7 @@ import { formatBytes } from '../constants/queue';
 import { rememberCommandOpener } from '../integration/commandOpener';
 import { deviceMediaSource } from '../integration/deviceSource';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
-import { useSeriesEpisodes, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, GuestStars, PlayFill, PlayTime, playPercent, playWord, resumeTicks, type SeriesModel } from './SeriesEpisodes';
+import { useSeriesEpisodes, useInsideFit, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, GuestStars, PlayFill, PlaySmall, PlayTime, playPercent, playWord, resumeTicks, type SeriesModel } from './SeriesEpisodes';
 import { About, Credits, FactsLine, useFlowWindow, useNarrowComputer, useFitLines, type AboutFile } from './TitleAbout';
 
 const slots = new WeakMap<HTMLElement, Map<string, HTMLDivElement>>();
@@ -208,9 +208,13 @@ const usePillMenuItem = (view: HTMLElement, command: TitleCommand | undefined, i
     const id = entry.id;
     useEffect(() => {
         if (!on || !itemId) return;
-        const { name, icon, after, first } = latest.current.entry;
+        const { icon, after, first } = latest.current.entry;
         return registerMoreMenuItem({
-            id, name, icon, after, first,
+            id, icon, after, first,
+            // Read when the menu opens, so Mark Played follows the title's state.
+            get name() {
+                return latest.current.entry.name;
+            },
             matches: options => {
                 const button = options.positionTo as HTMLElement | null | undefined;
                 return !!button && view.contains(button) && !!button.closest('.jfmod-dsTitleHost .actbar')
@@ -242,16 +246,18 @@ const commandLabel = (command: TitleCommand, item?: BaseItemDto) => {
  * A movie's Play on a computer (ds.t20, option E): Play, or Resume while part-way, one line (the user, 2026-11-26: the time left
  * is in the details), the button filled to the position while part-way, as the controller's Play resumes it.
  */
-const MoviePlayLabel: FC<{ item: BaseItemDto }> = ({ item }) => {
-    const label = <><Icon name='play' /><span className='epc'><b>{playWord(item)}</b></span></>;
+const MoviePlayLabel: FC<{ item: BaseItemDto; inside?: boolean }> = ({ item, inside }) => {
+    // The phone's time inside Play, under the label (the user, 2026-11-28).
+    const small = inside && <PlaySmall ticks={item.RunTimeTicks} position={resumeTicks(item)} />;
+    const label = <><Icon name='play' /><span className='epc'><b>{playWord(item)}</b>{small}</span></>;
     return <>{label}<PlayFill percent={playPercent(item)}>{label}</PlayFill></>;
 };
 
-const MoviePlay: FC<{ view: HTMLElement; command: TitleCommand; item: BaseItemDto }> = ({ view, command, item }) => {
+const MoviePlay: FC<{ view: HTMLElement; command: TitleCommand; item: BaseItemDto; inside?: boolean }> = ({ view, command, item, inside }) => {
     const run = useTitleCommand(view, item);
     return <button type='button' className='play epb jfmod-playE focusable' aria-label={playWord(item)} data-ds-command={command.node.className}
         onClick={event => run(command, event.currentTarget)}
-        onFocus={event => event.currentTarget.classList.add('focus')} onBlur={event => event.currentTarget.classList.remove('focus')}><MoviePlayLabel item={item} /></button>;
+        onFocus={event => event.currentTarget.classList.add('focus')} onBlur={event => event.currentTarget.classList.remove('focus')}><MoviePlayLabel item={item} inside={inside} /></button>;
 };
 
 const Command: FC<{ view: HTMLElement; command: TitleCommand; row?: boolean; item?: BaseItemDto; download?: boolean }> = ({ view, command, row, item, download }) => {
@@ -272,38 +278,69 @@ const Command: FC<{ view: HTMLElement; command: TitleCommand; row?: boolean; ite
     </button>;
 };
 
+/** S · split row on a movie's or a series' page: the time beside Play on a computer, the TV and a tablet, inside it on a phone. */
+const splitKind = (device: unknown, type?: string | null) => {
+    if (type !== 'Movie' && type !== 'Series') return undefined;
+    return device === 'phone' ? 'inside' : 'stack';
+};
+
 interface TitlePillProps {
     view: HTMLElement;
     item?: BaseItemDto;
     commands: TitleCommand[];
     series: SeriesModel;
-    /** S · split row: a computer's redesigned page. */
-    split: boolean;
+    /** S · split row: `stack` beside Play (computer, TV, tablet), `inside` Play (phone); none keeps the one pill. */
+    split?: 'stack' | 'inside';
     redesign: boolean;
     download: boolean;
 }
 
+/** The phone keeps ♥ and ⋮ in its actions glass; Play from Start, the trailer and Mark Played go to the top of More (pa=2). */
+const PLAY_TRAILER = { id: 'jfmod-more-playTrailer', name: 'Play Trailer', icon: 'theaters', first: true };
+const MARK_PLAYED = { id: 'jfmod-more-markPlayed', name: 'Mark Played', icon: 'check', first: true };
+
 /**
- * The head's action pill. On a computer's redesigned page, S · split row (the user, 2026-11-28; reviews/time-left, p=s): Play and
- * its time in one glass, the round actions in a second glass Bφ⁰ after it; one focus row still holds both, so the keys cross the gap.
+ * The head's action pill. S · split row (the user, 2026-11-28; reviews/time-left, p=s): Play and its time in one glass, the
+ * round actions in a second glass Bφ⁰ after it; one focus row still holds both, so the keys cross the gap. On a computer, the TV
+ * and a tablet the time stands beside Play; on a phone it is inside Play and only ♥ and ⋮ stay beside it.
  */
+/** The actions that leave the split row for the top of More: Play from Start, and on a phone the trailer and Mark Played. */
+const useMovedActions = (view: HTMLElement, item: BaseItemDto | undefined, commands: TitleCommand[], kind?: 'stack' | 'inside') => {
+    const inside = kind === 'inside';
+    const fromStart = kind ? commands.find(command => command.icon === 'rew') : undefined;
+    const trailer = inside ? commands.find(command => command.icon === 'theaters') : undefined;
+    const played = inside ? commands.find(command => command.icon === 'check') : undefined;
+    usePillMenuItem(view, fromStart, item, PLAY_FROM_START);
+    usePillMenuItem(view, trailer, item, PLAY_TRAILER);
+    usePillMenuItem(view, played, item, { ...MARK_PLAYED, name: played ? commandLabel(played, item) : MARK_PLAYED.name });
+    return new Set([fromStart, trailer, played].filter(Boolean));
+};
+
+/** The time beside Play (not on a phone, whose time is inside Play): a series' selected episode's, or the title's own. */
+const pillTime = (series: SeriesModel, item: BaseItemDto, timed: boolean) => {
+    if (series.active) return <SeriesPlayTime series={series} />;
+    return timed ? <PlayTime ticks={item.RunTimeTicks} position={resumeTicks(item)} /> : null;
+};
+
 const TitlePill: FC<TitlePillProps> = ({ view, item, commands, series, split, redesign, download }) => {
     const seriesMain = series.active;
+    const ref = useRef<HTMLDivElement>(null);
     const main = seriesMain ? undefined : commands.find(command => command.play || (download && command.icon === 'cloud'));
-    const splitRow = split && !!item && !!(seriesMain ? seriesHasMain(series) : main);
-    const fromStart = splitRow ? commands.find(command => command.icon === 'rew') : undefined;
-    usePillMenuItem(view, fromStart, item, PLAY_FROM_START);
-    const button = (command: TitleCommand) => (redesign && item && command.play ? <MoviePlay key={command.key} view={view} command={command} item={item} /> :
+    const hasMain = seriesMain ? seriesHasMain(series) : !!main;
+    const kind = item && hasMain ? split : undefined;
+    const inside = kind === 'inside';
+    const moved = useMovedActions(view, item, commands, kind);
+    useInsideFit(ref, inside);
+    const button = (command: TitleCommand) => ((redesign || inside) && item && command.play ? <MoviePlay key={command.key} view={view} command={command} item={item} inside={inside} /> :
         <Command key={command.key} view={view} command={command} item={item} download={download && command.icon === 'cloud'} />);
-    if (!splitRow || !item) {
+    if (!kind || !item) {
         return <div className={'actbar glassy focuscontainer-x' + (download || seriesMain || commands.some(command => command.play) ? '' : ' short')}>
             {seriesMain && <SeriesMainButton series={series} />}{commands.map(button)}</div>;
     }
     const timed = seriesMain ? !!series.selected?.hasFile && !series.selected.airs : !!main?.play;
-    const time = seriesMain ? <SeriesPlayTime series={series} /> : timed && <PlayTime ticks={item.RunTimeTicks} position={resumeTicks(item)} />;
-    const rest = commands.filter(command => command !== main && command !== fromStart);
-    return <div className='actbar focuscontainer-x jfmod-split'>
-        <div className={'jfmod-glP glassy' + (timed ? '' : ' nf')}>{seriesMain ? <SeriesMainButton series={series} /> : main && button(main)}{time}</div>
+    const rest = commands.filter(command => command !== main && !moved.has(command));
+    return <div ref={ref} className={'actbar focuscontainer-x jfmod-split' + (inside ? ' jfmod-inside' : '')}>
+        <div className={'jfmod-glP glassy' + (timed ? '' : ' nf')}>{seriesMain ? <SeriesMainButton series={series} inside={inside} /> : main && button(main)}{!inside && pillTime(series, item, timed)}</div>
         {rest.length > 0 && <div className='jfmod-glA glassy'>{rest.map(button)}</div>}
     </div>;
 };
@@ -909,7 +946,7 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     if (download) commands.sort((a, b) => Number(b.icon === 'cloud') - Number(a.icon === 'cloud'));
     // With something to play, Download gets another quality: the rarer action goes last, before More (the user, 2026-11-07).
     else commands.sort((a, b) => rankLast(a) - rankLast(b));
-    const pill = commands.length > 0 && <TitlePill view={view} item={item} commands={commands} series={series} split={device === 'computer' && redesign}
+    const pill = commands.length > 0 && <TitlePill view={view} item={item} commands={commands} series={series} split={splitKind(device, environment.type)}
         redesign={redesign} download={download} />;
     // A series' seasons are the slider's now: no season row (ds.t14).
     const sections = footSections(model.sections, seriesPage, environment.type);

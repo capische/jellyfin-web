@@ -244,16 +244,57 @@ const useMinute = () => {
  * Hidden widest lines (`8h 88m left`, `Ends 88:88 PM`) hold the width from first paint, so no time or minute moves anything; with
  * no runtime the lines are empty and the width is still held. Plain text, never a focus stop.
  */
-export const PlayTime: FC<{ ticks?: number | null; position?: number | null }> = ({ ticks, position }) => {
+/** What Play will play and when it ends: the length (`24m left` part-way, else the runtime) and `Ends 11:21 PM`, on the minute. */
+const usePlayTime = (ticks?: number | null, position?: number | null) => {
     const now = useMinute();
-    const left = ticks ? Math.max(0, ticks - (position ?? 0)) : 0;
-    let length = '';
-    if (ticks) length = position ? datetime.getDisplayDuration(left) + ' left' : datetime.getDisplayDuration(ticks);
-    const ends = ticks ? 'Ends ' + datetime.getDisplayTime(new Date(now + left / 10_000)) : '';
+    if (!ticks) return { length: '', ends: '' };
+    const left = Math.max(0, ticks - (position ?? 0));
+    return {
+        length: position ? datetime.getDisplayDuration(left) + ' left' : datetime.getDisplayDuration(ticks),
+        ends: 'Ends ' + datetime.getDisplayTime(new Date(now + left / 10_000))
+    };
+};
+
+export const PlayTime: FC<{ ticks?: number | null; position?: number | null }> = ({ ticks, position }) => {
+    const { length, ends } = usePlayTime(ticks, position);
     return <span className='jfmod-playTime'>
         <span className='t1'><span className='jfmod-tg' aria-hidden='true'>8h 88m left</span><span>{length}</span></span>
         <span className='t2'><span className='jfmod-tg' aria-hidden='true'>Ends 88:88 PM</span><span>{ends}</span></span>
     </span>;
+};
+
+/**
+ * The phone's time inside Play (the user, 2026-11-28, "looks good"; mockup p=s&layout=phone&pt=inside&pa=2): one small line under
+ * the label, `5m left · Ends 11:21 PM`. Its widest form (the digits as 8s, `Ends 88:88 PM`) holds the width, so the minute never
+ * moves the pill; no runtime, no line.
+ */
+export const PlaySmall: FC<{ ticks?: number | null; position?: number | null }> = ({ ticks, position }) => {
+    const { length, ends } = usePlayTime(ticks, position);
+    if (!length) return null;
+    return <span className='jfmod-pin'><span className='jfmod-tg' aria-hidden='true'>{length.replace(/\d/g, '8') + ' · Ends 88:88 PM'}</span>
+        <span>{length + ' · ' + ends}</span></span>;
+};
+
+/**
+ * The phone's Play steps its small line down to Bφ⁻¹ when the row does not fit at Bφ^-0.5 (mockup `pis` b), measured after each
+ * render and whenever the row or Play changes size. `ref` is the row, or holds it (`.jfmod-inside`).
+ */
+export const useInsideFit = (ref: React.RefObject<HTMLElement>, on: boolean) => {
+    useLayoutEffect(() => {
+        const row = ref.current?.matches('.jfmod-inside') ? ref.current : ref.current?.querySelector<HTMLElement>('.jfmod-inside');
+        if (!on || !row) return;
+        const fit = () => {
+            row.dataset.pis = 'a';
+            if (row.scrollWidth > row.clientWidth + 0.5) row.dataset.pis = 'b';
+        };
+        fit();
+        // The row's own size, and Play's: its words change with the episode and the minute, the row's width does not.
+        const observer = new ResizeObserver(fit);
+        observer.observe(row);
+        const play = row.querySelector('.play');
+        if (play) observer.observe(play);
+        return () => observer.disconnect();
+    });
 };
 
 /** Where Play resumes an item: its position while part-way, else from the start. */
@@ -270,7 +311,7 @@ export const SeriesPlayTime: FC<{ series: SeriesModel }> = ({ series }) => {
 export const seriesHasMain = (series: SeriesModel) => !!series.selected && (!!series.selected.airs || series.selected.hasFile || series.canAcquire);
 
 /** The series page's main button, first in the pill: Play, Download for an episode with no file, or the air date. */
-export const SeriesMainButton: FC<{ series: SeriesModel }> = ({ series }) => {
+export const SeriesMainButton: FC<{ series: SeriesModel; inside?: boolean }> = ({ series, inside }) => {
     const device = useContext(DesignContext);
     const computer = device === 'computer' || device === 'tv';
     const episode = series.selected;
@@ -285,8 +326,9 @@ export const SeriesMainButton: FC<{ series: SeriesModel }> = ({ series }) => {
     }
     // Resume while the episode is part-way, exactly when the fill shows (the user, 2026-11-25; it replaced "never Resume").
     const word = partWay(episode.progress) ? 'Resume' : 'Play';
-    if (computer) {
-        const label = <><Icon name='play' /><EpisodeCopy word={word} episode={episode} /></>;
+    if (computer || inside) {
+        const small = inside && <PlaySmall ticks={episode.ticks} position={partWay(episode.progress) ? episode.item?.UserData?.PlaybackPositionTicks ?? 0 : 0} />;
+        const label = <><Icon name='play' /><EpisodeCopy word={word} episode={episode} small={small} /></>;
         return <button type='button' className='play epb focusable' aria-label={episodeLabel(word, episode)} onClick={() => series.play(episode)}>
             {label}<PlayFill percent={episode.progress}>{label}</PlayFill></button>;
     }
@@ -310,9 +352,10 @@ const episodeLabel = (word: string, episode: SeriesEpisode) => [episodeWords(wor
  * are on the episode's card and in a movie's details): the action and the episode's code. Its own name is the hover hint. A
  * hidden "… 88" sets the width, so the button holds still from episode to episode.
  */
-const EpisodeCopy: FC<{ word: string; episode: SeriesEpisode }> = ({ word, episode }) => <span className='epc' title={ownTitle(episode) || undefined}>
+const EpisodeCopy: FC<{ word: string; episode: SeriesEpisode; small?: ReactNode }> = ({ word, episode, small }) => <span className='epc' title={ownTitle(episode) || undefined}>
     <b>{episodeWords(word, episode)}</b>
     <span className='ghost' aria-hidden='true'>{episodeWords(word, { ...episode, number: 88 })}</span>
+    {small}
 </span>;
 
 /** A file is on its way: the card's progress ring says so (the user, 2026-11-07, ds.t16); no Download meanwhile. */
