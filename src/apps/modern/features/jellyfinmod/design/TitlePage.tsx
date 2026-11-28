@@ -838,10 +838,11 @@ const useDrawn = (known: boolean, art?: string) => {
  * Whether the episode row's stills in the window have loaded (the user, 2026-11-26: "during refresh on Lupin I have noticed grey
  * box again"): the page waits for them as for the head's picture, within the same second at most.
  */
-const useStillsLoaded = (root: React.RefObject<HTMLElement>, active: boolean) => {
+const useStillsLoaded = (root: React.RefObject<HTMLElement>, active: boolean, shown: boolean) => {
     const [loaded, setLoaded] = useState(false);
     useEffect(() => {
-        if (!active) return;
+        // Shown already (the one-second cap): a still that never arrives no longer keeps a frame loop going (review P3-4).
+        if (!active || shown) return;
         let frame = 0;
         const check = () => {
             const cards = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-ds-section="episodes"]:not(.jfmod-epLoading) .erail > .cell') ?? [])
@@ -856,7 +857,7 @@ const useStillsLoaded = (root: React.RefObject<HTMLElement>, active: boolean) =>
         };
         frame = requestAnimationFrame(check);
         return () => cancelAnimationFrame(frame);
-    }, [root, active]);
+    }, [root, active, shown]);
     return !active || loaded;
 };
 
@@ -864,15 +865,17 @@ const useStillsLoaded = (root: React.RefObject<HTMLElement>, active: boolean) =>
  * Whether the ratings line under the title knows what it shows. It keeps a line's room while it reads and gives the room back
  * when the title has no ratings, which moved the buttons and the text up after the page was shown (a season, an episode).
  */
-const useRatingsSettled = (view: HTMLElement) => {
+const useRatingsSettled = (view: HTMLElement, shown: boolean) => {
     const [settled, setSettled] = useState(false);
     useLayoutEffect(() => {
+        // Once the page is shown the answer no longer matters: the whole view is not watched any more (review P3-4).
+        if (shown) return;
         const read = () => setSettled(view.hasAttribute('data-jfmod-entry-no-ratings') || !!view.querySelector('[data-ds-slot="ratings"] [data-jfmod-rating-sources]'));
         const observer = new MutationObserver(read);
         observer.observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-jfmod-rating-sources', 'data-jfmod-entry-no-ratings'] });
         read();
         return () => observer.disconnect();
-    }, [view]);
+    }, [view, shown]);
     return settled;
 };
 
@@ -916,11 +919,14 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const heroArt = item?.BackdropImageTags?.length || item?.ParentBackdropImageTags?.length ? environment.art : undefined;
     const pageArt = environment.art || (environment.type === 'Person' ? model.image : undefined);
     const headArt = redesign ? heroArt : pageArt;
-    const ratingsSettled = useRatingsSettled(view);
+    // Whether the page was shown at the last render: the checks below stop then (review P3-4), and start again for a new page.
+    const [shown, setShown] = useState(false);
+    const ratingsSettled = useRatingsSettled(view, shown);
     // The redesigned head's facts line holds its ratings' room; the older head (season, episode, person) gives it back.
-    const stillsLoaded = useStillsLoaded(ref, series.active);
+    const stillsLoaded = useStillsLoaded(ref, series.active, shown);
     // A discovered series' list on its way keeps the page hidden too (its loading row is for the one-second cap only).
     const drawn = useDrawn(!!model.title && !series.pending && !series.loading && stillsLoaded && (redesign || ratingsSettled), headArt);
+    useEffect(() => setShown(drawn), [drawn]);
     useEffect(() => {
         // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
         if (device !== 'tv' || !drawn || focused.current || !model.commands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;
