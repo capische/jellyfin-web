@@ -13,6 +13,11 @@ this plan:
 - The List and Posters views group by the date the card shows (`airDate`); the row orders by `sortDate`, as planned.
 - The Calendar's `+N more` opens the rest of that day in place; the List's download ring is the still's (the card's corner mark
   and disc), not a ring beside Download.
+- The answer is kept per user on the server, and so are Continue Watching and Start Watching (the user, 2026-11-28: "also cache
+  Continue Watching and Start Watching the same way"): both rows are built by the plugin (`/JellyfinMod/Home/ContinueWatching`,
+  `/JellyfinMod/Home/StartWatching`, [API.md](API.md)) with the browser's former reads, and the browser builds them itself only
+  when the plugin cannot answer. On the production copy (2026-11-28) both rows held the same cards, in the same order, from the
+  plugin as from the browser.
 - On a phone the page's header has no back button (the phone's own back and the bar lead out): with it, the title and the
   switcher did not fit one line at 375 px. The switcher's icons there are 40 px with no gaps, as the row's header.
 
