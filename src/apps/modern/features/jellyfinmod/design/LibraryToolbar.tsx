@@ -1,4 +1,8 @@
 import React, { type FC, useCallback, useContext, useMemo, useState } from 'react';
+import { ItemFilter } from '@jellyfin/sdk/lib/generated-client/models/item-filter';
+import { MediaType } from '@jellyfin/sdk/lib/generated-client/models/media-type';
+import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
+import { useQuery } from '@tanstack/react-query';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useLibrary } from 'apps/modern/features/libraries/hooks/useLibrary';
 import { LibraryRoutes } from 'apps/modern/features/libraries/constants/libraryRoutes';
@@ -30,6 +34,23 @@ const queueButton = (props: ActionProps) => <Action {...props} icon='add' />;
 const newCollectionButton = (props: ActionProps) => <Action {...props} icon='plus' label={props.title} />;
 const newPlaylistButton = (props: ActionProps) => <Action {...props} icon='plus' label={props.title} />;
 
+/**
+ * Whether the library holds anything Play All and Shuffle would queue: with no filter they play the library folder, which queues
+ * its videos that are no folder and no placeholder, so this asks for one such video (review P2, 2026-11-28). Only the combined
+ * grid needs it: the stock grid's own count is of playable titles already.
+ */
+const useLibraryHasFile = (id: string | undefined, enabled: boolean) => {
+    const { api, user } = useApi();
+    return useQuery({
+        queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'LibraryHasFile', id],
+        queryFn: async ({ signal }) => !!(await getLibraryApi(api!).getItems({ userId: user!.Id, parentId: id, recursive: true,
+            filters: [ItemFilter.IsNotFolder], mediaTypes: [MediaType.Video], isPlaceHolder: false, limit: 1,
+            enableTotalRecordCount: false, enableImages: false, enableUserData: false }, { signal })).data.Items?.length,
+        enabled: enabled && !!api && !!user?.Id && !!id,
+        staleTime: 0
+    }).data;
+};
+
 export const LibraryToolbar: FC = () => {
     const { pathname } = useLocation();
     const [params, setParams] = useSearchParams();
@@ -37,6 +58,7 @@ export const LibraryToolbar: FC = () => {
     const { id, content, collectionType, viewSettings, setViewSettings, itemsResult, browseResult } = useLibrary();
     const { data: item } = useItem(id || undefined);
     const { user } = useApi();
+    const hasFile = useLibraryHasFile(id || undefined, !!browseResult?.data?.hasCatalogEntries);
     const allItemsKey = useMemo(() => ['User', user?.Id, 'Items'], [user?.Id]);
     const { libraryPageSize } = useUserSettings();
     const [open, setOpen] = useState(false);
@@ -52,11 +74,14 @@ export const LibraryToolbar: FC = () => {
     const items = combined ? combined.items.flatMap(row => row.kind === 'native' ? [row.nativeItem] : []) : itemsResult?.data?.Items ?? [];
     const filters = !!viewSettings.Alphabet || Object.values(viewSettings.Filters ?? {}).some(value => !!value);
     // The toolbar's own state, not the stock query's: that one does not run while the combined grid owns the page (P2-1). Play All
-    // and Shuffle need something to play: the combined answer counts titles with no file too and says nothing of files, so they
-    // go by whether its page holds a title with a file (a Jellyfin item that is no placeholder); a library of wanted titles only
-    // disables them (review P2, 2026-11-28). The count and paging keep the combined total.
-    const playable = combined ? combined.items.some(row => row.kind === 'native' && !row.nativeItem.IsPlaceHolder
-        && !(row.entry?.placeholderItemId && row.entry.placeholderItemId.replace(/-/g, '').toLowerCase() === row.nativeItem.Id?.replace(/-/g, '').toLowerCase())) : total > 0;
+    // and Shuffle need something to play, and the combined total counts titles with no file too. They are enabled on what a click
+    // queues (review P2, 2026-11-28): with no filter the whole library, so by whether it holds a video with a file; with a filter
+    // or a letter the page's titles, so by whether the page holds a title with a file (a Jellyfin item that is no placeholder).
+    // A library of wanted titles only disables them. The count and paging keep the combined total.
+    const pageHasFile = () => !!combined?.items.some(row => row.kind === 'native' && !row.nativeItem.IsPlaceHolder
+        && !(row.entry?.placeholderItemId && row.entry.placeholderItemId.replace(/-/g, '').toLowerCase() === row.nativeItem.Id?.replace(/-/g, '').toLowerCase()));
+    let playable = total > 0;
+    if (combined) playable = filters ? pageHasFile() : !!hasFile;
     const fields = { item, items, viewType: content.viewType, collectionType, hasFilters: filters,
         isTextVisible: true, libraryViewSettings: viewSettings, isPending: !!pending, totalRecordCount: playable ? total : 0,
         disabled: !!pending || !!combined && !!viewSettings.Filters?.FileStates?.length && !viewSettings.Filters.FileStates.includes('onDisk') };
