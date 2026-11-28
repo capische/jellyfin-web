@@ -23,6 +23,8 @@ interface ContinueProps {
     mode: 'continue';
     includeResume: boolean;
     includeNextUp: boolean;
+    /** Whether Home shows New Releases (its Latest Media section); without it Continue Watching keeps every placeholder (D284). */
+    newReleases: boolean;
 }
 
 interface RecentProps {
@@ -77,14 +79,15 @@ const RowShell: FC<RowShellProps & { wide?: boolean }> = ({ title, rows, wide, l
     </Section></Root>;
 };
 
-const ContinueRow: FC<ContinueProps> = ({ includeResume, includeNextUp }) => {
+const ContinueRow: FC<ContinueProps> = ({ includeResume, includeNextUp, newReleases }) => {
     const { items, answered, settled } = useContinueWatching({ includeResume, includeNextUp });
-    // A show New Releases shows on Home leaves its placeholder next episode out of here (the user, 2026-11-28, narrowing D284);
-    // the row waits for New Releases to answer or fail, so no card shows here first and then moves.
-    const releases = useNewReleasesRow({ includeResume, includeNextUp });
-    const rows = useMemo<BrowseRow[]>(() => items.filter(item => !(item.IsPlaceHolder && releases.shownSeries.has(sameId(item.SeriesId))))
-        .map(nativeItem => ({ kind: 'native', nativeItem })), [items, releases.shownSeries]);
-    return <RowShell title='Continue Watching' rows={rows} wide loading={!answered || !releases.settled}
+    // A show New Releases shows on Home leaves its placeholder next episode out of here (the user, 2026-11-28, narrowing D284).
+    // What plays is drawn at once; only the placeholders wait for New Releases to answer or fail, so none shows and then leaves.
+    const releases = useNewReleasesRow({ includeResume, includeNextUp, enabled: newReleases });
+    const rows = useMemo<BrowseRow[]>(() => items
+        .filter(item => !item.IsPlaceHolder || releases.settled && !releases.shownSeries.has(sameId(item.SeriesId)))
+        .map(nativeItem => ({ kind: 'native', nativeItem })), [items, releases.settled, releases.shownSeries]);
+    return <RowShell title='Continue Watching' rows={rows} wide loading={!answered}
         motionReady={settled && releases.settled} />;
 };
 

@@ -87,7 +87,8 @@ export const composeHomeSections = async (
                     mountRow(elem, {
                         mode: 'continue',
                         includeResume: selected.includes(HomeSectionType.Resume),
-                        includeNextUp: selected.includes(HomeSectionType.NextUp)
+                        includeNextUp: selected.includes(HomeSectionType.NextUp),
+                        newReleases: selected.includes(HomeSectionType.LatestMedia)
                     });
                 }
                 break;

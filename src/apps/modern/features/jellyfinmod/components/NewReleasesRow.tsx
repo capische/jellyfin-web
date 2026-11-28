@@ -17,24 +17,31 @@ interface FeedOptions {
     includeNextUp: boolean;
 }
 
+interface RowOptions extends FeedOptions {
+    /** Whether Home shows the row at all (its Latest Media section): without it nothing is read and nothing is filtered. */
+    enabled?: boolean;
+}
+
 /**
  * New Releases and Continue Watching show a show once between them (the user, 2026-11-28, narrowing D284): a Continue Watching
  * card that plays (a resume, or a Next Up episode with a file) keeps its show out of New Releases; the row's first 20 shows then
  * take the place of Continue Watching's placeholder next episode of the same show. Both rows read this, from the same caches.
  */
-export const useNewReleasesRow = ({ includeResume, includeNextUp }: FeedOptions) => {
-    const releases = useNewReleases();
+export const useNewReleasesRow = ({ includeResume, includeNextUp, enabled = true }: RowOptions) => {
+    const releases = useNewReleases(enabled);
     const continuing = useContinueWatching({ includeResume, includeNextUp });
+    // Decided from the answer once there is one: a failed background refetch keeps the last answer, so the two rows go on agreeing.
+    const data = enabled ? releases.data : undefined;
     const cards = useMemo(() => {
         const playing = new Set(continuing.items.filter(item => !item.IsPlaceHolder && item.SeriesId).map(item => sameId(item.SeriesId)));
-        return (releases.data?.items ?? []).filter(card => !playing.has(sameId(card.seriesId))).slice(0, ROW_CAP);
-    }, [releases.data, continuing.items]);
+        return (data?.items ?? []).filter(card => !playing.has(sameId(card.seriesId))).slice(0, ROW_CAP);
+    }, [data, continuing.items]);
     const shownSeries = useMemo(() => new Set(cards.map(card => sameId(card.seriesId))), [cards]);
     return {
-        cards, shownSeries, total: releases.data?.total ?? 0, releases, continuing,
-        // Settled: New Releases answered or failed (an older plugin, or none). Until then Continue Watching holds its placeholders,
-        // so no card shows in one row and then moves to the other.
-        settled: !releases.isPending
+        cards, shownSeries, total: data?.total ?? 0, data, releases, continuing,
+        // Settled: New Releases answered or failed (an older plugin, or none), or is not shown at all (a disabled query stays
+        // pending). Until then Continue Watching holds back only its placeholder cards, so none shows and then moves.
+        settled: !enabled || !releases.isPending
     };
 };
 
@@ -113,14 +120,18 @@ export interface RowShellProps {
  * last tile lead into the page. No row while it is empty, or when the plugin cannot answer.
  */
 export const NewReleasesRow: FC<FeedOptions & { Shell: FC<RowShellProps> }> = ({ Shell, ...feeds }) => {
-    const { cards, total, releases, continuing, settled } = useNewReleasesRow(feeds);
-    const rows = useMemo(() => cards.map(releaseRow), [cards]);
-    const all = releases.data?.items ?? [];
-    if (releases.isError || (settled && !all.length)) return null;
+    const { cards, total, data, releases, continuing, settled } = useNewReleasesRow(feeds);
+    // The cards wait for Continue Watching too, so a show it plays never shows here first and then leaves.
+    const ready = !!data && continuing.answered;
+    const rows = useMemo(() => (ready ? cards.map(releaseRow) : []), [ready, cards]);
+    const all = data?.items ?? [];
+    // No answer (an older plugin, a failure) or nothing to show: no row. The cards decide, not the total, so a row of shows that
+    // Continue Watching all plays is not a title with only its All tile.
+    if (settled && !data || ready && !cards.length) return null;
     const shownIds = new Set(cards.map(card => card.itemId));
     return <div className='jfmod-nrRow'>
-        <Shell title={<RowTitle total={total} />} rows={rows} loading={!settled || !continuing.answered}
-            motionReady={settled && continuing.answered ? !releases.isFetching : undefined}
+        <Shell title={<RowTitle total={total} />} rows={rows} loading={!ready}
+            motionReady={ready ? !releases.isFetching : undefined}
             tail={total > cards.length && <AllTile total={total} shown={cards.length} next={all.filter(card => !shownIds.has(card.itemId))} />} />
     </div>;
 };

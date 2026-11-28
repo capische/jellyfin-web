@@ -132,6 +132,48 @@ async function run(browser, layout) {
         record(name, 'the row is right under Start Watching, titled New Releases', nrIndex >= 0 && nrIndex === startIndex + 1 &&
             /^New Releases/.test(home.rows[nrIndex].title ?? ''), titles);
 
+        // No card shows in one row and then leaves it while Home loads (check 14): the rows are sampled every 50 ms from a fresh load,
+        // once with New Releases answering late and once with Continue Watching's feeds answering late; a card seen in a row that
+        // is not in that row once everything has settled flickered.
+        for (const [slow, pattern] of [['New Releases', /\/JellyfinMod\/Home\/NewReleases/], ['Continue Watching', /\/Shows\/NextUp|\/UserItems\/Resume/]]) {
+            const delay = async route => {
+                await new Promise(resolve => setTimeout(resolve, 2500));
+                await route.continue().catch(() => {});
+            };
+            await page.route(url => pattern.test(url.pathname), delay);
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.waitForFunction(() => { try { return !!ApiClient.getCurrentUserId(); } catch { return false; } }, undefined, { timeout: 30000 });
+            const flicker = await page.evaluate(() => new Promise(resolve => {
+                const rows = () => {
+                    const home = document.querySelector('.page:not(.hide) .homeSectionsContainer');
+                    const result = { cw: [], nr: [] };
+                    if (!home) return result;
+                    for (const section of home.querySelectorAll('.sect')) {
+                        const ids = [...section.querySelectorAll('.cell[data-id]')].map(cell => cell.dataset.id);
+                        if (section.closest('.jfmod-nrRow')) result.nr = ids;
+                        else if (/Continue Watching/.test(section.querySelector('h2.rowt')?.textContent ?? '')) result.cw = ids;
+                    }
+                    return result;
+                };
+                const seen = { cw: new Set(), nr: new Set() };
+                const timer = setInterval(() => {
+                    const now = rows();
+                    now.cw.forEach(id => seen.cw.add(id));
+                    now.nr.forEach(id => seen.nr.add(id));
+                }, 50);
+                setTimeout(() => {
+                    clearInterval(timer);
+                    const last = rows();
+                    resolve({ cw: [...seen.cw].filter(id => !last.cw.includes(id)), nr: [...seen.nr].filter(id => !last.nr.includes(id)),
+                        final: { cw: last.cw.length, nr: last.nr.length } });
+                }, 9000);
+            }));
+            await page.unroute(url => pattern.test(url.pathname), delay).catch(() => {});
+            await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
+            record(name, `while Home loads with ${slow} late, no card shows in a row and then leaves it`,
+                !flicker.cw.length && !flicker.nr.length && flicker.final.nr > 0, flicker);
+        }
+
         // Continue Watching's cards: which play and which are placeholders.
         const cw = home.rows.find(row => /Continue Watching/.test(row.title ?? ''));
         const cwItems = cw?.ids.length ? (await apiGet(page, `Users/${await page.evaluate(() => ApiClient.getCurrentUserId())}/Items?Ids=${cw.ids.join(',')}`))?.Items ?? [] : [];

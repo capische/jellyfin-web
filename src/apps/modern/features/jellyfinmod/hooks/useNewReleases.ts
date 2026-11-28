@@ -61,7 +61,7 @@ export const sameId = (id?: string | null) => (id ?? '').replace(/-/g, '').toLow
  * the user's `JellyfinMod` key, which a card's Watched or a finished import invalidates. No retry: an older plugin answers 404, and
  * a failed read means no row.
  */
-export const useNewReleases = () => {
+export const useNewReleases = (enabled = true) => {
     const { api, user } = useApi();
     return useQuery({
         queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'NewReleases'],
@@ -69,7 +69,7 @@ export const useNewReleases = () => {
             signal, params: { limit: 0, upcoming: true },
             headers: api!.authorizationHeader ? { Authorization: api!.authorizationHeader } : undefined
         })).data,
-        enabled: !!api && !!user?.Id,
+        enabled: enabled && !!api && !!user?.Id,
         retry: false,
         staleTime: 30_000
     });
