@@ -43,6 +43,9 @@ const cardPath = (card: NewReleaseCard, serverId?: string | null) => (card.kind 
     seriesSeasonPath({ SeriesId: card.item.SeriesId ?? card.seriesId, IndexNumber: card.seasonNumber }, serverId) :
     seriesEpisodePath({ SeriesId: card.item.SeriesId ?? card.seriesId, Id: card.item.Id }, serverId));
 
+/** An older plugin, which has no New Releases endpoint, answers 404. */
+const unsupported = (error: unknown) => (error as { response?: { status?: number } } | null)?.response?.status === 404;
+
 const upcomingPath = (episode: UpcomingEpisode, serverId?: string | null) =>
     seriesSeasonPath({ SeriesId: episode.seriesId, IndexNumber: episode.seasonNumber }, serverId);
 
@@ -347,8 +350,11 @@ const NewReleasesPage: FC = () => {
     const cards = releases.data?.items ?? [];
     const total = releases.data?.total ?? 0;
     let body: React.ReactNode;
+    // A failed refetch keeps the releases already read (review P2, 2026-11-28); only a first answer says why there are none.
+    const failure = unsupported(releases.error) ? 'New Releases need a newer JellyfinMod plugin on this server.' :
+        'New Releases could not be read. Try again later.';
     if (releases.isPending) body = <p className='jfmod-nrStatus' role='status'>Loading…</p>;
-    else if (releases.isError) body = <p className='jfmod-nrStatus' role='status'>New Releases need a newer JellyfinMod plugin on this server.</p>;
+    else if (!releases.data) body = <p className='jfmod-nrStatus' role='status'>{failure}</p>;
     else if (!cards.length && view !== 'a') body = <p className='jfmod-nrStatus' role='status'>Nothing new from the shows you watch.</p>;
     else if (view === 'a') body = <CalendarView cards={cards} upcoming={releases.data?.upcoming ?? []} />;
     else if (view === 'c') body = <PostersView cards={cards} />;
@@ -358,7 +364,7 @@ const NewReleasesPage: FC = () => {
             <div className='jfmod-nrPhead'>
                 <button type='button' className='dbtn focusable jfmod-nrBack' aria-label='Back' onClick={goBack}><Icon name='back' /></button>
                 <h1>New Releases</h1>
-                {!releases.isPending && !releases.isError && <span className='jfmod-nrSub'>
+                {releases.data && <span className='jfmod-nrSub'>
                     {total} show{total === 1 ? '' : 's'} you watch with something new · newest first</span>}
                 <span className='jfmod-nrSp' />
                 <NewReleasesIcons pressed={view} onPick={pick} />
