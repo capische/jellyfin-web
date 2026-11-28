@@ -170,11 +170,14 @@
     font-weight: 600;
 }
 
-/* The row is a link (the still and the text) and its buttons beside it. The link's own layer (::before) spans the whole row, under
-   its content, so a click anywhere but on a button opens the release and the hover and focus paint the row as one box. */
+/* The row: the still, then the text (a link: the title, the line and the overview) with the buttons under it. The title link's
+   layer (::before) spans the whole row under its content, so a click anywhere but on a button opens the release, and the hover and
+   focus paint the row as one box. */
 .jfds .jfmod-nrArow {
     position: relative;
     z-index: 0;
+    display: flex;
+    align-items: flex-start;
     margin: 0 calc(-1 * var(--jfmod-s-2));
     padding: var(--jfmod-s-2);
     border-radius: var(--jfmod-s-1);
@@ -183,8 +186,7 @@
 .jfds .jfmod-nrArow + .jfmod-nrArow { margin-top: var(--jfmod-s-1); }
 
 .jfds .jfmod-nrAlink {
-    display: flex;
-    align-items: flex-start;
+    display: block;
     color: inherit;
     text-decoration: none;
     outline: none;
@@ -264,11 +266,10 @@
     -webkit-line-clamp: 2;
 }
 
-/* Under the text, as before: past the still and its gap. */
 .jfds .jfmod-nrActs {
     display: flex;
     align-items: center;
-    margin: var(--jfmod-s-1) 0 0 calc(var(--jfmod-s6) + var(--jfmod-s1));
+    margin-top: var(--jfmod-s-1);
 }
 
 .jfds .jfmod-nrActs > * + * { margin-left: var(--jfmod-s-2); }
@@ -339,16 +340,15 @@
 .jfds.dev-phone .jfmod-nrDate .dd { font-size: var(--jfmod-s0); }
 
 .jfds.dev-phone .jfmod-nrArow {
+    display: block;
     margin: 0;
     padding: 0;
 }
 
-.jfds.dev-phone .jfmod-nrAlink { display: block; }
-.jfds.dev-phone .jfmod-nrActs { margin-left: 0; }
-
 .jfds.dev-phone .jfmod-nrArow + .jfmod-nrArow { margin-top: var(--jfmod-s0); }
 
 .jfds.dev-phone .jfmod-nrArow .jfmod-nrStill.cell {
+    display: block;
     width: 100%;
     margin: 0 0 var(--jfmod-s-2);
 }

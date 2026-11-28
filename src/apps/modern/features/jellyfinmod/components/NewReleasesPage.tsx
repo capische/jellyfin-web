@@ -119,29 +119,33 @@ const ListRow: FC<{ card: NewReleaseCard }> = ({ card }) => {
         itemMediaType: item.MediaType, itemIsFolder: item.IsFolder, context: 'home', itemUserData: item.UserData });
     const overview = overviewOf(item);
     const still = api ? stillOf(api.basePath, card) : undefined;
-    // A real link holds the still and the text, and the buttons sit beside it, not inside it (review P3, 2026-11-28); the link's
-    // own layer paints the whole row's hover and focus, so the row looks as it did when it was one focusable box.
+    // The title block is a real link and the buttons sit beside it, not inside it (review P3, 2026-11-28); the still is the same
+    // link for the mouse, out of the tab order and hidden from screen readers. The title link's own layer paints the whole row's
+    // hover and focus, so the row looks as it did when it was one focusable box.
+    const path = cardPath(card, serverId);
     return <div className='jfmod-nrArow' {...data} onMouseEnter={release.prepare} onFocus={release.prepare}>
-        <a className='jfmod-nrAlink focusable' href={cardPath(card, serverId)} aria-label={`${card.seriesName}, ${secondLine(card)}`}>
-            <div className='cell w jfmod-nrStill' data-id={item.Id} data-jfmod-nofile=''><div className='tile'><span className='post'>
+        <a className='cell w jfmod-nrStill' href={path} tabIndex={-1} aria-hidden='true' data-id={item.Id} data-jfmod-nofile=''>
+            <div className='tile'><span className='post'>
                 {still && !failed ? <img src={still} loading='lazy' alt='' onError={() => setFailed(true)} /> : <Icon name='tv' className='fallback' />}
                 <span className='corner' />
-            </span></div></div>
-            <div className='jfmod-nrTx'>
+            </span></div>
+        </a>
+        <div className='jfmod-nrTx'>
+            <a className='jfmod-nrAlink focusable' href={path}>
                 <h3>{card.seriesName}</h3>
                 <div className='jfmod-nrL2'>{card.kind === 'season' ?
                     <>Season {card.seasonNumber} <span>· all {card.episodeCount} episodes · {airedLabel(card.airDate)}</span></> :
                     <>{secondLine(card)} <span>· {airedLabel(card.airDate)}</span></>}</div>
                 {overview && <p>{overview}</p>}
+            </a>
+            <div className='jfmod-nrActs'>
+                {release.open && <button type='button' className='jfmod-nrDl focusable' onClick={event => {
+                    stop(event);
+                    release.open?.(event.currentTarget);
+                }}><Cloud />{release.label}</button>}
+                <button type='button' className='rb focusable' aria-label='Mark Played' data-tip='Mark Played' onClick={markPlayed}><Icon name='check' /></button>
+                <button type='button' className='rb focusable itemAction' data-action={ItemAction.Menu} aria-label='More' data-tip='More'><Icon name='more' /></button>
             </div>
-        </a>
-        <div className='jfmod-nrActs'>
-            {release.open && <button type='button' className='jfmod-nrDl focusable' onClick={event => {
-                stop(event);
-                release.open?.(event.currentTarget);
-            }}><Cloud />{release.label}</button>}
-            <button type='button' className='rb focusable' aria-label='Mark Played' data-tip='Mark Played' onClick={markPlayed}><Icon name='check' /></button>
-            <button type='button' className='rb focusable itemAction' data-action={ItemAction.Menu} aria-label='More' data-tip='More'><Icon name='more' /></button>
         </div>
     </div>;
 };

@@ -18,15 +18,16 @@ B is the surface's base (18 px computer and tablet, 17.4 px phone, 24.2 px TV); 
 | Row | s-2 padding, s-1 corners, s-1 between rows; hover white 5 % (light black 4 %); keyboard and TV focus `--tint` with the primary s-3 ring, painted by the link's layer under the whole row |
 | Still | s6 wide, 16:9, the card's `.post` (corners, Not Downloaded as the card's, the download mark and ring painted by `paintCellDownload` while on its way); an episode's own still, else the series' backdrop |
 | Text | s1 after the still, at most s8 wide: the series s1 700; then `Season 4 · all 7 episodes · Aired 27 Nov` or `S2:E6 · title · Aired 26 Nov` (600 at 85.4 %, the tail 400 at 76.4 %); two lines of overview at 76.4 % (the placeholder note left out) |
-| Actions | beside the link, not in it: s-1 under the text, past the still and its gap (s6 + s1; on the phone at the left), s-2 apart: **Download** (Play's white 85.4 %, s2 high, the cloud s1; light theme dark), only when the user may download; **Mark Played** and **More**, the round row actions (`.rb`, s2, 40 px at least, glyph s1) |
+| Actions | beside the link, not in it: s-1 under the text, s-2 apart: **Download** (Play's white 85.4 %, s2 high, the cloud s1; light theme dark), only when the user may download; **Mark Played** and **More**, the round row actions (`.rb`, s2, 40 px at least, glyph s1) |
 | Phone | the date on one line above its rows; the still full width, the text under it, no overview |
 
 ## Behaviour
 
-- The row is a real link (`a.jfmod-nrAlink`, the still and the text) to the series page on the episode (`episodeId`) or the
-  season (`inSeason`); its buttons sit beside the link, so a screen reader reads a link and three buttons (review P3,
-  2026-11-28). A click anywhere on the row but a button follows the link; Enter on the TV the same. On the TV, Down goes from a
-  row's link to its buttons, then to the next row.
+- The text (title, line, overview) is a real link (`a.jfmod-nrAlink`) to the series page on the episode (`episodeId`) or the
+  season (`inSeason`); the still is the same link for the mouse, out of the tab order and hidden from screen readers. The
+  buttons sit beside the link, so a screen reader reads one link and three buttons (review P3, 2026-11-28). A click anywhere on
+  the row but a button follows the link; Enter on the TV the same. On the TV, Down goes from a row's link to its buttons, then to
+  the next row.
 - Download opens the release picker for the episode or the season pack (`useCardRelease`); Mark Played saves at once, asks first
   for a season (D281), and the release leaves the list when the rows read again; More is the item's own menu.
 - The list holds every card of the endpoint ([API.md](../../API.md#home-new-releases-nrt2)), grouped by the date the card shows.
