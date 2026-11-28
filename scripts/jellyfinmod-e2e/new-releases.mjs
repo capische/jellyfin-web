@@ -304,7 +304,11 @@ async function run(browser, layout) {
         // Watched in the foot pill takes the card out of the row; unplayed brings it back (check 13). Only on a local environment and
         // an episode card of a named fixture show; the episode's user data is read first and put back in `finally` (review P1).
         const fixture = expected.find(card => card.kind === 'episode' && FIXTURES.has(card.seriesName));
-        if (loopback && layout === 'desktop' && !fixture) console.log(`SKIP [${name}] Watched in the foot pill: no episode card of a JELLYFINMOD_NR_FIXTURES show`);
+        // Named fixtures with no card of theirs is a failure, not a skip: the check would vanish from a green run (review P2).
+        if (loopback && layout === 'desktop' && !fixture && FIXTURES.size) {
+            record(name, 'precondition: an episode card of a JELLYFINMOD_NR_FIXTURES show is in the row', false, [...FIXTURES]);
+        }
+        if (loopback && layout === 'desktop' && !FIXTURES.size) console.log(`SKIP [${name}] Watched in the foot pill: no JELLYFINMOD_NR_FIXTURES named`);
         if (loopback && layout === 'desktop' && fixture) {
             const itemId = fixture.item.Id;
             const saved = await page.evaluate(async id => {
@@ -447,7 +451,10 @@ async function run(browser, layout) {
                     return `${rows.findIndex(row => row.contains(active))}:${active?.classList.contains('jfmod-nrAlink') ? 'link' : active?.getAttribute('aria-label') ?? active?.textContent?.trim()}`;
                 }));
             }
-            record(name, 'TV: the D-pad walks the List\'s rows, a row\'s buttons between them', answer.total < 2 || walk.includes('1:link'), walk);
+            // The first Down lands on one of row 0's buttons; with a second row, the next lands on its link (review P3).
+            const firstOk = walk[0]?.startsWith('0:') && walk[0] !== '0:link';
+            record(name, 'TV: the D-pad walks the List\'s rows, a row\'s buttons between them',
+                answer.total < 1 || firstOk && (answer.total < 2 || walk[1] === '1:link'), walk);
             await shot('page-tv-focus');
         }
         record(name, 'no page errors', errors.length === 0, errors);
