@@ -250,6 +250,22 @@ The user is the signed-in one, never a parameter; anonymous is 401, an API key w
 `item` is the card's Jellyfin item as `/Items` answers it (the placeholder episode, or the season; a placeholder season with no
 poster carries its series' as `SeriesPrimaryImageTag`). Ids are Jellyfin's, written without dashes. Null fields are left out.
 
+**Kept in memory per user** (the user, 2026-11-28: "cache per user"). `Server-Timing` says `cache;desc=hit` or `cache;desc=miss`
+(a miss also gives each step's time). An answer is never served once something it rests on has changed:
+
+- every item, library, catalog (entries, episodes, their bindings) and plugin-settings change drops every answer as it happens; a
+  catalog save inside a transaction drops them again at its commit, since other readers see the old rows until then;
+- a play, an unplay or a watched mark drops that user's answers; a progress report only when it marked the item played (past the
+  server's resume limit, which a client that never reports the stop leaves as its only save);
+- Jellyfin 12 announces no policy or settings save, so each read compares the user as Jellyfin's database holds them now (parental
+  rating, blocked and allowed tags, blocked unrated items, libraries, permissions and settings, and the libraries Jellyfin shows
+  them) with the user the answer was built for, and builds again when they differ;
+- a build that an event overtook is not kept, and every answer ends at the next midnight (UTC or the server's, the sooner).
+
+The access helpers behind it (`LibraryAccess`) read a library's titles without grouping them into collections, so a show in a box
+set is still readable with the server's "group shows into collections" on (production has it; Jellyfin's listing would answer
+the box set instead). The library browse grid still groups as Jellyfin does.
+
 The daily refresh that brings a returning series' next season (nr.t1): the episode-list preload also refreshes, once a day, every
 series whose stored TMDB `status` (kept in the entry's metadata) is not `Ended` or `Canceled`, marked in the series'
 `AutomationTargets.MetadataRefreshedAt`, the mark automation's daily refresh of airing series reads too; a pass runs after each
