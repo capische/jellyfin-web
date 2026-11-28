@@ -155,7 +155,7 @@ title; hover keeps the 0.135em ring) and opens second from the left, or first wh
 the strip the window shows (a phone; the user 2026-11-23, the computer's rule); a click selects. The pill's **main button follows the
 selection**: **Play S2:E4**, or **Resume S2:E3** for an episode in progress (the user, 2026-11-25), **Download S1:E1** (blue, first) for an
 episode with no file, or a disabled **Airs 14 Nov** (clock, hairline, muted ink) for one not aired. With a file the round cloud is no
-longer in the pill: More has **Get Another Quality** for the selected episode (the user's choice of 2026-11-26, the cards' ds.t11
+longer in the pill: More has **Get Another Quality** for the whole series, the series' own cloud (review P3-10; the user's choice of 2026-11-26, the cards' ds.t11
 rule), opening the same Get a Release dialog. Episode Retention, History and the per-episode download lines are gone
 from the series page; the season total under the pill (`0 of 1 episode · 0% · 1 h 58 min left`) is the one download line
 (the user, 2026-11-07). On a computer, hovering a card of an aired episode with no file and nothing on its way shows the poster
@@ -293,7 +293,7 @@ line and no Download. Active states retain the compact paper card ([download blo
 With a file to play, the cloud is not in the pill (the user's choice of 2026-11-26, the cards' ds.t11 rule on the title page;
 before, it sat at the pill's end, 2026-11-07): the pill is Play (or Resume), trailer, Played, Favourite, More, and More has
 **Get Another Quality** in its first group, right after the download item (a series' Download All, upstream's Download on an item
-that has it), else after Add to Playlist; Delete stays last (`DOWNLOAD_ANCHORS`, every More menu, [menus.md](menus.md)), which opens the same Get a Release dialog the cloud opened (a series' whole series, as the cloud did); movie, series (for the selected episode),
+that has it), else after Add to Playlist; Delete stays last (`DOWNLOAD_ANCHORS`, every More menu, [menus.md](menus.md)), which opens the same Get a Release dialog the cloud opened (a series' whole series, as the cloud did); movie, series (the whole series),
 season and episode pages, every layout. With no file, Download stays the blue main button.
 On a computer the pill is split in two glasses, Play with its time (two lines at Bφ^-0.5 / 400, both at 85.4 % ink: the user,
 2026-11-28, "use the same color for left as for ends") and then the round actions (S · split row, the user 2026-11-28; values in [buttons-and-row-actions.md](buttons-and-row-actions.md)); a part-way title's rewind (upstream's play from
