@@ -1,6 +1,6 @@
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import React, { type FC, useMemo } from 'react';
 
 import { getLatestMediaQuery } from 'apps/legacy/features/libraries/api/useLatestMedia';
@@ -99,12 +99,25 @@ const ContinueRow: FC<ContinueProps> = ({ includeResume, includeNextUp, newRelea
 const RecentRow: FC<RecentProps> = ({ movieLibraryIds, seriesLibraryIds }) => {
     const { api, user } = useApi();
     const libraryIds = [...movieLibraryIds, ...seriesLibraryIds];
+    // The plugin builds the row and keeps it per user (nr.t5), with the same reads, filters and order as below; any failure (an
+    // older plugin's 404 included) builds it here, as before.
+    const server = useQuery({
+        queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'HomeRecent', 'Server', libraryIds],
+        queryFn: async ({ signal }) => (await api!.axiosInstance.get<{ Items?: ItemDto[] }>(api!.basePath + '/JellyfinMod/Home/StartWatching', {
+            signal, params: { libraryIds: libraryIds.join(',') },
+            headers: api!.authorizationHeader ? { Authorization: api!.authorizationHeader } : undefined
+        })).data.Items ?? [],
+        enabled: !!api && !!user?.Id,
+        retry: false
+    });
+    const local = server.isError;
     const latest = useQueries({ queries: libraryIds.map(parentId => ({ ...getLatestMediaQuery(api, {
         userId: user?.Id, parentId, limit: 16, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.ProviderIds], imageTypeLimit: 1,
         enableImageTypes: [ImageType.Primary, ImageType.Backdrop, ImageType.Thumb]
-    }), enabled: !!api && !!user?.Id })) });
+    }), enabled: !!api && !!user?.Id && local })) });
     const { ids: noFile, failed } = useNoFileIds();
     const rows = useMemo<BrowseRow[]>(() => {
+        if (!local) return (server.data ?? []).map(nativeItem => ({ kind: 'native', nativeItem }));
         if (!noFile && !failed) return [];
         // With the no-file list unread (its read failed), a series or season cannot be checked for a file: only the titles that
         // are files themselves show until it reads (review P2, 2026-11-28).
@@ -129,8 +142,9 @@ const RecentRow: FC<RecentProps> = ({ movieLibraryIds, seriesLibraryIds }) => {
             });
             return !duplicate;
         }).slice(0, 24).map(nativeItem => ({ kind: 'native', nativeItem: nativeItem as ItemDto }));
-    }, [latest, noFile, failed]);
-    return <RowShell title='Start Watching' rows={rows} loading={(!noFile && !failed) || latest.some(result => result.isPending)} />;
+    }, [local, server.data, latest, noFile, failed]);
+    return <RowShell title='Start Watching' rows={rows}
+        loading={local ? (!noFile && !failed) || latest.some(result => result.isPending) : server.isPending} />;
 };
 
 const HomeMergedRow: FC<Props> = props => {

@@ -62,6 +62,22 @@ const nextUpCutoff = () => {
  */
 export const useContinueWatching = ({ includeResume = true, includeNextUp = true }: ContinueWatchingOptions = {}) => {
     const { api, user } = useApi();
+    // The plugin builds the row and keeps it per user (nr.t5): one read, the same reads and order as below. The client's settings
+    // are its parameters and part of its key. Any failure (an older plugin's 404 included) builds the row here, as before.
+    const serverParams = {
+        resume: includeResume, nextUp: includeNextUp, nextUpDateCutoff: nextUpCutoff(), rewatching: userSettings.enableRewatchingInNextUp()
+    };
+    const serverEnabled = !!api && !!user?.Id && (includeResume || includeNextUp);
+    const server = useQuery({
+        queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'ContinueWatching', 'Server', serverParams],
+        queryFn: async ({ signal }) => (await api!.axiosInstance.get<{ Items?: ItemDto[] }>(api!.basePath + '/JellyfinMod/Home/ContinueWatching', {
+            signal, params: serverParams,
+            headers: api!.authorizationHeader ? { Authorization: api!.authorizationHeader } : undefined
+        })).data.Items ?? [],
+        enabled: serverEnabled,
+        retry: false
+    });
+    const local = server.isError;
     const nextUpParams = {
         userId: user?.Id, limit: 24, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.Overview],
         imageTypeLimit: 1, enableImageTypes: IMAGE_TYPES, enableTotalRecordCount: false,
@@ -72,20 +88,20 @@ export const useContinueWatching = ({ includeResume = true, includeNextUp = true
             // DateCreated is the sort's fallback for a resume point with no play date (one set by an import or the API).
             userId: user?.Id, limit: 12, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.Overview], imageTypeLimit: 1,
             enableImageTypes: IMAGE_TYPES, enableTotalRecordCount: false, mediaTypes: ['Video']
-        }), enabled: !!api && !!user?.Id && includeResume },
+        }), enabled: !!api && !!user?.Id && includeResume && local },
         queryOptions({
             queryKey: ['User', user?.Id, 'NextUp', { ...nextUpParams, jfmodPlaceholders: true }],
             // The plugin's opt-in is not in the SDK's generated request type. Keep it in the key and pass it through Axios.
             queryFn: async ({ signal }) => (await getShowApi(api!).getNextUp(nextUpParams, {
                 signal, params: { jfmodPlaceholders: true }
             })).data,
-            enabled: !!api && !!user?.Id && includeNextUp
+            enabled: !!api && !!user?.Id && includeNextUp && local
         })
     ] });
     // A feed the caller left out contributes nothing, even when another reader has its entry in the shared cache: a
     // disabled query still hands back cached data, which would put a Home section the user hid back into the row.
-    const resume = includeResume ? queries[0].data : undefined;
-    const next = includeNextUp ? queries[1].data : undefined;
+    const resume = includeResume && local ? queries[0].data : undefined;
+    const next = includeNextUp && local ? queries[1].data : undefined;
     const nextUpItems = (next?.Items ?? []) as ItemDto[];
     // When the user last played each show, from their most recently played episodes. Keyed under ContinueWatching, which
     // a user-data change invalidates with the feeds.
@@ -96,7 +112,7 @@ export const useContinueWatching = ({ includeResume = true, includeNextUp = true
             sortOrder: [SortOrder.Descending], limit: RECENT_EPISODES, enableImages: false, enableTotalRecordCount: false
         }, { signal })).data.Items ?? [],
         // Alongside the feeds rather than after Next Up answers, so dating the shows costs no extra round trip.
-        enabled: !!api && !!user?.Id && includeNextUp
+        enabled: !!api && !!user?.Id && includeNextUp && local
     });
     const showPlayed = useMemo(() => {
         const dates = new Map<string, string>();
@@ -116,12 +132,12 @@ export const useContinueWatching = ({ includeResume = true, includeNextUp = true
             userId: user?.Id, parentId: seriesId, recursive: true, includeItemTypes: [BaseItemKind.Episode],
             sortBy: [ItemSortBy.DatePlayed], sortOrder: [SortOrder.Descending], limit: 1, enableImages: false, enableTotalRecordCount: false
         }, { signal })).data.Items?.[0]?.UserData?.LastPlayedDate ?? null,
-        enabled: !!api && !!user?.Id
+        enabled: !!api && !!user?.Id && local
     })) });
     const perShowDates = perShow.map(query => query.data);
     const unreadKey = unread.join(',');
     const datesKey = perShowDates.join(',');
-    const items = useMemo(() => {
+    const localItems = useMemo(() => {
         const played = new Map(showPlayed);
         unread.forEach((seriesId, index) => {
             const date = perShowDates[index];
@@ -154,6 +170,12 @@ export const useContinueWatching = ({ includeResume = true, includeNextUp = true
         const showsDated = !includeNextUp || nextUpItems.length === 0 || (done(recent) && perShow.every(done));
         return (!includeResume || done(queries[0])) && (!includeNextUp || done(queries[1])) && showsDated;
     };
+    const items = useMemo(() => (local ? localItems : server.data ?? []), [local, localItems, server.data]);
+    if (!local) {
+        // Read from the plugin: settled once its answer (or its failure, which then builds the row here) is in.
+        const done = !serverEnabled || !server.isPending && !server.isFetching;
+        return { items, settled: done, answered: !serverEnabled || !server.isPending };
+    }
     const settled = settledBy(query => !query.isPending && !query.isFetching);
     const answered = settledBy(query => !query.isPending);
     return { items, settled, answered };
