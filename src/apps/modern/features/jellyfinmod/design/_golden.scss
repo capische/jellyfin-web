@@ -373,6 +373,68 @@
     height: var(--jfmod-s1);
 }
 
+/* The time beside Play (S · split row, the user 2026-11-28; reviews/time-left/mockup p=s; option A the same day: "X left should not
+   be bold and should be smaller"): both lines Bφ^-0.5 (0.786 B) / 400 at 85.4 % ink (the user, the same day: "use the same color for left as for ends"), Bφ⁻³ apart,
+   Bφ⁻¹ after Play, tabular figures, line height 1, centred on Play. Each line overlays its hidden widest form (`.jfmod-tg`), which
+   holds the width. */
+.jfmod-playTime {
+    display: inline-flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-start;
+    margin-left: var(--jfmod-s-1);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.jfmod-playTime > span { display: inline-grid; }
+.jfmod-playTime > span > span { grid-area: 1 / 1; }
+.jfmod-playTime .jfmod-tg { visibility: hidden; }
+
+.jfmod-playTime .t1,
+.jfmod-playTime .t2 {
+    font-size: calc(var(--jfmod-s0) * 0.7861514);
+    font-weight: 400;
+    opacity: 0.854;
+}
+
+.jfmod-playTime .t2 { margin-top: var(--jfmod-s-3); }
+
+/* The Home hero's split row on a computer: the title page's two glasses (titleTop.scss), More Info first in the second. */
+&.dev-computer:not(.layout-tv) .herotext {
+    .actbar.jfmod-split {
+        padding: 0;
+        border-radius: 0;
+        background: none;
+    }
+
+    .jfmod-glP,
+    .jfmod-glA {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        box-sizing: border-box;
+        border-radius: calc(3 * var(--jfmod-s0));
+    }
+
+    /* Play's glass: Bφ⁻² round Play, the time Bφ⁻¹ after it, the glass's end Bφ⁰ after the text; Download alone, Bφ⁻² all round. */
+    .jfmod-glP { padding: var(--jfmod-s-2) var(--jfmod-s0) var(--jfmod-s-2) var(--jfmod-s-2); }
+    .jfmod-glP.nf { padding-right: var(--jfmod-s-2); }
+    .jfmod-glP .play { margin-right: 0; }
+
+    /* The actions' glass, Bφ⁰ after: Play's glass's outer height, its ends inset Bφ⁻² + (3.333 B − Bφ²) / 2, so its round buttons
+       are concentric with them. */
+    .jfmod-glA {
+        height: calc(3.333 * var(--jfmod-s0) + 2 * var(--jfmod-s-2));
+        margin-left: var(--jfmod-s0);
+        padding: 0 calc(var(--jfmod-s-2) + (3.333 * var(--jfmod-s0) - var(--jfmod-s2)) / 2);
+    }
+
+    .jfmod-glA > .itemAction { display: flex; }
+}
+
 /* Cards on Home and Search: their own font is B, so the corner marks, disc, foot pill, ring, corners and caption (all em)
    follow the scale; posters Bφ⁵ and stills Bφ⁶, Bφ¹ apart (each cell padded half of that, so the ring keeps its room). */
 .jfmod-homeRowRoot & .cell,

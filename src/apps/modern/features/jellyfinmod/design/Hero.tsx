@@ -19,7 +19,7 @@ import { Action } from './Action';
 import { useShownUserData } from './useShownUserData';
 import { usePlayedAction } from '../hooks/usePlayedAction';
 import { Icon } from './Icon';
-import { episodeCode, PlayFill, playPercent, playWord } from './SeriesEpisodes';
+import { episodeCode, PlayFill, PlayTime, playPercent, playWord, resumeTicks } from './SeriesEpisodes';
 
 interface Props {
     item: BaseItemDto | ItemDto;
@@ -84,6 +84,21 @@ const HeroBody: FC<Props> = ({ item, backdrop, overview, details, onPlay, error 
     const title = item.Type === 'Episode' ? item.SeriesName || item.Name : item.Name;
     // As the title page's main button: Resume while part-way, and an episode by its code (the user, 2026-11-25).
     const playLabel = [playWord(item), item.Type === 'Episode' && episodeCode(item.ParentIndexNumber, item.IndexNumber)].filter(Boolean).join(' ');
+    // Resume shows where it stopped, as the title page's Play does (the user, 2026-11-26).
+    const play = <Action icon='play' label={playLabel} title={playLabel} onClick={onPlay}>
+        <PlayFill percent={playPercent(item)}><Icon name='play' />{playLabel}</PlayFill></Action>;
+    const actions = <>
+        {device !== 'phone' && <a className='txt focusable' href={details}>More Info</a>}
+        {itemHelper.canMarkPlayed(item) && <Action icon='check' title={watchedLabel({ ...item.UserData, Played: shown.played })} pressed={shown.played}
+            onClick={() => { void toggle('played'); }} />}
+        {itemHelper.canRate(item) && <Action icon='heart' title={shown.favorite ? 'Favorite' : 'Add to Favorites'} pressed={shown.favorite}
+            onClick={() => { void toggle('favorite'); }} />}
+        <span {...data} className='itemAction' data-action={ItemAction.Menu}><Action icon='more' title='More' onClick={() => undefined} /></span>
+    </>;
+    // S · split row on a computer (the user, 2026-11-28): Play and its time in one glass, More Info and the round actions in a
+    // second. The time is what Play plays: a movie's or an episode's; a series' Play picks its episode later, so its lines stay empty.
+    const split = device === 'computer';
+    const timed = item.Type === 'Movie' || item.Type === 'Episode';
     // The TV's focus scrolling would centre Play and take the bar off the top of the page: the hero stays at the page's top.
     const holdTop = device === 'tv' ? { 'data-scroll-mode-y': 'custom', onFocusCapture: () => window.scrollTo(0, 0) } : {};
     return <div className='hero2 onart' data-jfmod-hero-id={item.Id} data-jfmod-detail-href={details} {...holdTop} style={{ height }}>
@@ -100,16 +115,11 @@ const HeroBody: FC<Props> = ({ item, backdrop, overview, details, onPlay, error 
                     title={Promise.resolve(nativeRatingTitle(item))} knownType={item.Type} itemType={Promise.resolve(item.Type ?? undefined)} /></span>}
             </div>
             {overview && <p>{overview}</p>}
-            <ItemsContainer isPlain className='actbar glassy focuscontainer-x'>
-                {/* Resume shows where it stopped, as the title page's Play does (the user, 2026-11-26). */}
-                <Action icon='play' label={playLabel} title={playLabel} onClick={onPlay}>
-                    <PlayFill percent={playPercent(item)}><Icon name='play' />{playLabel}</PlayFill></Action>
-                {device !== 'phone' && <a className='txt focusable' href={details}>More Info</a>}
-                {itemHelper.canMarkPlayed(item) && <Action icon='check' title={watchedLabel({ ...item.UserData, Played: shown.played })} pressed={shown.played}
-                    onClick={() => { void toggle('played'); }} />}
-                {itemHelper.canRate(item) && <Action icon='heart' title={shown.favorite ? 'Favorite' : 'Add to Favorites'} pressed={shown.favorite}
-                    onClick={() => { void toggle('favorite'); }} />}
-                <span {...data} className='itemAction' data-action={ItemAction.Menu}><Action icon='more' title='More' onClick={() => undefined} /></span>
+            <ItemsContainer isPlain className={'actbar focuscontainer-x' + (split ? ' jfmod-split' : ' glassy')}>
+                {split ? <>
+                    <div className='jfmod-glP glassy'>{play}<PlayTime ticks={timed ? item.RunTimeTicks : undefined} position={resumeTicks(item)} /></div>
+                    <div className='jfmod-glA glassy'>{actions}</div>
+                </> : <>{play}{actions}</>}
             </ItemsContainer>
             {error && <p role='status'>{error} <a href={details}>More Info</a></p>}
         </div>

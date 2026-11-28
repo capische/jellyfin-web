@@ -1690,3 +1690,39 @@ html.jfmod-webos-legacy .jfds.layout-tv .jfmod-titleTop {
     [data-jfmod-icon],
     [data-jfmod-icon] * { text-shadow: none; }
 }
+
+/* S · split row, a computer's title page (the user, 2026-11-28; reviews/time-left/mockup p=s): Play and its time in one card glass,
+   the round actions in a second (buttons-and-row-actions.md). B = the page's B; every value Bφⁿ; Play's 3.333 B and 3 B corners are
+   the guide's named exceptions. */
+/* stylelint-disable-next-line no-duplicate-selectors -- the split row is its own block */
+.jfds.dev-computer:not(.layout-tv) .jfmod-titleTop.jfmod-titleE {
+    .actbar.jfmod-split {
+        padding: 0;
+        border-radius: 0;
+        background: none;
+    }
+
+    .jfmod-glP,
+    .jfmod-glA {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        box-sizing: border-box;
+        border-radius: calc(3 * var(--jfmod-s0));
+    }
+
+    /* Play's glass: Bφ⁻² round Play, the time Bφ⁻¹ after it, the glass's end Bφ⁰ after the text; Download alone, Bφ⁻² all round. */
+    .jfmod-glP { padding: var(--jfmod-s-2) var(--jfmod-s0) var(--jfmod-s-2) var(--jfmod-s-2); }
+    .jfmod-glP.nf { padding-right: var(--jfmod-s-2); }
+    .jfmod-glP .play { margin-right: 0; }
+
+    /* The actions' glass, Bφ⁰ after: Play's glass's outer height, its ends inset Bφ⁻² + (3.333 B − Bφ²) / 2, so its round buttons
+       are concentric with them. */
+    .jfmod-glA {
+        height: calc(3.333 * var(--jfmod-s0) + 2 * var(--jfmod-s-2));
+        margin-left: var(--jfmod-s0);
+        padding: 0 calc(var(--jfmod-s-2) + (3.333 * var(--jfmod-s0) - var(--jfmod-s2)) / 2);
+    }
+
+    .jfmod-glA > .itemAction { display: flex; }
+}

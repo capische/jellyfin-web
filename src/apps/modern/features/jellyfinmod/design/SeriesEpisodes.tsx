@@ -221,6 +221,54 @@ export const playWord = (item?: Progressed) => (partWay(playPercent(item)) ? 'Re
 export const PlayFill: FC<{ percent?: number; children: ReactNode }> = ({ percent, children }) => (partWay(percent) ?
     <span className='jfmod-playFill' aria-hidden='true' style={{ clipPath: `inset(0 ${100 - percent}% 0 0)` }}>{children}</span> : null);
 
+/** The current time, renewed on each minute, so an `Ends` time moves on with the clock. */
+const useMinute = () => {
+    const [now, setNow] = useState(Date.now);
+    useEffect(() => {
+        let timer = 0;
+        const next = () => {
+            timer = window.setTimeout(() => {
+                setNow(Date.now());
+                next();
+            }, 60_000 - Date.now() % 60_000 + 50);
+        };
+        next();
+        return () => window.clearTimeout(timer);
+    }, []);
+    return now;
+};
+
+/**
+ * The time beside Play in its own glass (S · split row, the user 2026-11-28; reviews/time-left, p=s): the length of what Play will
+ * play, `24m left` part-way or the runtime (`40m`, `1h 40m`), over `Ends 11:21 PM` on the viewer's clock, renewed each minute.
+ * Hidden widest lines (`8h 88m left`, `Ends 88:88 PM`) hold the width from first paint, so no time or minute moves anything; with
+ * no runtime the lines are empty and the width is still held. Plain text, never a focus stop.
+ */
+export const PlayTime: FC<{ ticks?: number | null; position?: number | null }> = ({ ticks, position }) => {
+    const now = useMinute();
+    const left = ticks ? Math.max(0, ticks - (position ?? 0)) : 0;
+    let length = '';
+    if (ticks) length = position ? datetime.getDisplayDuration(left) + ' left' : datetime.getDisplayDuration(ticks);
+    const ends = ticks ? 'Ends ' + datetime.getDisplayTime(new Date(now + left / 10_000)) : '';
+    return <span className='jfmod-playTime'>
+        <span className='t1'><span className='jfmod-tg' aria-hidden='true'>8h 88m left</span><span>{length}</span></span>
+        <span className='t2'><span className='jfmod-tg' aria-hidden='true'>Ends 88:88 PM</span><span>{ends}</span></span>
+    </span>;
+};
+
+/** Where Play resumes an item: its position while part-way, else from the start. */
+export const resumeTicks = (item?: Progressed) => (partWay(playPercent(item)) ? item?.UserData?.PlaybackPositionTicks ?? 0 : 0);
+
+/** The selected episode's time beside the series page's main button; none with no file or before it airs. */
+export const SeriesPlayTime: FC<{ series: SeriesModel }> = ({ series }) => {
+    const episode = series.selected;
+    if (!episode?.hasFile || episode.airs) return null;
+    return <PlayTime ticks={episode.ticks} position={partWay(episode.progress) ? episode.item?.UserData?.PlaybackPositionTicks ?? 0 : 0} />;
+};
+
+/** Whether the series page's main button draws: Play, the air date, or Download for an administrator who can get it. */
+export const seriesHasMain = (series: SeriesModel) => !!series.selected && (!!series.selected.airs || series.selected.hasFile || series.canAcquire);
+
 /** The series page's main button, first in the pill: Play, Download for an episode with no file, or the air date. */
 export const SeriesMainButton: FC<{ series: SeriesModel }> = ({ series }) => {
     const device = useContext(DesignContext);

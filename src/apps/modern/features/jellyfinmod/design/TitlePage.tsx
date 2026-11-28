@@ -25,14 +25,14 @@ import { TrackField, ChooseRow } from './TrackField';
 import { readTitle, runTitleCommand, type TitleCard, type TitleCommand, type InlinePart, type TitleTrack } from './titleModel';
 import { DesignMediaMarks, QuietTrack, videoQuiet } from './MediaMarks';
 import { findSource, linesOfSize, sameItemId, streamMarks } from '../constants/versions';
-import { DOWNLOAD_ANCHORS, registerMoreMenuItem } from '../integration/moreMenuItem';
+import { DOWNLOAD_ANCHORS, type MoreMenuItem, registerMoreMenuItem } from '../integration/moreMenuItem';
 import { getLanguageNames, getMediaSources } from '../api/modApi';
 import { TrackLanguage, TrackText } from '../components/TrackDropdown';
 import { formatBytes } from '../constants/queue';
 import { rememberCommandOpener } from '../integration/commandOpener';
 import { deviceMediaSource } from '../integration/deviceSource';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
-import { useSeriesEpisodes, SeriesMainButton, EpisodeStrip, GuestStars, PlayFill, playPercent, playWord, type SeriesModel } from './SeriesEpisodes';
+import { useSeriesEpisodes, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, GuestStars, PlayFill, PlayTime, playPercent, playWord, resumeTicks, type SeriesModel } from './SeriesEpisodes';
 import { About, Credits, FactsLine, useFlowWindow, useNarrowComputer, useFitLines, type AboutFile } from './TitleAbout';
 
 const slots = new WeakMap<HTMLElement, Map<string, HTMLDivElement>>();
@@ -197,24 +197,20 @@ const useTitleCommand = (view: HTMLElement, item?: PlayedItem) => {
     };
 };
 
-/**
- * With a file, the round cloud is no longer in the pill: More has "Get Another Quality", which runs the same command (the user,
- * 2026-11-26, the cards' ds.t11 rule on the title page). Registered on this page's own header More for its own item.
- */
-const useAnotherQualityItem = (view: HTMLElement, command: TitleCommand | undefined, item?: BaseItemDto) => {
+/** A pill command moved into this page's own header More, for its own item; it runs the same command. */
+const usePillMenuItem = (view: HTMLElement, command: TitleCommand | undefined, item: BaseItemDto | undefined,
+    entry: Pick<MoreMenuItem, 'id' | 'name' | 'icon' | 'after' | 'first'>) => {
     const run = useTitleCommand(view, item);
-    const latest = useRef({ command, run });
-    latest.current = { command, run };
+    const latest = useRef({ command, run, entry });
+    latest.current = { command, run, entry };
     const itemId = item?.Id ?? '';
     const on = !!command;
+    const id = entry.id;
     useEffect(() => {
         if (!on || !itemId) return;
+        const { name, icon, after, first } = latest.current.entry;
         return registerMoreMenuItem({
-            id: 'jfmod-more-another-quality',
-            name: 'Get Another Quality',
-            icon: 'cloud_download',
-            // In the first group, after the download item, else after Add to Playlist (the user, 2026-11-26; DOWNLOAD_ANCHORS).
-            after: DOWNLOAD_ANCHORS,
+            id, name, icon, after, first,
             matches: options => {
                 const button = options.positionTo as HTMLElement | null | undefined;
                 return !!button && view.contains(button) && !!button.closest('.jfmod-dsTitleHost .actbar')
@@ -225,8 +221,16 @@ const useAnotherQualityItem = (view: HTMLElement, command: TitleCommand | undefi
                 if (current) runCommand(current, (opener as HTMLElement | null) ?? view);
             }
         }) ?? undefined;
-    }, [view, on, itemId]);
+    }, [view, on, itemId, id]);
 };
+
+/**
+ * With a file, the round cloud is no longer in the pill: More has "Get Another Quality", which runs the same command (the user,
+ * 2026-11-26, the cards' ds.t11 rule on the title page), in the first group after the download item (DOWNLOAD_ANCHORS).
+ */
+const ANOTHER_QUALITY = { id: 'jfmod-more-another-quality', name: 'Get Another Quality', icon: 'cloud_download', after: DOWNLOAD_ANCHORS };
+/** A part-way title's rewind leaves the split row's actions glass for More, first, by the play actions (the user, 2026-11-28: "keep play from start in ⋮"). */
+const PLAY_FROM_START = { id: 'jfmod-more-playFromStart', name: 'Play from Start', icon: 'rew', first: true };
 
 // Play says Resume while the item is part-way (the user, 2026-11-25); the controller's command resumes a started item.
 const commandLabel = (command: TitleCommand, item?: BaseItemDto) => {
@@ -266,6 +270,42 @@ const Command: FC<{ view: HTMLElement; command: TitleCommand; row?: boolean; ite
         {(row || download) && command.icon === 'cloud' ? <Cloud /> : <Icon name={command.icon} />}{(command.play || download) && label}
         {command.badge && <span className={'tickb' + (command.badge.kept ? ' kept' : '')}>{command.badge.text}</span>}
     </button>;
+};
+
+interface TitlePillProps {
+    view: HTMLElement;
+    item?: BaseItemDto;
+    commands: TitleCommand[];
+    series: SeriesModel;
+    /** S · split row: a computer's redesigned page. */
+    split: boolean;
+    redesign: boolean;
+    download: boolean;
+}
+
+/**
+ * The head's action pill. On a computer's redesigned page, S · split row (the user, 2026-11-28; reviews/time-left, p=s): Play and
+ * its time in one glass, the round actions in a second glass Bφ⁰ after it; one focus row still holds both, so the keys cross the gap.
+ */
+const TitlePill: FC<TitlePillProps> = ({ view, item, commands, series, split, redesign, download }) => {
+    const seriesMain = series.active;
+    const main = seriesMain ? undefined : commands.find(command => command.play || (download && command.icon === 'cloud'));
+    const splitRow = split && !!item && !!(seriesMain ? seriesHasMain(series) : main);
+    const fromStart = splitRow ? commands.find(command => command.icon === 'rew') : undefined;
+    usePillMenuItem(view, fromStart, item, PLAY_FROM_START);
+    const button = (command: TitleCommand) => (redesign && item && command.play ? <MoviePlay key={command.key} view={view} command={command} item={item} /> :
+        <Command key={command.key} view={view} command={command} item={item} download={download && command.icon === 'cloud'} />);
+    if (!splitRow || !item) {
+        return <div className={'actbar glassy focuscontainer-x' + (download || seriesMain || commands.some(command => command.play) ? '' : ' short')}>
+            {seriesMain && <SeriesMainButton series={series} />}{commands.map(button)}</div>;
+    }
+    const timed = seriesMain ? !!series.selected?.hasFile && !series.selected.airs : !!main?.play;
+    const time = seriesMain ? <SeriesPlayTime series={series} /> : timed && <PlayTime ticks={item.RunTimeTicks} position={resumeTicks(item)} />;
+    const rest = commands.filter(command => command !== main && command !== fromStart);
+    return <div className='actbar focuscontainer-x jfmod-split'>
+        <div className={'jfmod-glP glassy' + (timed ? '' : ' nf')}>{seriesMain ? <SeriesMainButton series={series} /> : main && button(main)}{time}</div>
+        {rest.length > 0 && <div className='jfmod-glA glassy'>{rest.map(button)}</div>}
+    </div>;
 };
 
 const openCard = (card: TitleCard) => {
@@ -865,13 +905,12 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const download = !seriesMain && !model.commands.some(command => command.play) && model.downloadKind === 'none';
     // A series page's main button follows the selected episode.
     const { commands, anotherQuality } = splitPill(model.commands, seriesMain, series.showsPlay, model.downloadKind, download);
-    useAnotherQualityItem(view, anotherQuality, item);
+    usePillMenuItem(view, anotherQuality, item, ANOTHER_QUALITY);
     if (download) commands.sort((a, b) => Number(b.icon === 'cloud') - Number(a.icon === 'cloud'));
     // With something to play, Download gets another quality: the rarer action goes last, before More (the user, 2026-11-07).
     else commands.sort((a, b) => rankLast(a) - rankLast(b));
-    const pill = commands.length > 0 && <div className={'actbar glassy focuscontainer-x' + (download || seriesMain || commands.some(command => command.play) ? '' : ' short')}>
-        {seriesMain && <SeriesMainButton series={series} />}{commands.map(command => (redesign && item && command.play ? <MoviePlay key={command.key} view={view} command={command} item={item} /> :
-            <Command key={command.key} view={view} command={command} item={item} download={download && command.icon === 'cloud'} />))}</div>;
+    const pill = commands.length > 0 && <TitlePill view={view} item={item} commands={commands} series={series} split={device === 'computer' && redesign}
+        redesign={redesign} download={download} />;
     // A series' seasons are the slider's now: no season row (ds.t14).
     const sections = footSections(model.sections, seriesPage, environment.type);
     const reading = <TitleReading view={view} type={environment.type} model={model} item={item} redesign={redesign} />;

@@ -80,6 +80,8 @@ export interface MoreMenuItem {
     section?: MoreMenuSection;
     /** Stock items it follows, the first one present wins (`downloadall`, `download`, `addtoplaylist`); appended when none is there. */
     after?: string[];
+    /** First in the menu, before every stock item (a play action: Play from Start). */
+    first?: boolean;
     /** Runs the choice; `opener` is the More button the menu opened from. */
     run: (opener?: Element | null) => void;
 }
@@ -160,18 +162,20 @@ const sheetEntries = (item: Omit<SheetItem, 'name'> & { name: string }): SheetIt
 ];
 
 /** The stock items with the added ones: each after the first stock item it names that is there, the rest at the end. */
-const placeAdded = <T extends Omit<SheetItem, 'name'> & { name: string; after?: string[] }>(stockItems: SheetItem[], added: T[]) => {
+const placeAdded = <T extends Omit<SheetItem, 'name'> & { name: string; after?: string[]; first?: boolean }>(stockItems: SheetItem[], added: T[]) => {
     const items = [...stockItems];
+    const lead: SheetItem[] = [];
     const rest: SheetItem[] = [];
     for (const item of added) {
         const anchor = item.after?.map(id => items.findIndex(entry => entry.id === id)).find(index => index >= 0);
-        if (anchor === undefined) rest.push(...sheetEntries(item));
+        if (item.first) lead.push(...sheetEntries(item));
+        else if (anchor === undefined) rest.push(...sheetEntries(item));
         else items.splice(anchor + 1, 0, ...sheetEntries(item));
     }
-    return [...items, ...rest];
+    return [...lead, ...items, ...rest];
 };
 
-const showWith = <T extends Omit<SheetItem, 'name'> & { name: string; after?: string[] }>(stock: SheetShow, self: unknown,
+const showWith = <T extends Omit<SheetItem, 'name'> & { name: string; after?: string[]; first?: boolean }>(stock: SheetShow, self: unknown,
     options: Parameters<SheetShow>[0], added: T[]) => stock.call(self, {
     ...options,
     items: placeAdded(options.items, added)

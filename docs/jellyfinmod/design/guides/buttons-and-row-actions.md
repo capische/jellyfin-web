@@ -1,5 +1,25 @@
 # Buttons and row actions
 
+**Play and its time, S · split row (the user, 2026-11-28; mockup `reviews/time-left/mockup/index.html?p=s`; the time's type and
+Play from Start in More approved the same day: "A, keep play from start in ⋮"; one ink for both lines: "use the same color for
+left as for ends"): built, not accepted, gate 1, computer only.** On a computer's series and movie title pages and the Home hero the action row is two card glasses on one
+line. **Play's glass** holds the one-line Play/Resume pill (unchanged, above), then Bφ⁻¹, then the time as two stacked lines,
+both Bφ^-0.5 (0.786 B) / 400 at 85.4 % ink (option A, one ink; it was B / 600 in full ink over Bφ^-0.5 at first): the length of
+what Play will play (*24m left* part-way, else the runtime: *40m*, *1h 40m*), Bφ⁻³ over *Ends 11:21 PM*; tabular figures, line height 1, left-aligned and centred on Play; the glass's
+padding Bφ⁻² round Play and Bφ⁰ after the text. The *Ends* time is the viewer's clock and moves on each minute; the hidden widest
+lines (*8h 88m left*, *Ends 88:88 PM*) hold the width from first paint, so no time, minute or state moves anything, and with no
+runtime the lines are empty with the width held. The time is from the item's own runtime and position (a series page: the
+selected episode's; a Home hero for a series, whose Play picks its episode later, has none); no new request. **The actions'
+glass** stands Bφ⁰ after it, Play's glass's outer height (3.333 B + 2 Bφ⁻²), its ends inset Bφ⁻² + (3.333 B − Bφ²) / 2 so its
+round buttons (Bφ² boxes, Bφ¹ glyphs) are concentric with them: the title page's trailer, Played, Favourite, More (a part-way
+title's rewind is not here: it is **Play from Start**, first in More, [menus.md](menus.md)); the hero's
+**More Info** (a text pill, Bφ² high, B / 600, Bφ⁰ padding) then Played, Favourite, More. **No file:** Play is Download as
+today, with no time, alone in its glass (Bφ⁻² all round). The text is never a focus stop, and one focus row holds both glasses,
+so the keys go Play → the next action across the gap. TV (its build at gate 2) and phone (the user is choosing among three
+variants) keep the one pill for now. Code: `PlayTime`, `SeriesPlayTime`, `resumeTicks` in `design/SeriesEpisodes.tsx`,
+`TitlePill` in `TitlePage.tsx`, `Hero.tsx`; styles `.jfmod-split`, `.jfmod-glP`, `.jfmod-glA` (`titleTop.scss`, `_golden.scss`),
+`.jfmod-playTime` (`_golden.scss`). It brings the time back beside the button, not in it: *Play in one line* below stands.
+
 **Play in one line (ds.t20): the user's review of the production copy, 2026-11-26, built, not accepted.** "The length in buttons -
 remove it, movies have in details and episode got in the bottom part": Play and Resume carry no second line any more (no time
 left, no *Ends*, no runtime) on any title page, on every layout, and Download likewise; the button reads only *Resume S3:E1*,

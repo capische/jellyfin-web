@@ -295,6 +295,9 @@ before, it sat at the pill's end, 2026-11-07): the pill is Play (or Resume), tra
 **Get Another Quality** in its first group, right after the download item (a series' Download All, upstream's Download on an item
 that has it), else after Add to Playlist; Delete stays last (`DOWNLOAD_ANCHORS`, every More menu, [menus.md](menus.md)), which opens the same Get a Release dialog the cloud opened (a series' whole series, as the cloud did); movie, series (for the selected episode),
 season and episode pages, every layout. With no file, Download stays the blue main button.
+On a computer the pill is split in two glasses, Play with its time (two lines at Bφ^-0.5 / 400, both at 85.4 % ink: the user,
+2026-11-28, "use the same color for left as for ends") and then the round actions (S · split row, the user 2026-11-28; values in [buttons-and-row-actions.md](buttons-and-row-actions.md)); a part-way title's rewind (upstream's play from
+the start) leaves the pill for More as **Play from Start**, its first item (the user, 2026-11-28: "keep play from start in ⋮").
 
 A played title with a valid `UserData.LastPlayedDate` ends its metadata with a blue 1.236em check, 0.236em before
 `Watched <medium locale date>` at 85.4%. The user's build brief includes ` · N times` from `PlayCount >= 2` on this line
