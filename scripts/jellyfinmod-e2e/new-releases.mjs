@@ -448,11 +448,15 @@ async function run(browser, layout) {
                 walk.push(await page.evaluate(() => {
                     const rows = [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrArow')];
                     const active = document.activeElement;
-                    return `${rows.findIndex(row => row.contains(active))}:${active?.classList.contains('jfmod-nrAlink') ? 'link' : active?.getAttribute('aria-label') ?? active?.textContent?.trim()}`;
+                    let kind = active?.getAttribute('aria-label') ?? active?.textContent?.trim();
+                    if (active?.classList.contains('jfmod-nrAlink')) kind = 'link';
+                    else if (active?.matches('.jfmod-nrActs button')) kind = 'action:' + kind;
+                    return `${rows.findIndex(row => row.contains(active))}:${kind}`;
                 }));
             }
             // The first Down lands on one of row 0's buttons; with a second row, the next lands on its link (review P3).
-            const firstOk = walk[0]?.startsWith('0:') && walk[0] !== '0:link';
+            // Only one of row 0's buttons counts (`.jfmod-nrActs button`), never another link such as the still (review P3).
+            const firstOk = walk[0]?.startsWith('0:action:');
             record(name, 'TV: the D-pad walks the List\'s rows, a row\'s buttons between them',
                 answer.total < 1 || firstOk && (answer.total < 2 || walk[1] === '1:link'), walk);
             await shot('page-tv-focus');
