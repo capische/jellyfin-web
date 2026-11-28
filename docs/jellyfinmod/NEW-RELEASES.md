@@ -68,8 +68,8 @@ are saved through `IUserDataManager` as ordinary Jellyfin plays, so they count a
 
 **Season card or episode card**, for each season that passes these rules:
 
-- **Out in full:** every episode TMDB lists for the season has aired, and the number of listed episodes matches the season's
-  `episodeCount`. If the user has not started the season and none of its episodes is on disk, the season gets one **season card**.
+- **Out in full:** every episode TMDB lists for the season has aired, and the number of distinct listed episodes equals the
+  season's `episodeCount` (a leftover row after a renumbering makes it an episode card). If the user has not started the season and none of its episodes is on disk, the season gets one **season card**.
   The user said "not downloaded" only about episodes. This plan applies it to seasons as well, so a new season that is already
   fully downloaded never shows here; it is in Start Watching instead. The user can overturn this reading.
 - **Otherwise** (the season is still airing, the user has started it, or some of its episodes are on disk), it gets one

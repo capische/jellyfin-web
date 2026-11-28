@@ -222,22 +222,26 @@ People read (ds.t22, 2026-11-25).
 The user is the signed-in one, never a parameter; anonymous is 401, an API key with no user 401, `limit` below 0 is 400.
 
 - **Which shows:** every show the user has played an episode of (specials left out; a placeholder marked played counts), read
-  from Jellyfin's played state in one query, in a TV library the user can read. The furthest played (season, episode) of each,
-  the last number of a multi-episode file included.
+  from Jellyfin's played state in one query, in a TV library the user can read whose placeholders are on (a library with them
+  off gives no card and no upcoming episode). The furthest played (season, episode) of each, the last number of a multi-episode
+  file included, across every copy of the show.
 - **One card per show**, from the plugin's `Episodes` rows after that furthest episode, season > 0, aired (TMDB's date on or
   before today's UTC date) and not on disk (grabbed and downloading count): the newest such season. When every episode TMDB lists
-  for it has aired, the list is as long as the season's `episodeCount`, the user has not started it and none of it is on disk, it
+  for it has aired, its distinct listed episodes are exactly the season's `episodeCount`, the user has not started it and none of it is on disk, it
   is a `season` card dated by TMDB's season date (else its first episode); otherwise an `episode` card for the latest aired
-  episode not on disk. A card whose Jellyfin item is missing (placeholders off) is left out.
+  episode not on disk. Each card's item and each show's series are read as the user, so Jellyfin's own rules (library, parental
+  rating, blocked and allowed tags) decide: a card whose item the user may not see, or that is missing, is left out, and a
+  played pilot never reveals a later episode the user may not see.
 - **Order:** `sortDate` (the season's latest air date; an episode card's own date) newest first, then the series name. `limit`
-  caps `items` (0: every card); `total` counts them all. Copies of one show in two libraries give one card.
+  caps `items` (0: every card); `total` counts them all. Copies of one show in two libraries give one card, whose `seriesIds`
+  lists every copy's series id the user may use (so Continue Watching matches either copy).
 - **`upcoming=true`** adds `upcoming`, the same shows' episodes dated after today, oldest first, with no item (none exists yet).
 
 ```json
 { "total": 24, "items": [
-  { "seriesId": "…", "itemId": "…", "kind": "season", "seasonNumber": 3, "airDate": "2026-11-21", "sortDate": "2026-11-21",
+  { "seriesId": "…", "seriesIds": ["…"], "itemId": "…", "kind": "season", "seasonNumber": 3, "airDate": "2026-11-21", "sortDate": "2026-11-21",
     "seriesName": "Adolescence", "episodeCount": 4, "item": { "Id": "…", "Type": "Season", … } },
-  { "seriesId": "…", "itemId": "…", "kind": "episode", "seasonNumber": 2, "episodeNumber": 6, "airDate": "2026-11-26",
+  { "seriesId": "…", "seriesIds": ["…"], "itemId": "…", "kind": "episode", "seasonNumber": 2, "episodeNumber": 6, "airDate": "2026-11-26",
     "sortDate": "2026-11-26", "seriesName": "Slow Horses", "title": "Hard Lessons", "episodeCount": 6, "item": { … } }
 ], "upcoming": [ { "seriesId": "…", "seriesName": "Slow Horses", "seasonNumber": 6, "episodeNumber": 7, "title": "…", "airDate": "2026-12-03" } ] }
 ```
@@ -248,7 +252,8 @@ poster carries its series' as `SeriesPrimaryImageTag`). Ids are Jellyfin's, writ
 The daily refresh that brings a returning series' next season (nr.t1): the episode-list preload also refreshes, once a day, every
 series whose stored TMDB `status` (kept in the entry's metadata) is not `Ended` or `Canceled`, marked in the series'
 `AutomationTargets.MetadataRefreshedAt`, the mark automation's daily refresh of airing series reads too; a pass runs after each
-catalog reconcile and every six hours.
+catalog reconcile and every six hours. A series between seasons whose refresh fails waits a day, remembered in memory only (no
+mark is written); one still airing, or never loaded, tries again on every pass.
 
 ## Detail and episodes
 
