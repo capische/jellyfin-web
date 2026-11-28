@@ -16,6 +16,10 @@
 //   [JELLYFINMOD_WEB_PATH=/web/]  [JELLYFINMOD_BROWSER=chromium|chrome]  [JELLYFINMOD_LAYOUTS=desktop,tv1080,mobile]
 //   [JELLYFINMOD_SHOTS=<folder>]  [JELLYFINMOD_NR_FIXTURES=<series name>,…]  the local environment's fixture shows the Watched
 //   step may mark; without it the step is skipped
+//   [JELLYFINMOD_HOME_ROWS_EXPECT=server|client]  whether Continue Watching and Start Watching must be read from the plugin's
+//   endpoints (nr.t5) or built in the browser (an older plugin's 404); [JELLYFINMOD_HOME_ROWS_OUT=<file>] writes both rows' cards
+//   per layout, and [JELLYFINMOD_HOME_ROWS_BASELINE=<file>] checks that they hold the same cards, in the same order, as that file
+import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 const origin = new URL(process.env.JELLYFINMOD_TEST_URL ?? (() => { throw new Error('JELLYFINMOD_TEST_URL is required'); })());
@@ -39,6 +43,9 @@ const LAYOUTS = {
 };
 
 const results = [];
+const EXPECT_ROWS = process.env.JELLYFINMOD_HOME_ROWS_EXPECT;
+const BASELINE_ROWS = process.env.JELLYFINMOD_HOME_ROWS_BASELINE ? JSON.parse(readFileSync(process.env.JELLYFINMOD_HOME_ROWS_BASELINE, 'utf8')) : null;
+const homeRows = {};
 const record = (label, check, pass, detail) => {
     const verdict = pass ? 'PASS' : 'FAIL';
     results.push({ label, check, verdict, detail });
@@ -133,22 +140,24 @@ async function coldHome(browser, layout, pattern) {
         await signIn(page, () => page.evaluate(() => {
             const rows = () => {
                 const home = document.querySelector('.page:not(.hide) .homeSectionsContainer');
-                const result = { cw: [], nr: [] };
+                const result = { cw: [], nr: [], sw: [] };
                 if (!home) return result;
                 for (const section of home.querySelectorAll('.sect')) {
                     const ids = [...section.querySelectorAll('.cell[data-id]')].map(cell => cell.dataset.id);
                     if (section.closest('.jfmod-nrRow')) result.nr = ids;
                     else if (/Continue Watching/.test(section.querySelector('h2.rowt')?.textContent ?? '')) result.cw = ids;
+                    else if (/Start Watching/.test(section.querySelector('h2.rowt')?.textContent ?? '')) result.sw = ids;
                 }
                 return result;
             };
-            const state = { seen: { cw: new Set(), nr: new Set() }, first: { cw: null, nr: null }, start: Date.now(), rows };
+            const state = { seen: { cw: new Set(), nr: new Set() }, first: { cw: null, nr: null, sw: null }, start: Date.now(), rows };
             state.timer = setInterval(() => {
                 const now = rows();
                 now.cw.forEach(id => state.seen.cw.add(id));
                 now.nr.forEach(id => state.seen.nr.add(id));
                 if (now.cw.length && state.first.cw === null) state.first.cw = Date.now() - state.start;
                 if (now.nr.length && state.first.nr === null) state.first.nr = Date.now() - state.start;
+                if (now.sw?.length && state.first.sw === null) state.first.sw = Date.now() - state.start;
             }, 50);
             window.jfmodNrSampler = state;
         }));
@@ -195,7 +204,27 @@ async function run(browser, layout) {
         record(name, 'the row is right under Start Watching, titled New Releases', nrIndex >= 0 && nrIndex === startIndex + 1 &&
             /^New Releases/.test(home.rows[nrIndex].title ?? ''), titles);
 
-        for (const [slow, pattern] of [['New Releases', /\/JellyfinMod\/Home\/NewReleases/], ['Continue Watching', /\/Shows\/NextUp|\/UserItems\/Resume/]]) {
+        // Continue Watching and Start Watching: from the plugin's endpoints or built here (nr.t5), and their cards for the comparison.
+        const sources = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname)
+            .filter(path => /\/JellyfinMod\/Home\/(ContinueWatching|StartWatching)|\/Shows\/NextUp|\/Items\/Latest/.test(path)));
+        const server = sources.some(path => path.endsWith('/JellyfinMod/Home/ContinueWatching')) && sources.some(path => path.endsWith('/JellyfinMod/Home/StartWatching'));
+        const client = sources.some(path => path.endsWith('/Shows/NextUp')) && sources.some(path => path.endsWith('/Items/Latest'));
+        if (EXPECT_ROWS) record(name, `Continue Watching and Start Watching are ${EXPECT_ROWS === 'server' ? "read from the plugin's endpoints" : 'built in the browser after the endpoints\' 404'}`,
+            EXPECT_ROWS === 'server' ? server && !client : client, [...new Set(sources)]);
+        homeRows[layout] = { cw: home.rows.find(row => /Continue Watching/.test(row.title ?? ''))?.ids ?? [],
+            sw: home.rows.find(row => /Start Watching/.test(row.title ?? ''))?.ids ?? [] };
+        if (BASELINE_ROWS?.[layout]) {
+            for (const row of ['cw', 'sw']) record(name, `${row === 'cw' ? 'Continue Watching' : 'Start Watching'} holds the same cards, in the same order, as the baseline`,
+                JSON.stringify(homeRows[layout][row]) === JSON.stringify(BASELINE_ROWS[layout][row]),
+                { now: homeRows[layout][row], baseline: BASELINE_ROWS[layout][row] });
+        }
+        // Home's first paint, cold, with nothing held back: when each row first shows a card after the sign-in click.
+        const paint = await coldHome(browser, layout, /^$/);
+        record(name, 'Home first paint, cold (ms after sign-in to the first card of each row)', paint.firstMs.cw !== null && paint.firstMs.sw !== null,
+            paint.firstMs);
+
+        for (const [slow, pattern] of [['New Releases', /\/JellyfinMod\/Home\/NewReleases/],
+            ['Continue Watching', /\/Shows\/NextUp|\/UserItems\/Resume|\/JellyfinMod\/Home\/ContinueWatching/]]) {
             const flicker = await coldHome(browser, layout, pattern);
             record(name, `while Home loads cold with ${slow} late, no card shows in a row and then leaves it`,
                 flicker.delayed > 0 && !flicker.cw.length && !flicker.nr.length && flicker.final.nr > 0, flicker);
@@ -476,6 +505,7 @@ try {
 } finally {
     await browser.close();
 }
+if (process.env.JELLYFINMOD_HOME_ROWS_OUT) writeFileSync(process.env.JELLYFINMOD_HOME_ROWS_OUT, JSON.stringify(homeRows, null, 1));
 const failed = results.filter(result => result.verdict === 'FAIL');
 console.log(`\n${results.length - failed.length} of ${results.length} checks passed${failed.length ? '; failed: ' + failed.map(result => `[${result.label}] ${result.check}`).join(' | ') : ''}`);
 process.exit(failed.length ? 1 : 0);
