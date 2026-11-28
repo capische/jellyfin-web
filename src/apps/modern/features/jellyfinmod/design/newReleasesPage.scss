@@ -184,8 +184,13 @@
 .jfds.dev-computer .jfmod-nrArow:hover { background: rgba(255, 255, 255, 0.05); }
 .jfds[data-theme='light'].dev-computer .jfmod-nrArow:hover { background: rgba(0, 0, 0, 0.04); }
 
-.jfds .jfmod-nrArow:focus-visible,
+/* Two rules, never one list: webOS 6 (Chromium 79) has no :focus-visible and would drop the TV half with it. */
 .jfds.layout-tv .jfmod-nrArow:focus {
+    background: var(--tint);
+    box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary);
+}
+
+.jfds .jfmod-nrArow:focus-visible {
     background: var(--tint);
     box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary);
 }
@@ -488,8 +493,8 @@
 
 .jfds.dev-computer .jfmod-nrEv:hover { background: rgba(255, 255, 255, 0.07); }
 
-.jfds .jfmod-nrEv:focus-visible,
 .jfds.layout-tv .jfmod-nrEv:focus { box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary); }
+.jfds .jfmod-nrEv:focus-visible { box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary); }
 
 .jfds .jfmod-nrEv.soon { opacity: 0.618; }
 
