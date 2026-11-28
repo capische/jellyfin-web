@@ -1569,8 +1569,32 @@ breakdown in [`PHASE4.md`](PHASE4.md) (plan-ops#8, low, single-source). Current 
   **Review fixes, 2026-10-22** (the Opus review of that day, workspace `reviews/fable-review-2026-10-22.md`: P1-1 and P2-1 to P2-3). **A server that ran
   the stubs line** (P1-1): `PlaceholderStubCleanup` runs once at start, before any placeholder item is made (a sync waits for it,
   at most a minute, then defers its items; the reclaim's items wait for it too): every `.disc` file in a TV or movie library
-  whose first line is the stubs' marker goes, with the season and `[tmdbid-N]` title folders that left empty and Jellyfin's items
-  for them; a `.disc` without the marker, a link, a file over 4 KB, a non-empty folder and a library folder are never touched;
+  whose first line is the stubs' marker goes, with Jellyfin's item for each removed stub; a `.disc` without the marker, a link,
+  a file over 4 KB and every folder are never touched (**user, 2026-11-29: "never delete folders, only delete stub files (for
+  now)"**: until then the clean-up also dropped the season and `[tmdbid-N]` title folders the removal left empty, guarded by a
+  device-and-inode check of the library locations, and each Codex round of that guard found another P1 (a check/delete race,
+  symlink aliasing, NFS views); plugin `61534e1` on `fix/stub-cleanup-own-folders` removes the folder path. What it loses: the season, title
+  and series folders a removal empties stay on disk, so Jellyfin may show an empty season or series until the user deletes the
+  folder. Codex reviews of that commit, plugin `000ff42`, `0a61fbb` and `850aeee`: the plugin removes no Jellyfin item; it reports each
+  folder it removed a stub from to Jellyfin's library monitor and Jellyfin's scan drops the stub's item (until then the title
+  source treats a stub item whose file is gone, or a `.disc` whose marker it cannot read, as no media). Each library location is opened once and held by descriptor (its
+  links followed that once), the title and season folders opened below it without following a link and listed through their
+  descriptors; a stub is checked and unlinked through one no-follow, non-blocking handle (a regular file with one link, at most
+  4 KB, starting with the marker and a line break), its name read again with that handle open just before the unlink. Left: a
+  file renamed into the name, or the stub rewritten in place, in the instant between that check and the unlink (two system
+  calls), accepted for a one-time start-up migration. Jellyfin's item removal, its scan's included (`Folder.ValidateChildren`
+  calls the same `DeleteItem`), deletes the trickplay folder named like the file beside it and promotes or deletes other
+  versions: so a stub with such a folder beside it, or whose rows (owned and alternate ones included, looked up under every name
+  the configured locations give its folder) are in a version group, stays with its item for good, and so does one where either
+  check could not be read; a trickplay folder made after that check is still Jellyfin's scan's to delete. A kept stub episode
+  still covers its episode in the placeholder sync; reconciliation leaves a kept stub out of its group's versions, so it is never
+  bound; a real file grouped under a kept main stub stays unobserved (its title missing) until the stub is gone, written up
+  rather than built, as the production server holds no `.disc` file. The run is recorded as done only after every location of every
+  library was resolved (fewer locations than the library's paths, or none, counts as not) and walked (a location with nothing in
+  it counts as not there, so an empty library, like any non-Linux host, is never recorded) and every candidate read and removed. Open: with
+  placeholders off, an emptied series folder keeps a native series with no episode, which reconciliation binds and catalog
+  removal then refuses (409) until the user deletes the folder, as for an empty series folder of their own; allowing the removal
+  alone would not hold, as reconciliation backfills an entry from a series with no episode again);
   the run is recorded in the configuration (`PlaceholderStubsRemoved`) and repeated at the next start while a stub could not be
   removed. Until then the title source never takes a marked stub for a movie's file. The delete repair then makes the items for
   what the stubs stood for at once, with the stubs' user data (Jellyfin's keys). Chosen over a "refuse to run over stubs" gate:
