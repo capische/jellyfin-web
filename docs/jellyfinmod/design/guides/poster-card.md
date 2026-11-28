@@ -1,5 +1,19 @@
 # Poster card
 
+**New Releases row (nr.t3, the user 2026-11-28; plan NEW-RELEASES.md, mockup workspace `reviews/new-releases/page.html`), built,
+not accepted:** under Start Watching, the Home poster card unchanged in size, caption and actions, two kinds: a **season card**
+(a season out in full the user has not started: the season's poster, else the series', caption `Season 3`, no unwatched count)
+and an **episode card** (the latest aired episode not on disk: the series' poster, `S2:E6 · title`). The corner holds one mark,
+the date `AIRED 24 DEC` (`.corner > .cmark.air`: card glass, Bφ⁻¹ caps at 600, Bφ⁻⁷ tracking; `'25` when not this year; the day
+and month in the user's locale from the date's own parts, so a viewer west of UTC sees TMDB's day), in the Not Downloaded
+cloud's place ([download-state-mark.md](download-state-mark.md)). A click opens the series page on that episode (`episodeId`)
+or season (`inSeason`), as Start Watching's do; the disc's Download opens the picker for the episode or the season pack.
+**One card per show with Continue Watching:** a Continue Watching card that plays keeps its show out of this row; a show this
+row shows takes the place of Continue Watching's placeholder next episode. The first 20 on Home, then the `All 24` tile
+(paper, the next three posters fanned, `All N` at 1.618em 700, `N more` under it), which opens the page in List. Code:
+`components/NewReleasesRow.tsx`, `hooks/useNewReleases.ts`, `design/newReleases.scss`, the `aired` field of `BrowseRow` in
+`design/Cell.tsx`. The page's Posters view draws the same cards in the grid (six a row, four on a tablet, two on a phone).
+
 **The centre disc while the title is on its way (ds.t16), approved by the user 2026-11-07, built, not accepted.** The disc
 becomes the progress ring with the percent inside (series: a segment per episode and `3 of 12`), the corner download mark steps
 aside while it shows, and a click on it opens the title; done closes the ring, checks, holds φ s and gives back Play or

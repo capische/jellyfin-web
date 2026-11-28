@@ -174,5 +174,6 @@ export const useCellModel = (row: BrowseRow, options: CardOptions, alwaysShowCou
         }
     };
     const rating = visibleRating(row.rating);
-    return { action, seriesHref, prepareRelease: release.prepare, countdown, searching, flightMenu, empty, item, entry, get, pending, noFile, queue, shape, source, failedSource, setFailedSource, title, name, second, progress, count, data, open, download, toggle, menu, rating, isPlayed: shown.played, isFavorite: shown.favorite };
+    const aired = row.kind === 'native' ? row.aired : undefined;
+    return { aired, action, seriesHref, prepareRelease: release.prepare, countdown, searching, flightMenu, empty, item, entry, get, pending, noFile, queue, shape, source, failedSource, setFailedSource, title, name, second, progress, count, data, open, download, toggle, menu, rating, isPlayed: shown.played, isFavorite: shown.favorite };
 };

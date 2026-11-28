@@ -11,6 +11,8 @@ export type BrowseRow = {
     retention?: RetentionSummary | null;
     /** The requested card source's value, only when the request asked for one (P9.R7). */
     rating?: Rating | null;
+    /** New Releases' corner date, `Aired 24 Dec` (nr.t3): it takes the Not Downloaded mark's place. */
+    aired?: string;
 } | {
     kind: 'entry';
     entry: Entry;

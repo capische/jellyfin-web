@@ -21,6 +21,11 @@ count stays. The corner's Not Downloaded cloud never shows beside the download m
 wins over the Not Downloaded and Unaired marks in the corner" says), on Home's cards and on the series page's episode cards.
 Styles: `design/progressRatings.scss`.
 
+**New Releases (nr.t3, the user 2026-11-28), built, not accepted:** on that row every card has no file, so its corner holds the
+date, `AIRED 24 DEC` (the series page's `.cmark.air`), in the Not Downloaded cloud's place; while the episode or season is on its
+way the download mark takes the date's place (`.ds-downloading` hides `.cmark.air`), as it wins over the Unaired date, and gives
+it back when the download fails or is cancelled. Styles: `design/newReleases.scss`.
+
 **Status: approved 2026-11-06, D288–D295, built, not accepted.** Computer first look only; phone/TV specifics and full acceptance follow the user's first look. These values supersede the older presentation notes below.
 
 **ds.t15, the Queue page on B (the user, 2026-11-07: "do not make it too big"), built, not accepted, gate 1 on beta (computer,

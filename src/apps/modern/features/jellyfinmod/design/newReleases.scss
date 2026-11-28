@@ -1,0 +1,178 @@
+/* New Releases (nr.t3, nr.t4; plan docs/jellyfinmod/NEW-RELEASES.md, mockup workspace reviews/new-releases/page.html, approved by
+   the user 2026-11-28). The golden scale of _golden.scss: B = 18 px computer and tablet, 17.4 px phone, 24.2 px TV, s<n> = B·φⁿ.
+   Named exceptions: 2:3 posters and 16:9 stills, the 40 px touch minimum, the corner mark's approved 0.225em offset, the phone
+   header's 40 px icons with no gaps and no count (the user, 2026-11-28: "phone layout OK"). webOS-safe: no min()/max(), no gap on
+   flex rows the TV takes. */
+
+/* stylelint-disable no-descending-specificity -- the page's rules follow the row's in reading order. */
+
+/* The corner date (ds.t14's `.cmark.air`, title-pages.md): card glass, s-1 caps at 600, s-7 tracking. On this row it takes the Not
+   Downloaded mark's place; the download mark takes its place while the title is on its way (download-state-mark.md). */
+.jfds .cell .corner > .cmark.air {
+    padding: 0 var(--jfmod-s-1);
+    font-size: var(--jfmod-s-1);
+    font-weight: 600;
+    letter-spacing: var(--jfmod-s-7);
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.jfds .cell.ds-downloading .corner > .cmark.air { display: none; }
+
+/* The row's header: the title and its chevron, the count, then the three view icons B after it. */
+.jfds .jfmod-nrHead {
+    display: flex;
+    align-items: center;
+}
+
+.jfds .jfmod-nrGo {
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--jfmod-s-2);
+    color: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+    outline: none;
+}
+
+.jfds .jfmod-nrGo svg {
+    width: var(--jfmod-s1);
+    height: var(--jfmod-s1);
+    margin-left: var(--jfmod-s-3);
+    fill: currentColor;
+    opacity: 0.618;
+    transition: transform var(--d1) var(--ease), opacity var(--d1) var(--ease);
+}
+
+.jfds.dev-computer .jfmod-nrGo:hover { color: var(--primary); }
+
+.jfds.dev-computer .jfmod-nrGo:hover svg {
+    opacity: 1;
+    transform: translateX(var(--jfmod-s-3));
+}
+
+.jfds .jfmod-nrCount {
+    flex: none;
+    margin-left: var(--jfmod-s-1);
+    font-size: var(--jfmod-s0);
+    opacity: 0.618;
+}
+
+/* The view icons: the action pill's round buttons (buttons-and-row-actions.md), Bφ² round and 40 px at least, glyph Bφ¹, Bφ⁻³
+   apart; hover white 23.6 %; on the page the current one pressed, white 85.4 % with a dark glyph. */
+.jfds .jfmod-nrIcons {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    margin-left: var(--jfmod-s0);
+    font-size: var(--jfmod-s0);
+    line-height: 1;
+}
+
+.jfds .jfmod-nrIcons .dbtn {
+    width: var(--jfmod-s2);
+    min-width: 40px;
+    height: var(--jfmod-s2);
+    min-height: 40px;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.jfds .jfmod-nrIcons .dbtn + .dbtn { margin-left: var(--jfmod-s-3); }
+
+.jfds .jfmod-nrIcons .dbtn svg {
+    width: var(--jfmod-s1);
+    height: var(--jfmod-s1);
+    fill: currentColor;
+}
+
+.jfds.dev-computer .jfmod-nrIcons .dbtn:not([aria-pressed='true']):hover { background: rgba(255, 255, 255, 0.236); }
+.jfds[data-theme='light'].dev-computer .jfmod-nrIcons .dbtn:not([aria-pressed='true']):hover { background: rgba(0, 0, 0, 0.146); }
+
+.jfds .jfmod-nrIcons .dbtn[aria-pressed='true'] {
+    background: rgba(255, 255, 255, 0.854);
+    color: #101010;
+}
+
+.jfds[data-theme='light'] .jfmod-nrIcons .dbtn[aria-pressed='true'] {
+    background: rgba(16, 16, 16, 0.854);
+    color: #fff;
+}
+
+/* TV: the primary Bφ⁻³ ring outside the button, no fill, no growth; the title takes the same ring. */
+.jfds.layout-tv .jfmod-nrIcons .dbtn:focus,
+.jfds.layout-tv .jfmod-nrGo:focus {
+    box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary);
+    outline: none;
+}
+
+.jfds.layout-tv .jfmod-nrIcons .dbtn:focus:not([aria-pressed='true']) { background: none; }
+.jfds:not(.layout-tv) .jfmod-nrGo:focus-visible { box-shadow: 0 0 0 0.135em var(--primary); }
+
+/* The phone: the count gives way and the icons sit at the line's right end at the 40 px minimum, with no gaps. */
+.jfds.dev-phone .jfmod-nrHead .jfmod-nrCount { display: none; }
+
+.jfds.dev-phone .jfmod-nrHead { width: 100%; }
+
+.jfds.dev-phone .jfmod-nrHead .jfmod-nrIcons { margin-left: auto; }
+
+.jfds.dev-phone .jfmod-nrHead .jfmod-nrIcons .dbtn {
+    width: 40px;
+    height: 40px;
+}
+
+.jfds.dev-phone .jfmod-nrHead .jfmod-nrIcons .dbtn + .dbtn { margin-left: 0; }
+
+/* The row's last tile, `All 24`: paper, the next three shows fanned, the count under them. */
+.jfds .jfmod-nrAll {
+    color: inherit;
+    text-decoration: none;
+    outline: none;
+}
+
+.jfds .jfmod-nrAll .post { background: var(--paper); }
+
+.jfds .jfmod-nrAll:focus .post { box-shadow: 0 0 0 0.236em var(--primary); }
+
+.jfds .jfmod-nrFan {
+    position: absolute;
+    top: 22%;
+    left: 27%;
+    width: 46%;
+    height: 42%;
+}
+
+.jfds .jfmod-nrFan i {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: 0.382em;
+    background: var(--paper) center / cover no-repeat;
+    box-shadow: 0 0.236em 0.618em rgba(0, 0, 0, 0.5);
+}
+
+.jfds .jfmod-nrFan i:nth-child(1) { transform: rotate(-12deg) translateX(-28%); }
+.jfds .jfmod-nrFan i:nth-child(2) { transform: rotate(12deg) translateX(28%); }
+
+.jfds .jfmod-nrAllText {
+    position: absolute;
+    right: 0;
+    bottom: 1.618em;
+    left: 0;
+    text-align: center;
+}
+
+.jfds .jfmod-nrAllText b {
+    display: block;
+    font-size: 1.618em;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.jfds .jfmod-nrAllText span {
+    display: block;
+    margin-top: 0.236em;
+    opacity: 0.764;
+}

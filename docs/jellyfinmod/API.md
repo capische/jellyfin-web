@@ -216,6 +216,40 @@ filtered to `Type == "Actor"` gives them. A title with no cast is `""`; a title 
 titles' people in one query instead of building whole items: about 0.36 s for 100 titles on the Pi against 1.3–1.8 s for the
 People read (ds.t22, 2026-11-25).
 
+## Home: New Releases (nr.t2)
+
+`GET /JellyfinMod/Home/NewReleases?limit=20&upcoming=false`, `[Authorize]`, read-only ([NEW-RELEASES.md](NEW-RELEASES.md) §2–§3).
+The user is the signed-in one, never a parameter; anonymous is 401, an API key with no user 401, `limit` below 0 is 400.
+
+- **Which shows:** every show the user has played an episode of (specials left out; a placeholder marked played counts), read
+  from Jellyfin's played state in one query, in a TV library the user can read. The furthest played (season, episode) of each,
+  the last number of a multi-episode file included.
+- **One card per show**, from the plugin's `Episodes` rows after that furthest episode, season > 0, aired (TMDB's date on or
+  before today's UTC date) and not on disk (grabbed and downloading count): the newest such season. When every episode TMDB lists
+  for it has aired, the list is as long as the season's `episodeCount`, the user has not started it and none of it is on disk, it
+  is a `season` card dated by TMDB's season date (else its first episode); otherwise an `episode` card for the latest aired
+  episode not on disk. A card whose Jellyfin item is missing (placeholders off) is left out.
+- **Order:** `sortDate` (the season's latest air date; an episode card's own date) newest first, then the series name. `limit`
+  caps `items` (0: every card); `total` counts them all. Copies of one show in two libraries give one card.
+- **`upcoming=true`** adds `upcoming`, the same shows' episodes dated after today, oldest first, with no item (none exists yet).
+
+```json
+{ "total": 24, "items": [
+  { "seriesId": "…", "itemId": "…", "kind": "season", "seasonNumber": 3, "airDate": "2026-11-21", "sortDate": "2026-11-21",
+    "seriesName": "Adolescence", "episodeCount": 4, "item": { "Id": "…", "Type": "Season", … } },
+  { "seriesId": "…", "itemId": "…", "kind": "episode", "seasonNumber": 2, "episodeNumber": 6, "airDate": "2026-11-26",
+    "sortDate": "2026-11-26", "seriesName": "Slow Horses", "title": "Hard Lessons", "episodeCount": 6, "item": { … } }
+], "upcoming": [ { "seriesId": "…", "seriesName": "Slow Horses", "seasonNumber": 6, "episodeNumber": 7, "title": "…", "airDate": "2026-12-03" } ] }
+```
+
+`item` is the card's Jellyfin item as `/Items` answers it (the placeholder episode, or the season; a placeholder season with no
+poster carries its series' as `SeriesPrimaryImageTag`). Ids are Jellyfin's, written without dashes. Null fields are left out.
+
+The daily refresh that brings a returning series' next season (nr.t1): the episode-list preload also refreshes, once a day, every
+series whose stored TMDB `status` (kept in the entry's metadata) is not `Ended` or `Canceled`, marked in the series'
+`AutomationTargets.MetadataRefreshedAt`, the mark automation's daily refresh of airing series reads too; a pass runs after each
+catalog reconcile and every six hours.
+
 ## Detail and episodes
 
 `GET /JellyfinMod/Entries/22222222-2222-4222-8222-222222222222`

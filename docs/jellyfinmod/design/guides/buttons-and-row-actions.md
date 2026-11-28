@@ -1,5 +1,14 @@
 # Buttons and row actions
 
+**The New Releases view icons (nr.t3/nr.t4, the user 2026-11-28: "3 icons", "phone layout OK"), built, not accepted:** three round
+icon buttons, **Calendar**, **List** and **Posters**, the action pill's `.dbtn`: Bφ² round and 40 px at least, glyph Bφ¹, Bφ⁻³
+apart; hover white 23.6 % (light black 14.6 %) with the design tip (`data-tip`). On Home, B after the row's count, they are
+links into the page (none pressed). On the page they sit in one paper pill (Bφ⁻³ padding) and the current view is pressed
+(`aria-pressed`, white 85.4 % with a `#101010` glyph; light `rgba(16,16,16,.854)` with a white glyph). TV: the primary Bφ⁻³
+ring outside, no fill, no growth; the D-pad goes from the row's title through the three to the row. Phone (Home's row): the
+count gives way and the three are 40 px with no gaps at the line's right end (an approved exception to the φ steps). Code:
+`NewReleasesIcons` in `components/NewReleasesRow.tsx`, `design/newReleases.scss`.
+
 **Play and its time, S · split row (the user, 2026-11-28; mockup `reviews/time-left/mockup/index.html?p=s`; the time's type and
 Play from Start in More approved the same day: "A, keep play from start in ⋮"; one ink for both lines: "use the same color for
 left as for ends"): built, not accepted, gate 1, computer only.** On a computer's series and movie title pages and the Home hero the action row is two card glasses on one

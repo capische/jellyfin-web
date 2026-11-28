@@ -42,6 +42,8 @@ export type CellModel = ReturnType<typeof useCellModel>;
 const FileMark: FC<{ model: CellModel }> = ({ model }) => {
     if (model.countdown !== null) return <span className='mark glassy' title={`File will be removed in ${model.countdown} day${model.countdown === 1 ? '' : 's'}`}><span className='num' data-ds-countdown>{model.countdown}d</span></span>;
     if (model.searching) return <span className='mark glassy' title='Searching'><Icon name='search' /></span>;
+    // New Releases: every card has no file, so its date is the one mark (nr.t3; the download mark takes its place while on its way).
+    if (model.aired) return <span className='cmark glassy air'>{model.aired}</span>;
     if (model.noFile) return <span className='mark glassy' title='Not Downloaded'><Cloud /></span>;
     return null;
 };

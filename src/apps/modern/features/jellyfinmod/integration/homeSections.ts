@@ -92,7 +92,12 @@ export const composeHomeSections = async (
                 }
                 break;
             case HomeSectionType.LatestMedia: {
-                mountRow(elem, {
+                // Start Watching, then New Releases right under it (nr.t3), in the same slot.
+                elem.textContent = '';
+                const recent = document.createElement('div');
+                const releases = document.createElement('div');
+                elem.append(recent, releases);
+                mountRow(recent, {
                     mode: 'recent',
                     movieLibraryIds: visibleViews
                         .filter(view => view.CollectionType === CollectionType.Movies && view.Id)
@@ -100,6 +105,11 @@ export const composeHomeSections = async (
                     seriesLibraryIds: visibleViews
                         .filter(view => view.CollectionType === CollectionType.Tvshows && view.Id)
                         .map(view => view.Id!)
+                });
+                mountRow(releases, {
+                    mode: 'new',
+                    includeResume: selected.includes(HomeSectionType.Resume),
+                    includeNextUp: selected.includes(HomeSectionType.NextUp)
                 });
                 // Every other library keeps its own Latest row, unmerged, underneath.
                 const otherViews = visibleViews.filter(view =>

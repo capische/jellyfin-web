@@ -1,0 +1,106 @@
+import { useQuery } from '@tanstack/react-query';
+
+import globalize from 'lib/globalize';
+import { useApi } from 'hooks/useApi';
+import type { ItemDto } from 'types/base/models/item-dto';
+
+/** One New Releases card (NEW-RELEASES.md §3): a season out in full, or the latest aired episode not on disk. */
+export interface NewReleaseCard {
+    seriesId: string;
+    itemId: string;
+    kind: 'season' | 'episode';
+    seasonNumber: number;
+    episodeNumber?: number | null;
+    /** `YYYY-MM-DD`, the date the label shows. */
+    airDate: string;
+    /** `YYYY-MM-DD`, the season's latest air date: what orders the cards. */
+    sortDate: string;
+    seriesName: string;
+    title?: string | null;
+    episodeCount: number;
+    item: ItemDto;
+}
+
+/** An episode of a watched show still to air (the Calendar view's faded days). */
+export interface UpcomingEpisode {
+    seriesId: string;
+    seriesName: string;
+    seasonNumber: number;
+    episodeNumber: number;
+    title?: string | null;
+    airDate: string;
+}
+
+export interface NewReleases {
+    total: number;
+    items: NewReleaseCard[];
+    upcoming?: UpcomingEpisode[];
+}
+
+/** How many cards the Home row shows (the user, 2026-11-28: "show let's say 20 shows"). */
+export const ROW_CAP = 20;
+
+export const NEW_RELEASES_ROUTE = '/newreleases';
+
+/** The page's three views (the user, 2026-11-28): a Calendar, a List (the default) and Posters. Never remembered. */
+export type NewReleasesView = 'a' | 'b' | 'c';
+export const NEW_RELEASES_VIEWS: { view: NewReleasesView; icon: 'calendar' | 'list' | 'posters'; label: string }[] = [
+    { view: 'a', icon: 'calendar', label: 'Calendar' },
+    { view: 'b', icon: 'list', label: 'List' },
+    { view: 'c', icon: 'posters', label: 'Posters' }
+];
+
+export const newReleasesPath = (view?: NewReleasesView) => '#' + NEW_RELEASES_ROUTE + (view && view !== 'b' ? '?view=' + view : '');
+
+/** A Jellyfin id as the server writes it in one place or another (with or without dashes), for comparing. */
+export const sameId = (id?: string | null) => (id ?? '').replace(/-/g, '').toLowerCase();
+
+/**
+ * Every card and the upcoming episodes in one read, shared by the Home row, Continue Watching's de-duplication and the page: the
+ * row and the page then never disagree, and the server's work is the same either way (it sorts every card to cap them). Keyed under
+ * the user's `JellyfinMod` key, which a card's Watched or a finished import invalidates. No retry: an older plugin answers 404, and
+ * a failed read means no row.
+ */
+export const useNewReleases = () => {
+    const { api, user } = useApi();
+    return useQuery({
+        queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'NewReleases'],
+        queryFn: async ({ signal }) => (await api!.axiosInstance.get<NewReleases>(api!.basePath + '/JellyfinMod/Home/NewReleases', {
+            signal, params: { limit: 0, upcoming: true },
+            headers: api!.authorizationHeader ? { Authorization: api!.authorizationHeader } : undefined
+        })).data,
+        enabled: !!api && !!user?.Id,
+        retry: false,
+        staleTime: 30_000
+    });
+};
+
+const parts = (date: string) => date.split('-').map(Number);
+
+/** A `YYYY-MM-DD` date as that day, at midnight UTC: what the label prints, never shifted to the viewer's time zone. */
+export const dayOf = (date: string) => {
+    const [year, month, day] = parts(date);
+    return new Date(Date.UTC(year, month - 1, day));
+};
+
+/** `24 Dec` in the user's locale, from the date's own parts. */
+export const dayMonth = (date: string) =>
+    dayOf(date).toLocaleDateString(globalize.getCurrentDateTimeLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+/** `'25` when the date's year is not the viewer's current year, else nothing (the user, 2026-11-28). */
+export const yearMark = (date: string) => {
+    const [year] = parts(date);
+    return year === new Date().getFullYear() ? '' : ` '${String(year).slice(2)}`;
+};
+
+/** The card's corner label: `Aired 24 Dec`, `Aired 24 Dec '25`; `Airs 3 Dec` for one still to come. */
+export const airedLabel = (date: string, verb: 'Aired' | 'Airs' = 'Aired') => `${verb} ${dayMonth(date)}${yearMark(date)}`;
+
+/** Today's date as `YYYY-MM-DD` in the viewer's own calendar. */
+export const todayString = () => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+};
+
+/** Whole days from `date` to today (0 today, 1 yesterday). */
+export const daysAgo = (date: string) => Math.round((dayOf(todayString()).getTime() - dayOf(date).getTime()) / 864e5);

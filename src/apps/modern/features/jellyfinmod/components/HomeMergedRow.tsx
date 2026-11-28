@@ -10,6 +10,8 @@ import { useApi } from 'hooks/useApi';
 import type { ItemDto } from 'types/base/models/item-dto';
 
 import { useContinueWatching } from '../hooks/useContinueWatching';
+import { sameId } from '../hooks/useNewReleases';
+import { NewReleasesRow, type RowShellProps, useNewReleasesRow } from './NewReleasesRow';
 import { useNoFileIds } from '../integration/cardGetRelease';
 import type { BrowseRow } from '../types/browse';
 import { Cell, CellSkeleton } from '../design/Cell';
@@ -29,7 +31,13 @@ interface RecentProps {
     seriesLibraryIds: string[];
 }
 
-type Props = ContinueProps | RecentProps;
+interface NewProps {
+    mode: 'new';
+    includeResume: boolean;
+    includeNextUp: boolean;
+}
+
+type Props = ContinueProps | RecentProps | NewProps;
 
 const rowOptions = {
     shape: CardShape.Backdrop,
@@ -54,7 +62,7 @@ const portraitOptions = {
     showParentTitle: true
 };
 
-const RowShell: FC<{ title: string; rows: BrowseRow[]; wide?: boolean; loading?: boolean; motionReady?: boolean }> = ({ title, rows, wide, loading, motionReady }) => {
+const RowShell: FC<RowShellProps & { wide?: boolean }> = ({ title, rows, wide, loading, motionReady, tail }) => {
     const { api, user, serverId } = useApi();
     const options = { ...(wide ? rowOptions : portraitOptions), serverId,
         queryKey: ['JellyfinMod', api?.basePath, user?.Id] };
@@ -64,13 +72,20 @@ const RowShell: FC<{ title: string; rows: BrowseRow[]; wide?: boolean; loading?:
         motionIds={motionReady === undefined || loading ? undefined : rows.map(row => row.kind === 'native' ? row.nativeItem.Id! : row.entry.id)} motionReady={motionReady}>
         {rows.map(row => <Cell key={row.kind === 'native' ? row.nativeItem.Id : row.entry.id} row={row} options={options} />)}
         {loading && !rows.length && Array.from({ length: 6 }, (_, index) => <CellSkeleton key={index} wide={wide} library />)}
+        {!loading && tail}
         <LibraryCast rows={rows} />
     </Section></Root>;
 };
 
 const ContinueRow: FC<ContinueProps> = ({ includeResume, includeNextUp }) => {
     const { items, answered, settled } = useContinueWatching({ includeResume, includeNextUp });
-    return <RowShell title='Continue Watching' rows={items.map(nativeItem => ({ kind: 'native', nativeItem }))} wide loading={!answered} motionReady={settled} />;
+    // A show New Releases shows on Home leaves its placeholder next episode out of here (the user, 2026-11-28, narrowing D284);
+    // the row waits for New Releases to answer or fail, so no card shows here first and then moves.
+    const releases = useNewReleasesRow({ includeResume, includeNextUp });
+    const rows = useMemo<BrowseRow[]>(() => items.filter(item => !(item.IsPlaceHolder && releases.shownSeries.has(sameId(item.SeriesId))))
+        .map(nativeItem => ({ kind: 'native', nativeItem })), [items, releases.shownSeries]);
+    return <RowShell title='Continue Watching' rows={rows} wide loading={!answered || !releases.settled}
+        motionReady={settled && releases.settled} />;
 };
 
 /**
@@ -115,6 +130,10 @@ const RecentRow: FC<RecentProps> = ({ movieLibraryIds, seriesLibraryIds }) => {
     return <RowShell title='Start Watching' rows={rows} loading={(!noFile && !failed) || latest.some(result => result.isPending)} />;
 };
 
-const HomeMergedRow: FC<Props> = props => props.mode === 'continue' ? <ContinueRow {...props} /> : <RecentRow {...props} />;
+const HomeMergedRow: FC<Props> = props => {
+    if (props.mode === 'continue') return <ContinueRow {...props} />;
+    if (props.mode === 'new') return <NewReleasesRow includeResume={props.includeResume} includeNextUp={props.includeNextUp} Shell={RowShell} />;
+    return <RecentRow {...props} />;
+};
 
 export default HomeMergedRow;
