@@ -42,7 +42,7 @@ const record = (label, check, pass, detail) => {
 
 const norm = id => String(id ?? '').replace(/-/g, '').toLowerCase();
 
-async function signIn(page) {
+async function signIn(page, beforeSubmit) {
     await page.goto(new URL(WEB_PATH, origin).href, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.ApiClient, undefined, { timeout: 30000 });
     await page.waitForFunction(() => {
@@ -59,6 +59,7 @@ async function signIn(page) {
     await page.waitForTimeout(1000);
     await field.fill('oleksii');
     await page.locator('#txtManualPassword').fill('');
+    if (beforeSubmit) await beforeSubmit();
     await page.locator('button:visible').filter({ hasText: 'Sign In' }).first().click();
     await page.waitForFunction(() => { try { return !!ApiClient.getCurrentUserId(); } catch { return false; } }, undefined, { timeout: 30000 });
     await page.waitForFunction(() => location.hash.startsWith('#/home'), undefined, { timeout: 30000 });
@@ -103,6 +104,61 @@ async function waitForRow(page) {
     await page.waitForTimeout(1200);
 }
 
+/**
+ * A cold Home (check 14): a fresh browser context (no persisted query cache, service workers blocked), signed in, with one feed held
+ * back 2.5 s; both rows are sampled every 50 ms from the sign-in click. A card seen in a row that is not in that row once everything
+ * has settled showed and then left.
+ */
+async function coldHome(browser, layout, pattern) {
+    const options = { ...LAYOUTS[layout], serviceWorkers: 'block' };
+    const tv = !!options.tv;
+    delete options.tv;
+    const context = await browser.newContext(options);
+    if (tv) await context.addInitScript(() => localStorage.setItem('layout', 'tv'));
+    const page = await context.newPage();
+    let delayed = 0;
+    await page.route(url => pattern.test(url.pathname), async route => {
+        delayed++;
+        await new Promise(resolve => setTimeout(resolve, 2500));
+        await route.continue().catch(() => {});
+    });
+    try {
+        await signIn(page, () => page.evaluate(() => {
+            const rows = () => {
+                const home = document.querySelector('.page:not(.hide) .homeSectionsContainer');
+                const result = { cw: [], nr: [] };
+                if (!home) return result;
+                for (const section of home.querySelectorAll('.sect')) {
+                    const ids = [...section.querySelectorAll('.cell[data-id]')].map(cell => cell.dataset.id);
+                    if (section.closest('.jfmod-nrRow')) result.nr = ids;
+                    else if (/Continue Watching/.test(section.querySelector('h2.rowt')?.textContent ?? '')) result.cw = ids;
+                }
+                return result;
+            };
+            const state = { seen: { cw: new Set(), nr: new Set() }, first: { cw: null, nr: null }, start: Date.now(), rows };
+            state.timer = setInterval(() => {
+                const now = rows();
+                now.cw.forEach(id => state.seen.cw.add(id));
+                now.nr.forEach(id => state.seen.nr.add(id));
+                if (now.cw.length && state.first.cw === null) state.first.cw = Date.now() - state.start;
+                if (now.nr.length && state.first.nr === null) state.first.nr = Date.now() - state.start;
+            }, 50);
+            window.jfmodNrSampler = state;
+        }));
+        await page.waitForTimeout(10000);
+        const result = await page.evaluate(() => {
+            const state = window.jfmodNrSampler;
+            clearInterval(state.timer);
+            const last = state.rows();
+            return { cw: [...state.seen.cw].filter(id => !last.cw.includes(id)), nr: [...state.seen.nr].filter(id => !last.nr.includes(id)),
+                final: { cw: last.cw.length, nr: last.nr.length }, firstMs: state.first };
+        });
+        return { ...result, delayed };
+    } finally {
+        await context.close();
+    }
+}
+
 async function run(browser, layout) {
     const name = `${layout}, ${tier}`;
     const tv = !!LAYOUTS[layout].tv;
@@ -132,46 +188,10 @@ async function run(browser, layout) {
         record(name, 'the row is right under Start Watching, titled New Releases', nrIndex >= 0 && nrIndex === startIndex + 1 &&
             /^New Releases/.test(home.rows[nrIndex].title ?? ''), titles);
 
-        // No card shows in one row and then leaves it while Home loads (check 14): the rows are sampled every 50 ms from a fresh load,
-        // once with New Releases answering late and once with Continue Watching's feeds answering late; a card seen in a row that
-        // is not in that row once everything has settled flickered.
         for (const [slow, pattern] of [['New Releases', /\/JellyfinMod\/Home\/NewReleases/], ['Continue Watching', /\/Shows\/NextUp|\/UserItems\/Resume/]]) {
-            const delay = async route => {
-                await new Promise(resolve => setTimeout(resolve, 2500));
-                await route.continue().catch(() => {});
-            };
-            await page.route(url => pattern.test(url.pathname), delay);
-            await page.reload({ waitUntil: 'domcontentloaded' });
-            await page.waitForFunction(() => { try { return !!ApiClient.getCurrentUserId(); } catch { return false; } }, undefined, { timeout: 30000 });
-            const flicker = await page.evaluate(() => new Promise(resolve => {
-                const rows = () => {
-                    const home = document.querySelector('.page:not(.hide) .homeSectionsContainer');
-                    const result = { cw: [], nr: [] };
-                    if (!home) return result;
-                    for (const section of home.querySelectorAll('.sect')) {
-                        const ids = [...section.querySelectorAll('.cell[data-id]')].map(cell => cell.dataset.id);
-                        if (section.closest('.jfmod-nrRow')) result.nr = ids;
-                        else if (/Continue Watching/.test(section.querySelector('h2.rowt')?.textContent ?? '')) result.cw = ids;
-                    }
-                    return result;
-                };
-                const seen = { cw: new Set(), nr: new Set() };
-                const timer = setInterval(() => {
-                    const now = rows();
-                    now.cw.forEach(id => seen.cw.add(id));
-                    now.nr.forEach(id => seen.nr.add(id));
-                }, 50);
-                setTimeout(() => {
-                    clearInterval(timer);
-                    const last = rows();
-                    resolve({ cw: [...seen.cw].filter(id => !last.cw.includes(id)), nr: [...seen.nr].filter(id => !last.nr.includes(id)),
-                        final: { cw: last.cw.length, nr: last.nr.length } });
-                }, 9000);
-            }));
-            await page.unroute(url => pattern.test(url.pathname), delay).catch(() => {});
-            await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
-            record(name, `while Home loads with ${slow} late, no card shows in a row and then leaves it`,
-                !flicker.cw.length && !flicker.nr.length && flicker.final.nr > 0, flicker);
+            const flicker = await coldHome(browser, layout, pattern);
+            record(name, `while Home loads cold with ${slow} late, no card shows in a row and then leaves it`,
+                flicker.delayed > 0 && !flicker.cw.length && !flicker.nr.length && flicker.final.nr > 0, flicker);
         }
 
         // Continue Watching's cards: which play and which are placeholders.
