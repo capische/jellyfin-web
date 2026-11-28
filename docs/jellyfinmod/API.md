@@ -223,19 +223,20 @@ The user is the signed-in one, never a parameter; anonymous is 401, an API key w
 
 - **Which shows:** every show the user has played an episode of (specials left out; a placeholder marked played counts), read
   from Jellyfin's played state in one query, in a TV library the user can read whose placeholders are on (a library with them
-  off gives no card and no upcoming episode). The furthest played (season, episode) of each, the last number of a multi-episode
-  file included, across every copy of the show.
+  off gives no card and no upcoming episode, though its plays count). The furthest played (season, episode) of each, the last
+  number of a multi-episode file included, across every readable copy of the show.
 - **One card per show**, from the plugin's `Episodes` rows after that furthest episode, season > 0, aired (TMDB's date on or
   before today's UTC date) and not on disk (grabbed and downloading count): the newest such season. When every episode TMDB lists
-  for it has aired, its distinct listed episodes are exactly the season's `episodeCount`, the user has not started it and none of it is on disk, it
+  for it has aired, its distinct TMDB episodes are exactly the season's `episodeCount` (that set is also the count the card shows), the user has not started it and none of it is on disk, it
   is a `season` card dated by TMDB's season date (else its first episode); otherwise an `episode` card for the latest aired
   episode not on disk. Each card's item and each show's series are read as the user, so Jellyfin's own rules (library, parental
   rating, blocked and allowed tags) decide: a card whose item the user may not see, or that is missing, is left out, and a
   played pilot never reveals a later episode the user may not see.
 - **Order:** `sortDate` (the season's latest air date; an episode card's own date) newest first, then the series name. `limit`
   caps `items` (0: every card); `total` counts them all. Copies of one show in two libraries give one card, whose `seriesIds`
-  lists every copy's series id the user may use (so Continue Watching matches either copy).
-- **`upcoming=true`** adds `upcoming`, the same shows' episodes dated after today, oldest first, with no item (none exists yet).
+  lists the series id of every copy of the show the user may see, played or not (so Continue Watching matches any copy).
+- **`upcoming=true`** adds `upcoming`, the same shows' episodes dated after today, oldest first. One whose file is already in the
+  library is left out when the user may not see that item (a blocked tag, a rating).
 
 ```json
 { "total": 24, "items": [
