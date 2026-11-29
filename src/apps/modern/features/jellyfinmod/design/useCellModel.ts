@@ -70,9 +70,26 @@ const homeEpisodeAction = (item: ItemDto | undefined, options: CardOptions, noFi
 const homeSeriesHref = (item: ItemDto | undefined, action: ItemAction | undefined, serverId?: string | null) =>
     (item && action && action !== ItemAction.None ? seriesEpisodePath(item, serverId) : undefined);
 
-/** A New Releases episode card's other episode, the one it opens, when it is not the card's own. */
+/** A New Releases card's other episode, the one it opens, when it is not the card's own (a season card's only when it names earlier seasons). */
 const discEpisodeId = (row: BrowseRow, item: ItemDto | undefined) =>
     (row.kind === 'native' && row.openEpisodeId && sameId(row.openEpisodeId) !== sameId(item?.Id) ? row.openEpisodeId : undefined);
+
+/** The disc's item and type: the other episode (an episode, also on a season card), else the card's own item. */
+const discTarget = (openId: string | undefined, item: ItemDto | undefined) =>
+    [openId ?? item?.Id, openId ? 'Episode' : item?.Type] as const;
+
+/** New Releases' season line (`BrowseRow.caption`) in place of the item's own second line, when it has one. */
+const rowCaption = (row: BrowseRow, caption: { name: string; second: string | number }) =>
+    (row.kind === 'native' && row.caption ? { ...caption, second: row.caption } : caption);
+
+/**
+ * Where a Home card that does not play opens: its series page on the episode a New Releases card opens, else on its season (a
+ * season card) or on itself.
+ */
+const homeOpenPath = (row: BrowseRow, item: ItemDto, serverId?: string | null) => {
+    if (row.kind === 'native' && row.openEpisodeId) return seriesEpisodePath({ ...item, Id: row.openEpisodeId }, serverId);
+    return isHomeSeason(item) ? seriesSeasonPath(item, serverId) : seriesEpisodePath(item, serverId);
+};
 
 /** The disc's own state when it is that other episode: its id, whether it has no file, and its Play. */
 const otherDisc = (id: string | undefined, noFile: boolean, item: ItemDto | undefined, options: CardOptions) => (id ? {
@@ -104,7 +121,8 @@ export const useCellModel = (row: BrowseRow, options: CardOptions, alwaysShowCou
     const openId = discEpisodeId(row, item);
     // Until the list of items with no file is read, the episode counts as missing: the card stands for releases not on disk.
     const openEmpty = useCardHasNoFile(openId, true);
-    const release = useCardRelease(openId ?? item?.Id, item?.Type);
+    // The episode it opens is an episode, also on a season card that names earlier missed seasons.
+    const release = useCardRelease(...discTarget(openId, item));
     const entryGet = useEntryDownload(entry ?? undefined, !!entry);
     const get = item ? release.open : entryGet?.open;
     const pending = entry?.id.startsWith('pending:');
@@ -122,7 +140,7 @@ export const useCellModel = (row: BrowseRow, options: CardOptions, alwaysShowCou
     if (item) source = getCardImageUrl({ api, item: posterItem(item, shape), options, shape: shape === 'w' ? CardShape.Backdrop : CardShape.Portrait }).imgUrl;
     const [failedSource, setFailedSource] = useState<string>();
     const title = item?.Name ?? entry?.title ?? '';
-    const { name, second } = captionOf(item, title, item?.ProductionYear ?? entry?.year ?? '');
+    const { name, second } = rowCaption(row, captionOf(item, title, item?.ProductionYear ?? entry?.year ?? ''));
     const progress = noFile ? undefined : item?.UserData?.PlayedPercentage;
     const count = item?.UserData?.UnplayedItemCount;
     const homeAction = homeEpisodeAction(item, options, noFile);
@@ -136,10 +154,7 @@ export const useCellModel = (row: BrowseRow, options: CardOptions, alwaysShowCou
         context: options.context, parentId: options.parentId, itemUserData: item.UserData }) : {};
     const open = () => {
         if (!item && entry && !pending) window.location.hash = '#' + getEntryPath(entry.id, options.serverId ?? undefined);
-        if (item && homeAction === ItemAction.None) {
-            const opens = row.kind === 'native' && row.openEpisodeId ? { ...item, Id: row.openEpisodeId } : item;
-            window.location.hash = isHomeSeason(item) ? seriesSeasonPath(item, options.serverId) : seriesEpisodePath(opens, options.serverId);
-        }
+        if (item && homeAction === ItemAction.None) window.location.hash = homeOpenPath(row, item, options.serverId);
     };
     const download = (event: MouseEvent<HTMLElement>) => {
         event.preventDefault();

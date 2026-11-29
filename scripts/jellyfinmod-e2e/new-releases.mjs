@@ -193,6 +193,18 @@ async function coldHome(browser, layout, pattern) {
 
 const pad = value => String(value ?? '').padStart(2, '0');
 
+// The seasons a card names (the user, 2026-11-29), written here from the copy, not from the app: a season card `Season 4`,
+// `Season 3, 4`, `Season 3–7`; an episode card `S4:E7 · title`, `S3, S4:E7 · title`, `S2–S4:E7 · title`.
+const multi = card => typeof card.firstSeasonNumber === 'number' && card.firstSeasonNumber < card.seasonNumber;
+const lineOf = card => {
+    const first = multi(card) ? card.firstSeasonNumber : card.seasonNumber;
+    const span = card.seasonNumber - first + 1;
+    const join = span === 2 ? ', ' : '\u2013';
+    if (card.kind === 'season') return span === 1 ? `Season ${card.seasonNumber}` : `Season ${first}${join}${card.seasonNumber}`;
+    const lead = span === 1 ? '' : `S${first}${join}`;
+    return `${lead}S${card.seasonNumber}:E${card.episodeNumber}${card.title ? ' · ' + card.title : ''}`;
+};
+
 /**
  * Opens the release picker from `opener` (a click, or Enter on the TV), checks that its scope names `label` (`S02E01`), and closes
  * it without choosing anything. Returns what it read.
@@ -310,6 +322,15 @@ async function run(browser, layout) {
         const wrong = home.marks.filter(mark => mark.text?.toUpperCase() !== labels[byId.get(norm(mark.id))?.airDate ?? ''] || mark.shown !== 'uppercase' || mark.cloud);
         record(name, 'every card shows its corner date (AIRED 24 DEC, \'25 when not this year) in caps, in place of the cloud, on TMDB\'s day',
             home.marks.length > 0 && wrong.length === 0, { sample: home.marks.slice(0, 3).map(mark => mark.text), wrong: wrong.slice(0, 3) });
+        // A card that names earlier missed seasons says so in its second line (Season 3–7, S3, S4:E7 · title); the rest keep their own.
+        const captions = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.page:not(.hide) .jfmod-nrRow .cell[data-id]')]
+            .map(cell => [cell.dataset.id, cell.querySelectorAll('.capt .ln')[1]?.textContent ?? null])));
+        const multiHome = expected.filter(multi);
+        const wrongLines = multiHome.filter(card => captions[card.item.Id] !== lineOf(card));
+        console.log(`INFO [${name}] cards naming missed seasons: ${answer.items.filter(multi).length} of ${answer.total}, on Home ${multiHome.length}: `
+            + JSON.stringify(answer.items.filter(multi).map(card => `${card.seriesName}: ${lineOf(card)}`)));
+        record(name, 'Home: a card naming missed seasons shows them in its second line (Season 3, 4 / Season 3–7 / S3, S4:E7 · title)',
+            wrongLines.length === 0, { checked: multiHome.length, wrong: wrongLines.map(card => [lineOf(card), captions[card.item.Id]]) });
         record(name, 'the header holds the three view icons: Calendar, Posters, List', JSON.stringify(home.icons.map(icon => icon.label)) ===
             JSON.stringify(['Calendar', 'Posters', 'List']) && home.icons[0].href === '#/newreleases?view=a' && home.icons[1].href === '#/newreleases?view=c' &&
             home.icons[2].href === '#/newreleases', home.icons);
@@ -367,7 +388,10 @@ async function run(browser, layout) {
         // Clicks: an episode card and a season card open the series page on the right episode or season.
         for (const kind of ['episode', 'season']) {
             // An episode card that opens an earlier episode than its own, when there is one (the user, 2026-11-29).
-            const card = expected.find(value => value.kind === kind && (kind !== 'episode' || (value.openItemId && norm(value.openItemId) !== norm(value.itemId))))
+            // A season card that names earlier missed seasons when there is one (it opens their first episode not watched).
+            const card = expected.find(value => value.kind === kind && (kind !== 'episode' || (value.openItemId && norm(value.openItemId) !== norm(value.itemId))) &&
+                (kind !== 'season' || multi(value)))
+                ?? expected.find(value => value.kind === kind && (kind !== 'episode' || (value.openItemId && norm(value.openItemId) !== norm(value.itemId))))
                 ?? expected.find(value => value.kind === kind);
             if (!card) { record(name, `a ${kind} card to click`, false, 'none on Home'); continue; }
             await go(page, '#/home');
@@ -378,10 +402,14 @@ async function run(browser, layout) {
             await page.waitForTimeout(1500);
             const hash = await page.evaluate(() => location.hash);
             const series = norm(card.item.SeriesId ?? card.seriesId);
-            const ok = kind === 'episode' ? norm(new URLSearchParams(hash.split('?')[1]).get('id')) === series &&
-                norm(new URLSearchParams(hash.split('?')[1]).get('episodeId')) === norm(card.openItemId ?? card.itemId)
-                : norm(new URLSearchParams(hash.split('?')[1]).get('id')) === series && new URLSearchParams(hash.split('?')[1]).get('inSeason') === String(card.seasonNumber);
-            record(name, `a click on ${kind === 'episode' ? 'an episode card opens its series page with its first episode not watched selected' : 'a season card opens its series page on that season'}`, ok, hash);
+            const query = new URLSearchParams(hash.split('?')[1]);
+            const byEpisode = kind === 'episode' || !!card.openItemId;
+            const ok = norm(query.get('id')) === series && (byEpisode ? norm(query.get('episodeId')) === norm(card.openItemId ?? card.itemId)
+                : query.get('inSeason') === String(card.seasonNumber));
+            let what = 'a season card opens its series page on that season';
+            if (kind === 'episode') what = 'an episode card opens its series page with its first episode not watched selected';
+            else if (byEpisode) what = `a season card naming missed seasons (${lineOf(card)}) opens its series page on their first episode not watched`;
+            record(name, `a click on ${what}`, ok, hash);
             await page.goBack();
             await page.waitForTimeout(1200);
             record(name, `Back returns to Home (${kind})`, (await page.evaluate(() => location.hash)).startsWith('#/home'), await page.evaluate(() => location.hash));
@@ -493,6 +521,38 @@ async function run(browser, layout) {
         await page.locator('#jfmodNewReleasesPage .jfmod-nrPhead').screenshot({ path: `${prefix}-page-switch.png` }).catch(() => {});
         await shot('list');
         await shot('list-full', true);
+        // Every row's line: a single season keeps `all N episodes`; a card naming missed seasons shows the range and its date.
+        const lines = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrArow[data-id]')]
+            .map(row => [row.dataset.id, row.querySelector('.jfmod-nrL2')?.textContent ?? null])));
+        const wrongList = answer.items.filter(card => {
+            const text = lines[card.item.Id] ?? '';
+            if (!text.startsWith(lineOf(card) + ' ')) return true;
+            if (card.kind === 'season') return multi(card) === /· all \d+ episodes ·/.test(text);
+            return false;
+        });
+        record(name, 'List: every row names its missed seasons (all N episodes only for a single season) and its date', wrongList.length === 0,
+            { rows: Object.keys(lines).length, wrong: wrongList.slice(0, 3).map(card => [lineOf(card), lines[card.item.Id]]) });
+        const missed = answer.items.find(card => multi(card) && card.openItemId);
+        if (missed) {
+            const target = await apiGet(page, `Users/${user}/Items/${missed.openItemId}`);
+            const opensLabel = `S${pad(target?.ParentIndexNumber)}E${pad(target?.IndexNumber)}`;
+            const listRow = page.locator(`#jfmodNewReleasesPage .jfmod-nrArow[data-id="${missed.item.Id}"]`);
+            await listRow.scrollIntoViewIfNeeded();
+            await listRow.screenshot({ path: `${prefix}-list-missed.png` }).catch(() => {});
+            await listRow.locator('.jfmod-nrAlink').click();
+            await page.waitForTimeout(1500);
+            const hash = await page.evaluate(() => location.hash);
+            const query = new URLSearchParams(hash.split('?')[1]);
+            const earliest = target?.ParentIndexNumber === missed.firstSeasonNumber;
+            record(name, `List: ${missed.seriesName} (${lineOf(missed)}) opens ${opensLabel}, the first not watched of its earliest missed season`,
+                norm(query.get('id')) === norm(missed.item.SeriesId ?? missed.seriesId) && norm(query.get('episodeId')) === norm(missed.openItemId) && earliest,
+                { hash, opens: opensLabel, firstSeasonNumber: missed.firstSeasonNumber });
+            await page.goBack();
+            await page.waitForSelector('#jfmodNewReleasesPage .jfmod-nrArow', { timeout: 15000 });
+            await page.waitForTimeout(800);
+        } else {
+            console.log(`SKIP [${name}] List click on a card naming missed seasons: none in the answer`);
+        }
         if (other) {
             const listRow = page.locator(`#jfmodNewReleasesPage .jfmod-nrArow[data-id="${other.item.Id}"]`);
             const still = await listRow.locator('.jfmod-nrStill').getAttribute('data-id').catch(() => null);

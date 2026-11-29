@@ -8,7 +8,10 @@ the date `AIRED 24 DEC` (`.corner > .cmark.air`: card glass, Bφ⁻¹ caps at 60
 and month in the user's locale from the date's own parts, so a viewer west of UTC sees TMDB's day), in the Not Downloaded
 cloud's place ([download-state-mark.md](download-state-mark.md)). A click opens the series page on that season (`inSeason`), or
 on an episode card on its season's first episode not watched (`episodeId` = the card's `openItemId`, else its own; the user
-2026-11-29). The disc is that same episode's (the user 2026-11-29): Download opens the picker for it (or the season pack), its
+2026-11-29). **Missed seasons** (the user, 2026-11-29): a card whose show has earlier seasons the user has not watched names
+them all in its second line, `Season 3, 4` / `Season 3–7` (an en dash) on a season card, `S3, S4:E7 · title` /
+`S2–S4:E7 · title` on an episode card (`seasonsLine` in `hooks/useNewReleases.ts`, through `BrowseRow.caption`); it then opens
+the first episode not watched of the earliest missed season (`episodeId` = `openItemId`), a season card too. The disc is that same episode's (the user 2026-11-29): Download opens the picker for it (or the season pack), its
 ring is its download, and Play plays it when it already has a file; the caption, the date, Watched and More stay the card's own
 episode (`data-jfmod-download-id` on the cell names the disc's episode to the download marks).
 **One card per show with Continue Watching:** a Continue Watching card that plays keeps its show out of this row; a show this

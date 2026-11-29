@@ -21,8 +21,13 @@ export interface NewReleaseCard {
     title?: string | null;
     episodeCount: number;
     item: ItemDto;
-    /** The episode an episode card opens: its season's first the user has not watched, else its own; an older plugin sends none. */
+    /**
+     * The episode a card opens: the first the user has not watched from `firstSeasonNumber` (else its own season) up to the card's
+     * episode, else its own. A season card has one only when it names earlier seasons; an older plugin sends none.
+     */
     openItemId?: string | null;
+    /** The first season the user has missed, only when below `seasonNumber` (the user, 2026-11-29); an older plugin sends none. */
+    firstSeasonNumber?: number | null;
 }
 
 /** An episode of a watched show still to air (the Calendar view's faded days). */
@@ -61,6 +66,26 @@ export const newReleasesPath = (view?: NewReleasesView) => '#' + NEW_RELEASES_RO
 
 /** A Jellyfin id as the server writes it in one place or another (with or without dashes), for comparing. */
 export const sameId = (id?: string | null) => (id ?? '').replace(/-/g, '').toLowerCase();
+
+/** Whether a card names earlier missed seasons than its own (`firstSeasonNumber`). */
+export const missesEarlier = (card: NewReleaseCard) => typeof card.firstSeasonNumber === 'number' && card.firstSeasonNumber < card.seasonNumber;
+
+/**
+ * A card's season line, every season the user has missed (the user, 2026-11-29): a season card `Season 4`, `Season 3, 4` or
+ * `Season 3–7`; an episode card `S4:E7 · title`, `S3, S4:E7 · title` or `S2–S4:E7 · title`.
+ */
+export const seasonsLine = (card: NewReleaseCard) => {
+    const first = missesEarlier(card) ? card.firstSeasonNumber! : card.seasonNumber;
+    const span = card.seasonNumber - first + 1;
+    if (card.kind === 'season') {
+        if (span === 1) return `Season ${card.seasonNumber}`;
+        return `Season ${first}${span === 2 ? ', ' : '–'}${card.seasonNumber}`;
+    }
+    let lead = '';
+    if (span === 2) lead = `S${first}, `;
+    else if (span > 2) lead = `S${first}–`;
+    return `${lead}S${card.seasonNumber}:E${card.episodeNumber}${card.title ? ' · ' + card.title : ''}`;
+};
 
 /** The show's series ids, normalised for comparison: every copy, or the card's own series when the plugin names none. */
 export const seriesIdsOf = (card: NewReleaseCard) => (card.seriesIds?.length ? card.seriesIds : [card.seriesId]).map(sameId);

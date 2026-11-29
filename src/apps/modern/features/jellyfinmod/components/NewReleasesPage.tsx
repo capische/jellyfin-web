@@ -13,8 +13,8 @@ import { useTogglePlayedMutation } from 'apps/modern/features/libraries/hooks/ap
 import type { ItemDto } from 'types/base/models/item-dto';
 import { getDataAttributes } from 'utils/items';
 
-import { airedLabel, dayMonth, dayOf, daysAgo, type NewReleaseCard, type NewReleasesView, todayString, type UpcomingEpisode,
-    useNewReleases, yearMark } from '../hooks/useNewReleases';
+import { airedLabel, dayMonth, dayOf, daysAgo, missesEarlier, type NewReleaseCard, type NewReleasesView, seasonsLine, todayString,
+    type UpcomingEpisode, useNewReleases, yearMark } from '../hooks/useNewReleases';
 import { usePlayedAction } from '../hooks/usePlayedAction';
 import { useCardHasNoFile, useCardRelease } from '../integration/cardGetRelease';
 import { PLACEHOLDER_NOTE } from '../integration/placeholderNote';
@@ -39,10 +39,10 @@ const posterOptions = {
 };
 
 /**
- * Where a card opens: an episode its series page with its season's first episode not watched selected (else itself), a season its
- * series page on that season (as on Home).
+ * Where a card opens: its series page with the first episode not watched of the seasons it names selected (`openItemId`, else
+ * itself), a season that names only itself its series page on that season (as on Home).
  */
-const cardPath = (card: NewReleaseCard, serverId?: string | null) => (card.kind === 'season' ?
+const cardPath = (card: NewReleaseCard, serverId?: string | null) => (card.kind === 'season' && !card.openItemId ?
     seriesSeasonPath({ SeriesId: card.item.SeriesId ?? card.seriesId, IndexNumber: card.seasonNumber }, serverId) :
     seriesEpisodePath({ SeriesId: card.item.SeriesId ?? card.seriesId, Id: card.openItemId ?? card.item.Id }, serverId));
 
@@ -66,11 +66,6 @@ const enter = (open: () => void) => (event: KeyboardEvent<HTMLElement>) => {
 const stop = (event: MouseEvent<HTMLElement>) => {
     event.preventDefault();
     event.stopPropagation();
-};
-
-const secondLine = (card: NewReleaseCard) => {
-    if (card.kind === 'season') return `Season ${card.seasonNumber}`;
-    return `S${card.seasonNumber}:E${card.episodeNumber}${card.title ? ' · ' + card.title : ''}`;
 };
 
 const overviewOf = (item: ItemDto) => {
@@ -119,7 +114,7 @@ const ListRow: FC<{ card: NewReleaseCard }> = ({ card }) => {
     // 2026-11-29); the row's text, Mark Played and More stay its own.
     const markId = card.openItemId ?? item.Id;
     const markEmpty = useCardHasNoFile(markId, true);
-    const release = useCardRelease(markId, item.Type);
+    const release = useCardRelease(markId, card.openItemId ? 'Episode' : item.Type);
     const markPlayed = usePlayed(item);
     const [failed, setFailed] = useState(false);
     const data = getDataAttributes({ action: ItemAction.None, itemServerId: item.ServerId ?? serverId, itemId: item.Id, itemType: item.Type,
@@ -141,9 +136,9 @@ const ListRow: FC<{ card: NewReleaseCard }> = ({ card }) => {
         <div className='jfmod-nrTx'>
             <a className='jfmod-nrAlink focusable' href={path}>
                 <h3>{card.seriesName}</h3>
-                <div className='jfmod-nrL2'>{card.kind === 'season' ?
+                <div className='jfmod-nrL2'>{card.kind === 'season' && !missesEarlier(card) ?
                     <>Season {card.seasonNumber} <span>· all {card.episodeCount} episodes · {airedLabel(card.airDate)}</span></> :
-                    <>{secondLine(card)} <span>· {airedLabel(card.airDate)}</span></>}</div>
+                    <>{seasonsLine(card)} <span>· {airedLabel(card.airDate)}</span></>}</div>
                 {overview && <p>{overview}</p>}
             </a>
             <div className='jfmod-nrActs'>
@@ -247,7 +242,10 @@ type CalendarEvent = { date: string; card?: NewReleaseCard; soon?: UpcomingEpiso
 const eventName = (event: CalendarEvent) => event.card?.seriesName ?? event.soon!.seriesName;
 const eventSeries = (event: CalendarEvent) => event.card?.seriesId ?? event.soon!.seriesId;
 const eventLine = (event: CalendarEvent) => {
-    if (event.card) return event.card.kind === 'season' ? `Season ${event.card.seasonNumber} · ${event.card.episodeCount} episodes` : secondLine(event.card);
+    if (event.card) {
+        return event.card.kind === 'season' && !missesEarlier(event.card) ?
+            `Season ${event.card.seasonNumber} · ${event.card.episodeCount} episodes` : seasonsLine(event.card);
+    }
     const soon = event.soon!;
     return `S${soon.seasonNumber}:E${soon.episodeNumber}${soon.title ? ' · ' + soon.title : ''}`;
 };

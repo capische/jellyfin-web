@@ -232,6 +232,11 @@ The user is the signed-in one, never a parameter; anonymous is 401, an API key w
   episode not on disk. Each card's item and each show's series are read as the user, so Jellyfin's own rules (library, parental
   rating, blocked and allowed tags) decide: a card whose item the user may not see, or that is missing, is left out, and a
   played pilot never reveals a later episode the user may not see.
+- **Missed seasons** (the user, 2026-11-29): `firstSeasonNumber` is the first season with an aired episode after the furthest
+  played one (on disk or not, specials left out), sent only when it is below `seasonNumber`. `openItemId` is the episode the card
+  opens: the first the user has not watched, by (season, episode), from that season (else the card's own) up to the card's
+  episode (a season card: its whole season), files and placeholders alike; an episode card's own episode when none is found. A
+  season card carries it only together with `firstSeasonNumber`.
 - **Order:** `sortDate` (the season's latest air date; an episode card's own date) newest first, then the series name. `limit`
   caps `items` (0: every card); `total` counts them all. Copies of one show in two libraries give one card, whose `seriesIds`
   lists the series id of every copy of the show the user may see, played or not (so Continue Watching matches any copy).

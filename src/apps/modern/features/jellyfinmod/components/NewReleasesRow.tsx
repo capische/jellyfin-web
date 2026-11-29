@@ -6,8 +6,8 @@ import { useApi } from 'hooks/useApi';
 import type { ItemDto } from 'types/base/models/item-dto';
 
 import { useContinueWatching } from '../hooks/useContinueWatching';
-import { airedLabel, NEW_RELEASES_VIEWS, newReleasesPath, type NewReleaseCard, type NewReleasesView, ROW_CAP, sameId, seriesIdsOf,
-    useNewReleases } from '../hooks/useNewReleases';
+import { airedLabel, missesEarlier, NEW_RELEASES_VIEWS, newReleasesPath, type NewReleaseCard, type NewReleasesView, ROW_CAP, sameId,
+    seasonsLine, seriesIdsOf, useNewReleases } from '../hooks/useNewReleases';
 import type { BrowseRow } from '../types/browse';
 import { Icon } from '../design/Icon';
 import '../design/newReleases.scss';
@@ -46,7 +46,8 @@ export const useNewReleasesRow = ({ includeResume, includeNextUp, enabled = true
 };
 
 /**
- * A card as `Cell` draws it: a season's caption is `Season 3` alone (the plan's line 2), and its date is the corner's one mark (no
+ * A card as `Cell` draws it: a season's caption is `Season 3` alone (the plan's line 2), every missed season when it names earlier
+ * ones (`seasonsLine`), and its date is the corner's one mark (no
  * unwatched count beside it: every episode of a new season is unwatched).
  */
 export const releaseRow = (card: NewReleaseCard): BrowseRow => ({
@@ -55,7 +56,9 @@ export const releaseRow = (card: NewReleaseCard): BrowseRow => ({
         ...card.item, ProductionYear: undefined, UserData: card.item.UserData && { ...card.item.UserData, UnplayedItemCount: undefined }
     } : card.item) as ItemDto,
     aired: airedLabel(card.airDate),
-    openEpisodeId: card.openItemId
+    openEpisodeId: card.openItemId,
+    // Only a card that names earlier missed seasons: otherwise the caption stays the item's own, as before.
+    caption: missesEarlier(card) ? seasonsLine(card) : undefined
 });
 
 /**

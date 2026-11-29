@@ -21,6 +21,15 @@ this plan:
 - An episode card opens its season's first episode not watched (`openItemId`, the user 2026-11-29), and its disc (Download, the
   ring, Play when that episode has a file) and the List row's Download are that episode's; the card's date, caption, Watched and
   More stay its own episode's.
+- **Every missed season** (the user, 2026-11-29): a card's season line names every season the user has missed, from the first
+  with an aired episode after the furthest one played (on disk or not, specials left out) up to the card's own: a season card
+  `Season 4`, `Season 3, 4` or `Season 3–7`; an episode card `S4:E7 · title`, `S3, S4:E7 · title` or `S2–S4:E7 · title`. The
+  endpoint says so with `firstSeasonNumber` (only when below `seasonNumber`; an older web ignores it and draws the card as before),
+  and `openItemId` becomes the first episode not watched, by season and episode, from that season up to the card's episode. A
+  season card gets `openItemId` only when it names earlier seasons: it then opens that episode (`episodeId`), and its disc and the
+  List row's Download are that episode's, as an episode card's; a season card that names only itself still opens its season
+  (`inSeason`) and downloads its pack. The line is the same on Home, Posters, the List and the Calendar (`seasonsLine`); the List
+  keeps `all N episodes` and the Calendar `N episodes` only for a single season, a range keeps its date alone.
 - **Posters as one grid** (the user approved the redesign on 2026-11-29; workspace `reviews/new-releases/posters-dense/mockup/`):
   the Posters view no longer draws a heading and a grid per month, which left most rows half empty. Its cards run in one grid,
   newest first, at the same columns (six on a computer and the TV, four on a tablet, two on a phone) and the same cards. Every
