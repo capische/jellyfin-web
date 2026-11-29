@@ -1176,7 +1176,7 @@ below the fold. Worth it, but it is a trade, not a freebie.
 under Start Watching, in the Latest Media slot (a user who hides Latest Media hides it too): the aired seasons and episodes not on
 disk of shows the user has watched, newest first, the first 20, each the Home poster card with its corner date `AIRED 24 DEC`
 (`'25` when not this year). Its header holds the title, the count and three round icons that open the New Releases page
-(`#/newreleases`) in its Posters, Calendar or List view (icons in that order, the user 2026-11-29); the title and the last tile (`All 24`) open it in List. It has no toggle
+(`#/newreleases`) in its Calendar, Posters or List view (icons in that order, the user 2026-11-29); the title and the last tile (`All 24`) open it in List. It has no toggle
 (§18 question 1 recommended one for a row of titles not on disk): the user asked for it, it shows only shows they watch and it
 is not drawn when empty or when the plugin cannot answer. One card per show across it and Continue Watching: a Continue Watching
 card that plays keeps its show out of New Releases, and a show New Releases shows on Home takes the place of Continue Watching's

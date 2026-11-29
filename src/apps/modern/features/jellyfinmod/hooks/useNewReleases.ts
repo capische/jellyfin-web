@@ -48,12 +48,12 @@ export const NEW_RELEASES_ROUTE = '/newreleases';
 
 /**
  * The page's three views (the user, 2026-11-28): a Calendar, a List (the default) and Posters. Never remembered. Drawn in this
- * order, Posters, Calendar, List (the user, 2026-11-29), on Home and in the page's switcher; the D-pad follows it.
+ * order, Calendar, Posters, List (the user, 2026-11-29), on Home and in the page's switcher; the D-pad follows it.
  */
 export type NewReleasesView = 'a' | 'b' | 'c';
 export const NEW_RELEASES_VIEWS: { view: NewReleasesView; icon: 'calendar' | 'list' | 'posters'; label: string }[] = [
-    { view: 'c', icon: 'posters', label: 'Posters' },
     { view: 'a', icon: 'calendar', label: 'Calendar' },
+    { view: 'c', icon: 'posters', label: 'Posters' },
     { view: 'b', icon: 'list', label: 'List' }
 ];
 

@@ -1,7 +1,7 @@
 # Buttons and row actions
 
 **The New Releases view icons (nr.t3/nr.t4, the user 2026-11-28: "3 icons", "phone layout OK"), built, not accepted:** three round
-icon buttons, **Posters**, **Calendar** and **List** in that order (the user 2026-11-29), the action pill's `.dbtn`: Bφ² round
+icon buttons, **Calendar**, **Posters** and **List** in that order (the user 2026-11-29), the action pill's `.dbtn`: Bφ² round
 and 40 px at least, glyph Bφ¹, Bφ⁻³ apart; hover white 23.6 % (light black 14.6 %) with the design tip (`data-tip`). On Home, B after the row's count, they are
 links into the page (none pressed). On the page they sit in one paper pill (Bφ⁻³ padding) and the current view is pressed
 (`aria-pressed`, white 85.4 % with a `#101010` glyph; light `rgba(16,16,16,.854)` with a white glyph). TV: the primary Bφ⁻³
