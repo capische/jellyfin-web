@@ -529,8 +529,10 @@ export const useNoFileIds = () => {
     return { ids, failed: !data && isError };
 };
 
-export const useCardHasNoFile = (itemId?: string | null) => {
+/** Whether the item has no file; `unknown` is the answer until the list is read (or when it cannot be). */
+export const useCardHasNoFile = (itemId?: string | null, unknown = false) => {
     const { api, user } = useApi();
     const { data: ids } = useQuery(emptyFoldersQuery(api, user?.Id));
-    return !!itemId && !!ids?.includes(itemId.replace(/-/g, '').toLowerCase());
+    if (!ids) return !!itemId && unknown;
+    return !!itemId && ids.includes(itemId.replace(/-/g, '').toLowerCase());
 };

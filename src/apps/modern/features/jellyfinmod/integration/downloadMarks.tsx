@@ -71,7 +71,8 @@ const targetOf = (element: HTMLElement): Target | null => {
         return { entryId, season: season ? Number(season) : null, episodeId: element.getAttribute('data-jfmod-episode-id') };
     }
     const type = element.getAttribute('data-type') ?? '';
-    const itemId = element.getAttribute('data-id');
+    // A New Releases card whose disc is another episode of the same season (the one it opens) shows that episode's download.
+    const itemId = element.getAttribute('data-jfmod-download-id') ?? element.getAttribute('data-id');
     return itemId && MEDIA_TYPES.has(type) ? { itemId: normalId(itemId), type } : null;
 };
 
@@ -517,7 +518,7 @@ interface PassContext {
 const playableDrawn = (element: HTMLElement, scope: Scope, { index, detailOf }: PassContext): 'no' | 'yes' | 'itself' => {
     const detail = detailOf(scope.entryId);
     if (!detail) return 'no';
-    const drawn = normalId(element.getAttribute('data-id'));
+    const drawn = normalId(element.getAttribute('data-jfmod-download-id') ?? element.getAttribute('data-id'));
     // The card or row is Jellyfin's item of the file itself: the playable item, or (a detail read before the import ended) an
     // item that is not the placeholder the title had. A placeholder drawn again keeps its id, so this never ends the ring early.
     const isFile = (playable: string | null | undefined, placeholder: string | null | undefined) => !!drawn

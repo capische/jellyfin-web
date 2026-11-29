@@ -25,6 +25,8 @@ import { QUEUE_ROUTE } from '../constants/queue';
 import { useShownUserData } from './useShownUserData';
 import { usePlayedAction } from '../hooks/usePlayedAction';
 import { RowRefreshContext } from './useRowMotion';
+import { playbackManager } from 'components/playback/playbackmanager';
+import { sameId } from '../hooks/useNewReleases';
 
 const cellShape = (item: ItemDto | undefined, options: CardOptions) => {
     if (item?.Type === 'Person') return 'c';
@@ -68,6 +70,19 @@ const homeEpisodeAction = (item: ItemDto | undefined, options: CardOptions, noFi
 const homeSeriesHref = (item: ItemDto | undefined, action: ItemAction | undefined, serverId?: string | null) =>
     (item && action && action !== ItemAction.None ? seriesEpisodePath(item, serverId) : undefined);
 
+/** A New Releases episode card's other episode, the one it opens, when it is not the card's own. */
+const discEpisodeId = (row: BrowseRow, item: ItemDto | undefined) =>
+    (row.kind === 'native' && row.openEpisodeId && sameId(row.openEpisodeId) !== sameId(item?.Id) ? row.openEpisodeId : undefined);
+
+/** The disc's own state when it is that other episode: its id, whether it has no file, and its Play. */
+const otherDisc = (id: string | undefined, noFile: boolean, item: ItemDto | undefined, options: CardOptions) => (id ? {
+    id, noFile, play: (event: MouseEvent<HTMLElement>) => {
+        event.preventDefault();
+        event.stopPropagation();
+        playbackManager.play({ ids: [id], serverId: item?.ServerId ?? options.serverId }).catch(console.error);
+    }
+} : undefined);
+
 export const useCellModel = (row: BrowseRow, options: CardOptions, alwaysShowCountdown = false) => {
     const item: ItemDto | undefined = row.kind === 'native' ? row.nativeItem : undefined;
     const entry = row.entry;
@@ -84,7 +99,12 @@ export const useCellModel = (row: BrowseRow, options: CardOptions, alwaysShowCou
     const shown = useShownUserData(item?.Id, savedFlag(savedPlayed, item, !!item?.UserData?.Played),
         savedFlag(savedFavorite, item, !!item?.UserData?.IsFavorite));
     const empty = useCardHasNoFile(item?.Id);
-    const release = useCardRelease(item?.Id, item?.Type);
+    // A New Releases episode card's disc is the episode the card opens (its season's first not watched, the user 2026-11-29):
+    // its Download, its Play and its ring follow that episode; the card's label, menu and Watched stay its own.
+    const openId = discEpisodeId(row, item);
+    // Until the list of items with no file is read, the episode counts as missing: the card stands for releases not on disk.
+    const openEmpty = useCardHasNoFile(openId, true);
+    const release = useCardRelease(openId ?? item?.Id, item?.Type);
     const entryGet = useEntryDownload(entry ?? undefined, !!entry);
     const get = item ? release.open : entryGet?.open;
     const pending = entry?.id.startsWith('pending:');
@@ -176,5 +196,6 @@ export const useCellModel = (row: BrowseRow, options: CardOptions, alwaysShowCou
     };
     const rating = visibleRating(row.rating);
     const aired = row.kind === 'native' ? row.aired : undefined;
-    return { aired, action, seriesHref, prepareRelease: release.prepare, countdown, searching, flightMenu, empty, item, entry, get, pending, noFile, queue, shape, source, failedSource, setFailedSource, title, name, second, progress, count, data, open, download, toggle, menu, rating, isPlayed: shown.played, isFavorite: shown.favorite };
+    const disc = otherDisc(openId, openEmpty, item, options);
+    return { disc, aired, action, seriesHref, prepareRelease: release.prepare, countdown, searching, flightMenu, empty, item, entry, get, pending, noFile, queue, shape, source, failedSource, setFailedSource, title, name, second, progress, count, data, open, download, toggle, menu, rating, isPlayed: shown.played, isFavorite: shown.favorite };
 };

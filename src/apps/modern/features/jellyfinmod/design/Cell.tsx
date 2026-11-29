@@ -75,14 +75,22 @@ export const CellMenu: FC<{ model: CellModel }> = ({ model }) => {
     </span>;
 };
 
-/** The centre disc: Download for a title with no file, Play for one that plays (Search's library cards draw it too, ds.t16). */
+/**
+ * The centre disc: Download for a title with no file, Play for one that plays (Search's library cards draw it too, ds.t16). A New
+ * Releases card whose disc is another episode (`model.disc`) downloads or plays that one.
+ */
 export const CellDisc: FC<{ model: CellModel }> = ({ model }) => {
-    const { item, noFile, get, shape, download } = model;
-    const available = noFile ? !!get : !!item && playbackManager.canPlay(item);
+    const { item, get, shape, download, disc } = model;
+    const noFile = disc ? disc.noFile : model.noFile;
+    let available = !!item && playbackManager.canPlay(item);
+    if (noFile) available = !!get;
+    else if (disc) available = true;
     if (shape === 'c' || !available) return null;
+    let onClick = noFile ? download : undefined;
+    if (!noFile && disc) onClick = disc.play;
     return <span className='disc hov glassy itemAction' role='button' tabIndex={-1}
-        data-action={noFile ? ItemAction.None : ItemAction.Play} aria-label={noFile ? 'Download' : 'Play'} data-ds-action={noFile ? 'get' : undefined}
-        onKeyDown={activate} onClick={noFile ? download : undefined}>{noFile ? <Cloud /> : <Icon name='play' />}</span>;
+        data-action={noFile || disc ? ItemAction.None : ItemAction.Play} aria-label={noFile ? 'Download' : 'Play'} data-ds-action={noFile ? 'get' : undefined}
+        onKeyDown={activate} onClick={onClick}>{noFile ? <Cloud /> : <Icon name='play' />}</span>;
 };
 
 const CellCaption: FC<{ model: CellModel }> = ({ model }) => {
@@ -109,6 +117,7 @@ export const Cell: FC<{ row: BrowseRow; options: CardOptions; alwaysShowCountdow
         {...data} data-action={item ? action : undefined} tabIndex={0} role='link' aria-label={title} aria-busy={pending || undefined}
         aria-disabled={pending || undefined} data-jfmod-entry-id={pending ? undefined : entry?.id}
         data-jfmod-empty={empty ? '' : undefined} data-jfmod-tmdb-id={entry?.tmdbId} data-jfmod-nofile={noFile ? '' : undefined}
+        data-jfmod-download-id={model.disc?.id}
         onClick={open} onKeyDown={activate} ref={flightMenu.ref} onMouseEnter={model.prepareRelease} onFocus={event => focusCell(event, model.prepareRelease)} onBlur={blurCell} onContextMenu={flightMenu.onContextMenu ?? menu}>
         <div className='tile'><span className='post'>
             {source && source !== failedSource ? <img src={source} loading='lazy' alt='' onError={() => setFailedSource(source)} /> :

@@ -2,7 +2,7 @@
 
 **Status: approved by the user 2026-11-28 (view B of the New Releases page, its default; mockup workspace
 `reviews/new-releases/page.html?screen=page&view=b`; plan [NEW-RELEASES.md](../../NEW-RELEASES.md) §5, §8), built, not accepted. 2026-11-28: the row became a link with its buttons beside it (Astra review P3),
-the look unchanged.**
+the look unchanged. 2026-11-29 (the user): an episode row opens, and downloads, its season's first episode not watched.**
 
 A date-grouped row for a release the user has not got yet: the List view of `#/newreleases`. One group per day a release aired,
 newest first; a year heading where the year changes from the current one.
@@ -28,7 +28,8 @@ B is the surface's base (18 px computer and tablet, 17.4 px phone, 24.2 px TV); 
   buttons sit beside the link, so a screen reader reads one link and three buttons (review P3, 2026-11-28). A click anywhere on
   the row but a button follows the link; Enter on the TV the same. On the TV, Down goes from a row's link to its buttons, then to
   the next row.
-- Download opens the release picker for the episode or the season pack (`useCardRelease`); Mark Played saves at once, asks first
+- Download opens the release picker for the episode the row opens (its season's first not watched, `openItemId`, else its own;
+  the user 2026-11-29) or the season pack (`useCardRelease`), and the still's ring and no-file state are that episode's too; Mark Played saves at once, asks first
   for a season (D281), and the release leaves the list when the rows read again; More is the item's own menu.
 - The list holds every card of the endpoint ([API.md](../../API.md#home-new-releases-nrt2)), grouped by the date the card shows.
 

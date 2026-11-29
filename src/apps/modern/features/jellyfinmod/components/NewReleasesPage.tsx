@@ -16,7 +16,7 @@ import { getDataAttributes } from 'utils/items';
 import { airedLabel, dayMonth, dayOf, daysAgo, type NewReleaseCard, type NewReleasesView, todayString, type UpcomingEpisode,
     useNewReleases, yearMark } from '../hooks/useNewReleases';
 import { usePlayedAction } from '../hooks/usePlayedAction';
-import { useCardRelease } from '../integration/cardGetRelease';
+import { useCardHasNoFile, useCardRelease } from '../integration/cardGetRelease';
 import { PLACEHOLDER_NOTE } from '../integration/placeholderNote';
 import { seriesEpisodePath, seriesSeasonPath } from '../utils/entryLinks';
 import { Cell } from '../design/Cell';
@@ -115,7 +115,11 @@ const usePlayed = (item: ItemDto) => {
 const ListRow: FC<{ card: NewReleaseCard }> = ({ card }) => {
     const { api, serverId } = useApi();
     const item = card.item;
-    const release = useCardRelease(item.Id, item.Type);
+    // Download, the still's no-file state and its ring are the episode the row opens (its season's first not watched, the user
+    // 2026-11-29); the row's text, Mark Played and More stay its own.
+    const markId = card.openItemId ?? item.Id;
+    const markEmpty = useCardHasNoFile(markId, true);
+    const release = useCardRelease(markId, item.Type);
     const markPlayed = usePlayed(item);
     const [failed, setFailed] = useState(false);
     const data = getDataAttributes({ action: ItemAction.None, itemServerId: item.ServerId ?? serverId, itemId: item.Id, itemType: item.Type,
@@ -127,7 +131,8 @@ const ListRow: FC<{ card: NewReleaseCard }> = ({ card }) => {
     // hover and focus, so the row looks as it did when it was one focusable box.
     const path = cardPath(card, serverId);
     return <div className='jfmod-nrArow' {...data} onMouseEnter={release.prepare} onFocus={release.prepare}>
-        <a className='cell w jfmod-nrStill' href={path} tabIndex={-1} aria-hidden='true' data-id={item.Id} data-jfmod-nofile=''>
+        <a className='cell w jfmod-nrStill' href={path} tabIndex={-1} aria-hidden='true' data-id={markId} data-type={item.Type}
+            data-jfmod-nofile={markId === item.Id || markEmpty ? '' : undefined}>
             <div className='tile'><span className='post'>
                 {still && !failed ? <img src={still} loading='lazy' alt='' onError={() => setFailed(true)} /> : <Icon name='tv' className='fallback' />}
                 <span className='corner' />

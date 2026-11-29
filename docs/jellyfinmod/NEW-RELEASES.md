@@ -18,6 +18,9 @@ this plan:
   `/JellyfinMod/Home/StartWatching`, [API.md](API.md)) with the browser's former reads, and the browser builds them itself only
   when the plugin cannot answer. On the production copy (2026-11-28) both rows held the same cards, in the same order, from the
   plugin as from the browser.
+- An episode card opens its season's first episode not watched (`openItemId`, the user 2026-11-29), and its disc (Download, the
+  ring, Play when that episode has a file) and the List row's Download are that episode's; the card's date, caption, Watched and
+  More stay its own episode's.
 - On a phone the page's header has no back button (the phone's own back and the bar lead out): with it, the title and the
   switcher did not fit one line at 375 px. The switcher's icons there are 40 px with no gaps, as the row's header.
 

@@ -6,8 +6,11 @@ not accepted:** under Start Watching, the Home poster card unchanged in size, ca
 and an **episode card** (the latest aired episode not on disk: the series' poster, `S2:E6 · title`). The corner holds one mark,
 the date `AIRED 24 DEC` (`.corner > .cmark.air`: card glass, Bφ⁻¹ caps at 600, Bφ⁻⁷ tracking; `'25` when not this year; the day
 and month in the user's locale from the date's own parts, so a viewer west of UTC sees TMDB's day), in the Not Downloaded
-cloud's place ([download-state-mark.md](download-state-mark.md)). A click opens the series page on that episode (`episodeId`)
-or season (`inSeason`), as Start Watching's do; the disc's Download opens the picker for the episode or the season pack.
+cloud's place ([download-state-mark.md](download-state-mark.md)). A click opens the series page on that season (`inSeason`), or
+on an episode card on its season's first episode not watched (`episodeId` = the card's `openItemId`, else its own; the user
+2026-11-29). The disc is that same episode's (the user 2026-11-29): Download opens the picker for it (or the season pack), its
+ring is its download, and Play plays it when it already has a file; the caption, the date, Watched and More stay the card's own
+episode (`data-jfmod-download-id` on the cell names the disc's episode to the download marks).
 **One card per show with Continue Watching:** a Continue Watching card that plays keeps its show out of this row; a show this
 row shows takes the place of Continue Watching's placeholder next episode. The first 20 on Home, then the `All 24` tile
 (paper, the next three posters fanned, `All N` at 1.618em 700, `N more` under it), which opens the page in List. Code:
