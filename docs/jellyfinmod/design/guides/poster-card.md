@@ -15,7 +15,11 @@ episode (`data-jfmod-download-id` on the cell names the disc's episode to the do
 row shows takes the place of Continue Watching's placeholder next episode. The first 20 on Home, then the `All 24` tile
 (paper, the next three posters fanned, `All N` at 1.618em 700, `N more` under it), which opens the page in List. Code:
 `components/NewReleasesRow.tsx`, `hooks/useNewReleases.ts`, `design/newReleases.scss`, the `aired` field of `BrowseRow` in
-`design/Cell.tsx`. The page's Posters view draws the same cards in the grid (six a row, four on a tablet, two on a phone).
+`design/Cell.tsx`. The page's Posters view draws the same cards, unchanged, in one grid (six a row, four on a tablet, two on a phone),
+newest first, with a month label in a band above each month's first poster (`.jfmod-nrSlot > .jfmod-nrBand > .jfmod-nrLab`,
+B 600, the count Bφ⁻¹ at 61.8 % when the month has two or more; repeated plain at 61.8 % over the first poster of a row the
+month goes on into; no hairline; never a focus stop). The user approved it on 2026-11-29 (workspace
+`reviews/new-releases/posters-dense/mockup/`); it is built, not accepted. Values: [NEW-RELEASES.md](../../NEW-RELEASES.md).
 
 **The centre disc while the title is on its way (ds.t16), approved by the user 2026-11-07, built, not accepted.** The disc
 becomes the progress ring with the percent inside (series: a segment per episode and `3 of 12`), the corner download mark steps

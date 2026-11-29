@@ -357,8 +357,12 @@
 .jfds.dev-phone .jfmod-nrTx p { display: none; }
 
 /* ---------------------------------------------------------------------------------------------------------------------------
-   C, Posters: the row's cards, Bφ¹ apart (each cell padded half), under month headings at Bφ¹ with the count; six a row on a
-   computer and the TV, four on a tablet, two on a phone. */
+   C, Posters (the user, 2026-11-29; workspace reviews/new-releases/posters-dense/mockup): the row's cards in one grid, newest
+   first, six a row on a computer and the TV, four on a tablet, two on a phone, Bφ¹ apart (phone Bφ⁻¹ across, B down). Every cell
+   keeps a label band, so the rows line up: the month at B 600 on line 1 over the month's first poster, spanning its cells in the
+   row (`--jfmod-nr-span`), its count at Bφ⁻¹ after Bφ⁻²; repeated at 61.8 % with no count over the first poster of a row the
+   month goes on into. Bφ⁻² + Bφ⁻² from the label to the poster (the mockup's hairline room, without the hairline); Bφ¹ above
+   the first band. */
 .jfds .jfmod-nrChips {
     display: flex;
     flex-wrap: wrap;
@@ -367,39 +371,66 @@
 
 .jfds .jfmod-nrChips > * { margin: 0 var(--jfmod-s-2) var(--jfmod-s-2) 0; }
 
-.jfds .jfmod-nrMonth { margin-top: var(--jfmod-s1); }
+.jfds .jfmod-nrGrid {
+    --jfmod-nr-gap: var(--jfmod-s1);
 
-.jfds .jfmod-nrMonth h2 {
     display: flex;
-    align-items: baseline;
-    margin: 0 0 calc(var(--jfmod-s0) - var(--jfmod-s1) / 2);
-    font-size: var(--jfmod-s1);
-    font-weight: 400;
-    line-height: 1;
+    flex-wrap: wrap;
+    margin: 0 calc(var(--jfmod-nr-gap) / -2);
 }
 
-.jfds .jfmod-nrMonth h2 span {
-    margin-left: var(--jfmod-s-1);
+.jfds .jfmod-nrSlot {
+    width: 16.666%;
+    padding: var(--jfmod-s1) calc(var(--jfmod-nr-gap) / 2) 0;
+}
+
+.jfds .jfmod-nrBand {
+    position: relative;
+    height: calc(var(--jfmod-s0) + var(--jfmod-s-2));
+    margin-bottom: var(--jfmod-s-2);
+}
+
+.jfds .jfmod-nrLab {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(var(--jfmod-nr-span) * 100% + (var(--jfmod-nr-span) - 1) * var(--jfmod-nr-gap));
+    overflow: hidden;
+    color: var(--text);
     font-size: var(--jfmod-s0);
+    font-weight: 600;
+    line-height: 1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jfds .jfmod-nrLab.cont { opacity: 0.618; }
+
+.jfds .jfmod-nrLab > span {
+    margin-left: var(--jfmod-s-2);
+    font-size: var(--jfmod-s-1);
     opacity: 0.618;
 }
 
-.jfds .jfmod-nrGrid {
-    display: flex;
-    flex-wrap: wrap;
-    margin: 0 calc(var(--jfmod-s1) / -2);
-}
-
 .jfds .jfmod-nrGrid .cell {
-    width: 16.666%;
+    display: block;
+    width: 100%;
     font-size: var(--jfmod-s0);
 }
 
-.jfds .jfmod-nrGrid .tile { padding: calc(var(--jfmod-s1) / 2); }
-.jfds.dev-tablet .jfmod-nrGrid .cell { width: 25%; }
-.jfds.dev-phone .jfmod-nrGrid { margin: 0 calc(var(--jfmod-s-1) / -2); }
-.jfds.dev-phone .jfmod-nrGrid .cell { width: 50%; }
-.jfds.dev-phone .jfmod-nrGrid .tile { padding: 0 calc(var(--jfmod-s-1) / 2) var(--jfmod-s0); }
+.jfds .jfmod-nrGrid .tile { padding: 0; }
+.jfds.dev-tablet .jfmod-nrSlot { width: 25%; }
+
+.jfds.dev-phone .jfmod-nrGrid {
+    --jfmod-nr-gap: var(--jfmod-s-1);
+
+    margin-top: var(--jfmod-s-1);
+}
+
+.jfds.dev-phone .jfmod-nrSlot {
+    width: 50%;
+    padding-top: var(--jfmod-s0);
+}
 
 /* ---------------------------------------------------------------------------------------------------------------------------
    A, the Calendar: one month, weeks from Monday, each day at least Bφ⁵ + B tall; a release a Bφ² poster with two lines and a

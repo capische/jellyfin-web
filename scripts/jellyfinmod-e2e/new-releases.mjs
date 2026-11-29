@@ -551,10 +551,15 @@ async function run(browser, layout) {
         const posters = await page.evaluate(() => ({
             hash: location.hash, cells: document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrGrid .cell[data-id]').length,
             chips: [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrChip')].map(chip => chip.textContent),
-            months: [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrMonth h2')].map(heading => heading.textContent)
+            months: [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrGrid .jfmod-nrLab:not(.cont)')].map(label => label.textContent),
+            repeats: [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrGrid .jfmod-nrLab.cont')].map(label => label.textContent),
+            focusableLabels: document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrLab.focusable, #jfmodNewReleasesPage .jfmod-nrLab[tabindex]').length
         }));
-        record(name, 'Posters: every card under month headings, with All / Full seasons / New episodes', /view=c/.test(posters.hash) &&
-            posters.cells === answer.total && posters.chips.length === 3 && /^All/.test(posters.chips[0]), posters);
+        // One grid, a month's label over its first poster: one first label a month (the months of the cards' own dates), none a focus stop.
+        const answerMonths = new Set(answer.items.map(card => card.airDate.slice(0, 7))).size;
+        record(name, 'Posters: every card in one grid, a label a month, with All / Full seasons / New episodes', /view=c/.test(posters.hash)
+            && posters.cells === answer.total && posters.chips.length === 3 && /^All/.test(posters.chips[0])
+            && posters.months.length === answerMonths && posters.focusableLabels === 0, { ...posters, answerMonths });
         await shot('posters');
         await shot('posters-full', true);
         if (other) {

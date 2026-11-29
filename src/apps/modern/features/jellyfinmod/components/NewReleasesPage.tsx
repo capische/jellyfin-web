@@ -193,34 +193,52 @@ const ListView: FC<{ cards: NewReleaseCard[] }> = ({ cards }) => {
     })}</ItemsContainer>;
 };
 
-/** C, Posters: the row's own cards in a grid under month headings, with All / Full seasons / New episodes. */
+/** The Posters grid's columns, as its cells' widths in newReleasesPage.scss: two on a phone, four on a tablet, else six. */
+const postersColumns = (device: string | false) => {
+    if (device === 'phone') return 2;
+    if (device === 'tablet') return 4;
+    return 6;
+};
+
+/**
+ * C, Posters: the row's own cards in one grid, newest first, with All / Full seasons / New episodes (the user, 2026-11-29). Every
+ * cell keeps a label band above its poster, so the rows line up: a month's label sits over its first poster, wherever in the row it
+ * falls, and spans that month's cells in the row (with its count when the month has two or more); a month that goes on to the next
+ * row repeats its name, dimmer and without the count, over that row's first poster. Labels are text, never focus stops.
+ */
 const PostersView: FC<{ cards: NewReleaseCard[] }> = ({ cards }) => {
     const { api, user, serverId } = useApi();
+    const columns = postersColumns(useContext(DesignContext));
     const [filter, setFilter] = useState<'all' | 'season' | 'episode'>('all');
     const options = { ...posterOptions, serverId, queryKey: ['JellyfinMod', api?.basePath, user?.Id] };
-    // By the date each card shows, newest first, as the List; under the month of that date.
+    // By the date each card shows, newest first, as the List; labelled by the month of that date.
     const shown = cards.filter(card => filter === 'all' || card.kind === filter)
         .sort((a, b) => b.airDate.localeCompare(a.airDate) || a.seriesName.localeCompare(b.seriesName));
     setCardData(shown.map(card => card.item), options);
-    const months: { key: string; year: number; month: number; cards: NewReleaseCard[] }[] = [];
-    for (const card of shown) {
-        const [year, month] = card.airDate.split('-').map(Number);
-        const key = `${year}-${month}`;
-        const last = months[months.length - 1];
-        if (last?.key === key) last.cards.push(card);
-        else months.push({ key, year, month, cards: [card] });
-    }
+    const monthOf = (card: NewReleaseCard) => card.airDate.slice(0, 7);
+    const counts = new Map<string, number>();
+    for (const card of shown) counts.set(monthOf(card), (counts.get(monthOf(card)) ?? 0) + 1);
+    const label = (index: number) => {
+        const card = shown[index];
+        const first = index === 0 || monthOf(shown[index - 1]) !== monthOf(card);
+        if (!first && index % columns !== 0) return null;
+        let span = 1;
+        while (index + span < shown.length && (index + span) % columns !== 0 && monthOf(shown[index + span]) === monthOf(card)) span++;
+        const count = counts.get(monthOf(card)) ?? 0;
+        return <span className={'jfmod-nrLab' + (first ? '' : ' cont')} style={{ '--jfmod-nr-span': span } as React.CSSProperties}>
+            {monthName(Number(card.airDate.slice(5, 7)) - 1)}{yearMark(card.airDate)}{first && count > 1 && <span>{count}</span>}
+        </span>;
+    };
     const chips: [typeof filter, string, number][] = [['all', 'All', cards.length],
         ['season', 'Full seasons', cards.filter(card => card.kind === 'season').length],
         ['episode', 'New episodes', cards.filter(card => card.kind === 'episode').length]];
     return <>
-        <div className='jfmod-nrChips' role='group' aria-label='Show'>{chips.map(([value, label, count]) =>
+        <div className='jfmod-nrChips' role='group' aria-label='Show'>{chips.map(([value, text, count]) =>
             <button key={value} type='button' className='jfmod-nrChip focusable' aria-pressed={filter === value}
-                onClick={() => setFilter(value)}>{label} {count}</button>)}</div>
-        <ItemsContainer isPlain className='jfmod-nrWall' queryKey={options.queryKey}>{months.map(group => <section key={group.key} className='jfmod-nrMonth'>
-            <h2>{monthName(group.month - 1)}{group.year !== new Date().getFullYear() ? ' ' + group.year : ''}<span>{group.cards.length}</span></h2>
-            <div className='jfmod-nrGrid'>{group.cards.map(card => <Cell key={card.itemId} row={releaseRow(card)} options={options} />)}</div>
-        </section>)}</ItemsContainer>
+                onClick={() => setFilter(value)}>{text} {count}</button>)}</div>
+        <ItemsContainer isPlain className='jfmod-nrWall' queryKey={options.queryKey}><div className='jfmod-nrGrid'>{shown.map((card, index) =>
+            <div key={card.itemId} className='jfmod-nrSlot'><div className='jfmod-nrBand'>{label(index)}</div>
+                <Cell row={releaseRow(card)} options={options} /></div>)}</div></ItemsContainer>
     </>;
 };
 

@@ -21,6 +21,17 @@ this plan:
 - An episode card opens its season's first episode not watched (`openItemId`, the user 2026-11-29), and its disc (Download, the
   ring, Play when that episode has a file) and the List row's Download are that episode's; the card's date, caption, Watched and
   More stay its own episode's.
+- **Posters as one grid** (the user approved the redesign on 2026-11-29; workspace `reviews/new-releases/posters-dense/mockup/`):
+  the Posters view no longer draws a heading and a grid per month, which left most rows half empty. Its cards run in one grid,
+  newest first, at the same columns (six on a computer and the TV, four on a tablet, two on a phone) and the same cards. Every
+  cell keeps a label band above its poster, so the rows line up. A month's label (B, 600) sits over its first poster, wherever in
+  the row that falls, and spans that month's cells in the row; it carries the count (Bφ⁻¹, 61.8 %) only when the month has two or
+  more releases. When a month goes on into the next row, that row's first cell repeats the month's name, plain, at 61.8 % and
+  without the count. The year is written as the corner mark's, `November '25`, with none for the current year. There is no
+  hairline under a label, but its room stays (Bφ⁻² + Bφ⁻² from the label to the poster), and Bφ¹ above the first band. Labels
+  are text, never focus stops, so the TV's D-pad moves through the grid as before. The filters work out the labels again for
+  what they show. The column count comes from the layout (`DesignContext`), the same one that sets the cells' widths, rather
+  than being read from the laid-out grid as the mockup does.
 - On a phone the page's header has no back button (the phone's own back and the bar lead out): with it, the title and the
   switcher did not fit one line at 375 px. The switcher's icons there are 40 px with no gaps, as the row's header.
 
@@ -293,7 +304,7 @@ production copy (the ds.t22 measurements), measured there.
 | **nr.t1** | plugin | keep TMDB's series `status`; the preloader refreshes series not `Ended`/`Canceled` once a day, marked in `AutomationTargets.MetadataRefreshedAt` | checks 1–2 pass |
 | **nr.t2** | plugin | `GET /JellyfinMod/Home/NewReleases` (§3) with `limit` and `total`, and `upcoming=true` for the Calendar view, with its section in [API.md](API.md) | checks 3–9 and 19 pass |
 | **nr.t3** | web | the row in `HomeMergedRow` (a third mode that reuses `RowShell` and `Cell`; a `useNewReleases` hook; an `aired` field on the native `BrowseRow` for the label), the date format, and the Continue Watching rule. Gate 1: the computer layout, dark, in Playwright Chromium on the user's first-look environment | checks 10–14 pass on the computer; the user approves the first look |
-| **nr.t4** | web | the page (`#/newreleases?view=a\|b\|c`, List by default) with its switcher and all three views, which ship together: List (B, a new date-grouped row component), Posters (C, `Cell` in the library grid under month headings, with three filter chips) and Calendar (A, a month grid with month paging and the upcoming episodes); the row header's three icons and the last tile | checks 18–21 pass on the computer; the user approves its first look |
+| **nr.t4** | web | the page (`#/newreleases?view=a\|b\|c`, List by default) with its switcher and all three views, which ship together: List (B, a new date-grouped row component), Posters (C, `Cell` in one grid with a month label over each month's first poster, with three filter chips; one grid since 2026-11-29) and Calendar (A, a month grid with month paging and the upcoming episodes); the row header's three icons and the last tile | checks 18–21 pass on the computer; the user approves its first look |
 | **nr.t5** | web | gate 2 for nr.t3 and nr.t4: phone, tablet, TV 1920 and 1280, light theme, real Chrome; guides updated | checks 10–21 pass everywhere |
 
 **Process:**
@@ -378,7 +389,8 @@ No new guide is needed, because the label is the existing corner date mark.
 The mockups are static pages in the workspace `reviews/new-releases/`, served by the reviews-mockups server
 (`http://127.0.0.1:8770/new-releases/page.html`). Controls on the page switch the layout, the screen (the Home row or the
 page) and the view. There are three views: **A**, a month calendar; **B**, a list grouped by date (the default); **C**, a poster
-wall grouped by month. The mockup draws the existing components with their guides' values. It has no build and no app code.
+wall grouped by month (since 2026-11-29 one grid with month labels in the rows; see the build notes at the top). The
+mockup draws the existing components with their guides' values. It has no build and no app code.
 
 **References (public pages only, 2026-11-28).**
 
