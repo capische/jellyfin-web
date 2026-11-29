@@ -13,6 +13,8 @@ export type BrowseRow = {
     rating?: Rating | null;
     /** New Releases' corner date, `Aired 24 Dec` (nr.t3): it takes the Not Downloaded mark's place. */
     aired?: string;
+    /** The episode a New Releases card selects on its series page, when not its own (its season's first not watched). */
+    openEpisodeId?: string | null;
 } | {
     kind: 'entry';
     entry: Entry;

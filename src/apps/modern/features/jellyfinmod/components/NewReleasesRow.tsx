@@ -54,7 +54,8 @@ export const releaseRow = (card: NewReleaseCard): BrowseRow => ({
     nativeItem: (card.kind === 'season' ? {
         ...card.item, ProductionYear: undefined, UserData: card.item.UserData && { ...card.item.UserData, UnplayedItemCount: undefined }
     } : card.item) as ItemDto,
-    aired: airedLabel(card.airDate)
+    aired: airedLabel(card.airDate),
+    openEpisodeId: card.openItemId
 });
 
 /**

@@ -38,10 +38,13 @@ const posterOptions = {
     showDetailsMenu: true, overlayPlayButton: true, context: 'home', centerText: true, allowBottomPadding: false, showYear: true, lines: 2
 };
 
-/** Where a card opens: an episode its series page with it selected, a season its series page on that season (as on Home). */
+/**
+ * Where a card opens: an episode its series page with its season's first episode not watched selected (else itself), a season its
+ * series page on that season (as on Home).
+ */
 const cardPath = (card: NewReleaseCard, serverId?: string | null) => (card.kind === 'season' ?
     seriesSeasonPath({ SeriesId: card.item.SeriesId ?? card.seriesId, IndexNumber: card.seasonNumber }, serverId) :
-    seriesEpisodePath({ SeriesId: card.item.SeriesId ?? card.seriesId, Id: card.item.Id }, serverId));
+    seriesEpisodePath({ SeriesId: card.item.SeriesId ?? card.seriesId, Id: card.openItemId ?? card.item.Id }, serverId));
 
 /** An older plugin, which has no New Releases endpoint, answers 404. */
 const unsupported = (error: unknown) => (error as { response?: { status?: number } } | null)?.response?.status === 404;

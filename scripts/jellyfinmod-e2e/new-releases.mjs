@@ -7,7 +7,8 @@
 //   - Home: the row right under Start Watching, its title, count and three view icons, the corner dates (`AIRED 24 DEC`, `'25`
 //     when not this year, the same day in a time zone west of UTC), its cards the endpoint's first 20 newest first;
 //   - Continue Watching: no placeholder of a show the row shows, and the row has no show Continue Watching plays;
-//   - a click on an episode card opens its series page with it selected, a season card on that season; Back returns to Home;
+//   - a click on an episode card opens its series page with its season's first episode not watched selected (the card's
+//     `openItemId`, else itself), a season card on that season; Back returns to Home;
 //   - the title opens the page in List; the three icons open Calendar, List and Posters; the page's switcher moves between them in
 //     place; a plain `#/newreleases` is List again (nothing remembered); the Calendar's coming episodes are faded with `AIRS`;
 //   - phone: the title and the three icons on one line, no count; TV: the D-pad goes title → Calendar → List → Posters → the row.
@@ -311,7 +312,9 @@ async function run(browser, layout) {
 
         // Clicks: an episode card and a season card open the series page on the right episode or season.
         for (const kind of ['episode', 'season']) {
-            const card = expected.find(value => value.kind === kind);
+            // An episode card that opens an earlier episode than its own, when there is one (the user, 2026-11-29).
+            const card = expected.find(value => value.kind === kind && (kind !== 'episode' || (value.openItemId && norm(value.openItemId) !== norm(value.itemId))))
+                ?? expected.find(value => value.kind === kind);
             if (!card) { record(name, `a ${kind} card to click`, false, 'none on Home'); continue; }
             await go(page, '#/home');
             await waitForRow(page);
@@ -322,9 +325,9 @@ async function run(browser, layout) {
             const hash = await page.evaluate(() => location.hash);
             const series = norm(card.item.SeriesId ?? card.seriesId);
             const ok = kind === 'episode' ? norm(new URLSearchParams(hash.split('?')[1]).get('id')) === series &&
-                norm(new URLSearchParams(hash.split('?')[1]).get('episodeId')) === norm(card.itemId)
+                norm(new URLSearchParams(hash.split('?')[1]).get('episodeId')) === norm(card.openItemId ?? card.itemId)
                 : norm(new URLSearchParams(hash.split('?')[1]).get('id')) === series && new URLSearchParams(hash.split('?')[1]).get('inSeason') === String(card.seasonNumber);
-            record(name, `a click on ${kind === 'episode' ? 'an episode card opens its series page with it selected' : 'a season card opens its series page on that season'}`, ok, hash);
+            record(name, `a click on ${kind === 'episode' ? 'an episode card opens its series page with its first episode not watched selected' : 'a season card opens its series page on that season'}`, ok, hash);
             await page.goBack();
             await page.waitForTimeout(1200);
             record(name, `Back returns to Home (${kind})`, (await page.evaluate(() => location.hash)).startsWith('#/home'), await page.evaluate(() => location.hash));

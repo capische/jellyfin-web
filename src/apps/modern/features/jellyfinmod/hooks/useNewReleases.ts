@@ -21,6 +21,8 @@ export interface NewReleaseCard {
     title?: string | null;
     episodeCount: number;
     item: ItemDto;
+    /** The episode an episode card opens: its season's first the user has not watched, else its own; an older plugin sends none. */
+    openItemId?: string | null;
 }
 
 /** An episode of a watched show still to air (the Calendar view's faded days). */

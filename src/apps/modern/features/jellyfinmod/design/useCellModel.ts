@@ -117,7 +117,8 @@ export const useCellModel = (row: BrowseRow, options: CardOptions, alwaysShowCou
     const open = () => {
         if (!item && entry && !pending) window.location.hash = '#' + getEntryPath(entry.id, options.serverId ?? undefined);
         if (item && homeAction === ItemAction.None) {
-            window.location.hash = isHomeSeason(item) ? seriesSeasonPath(item, options.serverId) : seriesEpisodePath(item, options.serverId);
+            const opens = row.kind === 'native' && row.openEpisodeId ? { ...item, Id: row.openEpisodeId } : item;
+            window.location.hash = isHomeSeason(item) ? seriesSeasonPath(item, options.serverId) : seriesEpisodePath(opens, options.serverId);
         }
     };
     const download = (event: MouseEvent<HTMLElement>) => {
