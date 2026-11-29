@@ -11,10 +11,15 @@
 //     `openItemId`, else itself), a season card on that season; Back returns to Home;
 //   - the title opens the page in List; the three icons, Posters, Calendar and List in that order, open their views; the page's switcher moves between them in
 //     place; a plain `#/newreleases` is List again (nothing remembered); the Calendar's coming episodes are faded with `AIRS`;
-//   - phone: the title and the three icons on one line, no count; TV: the D-pad goes title → Posters → Calendar → List → the row.
+//   - phone: the title and the three icons on one line, no count; TV: the D-pad goes title → Posters → Calendar → List → the row;
+//   - an episode card whose season has an earlier episode not watched: its disc (Home, Posters) and the List row's Download are
+//     that episode's (`data-jfmod-download-id`, the still's `data-id`), and the picker they open names it; it is closed at once and
+//     every grab request is aborted, so nothing is ever grabbed. A Posters card opens that episode too.
 //
 //   JELLYFINMOD_TEST_URL=http://<host>:<port>/   a mod instance (18096, 28096, 48096) or a local environment on 127.0.0.1
 //   [JELLYFINMOD_WEB_PATH=/web/]  [JELLYFINMOD_BROWSER=chromium|chrome]  [JELLYFINMOD_LAYOUTS=desktop,tv1080,mobile]
+//   [JELLYFINMOD_THEME=dark|light]  the browser's theme for the user (appTheme, kept in this browser only)
+//   [JELLYFINMOD_NR_PICKER=0]  skip opening the release picker (it searches the indexers); the attributes are still checked
 //   [JELLYFINMOD_SHOTS=<folder>]  [JELLYFINMOD_NR_FIXTURES=<series name>,…]  the local environment's fixture shows the Watched
 //   step may mark; without it the step is skipped
 //   [JELLYFINMOD_HOME_ROWS_EXPECT=server|client]  whether Continue Watching and Start Watching must be read from the plugin's
@@ -32,6 +37,8 @@ const FIXTURES = new Set((process.env.JELLYFINMOD_NR_FIXTURES ?? '').split(',').
 const WEB_PATH = process.env.JELLYFINMOD_WEB_PATH ?? '/web/';
 const SHOTS = process.env.JELLYFINMOD_SHOTS ?? '.';
 const tier = process.env.JELLYFINMOD_BROWSER ?? 'chromium';
+const THEME = process.env.JELLYFINMOD_THEME ?? 'dark';
+const PICKER = process.env.JELLYFINMOD_NR_PICKER !== '0';
 const layouts = (process.env.JELLYFINMOD_LAYOUTS ?? 'desktop,tv1080,mobile').split(',').filter(Boolean);
 const LAYOUTS = {
     // West of UTC on purpose: the label prints TMDB's date, never the day before (check 10).
@@ -40,8 +47,15 @@ const LAYOUTS = {
         viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'en-AU',
         userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
     },
-    tv1080: { viewport: { width: 1920, height: 1080 }, tv: true, locale: 'en-AU' }
+    // The design's tablet: a window 600–899 px wide on the desktop layout (Root's readEnvironment).
+    tablet: { viewport: { width: 820, height: 1180 }, locale: 'en-AU' },
+    tv1080: { viewport: { width: 1920, height: 1080 }, tv: true, locale: 'en-AU' },
+    tv720: { viewport: { width: 1280, height: 720 }, tv: true, locale: 'en-AU' }
 };
+
+/** Ends the API session the run signed in with, so the matrix leaves no sessions behind. */
+const logOut = page => page.evaluate(() => fetch(ApiClient.getUrl('Sessions/Logout'), { method: 'POST',
+    headers: { Authorization: `MediaBrowser Token="${ApiClient.accessToken()}"` } }).then(reply => reply.status)).catch(() => null);
 
 const results = [];
 const EXPECT_ROWS = process.env.JELLYFINMOD_HOME_ROWS_EXPECT;
@@ -172,12 +186,40 @@ async function coldHome(browser, layout, pattern) {
         });
         return { ...result, delayed };
     } finally {
+        await logOut(page);
         await context.close();
     }
 }
 
+const pad = value => String(value ?? '').padStart(2, '0');
+
+/**
+ * Opens the release picker from `opener` (a click, or Enter on the TV), checks that its scope names `label` (`S02E01`), and closes
+ * it without choosing anything. Returns what it read.
+ */
+async function pickerNames(page, opener, label, tv) {
+    if (tv) {
+        await opener.focus();
+        await page.keyboard.press('Enter');
+    } else {
+        await opener.click();
+    }
+    const dialog = page.locator('.pickerDialog');
+    const opened = await dialog.waitFor({ state: 'visible', timeout: 20000 }).then(() => true, () => false);
+    let scope = null;
+    if (opened) {
+        scope = await page.waitForFunction(() => {
+            const match = /Episode:\s*(S\d+E\d+)/.exec(document.querySelector('.pickerDialog .dlgbody')?.innerText ?? '');
+            return match ? match[1] : null;
+        }, undefined, { timeout: 20000 }).then(handle => handle.jsonValue(), () => null);
+        await dialog.locator('.dlghead button[aria-label="Close"]').click();
+        await dialog.waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+    }
+    return { opened, scope, expected: label, closed: await dialog.count() === 0 };
+}
+
 async function run(browser, layout) {
-    const name = `${layout}, ${tier}`;
+    const name = `${layout}, ${THEME}, ${tier}`;
     const tv = !!LAYOUTS[layout].tv;
     const options = { ...LAYOUTS[layout] };
     delete options.tv;
@@ -185,7 +227,11 @@ async function run(browser, layout) {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(String(error.message).slice(0, 200)));
-    const shot = (file, fullPage = false) => page.screenshot({ path: `${SHOTS}/${tier}-${layout}-${file}.png`, fullPage }).catch(() => {});
+    const prefix = `${SHOTS}/${tier}-${THEME}-${layout}`;
+    const shot = (file, fullPage = false) => page.screenshot({ path: `${prefix}-${file}.png`, fullPage }).catch(() => {});
+    // Nothing is ever grabbed: the picker is only opened and closed, and a grab request would be aborted here.
+    let grabs = 0;
+    await page.route(url => /\/JellyfinMod\/Releases\/Grab/i.test(url.pathname), route => { grabs++; return route.abort(); });
     try {
         await signIn(page);
         if (tv) {
@@ -193,6 +239,13 @@ async function run(browser, layout) {
             await page.reload({ waitUntil: 'domcontentloaded' });
             await page.waitForFunction(() => { try { return !!ApiClient.getCurrentUserId(); } catch { return false; } }, undefined, { timeout: 30000 });
         }
+        if (THEME !== 'dark') {
+            await page.evaluate(value => localStorage.setItem(`${ApiClient.getCurrentUserId()}-appTheme`, value), THEME);
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await page.waitForFunction(() => { try { return !!ApiClient.getCurrentUserId(); } catch { return false; } }, undefined, { timeout: 30000 });
+        }
+        await page.waitForFunction(value => document.documentElement.getAttribute('data-theme') === value, THEME, { timeout: 15000 }).catch(() => {});
+        record(name, `the ${THEME} theme is applied`, await page.evaluate(() => document.documentElement.getAttribute('data-theme')) === THEME);
         const answer = await apiGet(page, 'JellyfinMod/Home/NewReleases?limit=0&upcoming=true');
         record(name, 'the endpoint answers the signed-in user with cards', !!answer?.items?.length, answer && { total: answer.total, upcoming: answer.upcoming?.length });
         if (!answer?.items?.length) return;
@@ -276,7 +329,8 @@ async function run(browser, layout) {
         await page.locator('.page:not(.hide) .jfmod-nrRow').scrollIntoViewIfNeeded().catch(() => {});
         await page.waitForTimeout(800);
         await shot('row');
-        await page.locator('.page:not(.hide) .jfmod-nrRow').screenshot({ path: `${SHOTS}/${tier}-${layout}-row-only.png` }).catch(() => {});
+        await page.locator('.page:not(.hide) .jfmod-nrRow').screenshot({ path: `${prefix}-row-only.png` }).catch(() => {});
+        await page.locator('.page:not(.hide) .jfmod-nrRow h2.rowt').screenshot({ path: `${prefix}-row-header.png` }).catch(() => {});
 
         if (tv) {
             // The D-pad: the row's title, then Posters, Calendar and List from left to right, then down into the row.
@@ -300,7 +354,7 @@ async function run(browser, layout) {
             steps.push(await focused());
             record(name, 'TV: the D-pad goes title → Posters → Calendar → List → the row', JSON.stringify(steps) ===
                 JSON.stringify(['title', 'Posters', 'Calendar', 'List', 'row']), steps);
-            await page.locator('.page:not(.hide) .jfmod-nrRow h2.rowt').screenshot({ path: `${SHOTS}/${tier}-${layout}-header-focus.png` }).catch(() => {});
+            await page.locator('.page:not(.hide) .jfmod-nrRow h2.rowt').screenshot({ path: `${prefix}-header-focus.png` }).catch(() => {});
             await page.keyboard.press('Enter');
             await page.waitForTimeout(1500);
             record(name, 'TV: Enter on a card opens its series page', /#\/details\?id=/.test(await page.evaluate(() => location.hash)), await page.evaluate(() => location.hash));
@@ -331,6 +385,38 @@ async function run(browser, layout) {
             await page.goBack();
             await page.waitForTimeout(1200);
             record(name, `Back returns to Home (${kind})`, (await page.evaluate(() => location.hash)).startsWith('#/home'), await page.evaluate(() => location.hash));
+        }
+
+        // The disc follows the episode the card opens (the user, 2026-11-29): an episode card whose season has an earlier episode
+        // not watched names that episode to the download marks, and its Download opens the picker on it.
+        const other = expected.find(card => card.kind === 'episode' && card.openItemId && norm(card.openItemId) !== norm(card.itemId));
+        let otherLabel = null;
+        if (!other) {
+            record(name, 'an episode card on Home that opens an earlier episode (for the disc checks)', false, 'none on Home');
+        } else {
+            const target = await apiGet(page, `Users/${user}/Items/${other.openItemId}`);
+            otherLabel = `S${pad(target?.ParentIndexNumber)}E${pad(target?.IndexNumber)}`;
+            await go(page, '#/home');
+            await waitForRow(page);
+            const cell = page.locator(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${other.item.Id}"]`);
+            await cell.scrollIntoViewIfNeeded();
+            const named = await cell.getAttribute('data-jfmod-download-id');
+            record(name, `Home: the disc of ${other.seriesName} S${pad(other.seasonNumber)}E${pad(other.episodeNumber)} is ${otherLabel}'s (data-jfmod-download-id)`,
+                norm(named) === norm(other.openItemId), { named, openItemId: other.openItemId, own: other.item.Id });
+            if (PICKER && !tv && layout !== 'mobile') {
+                await cell.hover();
+                await page.waitForTimeout(500);
+                const disc = cell.locator('.disc[data-ds-action="get"]');
+                if (await disc.count()) {
+                    const picked = await pickerNames(page, disc, otherLabel, false);
+                    record(name, `Home: the disc's Download opens the picker on ${otherLabel} (the episode the card opens), closed with nothing grabbed`,
+                        picked.opened && picked.scope === otherLabel && picked.closed && grabs === 0, { ...picked, grabs });
+                } else {
+                    record(name, 'Home: the disc shows Download on hover', false, await cell.locator('.disc').getAttribute('aria-label').catch(() => null));
+                }
+            } else {
+                console.log(`SKIP [${name}] Home disc's picker: ${PICKER ? 'the disc is a hover control, not drawn for the TV D-pad or a phone tap' : 'JELLYFINMOD_NR_PICKER=0'}`);
+            }
         }
 
         // Watched in the foot pill takes the card out of the row; unplayed brings it back (check 13). Only on a local environment and
@@ -404,9 +490,26 @@ async function run(browser, layout) {
         record(name, 'the title opens the page in List, every card a row; the switcher reads Posters, Calendar, List with List pressed', list.view === 'b' &&
             list.rows === answer.total && JSON.stringify(list.labels) === JSON.stringify(['Posters', 'Calendar', 'List']) &&
             JSON.stringify(list.pressed) === JSON.stringify(['false', 'false', 'true']), list);
-        await page.locator('#jfmodNewReleasesPage .jfmod-nrPhead').screenshot({ path: `${SHOTS}/${tier}-${layout}-page-switch.png` }).catch(() => {});
+        await page.locator('#jfmodNewReleasesPage .jfmod-nrPhead').screenshot({ path: `${prefix}-page-switch.png` }).catch(() => {});
         await shot('list');
         await shot('list-full', true);
+        if (other) {
+            const listRow = page.locator(`#jfmodNewReleasesPage .jfmod-nrArow[data-id="${other.item.Id}"]`);
+            const still = await listRow.locator('.jfmod-nrStill').getAttribute('data-id').catch(() => null);
+            record(name, `List: ${other.seriesName}'s row keeps its own episode, and its still (download ring) is ${otherLabel}'s`,
+                await listRow.count() === 1 && norm(still) === norm(other.openItemId), { still, openItemId: other.openItemId });
+            if (PICKER) {
+                const button = listRow.locator('.jfmod-nrDl');
+                await listRow.scrollIntoViewIfNeeded();
+                if (await button.count()) {
+                    const picked = await pickerNames(page, button, otherLabel, tv);
+                    record(name, `List: Download opens the picker on ${otherLabel}${tv ? ' (Enter on the TV)' : ''}, closed with nothing grabbed`,
+                        picked.opened && picked.scope === otherLabel && picked.closed && grabs === 0, { ...picked, grabs });
+                } else {
+                    record(name, 'List: the row has Download', false);
+                }
+            }
+        }
         await page.locator('#jfmodNewReleasesPage .jfmod-nrIcons .dbtn[aria-label="Calendar"]').click();
         await page.waitForSelector('#jfmodNewReleasesPage .jfmod-nrGridm', { timeout: 15000 });
         await page.waitForTimeout(1200);
@@ -454,6 +557,34 @@ async function run(browser, layout) {
             posters.cells === answer.total && posters.chips.length === 3 && /^All/.test(posters.chips[0]), posters);
         await shot('posters');
         await shot('posters-full', true);
+        if (other) {
+            const poster = page.locator(`#jfmodNewReleasesPage .jfmod-nrGrid .cell[data-id="${other.item.Id}"]`);
+            await poster.scrollIntoViewIfNeeded();
+            const named = await poster.getAttribute('data-jfmod-download-id');
+            record(name, `Posters: the disc of ${other.seriesName}'s card is ${otherLabel}'s`, norm(named) === norm(other.openItemId), named);
+            if (PICKER && layout === 'desktop') {
+                await poster.hover();
+                await page.waitForTimeout(500);
+                const picked = await pickerNames(page, poster.locator('.disc[data-ds-action="get"]'), otherLabel, false);
+                record(name, `Posters: the disc's Download opens the picker on ${otherLabel}, closed with nothing grabbed`,
+                    picked.opened && picked.scope === otherLabel && picked.closed && grabs === 0, { ...picked, grabs });
+            }
+            // A poster opens the episode it names (its season's first not watched).
+            if (tv) {
+                await poster.focus();
+                await page.keyboard.press('Enter');
+            } else {
+                await poster.locator('.capt').click();
+            }
+            await page.waitForTimeout(1500);
+            const hash = await page.evaluate(() => location.hash);
+            const query = new URLSearchParams(hash.split('?')[1]);
+            record(name, `Posters: ${tv ? 'Enter on' : 'a click on'} the card opens its series page on ${otherLabel}`, norm(query.get('id')) === norm(other.item.SeriesId ?? other.seriesId) &&
+                norm(query.get('episodeId')) === norm(other.openItemId), hash);
+            await page.goBack();
+            await page.waitForSelector('#jfmodNewReleasesPage .jfmod-nrGrid .cell[data-id]', { timeout: 15000 });
+            await page.waitForTimeout(800);
+        }
         // The page was opened from Home once; Back from it goes home, not through each view.
         await page.goBack();
         await page.waitForTimeout(1500);
@@ -497,10 +628,12 @@ async function run(browser, layout) {
             await shot('page-tv-focus');
         }
         record(name, 'no page errors', errors.length === 0, errors);
+        record(name, 'no grab was sent', grabs === 0, grabs);
     } catch (error) {
         record(name, 'the run finished', false, String(error.message ?? error).slice(0, 400));
         await shot('error');
     } finally {
+        await logOut(page);
         await context.close();
     }
 }
