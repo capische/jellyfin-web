@@ -208,7 +208,8 @@ production copy (the ds.t22 measurements), measured there.
   adds no catalog section, so it keeps to the rule against a separate catalog.
 - **The way in** (the user, 2026-11-28: "Can I have 3 icons in place of calendar, those icons will go to New Releases page with
   view type and view Types available A B C, default B. If selected from the bar the filter is applied"):
-  - **Header icons:** after the title and the count, three round icons, **Calendar** (A), **List** (B) and **Posters** (C).
+  - **Header icons:** after the title and the count, three round icons, **Posters** (C), **Calendar** (A) and **List** (B), in
+    that order (the user, 2026-11-29; first drawn Calendar, List, Posters).
     Each opens the page in its view. The title (`New Releases ›`) and the row's last tile (`All 24`) open it in List. On Home
     no icon is pressed, because they are ways in, not a setting.
   - **Page switcher:** the page's header holds the same three icons in one paper pill, with the current view pressed.
@@ -218,7 +219,7 @@ production copy (the ds.t22 measurements), measured there.
     `.actbar .dbtn`): Bφ² round, at least 40 px, glyph Bφ¹, Bφ⁻³ apart and B after the count. The hover tint is white 23.6 %,
     with the design tip on a computer.
   - **TV:** focus is the primary Bφ⁻³ ring outside the button, with no fill and no growth. The D-pad order is the title, then
-    Calendar, List and Posters from left to right, then down into the row.
+    Posters, Calendar and List from left to right, then down into the row.
   - **Phone:** at Bφ² (45.5 px) with the count, the title wrapped onto two lines. So on the phone the count gives way and the
     icons are drawn at the 40 px touch minimum, with no gaps, at the line's right end. Measured in the mockup: the title takes
     220 px and the icons 120 px, which fits the 355 px between the gutters on one line. Both are exceptions to the φ steps,
@@ -351,7 +352,7 @@ unit tests. Production 8096 is never used.
     opens List.
 20. The page's switcher shows the current view pressed and moves between the three views without leaving the page. After
     leaving the page in Calendar and opening it again from the title, it opens in List: nothing is remembered.
-21. TV: the D-pad goes from the row's title to Calendar, List and Posters, then down into the row. In each view it reaches every
+21. TV: the D-pad goes from the row's title to Posters, Calendar and List, then down into the row. In each view it reaches every
     card, and Back returns to Home. Phone: the title and the three icons stay on one line.
 
 **Guides that change, in nr.t3's and nr.t4's commits** (besides the ones below, a new guide and index row for the List view's

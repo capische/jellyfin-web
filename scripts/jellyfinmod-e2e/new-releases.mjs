@@ -9,9 +9,9 @@
 //   - Continue Watching: no placeholder of a show the row shows, and the row has no show Continue Watching plays;
 //   - a click on an episode card opens its series page with its season's first episode not watched selected (the card's
 //     `openItemId`, else itself), a season card on that season; Back returns to Home;
-//   - the title opens the page in List; the three icons open Calendar, List and Posters; the page's switcher moves between them in
+//   - the title opens the page in List; the three icons, Posters, Calendar and List in that order, open their views; the page's switcher moves between them in
 //     place; a plain `#/newreleases` is List again (nothing remembered); the Calendar's coming episodes are faded with `AIRS`;
-//   - phone: the title and the three icons on one line, no count; TV: the D-pad goes title → Calendar → List → Posters → the row.
+//   - phone: the title and the three icons on one line, no count; TV: the D-pad goes title → Posters → Calendar → List → the row.
 //
 //   JELLYFINMOD_TEST_URL=http://<host>:<port>/   a mod instance (18096, 28096, 48096) or a local environment on 127.0.0.1
 //   [JELLYFINMOD_WEB_PATH=/web/]  [JELLYFINMOD_BROWSER=chromium|chrome]  [JELLYFINMOD_LAYOUTS=desktop,tv1080,mobile]
@@ -257,9 +257,9 @@ async function run(browser, layout) {
         const wrong = home.marks.filter(mark => mark.text?.toUpperCase() !== labels[byId.get(norm(mark.id))?.airDate ?? ''] || mark.shown !== 'uppercase' || mark.cloud);
         record(name, 'every card shows its corner date (AIRED 24 DEC, \'25 when not this year) in caps, in place of the cloud, on TMDB\'s day',
             home.marks.length > 0 && wrong.length === 0, { sample: home.marks.slice(0, 3).map(mark => mark.text), wrong: wrong.slice(0, 3) });
-        record(name, 'the header holds the three view icons: Calendar, List, Posters', JSON.stringify(home.icons.map(icon => icon.label)) ===
-            JSON.stringify(['Calendar', 'List', 'Posters']) && home.icons[0].href === '#/newreleases?view=a' && home.icons[1].href === '#/newreleases' &&
-            home.icons[2].href === '#/newreleases?view=c', home.icons);
+        record(name, 'the header holds the three view icons: Posters, Calendar, List', JSON.stringify(home.icons.map(icon => icon.label)) ===
+            JSON.stringify(['Posters', 'Calendar', 'List']) && home.icons[0].href === '#/newreleases?view=c' && home.icons[1].href === '#/newreleases?view=a' &&
+            home.icons[2].href === '#/newreleases', home.icons);
         if (layout === 'mobile') {
             const line = await page.evaluate(() => {
                 const head = document.querySelector('.page:not(.hide) .jfmod-nrRow h2.rowt');
@@ -279,7 +279,7 @@ async function run(browser, layout) {
         await page.locator('.page:not(.hide) .jfmod-nrRow').screenshot({ path: `${SHOTS}/${tier}-${layout}-row-only.png` }).catch(() => {});
 
         if (tv) {
-            // The D-pad: the row's title, then Calendar, List and Posters from left to right, then down into the row.
+            // The D-pad: the row's title, then Posters, Calendar and List from left to right, then down into the row.
             await page.locator('.page:not(.hide) .jfmod-nrGo').focus();
             const steps = [];
             const focused = () => page.evaluate(() => {
@@ -298,8 +298,8 @@ async function run(browser, layout) {
             await page.keyboard.press('ArrowDown');
             await page.waitForTimeout(400);
             steps.push(await focused());
-            record(name, 'TV: the D-pad goes title → Calendar → List → Posters → the row', JSON.stringify(steps) ===
-                JSON.stringify(['title', 'Calendar', 'List', 'Posters', 'row']), steps);
+            record(name, 'TV: the D-pad goes title → Posters → Calendar → List → the row', JSON.stringify(steps) ===
+                JSON.stringify(['title', 'Posters', 'Calendar', 'List', 'row']), steps);
             await page.locator('.page:not(.hide) .jfmod-nrRow h2.rowt').screenshot({ path: `${SHOTS}/${tier}-${layout}-header-focus.png` }).catch(() => {});
             await page.keyboard.press('Enter');
             await page.waitForTimeout(1500);
@@ -397,11 +397,14 @@ async function run(browser, layout) {
         const list = await page.evaluate(() => ({
             view: document.querySelector('#jfmodNewReleasesPage .jfmod-nrPage')?.dataset.jfmodView,
             rows: document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrArow').length,
+            labels: [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrIcons .dbtn')].map(button => button.getAttribute('aria-label')),
             pressed: [...document.querySelectorAll('#jfmodNewReleasesPage .jfmod-nrIcons .dbtn')].map(button => button.getAttribute('aria-pressed')),
             hash: location.hash
         }));
-        record(name, 'the title opens the page in List, every card a row, List pressed', list.view === 'b' && list.rows === answer.total &&
-            JSON.stringify(list.pressed) === JSON.stringify(['false', 'true', 'false']), list);
+        record(name, 'the title opens the page in List, every card a row; the switcher reads Posters, Calendar, List with List pressed', list.view === 'b' &&
+            list.rows === answer.total && JSON.stringify(list.labels) === JSON.stringify(['Posters', 'Calendar', 'List']) &&
+            JSON.stringify(list.pressed) === JSON.stringify(['false', 'false', 'true']), list);
+        await page.locator('#jfmodNewReleasesPage .jfmod-nrPhead').screenshot({ path: `${SHOTS}/${tier}-${layout}-page-switch.png` }).catch(() => {});
         await shot('list');
         await shot('list-full', true);
         await page.locator('#jfmodNewReleasesPage .jfmod-nrIcons .dbtn[aria-label="Calendar"]').click();

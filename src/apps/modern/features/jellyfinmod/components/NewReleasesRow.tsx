@@ -73,7 +73,7 @@ export const NewReleasesIcons: FC<{ pressed?: NewReleasesView; onPick?: (view: N
 );
 
 /**
- * Left and Right walk the header's title and three icons in order (the plan's D-pad: the title, then Calendar, List and Posters):
+ * Left and Right walk the header's title and three icons in order (the plan's D-pad: the title, then Posters, Calendar and List):
  * upstream's nearest-element guess can take the card under the title instead, depending on how wide the count is. Down and Up stay
  * upstream's.
  */
