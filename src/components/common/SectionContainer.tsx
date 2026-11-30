@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useState, type FC } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState, type FC } from 'react';
+import { DesignContext } from 'apps/modern/features/jellyfinmod/design/Root';
+import { Section } from 'apps/modern/features/jellyfinmod/design/Section';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import ButtonGroup from '@mui/material/ButtonGroup';
@@ -83,6 +85,7 @@ const SectionContainer: FC<SectionContainerProps> = ({
     cardOptions = {},
     itemsContainerProps = {}
 }) => {
+    const design = useContext(DesignContext);
     const [ swiper, setSwiper ] = useState<SwiperClass>();
     const [ isBeginning, setIsBeginning ] = useState(true);
     const [ isEnd, setIsEnd ] = useState(true);
@@ -116,6 +119,14 @@ const SectionContainer: FC<SectionContainerProps> = ({
             syncNavigationState(swiper);
         }
     }, [swiper, syncNavigationState]);
+
+    // JellyfinMod: on the mod's painted pages a row is the mockup's section; its items are already the mockup's cells.
+    if (design && variant === SectionVariant.Scroller) {
+        return <Section title={url && items.length > 1 ? <RouterLink to={url}>{title}</RouterLink> : title}
+            queryKey={itemsContainerProps.queryKey} reload={itemsContainerProps.reloadItems}>
+            {items.map(item => <Card key={item.Id} item={item} cardOptions={finalCardOptions} />)}
+        </Section>;
+    }
 
     return (
         <Box>

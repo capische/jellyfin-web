@@ -1,15 +1,17 @@
+// JellyfinMod: upstream's former elements/emby-scroller/Scroller.tsx with the mod's changes, kept here for the mod's rows after
+// upstream replaced it with a swiper scroller (ef0d29f20b, 2026-11-16).
 import React, { type FC, type PropsWithChildren, useCallback, useEffect, useRef, useState } from 'react';
 import classNames from 'classnames';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import useElementSize from 'hooks/useElementSize';
 import { FINE_POINTER_MEDIA_QUERY } from 'utils/pointer';
-import layoutManager from '../../components/layoutManager';
-import dom from '../../utils/dom';
-import browser from '../../scripts/browser';
-import focusManager from '../../components/focusManager';
+import layoutManager from 'components/layoutManager';
+import dom from 'utils/dom';
+import browser from 'scripts/browser';
+import focusManager from 'components/focusManager';
 import ScrollerFactory from 'lib/scroller';
-import ScrollButtons from '../emby-scrollbuttons/ScrollButtons';
-import './emby-scroller.scss';
+import ScrollButtons from './ScrollButtons';
+import 'elements/emby-scroller/emby-scroller.scss';
 
 export interface ScrollerProps {
     className?: string;

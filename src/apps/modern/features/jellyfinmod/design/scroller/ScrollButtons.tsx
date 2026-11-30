@@ -1,11 +1,13 @@
+// JellyfinMod: upstream's former elements/emby-scrollbuttons/ScrollButtons.tsx with the mod's changes, kept here for the mod's rows after
+// upstream replaced it with a swiper scroller (ef0d29f20b, 2026-11-16).
 import React, { type FC, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { DesignContext } from 'apps/modern/features/jellyfinmod/design/Root';
 import { Action } from 'apps/modern/features/jellyfinmod/design/Action';
 import scrollerFactory from 'lib/scroller';
 import globalize from 'lib/globalize';
-import IconButton from '../emby-button/IconButton';
-import './emby-scrollbuttons.scss';
-import { ScrollDirection, scrollerItemSlideIntoView } from './utils';
+import IconButton from 'elements/emby-button/IconButton';
+import 'elements/emby-scrollbuttons/emby-scrollbuttons.scss';
+import { ScrollDirection, scrollerItemSlideIntoView } from 'elements/emby-scrollbuttons/utils';
 
 interface ScrollButtonsProps {
     scrollerFactoryRef: React.MutableRefObject<scrollerFactory | null>;

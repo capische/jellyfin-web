@@ -1,5 +1,5 @@
 import React, { type FC, type PropsWithChildren, type ReactNode } from 'react';
-import Scroller from 'elements/emby-scroller/Scroller';
+import Scroller from './scroller/Scroller';
 
 /** ds.js sect/rowt; the scroller supplies the arrows and focus walking of every other row (D252). */
 export const TitleRow: FC<PropsWithChildren<{ title: ReactNode; name?: string }>> = ({ title, name, children }) =>

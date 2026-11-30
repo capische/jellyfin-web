@@ -1,6 +1,6 @@
 import React, { type FC, type PropsWithChildren, type ReactNode } from 'react';
 import ItemsContainer from 'elements/emby-itemscontainer/ItemsContainer';
-import Scroller from 'elements/emby-scroller/Scroller';
+import Scroller from './scroller/Scroller';
 import type { QueryKey } from '@tanstack/react-query';
 import { RowRefreshContext, useRowMotion } from './useRowMotion';
 

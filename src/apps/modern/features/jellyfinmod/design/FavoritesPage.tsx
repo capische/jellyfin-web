@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { getSections, getFetchDataFn, getRouteUrl } from 'apps/legacy/controllers/favorites';
 import Page from 'components/Page';
 import ItemsContainer from 'elements/emby-itemscontainer/ItemsContainer';
-import Scroller from 'elements/emby-scroller/Scroller';
+import Scroller from './scroller/Scroller';
 import { useApi } from 'hooks/useApi';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import globalize from 'lib/globalize';
