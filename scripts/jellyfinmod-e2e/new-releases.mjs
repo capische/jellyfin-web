@@ -686,7 +686,11 @@ async function run(browser, layout) {
             const same = ['Played', 'PlaybackPositionTicks', 'PlayCount', 'LastPlayedDate'].every(key => (restored[key] ?? null) === (saved[key] ?? null));
             record(name, 'the episode\'s user data is back as it was (played, position, play count, last played)', same,
                 { saved: [saved.Played, saved.PlaybackPositionTicks, saved.PlayCount], restored: [restored.Played, restored.PlaybackPositionTicks, restored.PlayCount] });
-            // The restore went past the app (a raw request), so the page is loaded again to read the rows afresh.
+            // The restore went past the app (a raw request), so the page is loaded again to read the rows afresh. The open page is
+            // given the server's user-data event first: reloaded before it, the app starts from its persisted cache, which is
+            // fresh for 30 s (useNewReleases' staleTime) and still holds the row without the card.
+            await page.waitForFunction(id => !!document.querySelector(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${id}"]`), itemId,
+                { timeout: 30000 }).catch(() => {});
             await page.reload({ waitUntil: 'domcontentloaded' });
             await page.waitForFunction(() => { try { return !!ApiClient.getCurrentUserId(); } catch { return false; } }, undefined, { timeout: 30000 });
             const back = await page.waitForFunction(id => !!document.querySelector(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${id}"]`), itemId,
