@@ -13,8 +13,9 @@
 //     place; a plain `#/newreleases` is List again (nothing remembered); the Calendar's coming episodes are faded with `AIRS`;
 //   - phone: the title and the three icons on one line, no count; TV: the D-pad goes title → Calendar → Posters → List → the row;
 //   - an episode card whose season has an earlier episode not watched: its disc (Home, Posters) and the List row's Download are
-//     that episode's (`data-jfmod-download-id`, the still's `data-id`), and the picker they open names it; it is closed at once and
-//     every grab request is aborted, so nothing is ever grabbed. A Posters card opens that episode too.
+//     that episode's (`data-jfmod-download-id`, the still's `data-id`, and the cell's `data-jfmod-nofile` its file state), and the
+//     picker they open names it (one with no file is preferred; one on disk has Play instead); it is closed at once and every grab
+//     request is aborted, so nothing is ever grabbed. A Posters card opens that episode too.
 //
 //   JELLYFINMOD_TEST_URL=http://<host>:<port>/   a mod instance (18096, 28096, 48096) or a local environment on 127.0.0.1
 //   [JELLYFINMOD_WEB_PATH=/web/]  [JELLYFINMOD_BROWSER=chromium|chrome]  [JELLYFINMOD_LAYOUTS=desktop,tv1080,mobile]
@@ -417,13 +418,23 @@ async function run(browser, layout) {
 
         // The disc follows the episode the card opens (the user, 2026-11-29): an episode card whose season has an earlier episode
         // not watched names that episode to the download marks, and its Download opens the picker on it.
-        const other = expected.find(card => card.kind === 'episode' && card.openItemId && norm(card.openItemId) !== norm(card.itemId));
+        // The episode it opens may already be on disk, when the disc is Play (review P3, 2026-11-29): one with no file (a placeholder)
+        // is preferred for the picker checks, and the disc is checked against the opened episode's own file state either way.
+        let other = null;
+        let openedItem = null;
+        for (const card of expected.filter(value => value.kind === 'episode' && value.openItemId && norm(value.openItemId) !== norm(value.itemId))) {
+            const read = await apiGet(page, `Users/${user}/Items/${card.openItemId}`);
+            if (!other || read?.IsPlaceHolder === true) [other, openedItem] = [card, read];
+            if (read?.IsPlaceHolder === true) break;
+        }
         let otherLabel = null;
+        const otherMissing = openedItem?.IsPlaceHolder === true;
         if (!other) {
             record(name, 'an episode card on Home that opens an earlier episode (for the disc checks)', false, 'none on Home');
         } else {
-            const target = await apiGet(page, `Users/${user}/Items/${other.openItemId}`);
-            otherLabel = `S${pad(target?.ParentIndexNumber)}E${pad(target?.IndexNumber)}`;
+            otherLabel = `S${pad(openedItem?.ParentIndexNumber)}E${pad(openedItem?.IndexNumber)}`;
+            record(name, `the episode ${otherLabel} the card opens says whether it has a file (IsPlaceHolder)`, typeof openedItem?.IsPlaceHolder === 'boolean',
+                { id: other.openItemId, IsPlaceHolder: openedItem?.IsPlaceHolder });
             await go(page, '#/home');
             await waitForRow(page);
             const cell = page.locator(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${other.item.Id}"]`);
@@ -431,7 +442,16 @@ async function run(browser, layout) {
             const named = await cell.getAttribute('data-jfmod-download-id');
             record(name, `Home: the disc of ${other.seriesName} S${pad(other.seasonNumber)}E${pad(other.episodeNumber)} is ${otherLabel}'s (data-jfmod-download-id)`,
                 norm(named) === norm(other.openItemId), { named, openItemId: other.openItemId, own: other.item.Id });
-            if (PICKER && !tv && layout !== 'mobile') {
+            // The download marks read the opened episode's file state from the cell, so a ring ends once that one plays (review P2).
+            const markedNoFile = await cell.getAttribute('data-jfmod-nofile') !== null;
+            record(name, `Home: the cell's no-file mark is ${otherLabel}'s (${otherMissing ? 'no file' : 'on disk'}), not its own episode's`,
+                markedNoFile === otherMissing, { markedNoFile, otherMissing });
+            if (PICKER && !tv && layout !== 'mobile' && !otherMissing) {
+                await cell.hover();
+                await page.waitForTimeout(500);
+                const label = await cell.locator('.disc').getAttribute('aria-label').catch(() => null);
+                record(name, `Home: the disc is Play, since ${otherLabel} is on disk`, label === 'Play', label);
+            } else if (PICKER && !tv && layout !== 'mobile') {
                 await cell.hover();
                 await page.waitForTimeout(500);
                 const disc = cell.locator('.disc[data-ds-action="get"]');
@@ -627,7 +647,10 @@ async function run(browser, layout) {
             await poster.scrollIntoViewIfNeeded();
             const named = await poster.getAttribute('data-jfmod-download-id');
             record(name, `Posters: the disc of ${other.seriesName}'s card is ${otherLabel}'s`, norm(named) === norm(other.openItemId), named);
-            if (PICKER && layout === 'desktop') {
+            record(name, `Posters: the card's no-file mark is ${otherLabel}'s`, (await poster.getAttribute('data-jfmod-nofile') !== null) === otherMissing,
+                { otherMissing });
+            if (PICKER && layout === 'desktop' && !otherMissing) console.log(`SKIP [${name}] Posters picker: ${otherLabel} is on disk (its disc is Play)`);
+            if (PICKER && layout === 'desktop' && otherMissing) {
                 await poster.hover();
                 await page.waitForTimeout(500);
                 const picked = await pickerNames(page, poster.locator('.disc[data-ds-action="get"]'), otherLabel, false);
