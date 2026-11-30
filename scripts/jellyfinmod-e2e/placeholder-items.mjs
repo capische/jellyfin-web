@@ -32,7 +32,7 @@
 //
 //   JELLYFINMOD_TEST_URL=http://127.0.0.1:<port>/   [JELLYFINMOD_PI_CONTAINER=jellyfinmod-<name>]
 //   [JELLYFINMOD_PI_HOST_MEDIA=<host folder mounted at /test-media>]   JELLYFINMOD_PI_CLIP=<small video file on the host>
-// The URL must answer as a pool environment on Jellyfin 12.2 (never alpha or beta) whose container publishes that port; the
+// The URL must answer as a pool environment on Jellyfin 12.4 (never alpha or beta) whose container publishes that port; the
 // container and the host folder are the ones proven there (local-env.mjs), and checked against the two variables when given.
 //   [JELLYFINMOD_PI_STEPS=setup,backfill,...]  [JELLYFINMOD_PI_OUT=<json file>]  [JELLYFINMOD_BROWSER=chromium|chrome]
 //
@@ -48,10 +48,10 @@ if (!['127.0.0.1', 'localhost'].includes(origin.hostname) || ['8096', '18096', '
     throw new Error('Runs on a local environment only (loopback, never 8096 or a Pi instance)');
 }
 const need = name => process.env[name] ?? (() => { throw new Error(name + ' is required'); })();
-// The server, its container and the host folder are one pool environment on 12.2, proven before anything is copied or deleted.
+// The server, its container and the host folder are one pool environment on 12.4, proven before anything is copied or deleted.
 const environment = await provenLocalEnvironment(origin,
     { container: process.env.JELLYFINMOD_PI_CONTAINER, hostMedia: process.env.JELLYFINMOD_PI_HOST_MEDIA });
-if (!environment.version?.startsWith('12.2')) throw new Error(`${environment.container} runs Jellyfin ${environment.version}, not 12.2`);
+if (!environment.version?.startsWith('12.4')) throw new Error(`${environment.container} runs Jellyfin ${environment.version}, not 12.4`);
 const { container, hostMedia: HOST_MEDIA } = environment;
 const CLIP = need('JELLYFINMOD_PI_CLIP');
 const OUT = process.env.JELLYFINMOD_PI_OUT ?? 'placeholder-items.json';
@@ -184,7 +184,7 @@ async function main() {
     for (let tries = 0; !sessions.oleksii && tries < 60; tries++) await signIn('oleksii').catch(() => sleep(2000));
     await libraries();
     const info = (await get('/System/Info/Public'));
-    record('env', 'a local environment on Jellyfin 12.2', info.Version?.startsWith('12.2') && info.ServerName === container, { version: info.Version, name: info.ServerName });
+    record('env', 'a local environment on Jellyfin 12.4', info.Version?.startsWith('12.4') && info.ServerName === container, { version: info.Version, name: info.ServerName });
 
     if (STEPS.has('setup')) {
         copyFileSync(CLIP, join(HOST_MEDIA, 'pi-clip.webm'));
