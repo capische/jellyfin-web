@@ -111,12 +111,15 @@ const fallbackIcon = (type: string | null | undefined, shape: string) => {
 export const Cell: FC<{ row: BrowseRow; options: CardOptions; alwaysShowCountdown?: boolean }> = ({ row, options, alwaysShowCountdown }) => {
     const model = useCellModel(row, options, alwaysShowCountdown);
     const { action, item, entry, empty, pending, noFile, shape, source, failedSource, setFailedSource, title, data, open, menu } = model;
+    // The download marks read the file state of the episode the disc stands for (`data-jfmod-download-id`): a New Releases card
+    // that opens another episode is marked by that episode's, so its ring ends once that one plays (review P2, 2026-11-29).
+    const markNoFile = model.disc ? model.disc.noFile : noFile;
     const fallback = fallbackIcon(item?.Type, shape);
     const { flightMenu } = model;
     return <div className={`cell jfmod-posterCell ${shape}${shape === 'c' ? '' : ' act'} focusable${item ? ' itemAction' : ''}`}
         {...data} data-action={item ? action : undefined} tabIndex={0} role='link' aria-label={title} aria-busy={pending || undefined}
         aria-disabled={pending || undefined} data-jfmod-entry-id={pending ? undefined : entry?.id}
-        data-jfmod-empty={empty ? '' : undefined} data-jfmod-tmdb-id={entry?.tmdbId} data-jfmod-nofile={noFile ? '' : undefined}
+        data-jfmod-empty={empty ? '' : undefined} data-jfmod-tmdb-id={entry?.tmdbId} data-jfmod-nofile={markNoFile ? '' : undefined}
         data-jfmod-download-id={model.disc?.id}
         onClick={open} onKeyDown={activate} ref={flightMenu.ref} onMouseEnter={model.prepareRelease} onFocus={event => focusCell(event, model.prepareRelease)} onBlur={blurCell} onContextMenu={flightMenu.onContextMenu ?? menu}>
         <div className='tile'><span className='post'>

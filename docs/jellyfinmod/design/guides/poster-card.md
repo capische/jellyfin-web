@@ -13,7 +13,8 @@ them all in its second line, `Season 3, 4` / `Season 3–7` (an en dash) on a se
 `S2–S4:E7 · title` on an episode card (`seasonsLine` in `hooks/useNewReleases.ts`, through `BrowseRow.caption`); it then opens
 the first episode not watched of the earliest missed season (`episodeId` = `openItemId`), a season card too. The disc is that same episode's (the user 2026-11-29): Download opens the picker for it (or the season pack), its
 ring is its download, and Play plays it when it already has a file; the caption, the date, Watched and More stay the card's own
-episode (`data-jfmod-download-id` on the cell names the disc's episode to the download marks).
+episode (`data-jfmod-download-id` on the cell names the disc's episode to the download marks, and `data-jfmod-nofile` is that
+episode's file state).
 **One card per show with Continue Watching:** a Continue Watching card that plays keeps its show out of this row; a show this
 row shows takes the place of Continue Watching's placeholder next episode. The first 20 on Home, then the `All 24` tile
 (paper, the next three posters fanned, `All N` at 1.618em 700, `N more` under it), which opens the page in List. Code:
