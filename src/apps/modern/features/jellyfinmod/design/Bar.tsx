@@ -23,8 +23,9 @@ import { Icon, type IconName } from './Icon';
 import { Menu } from './Menu';
 
 const isFavorites = (pathname: string, search: string) => pathname === '/favorites' || pathname === '/home' && new URLSearchParams(search).get('tab') === '1';
-/** Home is on screen (its Home tab): a `#/home` link to itself navigates nowhere, so the logo and Home ask it to come back to the top. */
-const isHomeShown = (pathname: string, search: string) => pathname === '/home' && !isFavorites(pathname, search);
+/** Home is on screen at `#/home` itself: a `#/home` link navigates nowhere, so the logo and Home ask it to come back to the top (and to its
+ * Home tab). From any other `#/home?…` the link navigates. */
+const isHomeShown = (pathname: string, search: string) => pathname === '/home' && search === '';
 // Heard by the Home tab (integration/homeTab.ts).
 const homeToTop = () => window.dispatchEvent(new Event('jfmod-home-top'));
 const pageTitles = new Map([['/tv', 'Shows'], ['/movies', 'Movies'], ['/catalog/queue', 'Queue'], ['/newreleases', 'New Releases'], ['/mypreferencesmenu', 'Settings'],

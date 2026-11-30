@@ -2,6 +2,7 @@ import { clearBackdrop } from 'components/backdrop/backdrop';
 import * as homeSections from 'components/homesections/homesections';
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
+import { selectedTabIndex } from 'components/maintabsmanager';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import * as userSettings from 'scripts/settings/userSettings';
 import { renderComponent } from 'utils/reactUtils';
@@ -120,9 +121,18 @@ export default class ModHomeTab {
         this.place = { y: window.scrollY, rows: rowFrames(this.view).map(({ section, index, frame }) => ({ section, index, pos: frame.getScrollPosition?.() ?? 0 })) };
     };
 
-    /** The logo or the bar's Home while Home is on screen: the top of the page, and on the TV the focus, as a new visit puts them. */
+    /** Set by the logo or the bar's Home: this visit no longer goes back to where Home was left (review P2, 2026-11-30). */
+    private topped = false;
+
+    /**
+     * The logo or the bar's Home while Home is on screen: the Home tab (the retained tab strip may be on Favorites), the top of
+     * the page, and on the TV the focus, as a new visit puts them.
+     */
     private readonly onTop = () => {
         if (!this.view.isConnected) return;
+        this.topped = true;
+        // Only when another tab is on: selecting the tab already on runs its resume again.
+        if (!this.view.classList.contains('is-active')) selectedTabIndex(0);
         window.scrollTo(0, 0);
         if (layoutManager.tv) this.autoFocusWhenReady(this.generation, null);
     };
@@ -170,7 +180,7 @@ export default class ModHomeTab {
                 });
                 if (current !== this.generation) return;
                 // Back puts the rows and the page where they were as the merged rows draw, not after upstream's sections' reads.
-                const place = options.restoreFocus && !layoutManager.tv ? rememberedScroll : null;
+                const place = options.restoreFocus && !layoutManager.tv && !this.topped ? rememberedScroll : null;
                 rememberedScroll = null;
                 if (place) this.restoreScroll(current, place);
                 // As upstream's loadSections does: once composed (and, on webOS 1.2, once the polyfilled custom elements
@@ -240,15 +250,17 @@ export default class ModHomeTab {
         if (generation !== this.generation) return;
         const active = document.activeElement;
         if (active && active !== document.body && this.view.contains(active)) return;
-        const target = memory ?
-            findRemembered(this.view, memory) :
+        // A remembered card given up for the logo or the bar's Home: the new visit's target instead.
+        const remembered = this.topped ? null : memory;
+        const target = remembered ?
+            findRemembered(this.view, remembered) :
             this.heroMount?.querySelector<HTMLElement>('.hero2 .actbar .play');
         if (target) {
             focusManager.focus(target);
             return;
         }
         if (waited < HERO_FOCUS_WAIT_MS) {
-            setTimeout(() => this.autoFocusWhenReady(generation, memory, waited + HERO_FOCUS_POLL_MS), HERO_FOCUS_POLL_MS);
+            setTimeout(() => this.autoFocusWhenReady(generation, remembered, waited + HERO_FOCUS_POLL_MS), HERO_FOCUS_POLL_MS);
             return;
         }
         focusManager.autoFocus(this.view);
@@ -274,7 +286,7 @@ export default class ModHomeTab {
         listen(true);
         const started = Date.now();
         const step = () => {
-            if (generation !== this.generation || stopped || Date.now() - started > 5000) {
+            if (generation !== this.generation || stopped || this.topped || Date.now() - started > 5000) {
                 listen(false);
                 return;
             }
