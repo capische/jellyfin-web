@@ -23,6 +23,10 @@ import { Icon, type IconName } from './Icon';
 import { Menu } from './Menu';
 
 const isFavorites = (pathname: string, search: string) => pathname === '/favorites' || pathname === '/home' && new URLSearchParams(search).get('tab') === '1';
+/** Home is on screen (its Home tab): a `#/home` link to itself navigates nowhere, so the logo and Home ask it to come back to the top. */
+const isHomeShown = (pathname: string, search: string) => pathname === '/home' && !isFavorites(pathname, search);
+// Heard by the Home tab (integration/homeTab.ts).
+const homeToTop = () => window.dispatchEvent(new Event('jfmod-home-top'));
 const pageTitles = new Map([['/tv', 'Shows'], ['/movies', 'Movies'], ['/catalog/queue', 'Queue'], ['/newreleases', 'New Releases'], ['/mypreferencesmenu', 'Settings'],
     ['/mypreferencesdisplay', 'Display'], ['/mypreferenceshome', 'Home'], ['/mypreferencesplayback', 'Playback'], ['/mypreferencessubtitles', 'Subtitles'],
     ['/mypreferencescontrols', 'Controls'], ['/userprofile', 'Profile'], ['/quickconnect', 'Quick Connect']]);
@@ -72,8 +76,14 @@ const ComputerNavigation: FC = () => {
     });
     const primary = [sorted.find(view => view.CollectionType === 'tvshows'), sorted.find(view => view.CollectionType === 'movies')].filter(view => !!view);
     const remaining = sorted.filter(view => !primary.includes(view));
+    const onHome = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        // A modified click (a new tab or window) is the browser's.
+        if (!isHomeShown(pathname, search) || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        homeToTop();
+    };
     return <>
-        <a href='#/home' className='logo focusable' aria-label='Home' /><a href='#/home' className='name'>jellyfinmod</a>
+        <a href='#/home' className='logo focusable' aria-label='Home' onClick={onHome} /><a href='#/home' className='name' onClick={onHome}>jellyfinmod</a>
         <span className='nav'>
             <a href='#/home?tab=1' data-tip='Favorites'><span className={favorites ? 'on' : ''}><Icon name='heart' /><span className='lbl'>Favorites</span></span></a>
             {primary.map(view => {
@@ -184,7 +194,10 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
     if (tv) {
         leading = <>
             <button className='focusable' aria-label='Back' onClick={() => { void appRouter.back(); }}><Icon name='back' /></button>
-            <button className='focusable' aria-label='Home' onClick={() => { window.location.hash = '#/home'; }}><Icon name='home' /></button>
+            <button className='focusable' aria-label='Home' onClick={() => {
+                if (isHomeShown(pathname, search)) homeToTop();
+                else window.location.hash = '#/home';
+            }}><Icon name='home' /></button>
             <button className='focusable' aria-label='Favorites' onClick={() => { window.location.hash = '#/home?tab=1'; }}><Icon name='heart' /></button>
             <TvLibraries />
             {title && <span className='ttl'>{title}</span>}

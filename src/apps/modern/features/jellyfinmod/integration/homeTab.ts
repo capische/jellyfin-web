@@ -15,6 +15,8 @@ import { holdHome, homeHeld } from '../utils/homeHold';
 /** How long the TV's first focus waits for the hero before falling back to the first row. */
 const HERO_FOCUS_WAIT_MS = 3000;
 const HERO_FOCUS_POLL_MS = 100;
+/** Sent by the bar's logo and Home while Home is on screen (design/Bar.tsx). */
+const HOME_TOP_EVENT = 'jfmod-home-top';
 
 /** Where the D-pad was when the user left Home: the section slot, the card's identity, and its position. */
 interface FocusMemory {
@@ -118,9 +120,17 @@ export default class ModHomeTab {
         this.place = { y: window.scrollY, rows: rowFrames(this.view).map(({ section, index, frame }) => ({ section, index, pos: frame.getScrollPosition?.() ?? 0 })) };
     };
 
+    /** The logo or the bar's Home while Home is on screen: the top of the page, and on the TV the focus, as a new visit puts them. */
+    private readonly onTop = () => {
+        if (!this.view.isConnected) return;
+        window.scrollTo(0, 0);
+        if (layoutManager.tv) this.autoFocusWhenReady(this.generation, null);
+    };
+
     constructor(view: HTMLElement) {
         this.view = view;
         this.sections = view.querySelector<HTMLElement>('.sections');
+        window.addEventListener(HOME_TOP_EVENT, this.onTop);
         if (layoutManager.tv) {
             view.addEventListener('focusin', this.onFocusIn);
         } else {
@@ -193,6 +203,7 @@ export default class ModHomeTab {
     destroy(keepBackdrop = false) {
         this.generation++;
         this.view.removeEventListener('focusin', this.onFocusIn);
+        window.removeEventListener(HOME_TOP_EVENT, this.onTop);
         window.removeEventListener('scroll', this.onScroll);
         this.view.removeEventListener('scroll', this.onScroll, { capture: true });
         this.view.removeEventListener('scrollanimate', this.onScroll, { capture: true });

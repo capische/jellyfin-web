@@ -8,7 +8,7 @@
 //     when not this year, the same day in a time zone west of UTC), its cards the endpoint's first 20 newest first;
 //   - Continue Watching: no placeholder of a show the row shows, and the row has no show Continue Watching plays;
 //   - a click on an episode card opens its series page with its season's first episode not watched selected (the card's
-//     `openItemId`, else itself), a season card on that season; Back returns to Home; the computer's logo opens Home at the top;
+//     `openItemId`, else itself), a season card on that season; Back returns to Home; the computer's logo opens Home at the top, from another page and on Home itself, and the TV bar's Home on Home;
 //   - the title opens the page in List; the three icons, Calendar, Posters and List in that order, open their views; the page's switcher moves between them in
 //     place; a plain `#/newreleases` is List again (nothing remembered); the Calendar's coming episodes are faded with `AIRS`;
 //   - phone: the title and the three icons on one line, no count; TV: the D-pad goes title → Calendar → Posters → List → the row;
@@ -432,6 +432,57 @@ async function run(browser, layout) {
             await page.waitForTimeout(1500);
             const logo = await page.evaluate(() => ({ hash: location.hash, y: window.scrollY }));
             record(name, 'the logo opens Home at the top, not where Home was left', leftY > 0 && logo.hash.startsWith('#/home') && logo.y === 0, { leftY, ...logo });
+
+            // On Home already the logo is a link to itself and navigates nowhere, so Home comes back to the top itself (review P2,
+            // 2026-11-30); the entry keeps its mark, so a Back to it still restores where it was left, and the logo then goes to the top.
+            const scrollHome = async () => {
+                await page.locator('.page:not(.hide) .jfmod-nrRow .cell[data-id]').first().evaluate(cell => cell.scrollIntoView({ block: 'center' }));
+                await page.waitForTimeout(500);
+                return page.evaluate(() => window.scrollY);
+            };
+            const onHomeY = await scrollHome();
+            await page.locator('a.logo').first().click();
+            await page.waitForTimeout(800);
+            const onHome = await page.evaluate(() => ({ hash: location.hash, y: window.scrollY, state: window.history.state != null }));
+            record(name, 'the logo on a scrolled Home brings it to the top', onHomeY > 0 && onHome.hash === logo.hash && onHome.y === 0 && onHome.state,
+                { leftY: onHomeY, ...onHome });
+            const backY = await scrollHome();
+            await page.locator('.page:not(.hide) .jfmod-nrRow .cell[data-id] .capt').first().click();
+            await page.waitForFunction(() => location.hash.startsWith('#/details'), undefined, { timeout: 15000 });
+            await page.waitForTimeout(1200);
+            await page.goBack();
+            await waitForRow(page);
+            await page.waitForTimeout(2000);
+            const restored = await page.evaluate(() => window.scrollY);
+            await page.locator('a.logo').first().click();
+            await page.waitForTimeout(800);
+            const afterBack = await page.evaluate(() => ({ hash: location.hash, y: window.scrollY }));
+            record(name, 'Back still restores Home where it was left, and the logo then brings it to the top', backY > 0 && restored > 0 &&
+                afterBack.hash.startsWith('#/home') && afterBack.y === 0, { backY, restored, ...afterBack });
+        }
+
+        // The TV bar's Home on Home: the top, and the focus where a new visit puts it (review P2, 2026-11-30).
+        if (tv) {
+            const where = () => page.evaluate(() => {
+                const active = document.activeElement;
+                return { y: window.scrollY, focus: active ? `${active.tagName}.${active.className}|${active.getAttribute('aria-label') ?? ''}|${active.closest('.hero2') ? 'hero' : ''}` : null };
+            });
+            await go(page, '#/newreleases');
+            await go(page, '#/home');
+            await waitForRow(page);
+            await page.waitForTimeout(3500);
+            const fresh = await where();
+            for (let index = 0; index < 4; index++) {
+                await page.keyboard.press('ArrowDown');
+                await page.waitForTimeout(400);
+            }
+            const down = await where();
+            await page.locator('.tvbar button[aria-label="Home"]').focus();
+            await page.keyboard.press('Enter');
+            await page.waitForTimeout(1500);
+            const after = await where();
+            record(name, 'TV: Home on a scrolled Home brings it to the top with the focus a new visit puts', down.y > 0 && after.y === fresh.y &&
+                after.focus === fresh.focus && !!fresh.focus?.endsWith('|hero'), { fresh, down, after });
         }
 
         // The disc follows the episode the card opens (the user, 2026-11-29): an episode card whose season has an earlier episode
