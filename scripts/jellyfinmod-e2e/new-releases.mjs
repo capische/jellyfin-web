@@ -473,16 +473,20 @@ async function run(browser, layout) {
         const openedMarks = async (where, cards, cellOf) => {
             const marks = [];
             let played = null;
+            // Every eligible card is checked: an unreadable target or a missing cell is a failure, never a skip (review P3, 2026-11-29).
             for (const card of cards.filter(value => value.openItemId && norm(value.openItemId) !== norm(value.itemId))) {
                 const read = await apiGet(page, `Users/${user}/Items/${card.openItemId}`);
                 const cell = cellOf(card);
-                if (norm(read?.Id) !== norm(card.openItemId) || !await cell.count()) continue;
+                if (norm(read?.Id) !== norm(card.openItemId) || !await cell.count()) {
+                    marks.push({ series: card.seriesName, kind: card.kind, failed: norm(read?.Id) !== norm(card.openItemId) ? 'target unreadable' : 'no cell' });
+                    continue;
+                }
                 const missing = read.IsPlaceHolder === true;
                 marks.push({ series: card.seriesName, kind: card.kind, missing, marked: await cell.getAttribute('data-jfmod-nofile') !== null });
                 if (!missing && !played) played = { card, cell };
             }
             record(name, `${where}: every card that opens another episode carries that episode's no-file mark`, marks.length > 0
-                && marks.every(mark => mark.missing === mark.marked), marks);
+                && marks.every(mark => !mark.failed && mark.missing === mark.marked), marks);
             if (played && !tv && layout !== 'mobile') {
                 await played.cell.scrollIntoViewIfNeeded();
                 await played.cell.hover();
@@ -708,7 +712,10 @@ async function run(browser, layout) {
             const again = page.locator(`#jfmodNewReleasesPage .jfmod-nrGrid .cell[data-id="${other.item.Id}"]`);
             if (!tv) await again.evaluate(cell => { cell.scrollIntoView({ block: 'start' }); window.scrollBy(0, -120); });
             await page.waitForTimeout(300);
-            const listY = await page.evaluate(() => window.scrollY);
+            // A grid that fits the viewport cannot scroll, so the list starts at the top there (review P3, 2026-11-29).
+            const { listY, scrollable } = await page.evaluate(() => ({
+                listY: window.scrollY, scrollable: document.scrollingElement.scrollHeight > window.innerHeight
+            }));
             if (tv) {
                 await again.focus();
                 await page.keyboard.press('Enter');
@@ -717,8 +724,8 @@ async function run(browser, layout) {
             }
             await page.waitForTimeout(1500);
             const reopened = await page.evaluate(() => ({ hash: location.hash, y: window.scrollY }));
-            record(name, 'Posters: the same card again opens its series page at the top', /^#\/details/.test(reopened.hash) && reopened.y === 0 && (tv || listY > 0),
-                { listY, ...reopened });
+            record(name, 'Posters: the same card again opens its series page at the top', /^#\/details/.test(reopened.hash) && reopened.y === 0 && (tv || !scrollable || listY > 0),
+                { listY, scrollable, ...reopened });
             await page.goBack();
             await page.waitForSelector('#jfmodNewReleasesPage .jfmod-nrGrid .cell[data-id]', { timeout: 15000 });
             await page.waitForTimeout(800);
