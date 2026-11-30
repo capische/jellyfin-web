@@ -87,7 +87,13 @@ const DetailsPage: FC = () => {
             viewManager.loadView({ ...viewOptions, controllerFactory, view });
         };
 
-        if (navigationType !== Action.Pop) {
+        // A mod card is a plain `<a href="#/details…">`, which the browser follows itself, so the router reports a Pop, as for
+        // Back. Restoring then reused the cached view of a page opened before, and its window scroll with it. An entry the browser
+        // made that way has no history state, while every entry Back or Forward returns to has the router's or this mark, so a Pop
+        // onto an entry without state is a new visit and loads at the top.
+        const linked = navigationType === Action.Pop && window.history.state == null;
+        if (linked) window.history.replaceState({ jfmodVisited: true }, '');
+        if (navigationType !== Action.Pop || linked) {
             void load();
             return;
         }

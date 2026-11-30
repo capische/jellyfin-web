@@ -703,6 +703,25 @@ async function run(browser, layout) {
             await page.goBack();
             await page.waitForSelector('#jfmodNewReleasesPage .jfmod-nrGrid .cell[data-id]', { timeout: 15000 });
             await page.waitForTimeout(800);
+            // The same card again, from a scrolled page: a detail page visited before still opens at the top (the user, 2026-11-29;
+            // a card is a plain link, which the router reports as Back, and the cached page kept the list's scroll).
+            const again = page.locator(`#jfmodNewReleasesPage .jfmod-nrGrid .cell[data-id="${other.item.Id}"]`);
+            if (!tv) await again.evaluate(cell => { cell.scrollIntoView({ block: 'start' }); window.scrollBy(0, -120); });
+            await page.waitForTimeout(300);
+            const listY = await page.evaluate(() => window.scrollY);
+            if (tv) {
+                await again.focus();
+                await page.keyboard.press('Enter');
+            } else {
+                await again.locator('.capt').click();
+            }
+            await page.waitForTimeout(1500);
+            const reopened = await page.evaluate(() => ({ hash: location.hash, y: window.scrollY }));
+            record(name, 'Posters: the same card again opens its series page at the top', /^#\/details/.test(reopened.hash) && reopened.y === 0 && (tv || listY > 0),
+                { listY, ...reopened });
+            await page.goBack();
+            await page.waitForSelector('#jfmodNewReleasesPage .jfmod-nrGrid .cell[data-id]', { timeout: 15000 });
+            await page.waitForTimeout(800);
         }
         // The page was opened from Home once; Back from it goes home, not through each view.
         await page.goBack();
