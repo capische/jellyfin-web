@@ -1,5 +1,5 @@
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Action } from 'history';
 import { useNavigationType, useSearchParams } from 'react-router-dom';
 
@@ -42,8 +42,15 @@ type ControllerProps = {
  */
 const Home = () => {
     const [ searchParams ] = useSearchParams();
-    // A Back navigation returns the TV's focus to the card it left from (the mod Home tab remembers it).
-    const isReturning = useNavigationType() === Action.Pop;
+    // A Back navigation returns the TV's focus to the card it left from (the mod Home tab remembers it), and the page's scroll elsewhere.
+    // The logo and the bar's Home are plain `#/home` links, which the browser follows itself, so the router reports a Pop, as for Back;
+    // such an entry has no history state, while every entry Back or Forward returns to has the router's or this mark (DetailsPage).
+    // Decided once per visit: the callbacks below depend on it.
+    const navigationType = useNavigationType();
+    const [ isReturning ] = useState(() => navigationType === Action.Pop && window.history.state != null);
+    useEffect(() => {
+        if (window.history.state == null) window.history.replaceState({ jfmodVisited: true }, '');
+    }, []);
     const initialTabIndex = parseInt(searchParams.get('tab') ?? '0', 10);
 
     const libraryMenu = useMemo(async () => ((await import('scripts/libraryMenu')).default), []);

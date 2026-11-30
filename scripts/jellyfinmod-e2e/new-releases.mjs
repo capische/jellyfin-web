@@ -8,7 +8,7 @@
 //     when not this year, the same day in a time zone west of UTC), its cards the endpoint's first 20 newest first;
 //   - Continue Watching: no placeholder of a show the row shows, and the row has no show Continue Watching plays;
 //   - a click on an episode card opens its series page with its season's first episode not watched selected (the card's
-//     `openItemId`, else itself), a season card on that season; Back returns to Home;
+//     `openItemId`, else itself), a season card on that season; Back returns to Home; the computer's logo opens Home at the top;
 //   - the title opens the page in List; the three icons, Calendar, Posters and List in that order, open their views; the page's switcher moves between them in
 //     place; a plain `#/newreleases` is List again (nothing remembered); the Calendar's coming episodes are faded with `AIRS`;
 //   - phone: the title and the three icons on one line, no count; TV: the D-pad goes title → Calendar → Posters → List → the row;
@@ -414,6 +414,24 @@ async function run(browser, layout) {
             await page.goBack();
             await page.waitForTimeout(1200);
             record(name, `Back returns to Home (${kind})`, (await page.evaluate(() => location.hash)).startsWith('#/home'), await page.evaluate(() => location.hash));
+        }
+
+        // The bar's logo opens Home at the top, from a Home left scrolled (the user, 2026-11-30): it is a plain `#/home` link, which
+        // the router reports as Back, and Home put back the scroll it was left at. The computer's bar only; the phone's menu routes.
+        if (!tv && layout !== 'mobile') {
+            await go(page, '#/home');
+            await waitForRow(page);
+            await page.locator('.page:not(.hide) .jfmod-nrRow .cell[data-id]').first().evaluate(cell => cell.scrollIntoView({ block: 'center' }));
+            await page.waitForTimeout(500);
+            const leftY = await page.evaluate(() => window.scrollY);
+            await page.locator('.page:not(.hide) .jfmod-nrRow .cell[data-id] .capt').first().click();
+            await page.waitForFunction(() => location.hash.startsWith('#/details'), undefined, { timeout: 15000 });
+            await page.waitForTimeout(1200);
+            await page.locator('a.logo').first().click();
+            await waitForRow(page);
+            await page.waitForTimeout(1500);
+            const logo = await page.evaluate(() => ({ hash: location.hash, y: window.scrollY }));
+            record(name, 'the logo opens Home at the top, not where Home was left', leftY > 0 && logo.hash.startsWith('#/home') && logo.y === 0, { leftY, ...logo });
         }
 
         // The disc follows the episode the card opens (the user, 2026-11-29): an episode card whose season has an earlier episode
