@@ -119,6 +119,7 @@ const HeroBody: FC<Props> = ({ item, backdrop, overview, details, onPlay, error 
     // the TV and a tablet; inside it on a phone, where only ♥ and ⋮ stay beside it and More Info and Mark Played go to More.
     const split = device === 'phone' ? 'inside' : 'stack';
     const inside = split === 'inside';
+    // A series' Play starts an episode the hero does not know: its glass holds Play alone, as Netflix's banner does (the user, 2026-11-30).
     const timed = item.Type === 'Movie' || item.Type === 'Episode';
     const ticks = timed ? item.RunTimeTicks : undefined;
     const text = useRef<HTMLDivElement>(null);
@@ -155,7 +156,7 @@ const HeroBody: FC<Props> = ({ item, backdrop, overview, details, onPlay, error 
             </div>
             {overview && <p>{overview}</p>}
             <ItemsContainer isPlain className={'actbar focuscontainer-x jfmod-split' + (inside ? ' jfmod-inside' : '')}>
-                <div className='jfmod-glP glassy'>{play}{!inside && <PlayTime ticks={ticks} position={resumeTicks(item)} />}</div>
+                <div className={'jfmod-glP glassy' + (timed ? '' : ' nf')}>{play}{!inside && timed && <PlayTime ticks={ticks} position={resumeTicks(item)} />}</div>
                 <div className='jfmod-glA glassy'>{actions}</div>
             </ItemsContainer>
             {error && <p role='status'>{error} <a href={details}>More Info</a></p>}
