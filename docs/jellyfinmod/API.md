@@ -270,7 +270,9 @@ poster carries its series' as `SeriesPrimaryImageTag`). Ids are Jellyfin's, writ
   (review, 2026-11-29). The web asks New Releases again up to twice on a 503; Continue Watching and Start Watching build the row
   in the browser on any failure, as before;
 - every answer ends at the next midnight (UTC or the server's, the sooner).
-- Background rebuilds are for users who asked in the last two days; only a request counts as asking, never a rebuild.
+
+After a drop, the answers of users who asked in the last two days are built again in the background; only a request counts as
+asking, never such a rebuild.
 
 The access helpers behind it (`LibraryAccess`) read a library's titles without grouping them into collections, so a show in a box
 set is still readable with the server's "group shows into collections" on (production has it; Jellyfin's listing would answer
