@@ -1540,6 +1540,20 @@ breakdown in [`PHASE4.md`](PHASE4.md) (plan-ops#8, low, single-source). Current 
   Found on 12.2: a library scan request is dropped while another scan runs; user data is read from an item instance's loaded rows;
   a new episode has an empty `SeriesId` until its first refresh. **Not done:** the Pi instances 18096, 28096 and 48096 stay on
   12.0.0 (deploying there needs the 12.2 image first); Codex review.
+  **P0.V124, built (not accepted) 2026-11-30: Jellyfin 12.4 server, web on upstream trunk** (user 2026-11-30: "Latest dev +
+  plugin on 12.4"; v12.4 sits on upstream's `release-12.z` branch, while both forks follow trunk, 13.0.0-dev). Owner: Phase 0.
+  Server fork `master` fast-forwarded to upstream trunk `ce2884c0ef`. Web `master` (36 production commits) rebased onto trunk
+  `67920ed5ab` (reusing the weekly automation's 2026-11-24 resolutions), and `main-items` (1091 commits, linear) onto it: patch
+  base `JELLYFINMOD_PATCH_BASE=41943c6b52` until `origin/master` holds it. Upstream's swiper rewrite of SectionContainer
+  (`ef0d29f20b`) deleted `Scroller.tsx` and `ScrollButtons.tsx`; the mod's patched copies moved to
+  `features/jellyfinmod/design/scroller/` (two §3.2 rows handed back) and SectionContainer's painted branch was re-applied on the
+  new props; the mod entry mirrors the JSX-free `index.ts` start-up. Plugin: `Jellyfin.Controller`/`Jellyfin.Model` `12.4.0`,
+  `targetAbi` `12.4.0.0`, EF Core `10.0.14` (the 12.4 host's), the image on `jellyfin/jellyfin` 12.4.20261026-211555 by digest; no
+  API change was needed. The bundle names 12.4.0 as its minimum and tested server. Checks: typecheck, scoped eslint, stylelint and
+  both production builds pass; the plugin and all 14 suites build with no warnings; the macOS suites and the Linux suites pass;
+  on local environment charlie (Jellyfin 12.4) `retarget-smoke.mjs`, `detail-design.mjs` (desktop) and `home-hero.mjs` give the
+  same results as the pre-rebase build on 12.2 (their failures are stale checks and missing fixtures, identical on both).
+  **Not done:** the user's first look, light theme, phone and TV layouts, real Chrome, the Pi instances, Codex review, push.
   **P1.FU30, built (not accepted) 2026-10-18: placeholders as Jellyfin items with no file, with no stub code** (user 2026-10-18:
   "try virtual non-file placeholder items"; then "beta (12.2) must run virtual items only with no stub code"). Owner: Phase 1's
   placeholders (P1.FU24–29), with Phase 5's import swap and Phase 3/10's reclaim. Design and what is where:
