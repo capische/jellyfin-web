@@ -433,8 +433,9 @@ async function run(browser, layout) {
             record(name, 'an episode card on Home that opens an earlier episode (for the disc checks)', false, 'none on Home');
         } else {
             otherLabel = `S${pad(openedItem?.ParentIndexNumber)}E${pad(openedItem?.IndexNumber)}`;
-            record(name, `the episode ${otherLabel} the card opens says whether it has a file (IsPlaceHolder)`, typeof openedItem?.IsPlaceHolder === 'boolean',
-                { id: other.openItemId, IsPlaceHolder: openedItem?.IsPlaceHolder });
+            // Jellyfin sends IsPlaceHolder only when true: an episode with a file leaves it out.
+            record(name, `the episode ${otherLabel} the card opens is read`, norm(openedItem?.Id) === norm(other.openItemId),
+                { id: other.openItemId, IsPlaceHolder: openedItem?.IsPlaceHolder ?? null });
             await go(page, '#/home');
             await waitForRow(page);
             const cell = page.locator(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${other.item.Id}"]`);
@@ -466,6 +467,35 @@ async function run(browser, layout) {
                 console.log(`SKIP [${name}] Home disc's picker: ${PICKER ? 'the disc is a hover control, not drawn for the TV D-pad or a phone tap' : 'JELLYFINMOD_NR_PICKER=0'}`);
             }
         }
+
+        // Every card that opens another episode (a season card naming missed seasons too) carries that episode's file state, on disk
+        // or not, and one whose episode is on disk has Play (review P2/P3, 2026-11-29).
+        const openedMarks = async (where, cards, cellOf) => {
+            const marks = [];
+            let played = null;
+            for (const card of cards.filter(value => value.openItemId && norm(value.openItemId) !== norm(value.itemId))) {
+                const read = await apiGet(page, `Users/${user}/Items/${card.openItemId}`);
+                const cell = cellOf(card);
+                if (norm(read?.Id) !== norm(card.openItemId) || !await cell.count()) continue;
+                const missing = read.IsPlaceHolder === true;
+                marks.push({ series: card.seriesName, kind: card.kind, missing, marked: await cell.getAttribute('data-jfmod-nofile') !== null });
+                if (!missing && !played) played = { card, cell };
+            }
+            record(name, `${where}: every card that opens another episode carries that episode's no-file mark`, marks.length > 0
+                && marks.every(mark => mark.missing === mark.marked), marks);
+            if (played && !tv && layout !== 'mobile') {
+                await played.cell.scrollIntoViewIfNeeded();
+                await played.cell.hover();
+                await page.waitForTimeout(500);
+                const label = await played.cell.locator('.disc').getAttribute('aria-label').catch(() => null);
+                record(name, `${where}: ${played.card.seriesName}'s disc is Play, since the episode it opens is on disk`, label === 'Play', label);
+            } else if (!played) {
+                console.log(`SKIP [${name}] ${where} Play disc: no card opens an episode on disk`);
+            }
+        };
+        await go(page, '#/home');
+        await waitForRow(page);
+        await openedMarks('Home', expected, card => page.locator(`.page:not(.hide) .jfmod-nrRow .cell[data-id="${card.item.Id}"]`));
 
         // Watched in the foot pill takes the card out of the row; unplayed brings it back (check 13). Only on a local environment and
         // an episode card of a named fixture show; the episode's user data is read first and put back in `finally` (review P1).
@@ -642,6 +672,7 @@ async function run(browser, layout) {
             && posters.months.length === answerMonths && posters.focusableLabels === 0, { ...posters, answerMonths });
         await shot('posters');
         await shot('posters-full', true);
+        await openedMarks('Posters', answer.items, card => page.locator(`#jfmodNewReleasesPage .jfmod-nrGrid .cell[data-id="${card.item.Id}"]`));
         if (other) {
             const poster = page.locator(`#jfmodNewReleasesPage .jfmod-nrGrid .cell[data-id="${other.item.Id}"]`);
             await poster.scrollIntoViewIfNeeded();
