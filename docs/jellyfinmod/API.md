@@ -265,7 +265,12 @@ poster carries its series' as `SeriesPrimaryImageTag`). Ids are Jellyfin's, writ
 - Jellyfin 12 announces no policy or settings save, so each read compares the user as Jellyfin's database holds them now (parental
   rating, blocked and allowed tags, blocked unrated items, libraries, permissions and settings, and the libraries Jellyfin shows
   them) with the user the answer was built for, and builds again when they differ;
-- a build that an event overtook is not kept, and every answer ends at the next midnight (UTC or the server's, the sooner).
+- a build that an event overtook is not kept and is built again, at most three builds per request; when an event overtakes all
+  three (a library scan's stream of events), the request is 503 with `Retry-After: 1` rather than an answer known to be old
+  (review, 2026-11-29). The web asks New Releases again up to twice on a 503; Continue Watching and Start Watching build the row
+  in the browser on any failure, as before;
+- every answer ends at the next midnight (UTC or the server's, the sooner).
+- Background rebuilds are for users who asked in the last two days; only a request counts as asking, never a rebuild.
 
 The access helpers behind it (`LibraryAccess`) read a library's titles without grouping them into collections, so a show in a box
 set is still readable with the server's "group shows into collections" on (production has it; Jellyfin's listing would answer

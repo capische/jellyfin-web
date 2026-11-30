@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 
 import globalize from 'lib/globalize';
 import { useApi } from 'hooks/useApi';
@@ -93,8 +94,9 @@ export const seriesIdsOf = (card: NewReleaseCard) => (card.seriesIds?.length ? c
 /**
  * Every card and the upcoming episodes in one read, shared by the Home row, Continue Watching's de-duplication and the page: the
  * row and the page then never disagree, and the server's work is the same either way (it sorts every card to cap them). Keyed under
- * the user's `JellyfinMod` key, which a card's Watched or a finished import invalidates. No retry: an older plugin answers 404, and
- * a failed read means no row.
+ * the user's `JellyfinMod` key, which a card's Watched or a finished import invalidates. An older plugin answers 404 and is not asked
+ * again: a failed read means no row. A 503 (the server's every build was overtaken by events, a library scan's say) is asked again
+ * twice, 1 s and 2 s later (review, 2026-11-29).
  */
 export const useNewReleases = (enabled = true) => {
     const { api, user } = useApi();
@@ -105,7 +107,7 @@ export const useNewReleases = (enabled = true) => {
             headers: api!.authorizationHeader ? { Authorization: api!.authorizationHeader } : undefined
         })).data,
         enabled: enabled && !!api && !!user?.Id,
-        retry: false,
+        retry: (failures, error) => failures < 2 && isAxiosError(error) && error.response?.status === 503,
         staleTime: 30_000
     });
 };
