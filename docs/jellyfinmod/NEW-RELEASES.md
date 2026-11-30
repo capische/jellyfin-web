@@ -247,8 +247,9 @@ production copy (the ds.t22 measurements), measured there.
     icons are drawn at the 40 px touch minimum, with no gaps, at the line's right end. Measured in the mockup: the title takes
     220 px and the icons 120 px, which fits the 355 px between the gutters on one line. Both are exceptions to the φ steps,
     approved by the user (2026-11-28: "phone layout OK").
-- **Empty:** the row is not drawn. It is also not drawn when the plugin is absent or older (the request uses `retry: false`, and
-  a failed request means no row).
+- **Empty:** the row is not drawn. It is also not drawn when the plugin is absent or older (an older plugin's 404 is not asked
+  again, and a failed request means no row). A 503, when events overtook every build on the server, is asked again twice, 1 s
+  and 2 s later (review, 2026-11-29); after that the row is left out until Home is opened again.
 - **Loading:** the existing loading cards, so the page does not jump (`CellSkeleton`, ds.t13).
 - **Where it mounts:** in the Latest Media slot of `composeHomeSections`, right after Start Watching and before the other
   libraries' own Latest rows. It needs no new upstream section type, and the upstream Home settings list stays as it is.
