@@ -1,20 +1,23 @@
 /**
  * The JellyfinMod interface's entry point (P7.S2).
  *
- * A second webpack entry beside `index.tsx`, producing `jellyfinmod.html` from the same template and sharing every
- * chunk. It is deliberately `index.tsx`'s start-up sequence, statement for statement, with two differences:
+ * A second webpack entry beside `index.ts`, producing `jellyfinmod.html` from the same template and sharing every
+ * chunk. It is deliberately `index.ts`'s start-up sequence, statement for statement, with two differences:
  * `ModApp` is mounted instead of `RootApp`, and the bundle marks that it executed for the takeover failsafe.
  *
- * Mirroring rather than factoring keeps `index.tsx` unedited, which is what keeps upstream merges small
+ * Mirroring rather than factoring keeps `index.ts` unedited, which is what keeps upstream merges small
  * (PHASE7 §3.1, boot option 1). The risk of the two drifting apart is not left to memory: `npm run build` fails
- * when `index.tsx` changes without this file being updated in the same commit — see
+ * when `index.ts` changes without this file being updated in the same commit — see
  * `scripts/jellyfinmod-build/bootGuard.js`.
  */
 
 // Mark that this bundle executed, for the takeover failsafe. First, so it is true even if a later import throws.
 import 'apps/modern/features/jellyfinmod/integration/bundleMarker';
 
-// Import legacy browser polyfills
+// Load the polyfills before anything else (after the marker, which needs none). This file must stay free of JSX:
+// TypeScript hoists the synthetic `react/jsx-runtime` import above every other import of a module that uses JSX, and
+// React 18 calls `Symbol.for` as soon as it loads, which throws in browsers without a native Symbol (Chrome < 38)
+// when core-js has not run yet.
 import '@/lib/legacy';
 
 import React from 'react';
@@ -238,9 +241,7 @@ async function renderApp() {
     loading.show();
 
     root = createRoot(container);
-    root.render(
-        <ModApp />
-    );
+    root.render(React.createElement(ModApp));
 }
 
 init().catch(error => {
