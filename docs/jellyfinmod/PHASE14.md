@@ -6,6 +6,15 @@ in the workspace, copied here as the authoritative outline); approved mockups a,
 `reviews/trakt-native/mockup/`. Built on branches `feat/phase14-trakt-items` (from `main-items`, Jellyfin 12.2) and `feat/phase14-trakt`
 (from `main-stubs`, Jellyfin 12.0), plugin and web. The build state per slice is in *Build log* at the end.
 
+**12.4 line (2026-12-01).** `main-items` moved to Jellyfin 12.4 (plugin `ab1ad0c`, web `434a4ec5b4`) and `main-stubs` was
+retired, so Phase 14 is carried onto 12.4 by cherry-pick on branches `feat/native-trakt` (plugin and web, from `main-items`).
+The plugin's seven commits applied unchanged; the web's met the design-system redesign in four places (the Home notice is
+drawn as the design system's `noticex`, the TV button uses `btn focusable`, the Phase 7 adapter row and the settings styles were
+merged). Status on 12.4: **built (not accepted)**. Gate 1 on charlie (12.4 with the stock Trakt 33 installed, against the
+stand-in): states a, b and c in Chromium, computer, dark and light, 22 of 22 checks; plugin suites PhaseZeroSmoke, PhaseOneSmoke
+and PhaseSevenTraktIntegration pass on the Mac. Not run on 12.4: the live list, the full matrix, real Chrome, the Codex review.
+The old branches `feat/phase14-trakt-items` and `feat/phase14-trakt` (12.2 and 12.0) are superseded by these.
+
 
 ## The request
 

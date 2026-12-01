@@ -498,8 +498,8 @@ breakdown in [`PHASE4.md`](PHASE4.md) (plan-ops#8, low, single-source). Current 
   approved (D232). Gate 2 ran 2026-11-02: 939 of 939 per line in Chromium and in Chrome, computer, phone, TV 1920 and 1280, dark and
   light, and the plugin's `Discover/Title` over real HTTP. The Seasons row got the other rows' arrows at the user's word (D252, `tm2.b4`),
   re-run on the rows it touches. Undo right after + no longer brings a title back (`tm2.u1`, `main-stubs` only: `main-items` has no such path). The Codex review's fixes are in (`tm2.u2`, plugin on both lines; `tm2.r1`, web on both lines), their re-review follows; not merged.
-- Phase 14 — Trakt inside JellyfinMod: **built (not accepted)** (started 2026-10-31) on branches `feat/phase14-trakt-items`
-  (from `main-items`) and `feat/phase14-trakt` (from `main-stubs`), plugin and web; outline and build log in
+- Phase 14 — Trakt inside JellyfinMod: **built (not accepted)** (started 2026-10-31; carried onto Jellyfin 12.4 on 2026-12-01)
+  on branches `feat/native-trakt` (from `main-items`), plugin and web; gate 1 on 12.4 shown, gate 2 and the review not yet run; outline and build log in
   [`PHASE14.md`](PHASE14.md). JellyfinMod becomes its own Trakt client (each person's own sign-in, scrobbling, marks, sync, import,
   collection) and the stock Trakt plugin is turned off (D186–D188). Owns everything Trakt from now on; it replaces Phase 13's
   plumbing (deleted in its slice T6) and keeps Phase 13's outcomes and Phase 7 Q16's indicator.
