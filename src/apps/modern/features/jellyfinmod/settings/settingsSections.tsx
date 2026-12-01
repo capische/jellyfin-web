@@ -711,6 +711,9 @@ export interface IntroDbSettings {
     apiKeyConfigured: boolean;
     providerOverride: boolean;
     revision: number;
+    /** While the saved key is still the one borrowed from the stock plugin (IDB4): where from and when (UTC); else null. */
+    keyBorrowedFrom?: string | null;
+    keyBorrowedAt?: string | null;
 }
 
 /** The section's status line and Advanced's lookups (`GET /JellyfinMod/IntroDb/Status`). */
@@ -2470,6 +2473,12 @@ export const IntroDbSection: FC<SectionProps> = props => {
                 <div className='jfmod-group jfmod-introdb-key'>
                     <SecretField key={settings.revision} id='jfmodIntroDbKey' label='TheIntroDB API key' configured={settings.apiKeyConfigured} change={apiKey}
                         onChange={keySecret.set} test={keyTest} save={keySave} keyPage={INTRODB_KEY_PAGE} />
+                    {settings.keyBorrowedAt && apiKey.action === 'unchanged' && (
+                        <div className='fieldDescription' data-jfmod-introdb-borrowed=''>
+                            Borrowed from the {settings.keyBorrowedFrom ?? 'TheIntroDB plugin'} on{' '}
+                            {new Date(settings.keyBorrowedAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}.
+                        </div>
+                    )}
                     <div className='fieldDescription'>
                         Not needed. With a key, times you submitted count before they are approved, and the server may ask 100,000 times a day
                         instead of 5,000.

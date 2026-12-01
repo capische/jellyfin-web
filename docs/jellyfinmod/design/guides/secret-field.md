@@ -38,6 +38,7 @@ holds or logs a stored value; it only knows whether one is configured.
 | Passed | | the gauge turns green |
 | Failed | | the gauge turns red and its needle drops |
 | Pending clear | **Will be removed on save** in amber | Undo, a grey button the size of Save |
+| Borrowed | as Configured, with a help line (`fieldDescription`) under the field: **Borrowed from the TheIntroDB plugin on 1 Dec 2026.** (the date in the viewer's locale) | as Configured |
 
 ## Behaviour
 
@@ -51,6 +52,10 @@ holds or logs a stored value; it only knows whether one is configured.
 - A **password** follows the same states, with Test only where its section already has a test; the download client and
   seed protection passwords have none in the field.
 - The manual indexer dialog's key has no Test (its dialog has none).
+- **Borrowed** (IDB4, user 2026-12-01, "show at the settings that you borrowed those"; gate 1, built, not accepted): a key
+  JellyfinMod took from another plugin on its first start (today only TheIntroDB's) says so in a help line under the field,
+  while the saved key is still the borrowed one. Replacing or clearing it hides the line at once and for good. No new
+  component: the settings help line as it is.
 
 ## Do not
 
