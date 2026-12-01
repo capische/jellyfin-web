@@ -323,20 +323,26 @@ async function main() {
             const page = await signedInPage(browser);
             const season = (await seasonsOf(adolescence.Id)).find(item => !own(item)) ?? (await seasonsOf(adolescence.Id))[0];
             await page.goto(new URL(`/web/#/details?id=${season.Id}`, origin).href);
-            await page.waitForSelector('.page:not(.hide) #listChildrenCollapsible .listItem', { timeout: 30000 });
-            const count = () => page.evaluate(() => document.querySelectorAll('.page:not(.hide) #listChildrenCollapsible .listItem').length);
+            // The design system's title page (dsD.t1) draws the episode rows and hides upstream's list.
+            await page.waitForSelector('.page:not(.hide) .jfmod-dsTitleHost .ep', { timeout: 30000 });
+            const count = () => page.evaluate(() => document.querySelectorAll('.page:not(.hide) .jfmod-dsTitleHost .ep').length);
             record('browser', 'the season page shows 4 episode rows', await count() === 4);
             await page.goto(new URL(`/web/#/details?id=${adolescence.Id}`, origin).href);
-            await page.waitForSelector('.page:not(.hide) .card', { timeout: 30000 });
+            // The series page's episode strip, what the user sees (the design system's title page hides upstream's season cards).
+            const STRIP = '.page:not(.hide) .jfmod-dsTitleHost .ecard[data-key]';
+            await page.waitForSelector(STRIP, { timeout: 30000 });
             const started = Date.now();
             const deleted = await call('DELETE', `/Items/${season.Id}`);
             const samples = [];
             const shown = await until(async () => {
-                const cards = await page.evaluate(() => [...document.querySelectorAll('.page:not(.hide) #childrenContent .card, .page:not(.hide) .card[data-type="Season"]')]
-                    .map(card => card.getAttribute('data-id')));
+                const cards = await page.evaluate(selector => [...document.querySelectorAll(selector)]
+                    .filter(card => card.getBoundingClientRect().width > 0).map(card => card.getAttribute('data-key')), STRIP);
                 samples.push({ at: Date.now() - started, cards });
                 const api = await seasonsOf(adolescence.Id);
-                return api.length === 1 && own(api[0]) && cards.includes(api[0].Id) ? cards : null;
+                if (api.length !== 1 || !own(api[0])) return null;
+                // The season's four episodes, all placeholders now, each a card of the strip.
+                const episodes = await episodesOf(adolescence.Id);
+                return episodes.length === 4 && episodes.every(own) && episodes.every(item => cards.includes(norm(item.Id))) ? cards : null;
             }, 90000, 250);
             time('delete_season_back_web_series_page', (Date.now() - started) / 1000);
             record('browser', 'the open series page shows the season back without a reload', deleted.status === 204 && !!shown.value,
@@ -380,14 +386,15 @@ async function main() {
             const browser = await chromium.launch(tier === 'chrome' ? { headless: true, channel: 'chrome' } : { headless: true });
             try {
                 const page = await signedInPage(browser);
-                const card = `.page:not(.hide) .card[data-id="${fawlty.Id}"]`;
+                // The design system's grid draws a `.cell` with a Download disc in its hover centre (Cell.tsx CellDisc).
+                const card = `.page:not(.hide) :is(.card, .cell)[data-id="${fawlty.Id}"]`;
                 await page.goto(new URL(`/web/#/tv?topParentId=${shows}`, origin).href);
                 await page.waitForSelector(card, { timeout: 30000 });
                 await page.locator(card).first().hover();
                 await page.waitForTimeout(1500);
                 const hover = await page.evaluate(selector => {
-                    const button = document.querySelector(`${selector} .cardOverlayContainer > .jfmod-cardGet.cardOverlayFab-primary`);
-                    return { centre: !!button && !button.hidden && button.getClientRects().length > 0, title: button?.title };
+                    const button = document.querySelector(`${selector} :is(.cardOverlayContainer > .jfmod-cardGet.cardOverlayFab-primary, .disc[data-ds-action="get"])`);
+                    return { centre: !!button && !button.hidden && button.getClientRects().length > 0, title: button?.title || button?.getAttribute('aria-label') };
                 }, card);
                 record('series', 'Shows grid: the made-again series\' card keeps the administrator\'s Get a Release in its hover centre', hover.centre, hover);
             } finally {
@@ -487,10 +494,10 @@ async function main() {
                 await page.screenshot({ path: OUT.replace(/\.json$/, `-note-${kind}-page.png`) }).catch(() => {});
             }
             await page.goto(new URL(`/web/#/details?id=${items.season.Id}`, origin).href);
-            await page.waitForSelector('.page:not(.hide) #listChildrenCollapsible .listItem', { timeout: 30000 }).catch(() => {});
+            await page.waitForSelector('.page:not(.hide) .jfmod-dsTitleHost .ep', { timeout: 30000 }).catch(() => {});
             await page.waitForTimeout(2000);
             const rows = await page.evaluate(() => ({
-                rows: [...document.querySelectorAll('.page:not(.hide) #listChildrenCollapsible .listItem-overview, .page:not(.hide) #listChildrenCollapsible .listItem-bottomoverview')]
+                rows: [...document.querySelectorAll('.page:not(.hide) .jfmod-dsTitleHost .ep .ov')]
                     .map(node => node.innerText),
                 text: document.querySelector('.page:not(.hide)')?.innerText ?? ''
             }));
