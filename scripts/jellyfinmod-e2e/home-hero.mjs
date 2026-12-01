@@ -126,8 +126,8 @@ const sentRequests = [];
 /**
  * The only writes the run lets reach the server. None of them changes user data beyond the item it names: sign-in and
  * capabilities, playback (item-gated above), user-data writes to items already in the ledger, a stop command to one of
- * this run's own sessions, the Home-settings display preferences, and the mod's catalog browse query (a POST that only
- * reads, for Start Watching). Anything else — marking a season played, say,
+ * this run's own sessions, the Home-settings display preferences, and the mod's catalog browse and cast queries (POSTs
+ * that only read, for Start Watching and the grids' cast line). Anything else — marking a season played, say,
  * which would change episodes it does not name — is refused before it is sent and fails the run.
  */
 const refusedWrites = [];
@@ -141,7 +141,7 @@ const allowWrite = request => {
     return [
         /^\/Users\/AuthenticateByName$/i, /^\/Sessions\/Capabilities(?:\/Full)?$/i, /^\/Sessions\/Logout$/i,
         /^\/Sessions\/Playing(?:\/Progress|\/Stopped|\/Ping)?$/i, /^\/Items\/[0-9a-f]{32}\/PlaybackInfo$/i,
-        /^\/DisplayPreferences\/usersettings$/i, /^\/JellyfinMod\/Browse$/i
+        /^\/DisplayPreferences\/usersettings$/i, /^\/JellyfinMod\/Browse$/i, /^\/JellyfinMod\/Browse\/Cast$/i
     ].some(pattern => pattern.test(pathname));
 };
 const gateWrites = route => {
@@ -367,7 +367,8 @@ const heroState = page => page.evaluate(() => {
         backdropItem: url ? /Items\/([0-9a-f]+)\//.exec(url)?.[1] : null,
         backdropPosition: getComputedStyle(hero.querySelector('.pic')).backgroundPosition,
         more: hero.getAttribute('data-jfmod-detail-href'),
-        heroId: /[?&]id=([0-9a-f]+)/.exec(hero.getAttribute('data-jfmod-detail-href') ?? '')?.[1] ?? null,
+        // The hero's own item: More Info opens an episode's series with the episode selected since ds.t20, so not its href's id.
+        heroId: hero.getAttribute('data-jfmod-hero-id')?.replace(/-/g, '').toLowerCase() ?? null,
         box: { top: Math.round(box.top), width: Math.round(box.width), height: Math.round(box.height) },
         viewport: { width: window.innerWidth, height: window.innerHeight },
         firstCardId: cards[0] ?? null,
@@ -463,7 +464,7 @@ const clickHeroPlay = async (page, expectedId) => {
     // Checked and pressed in one task in the page, so the hero cannot change between the check and the press.
     const shown = await page.evaluate(expected => {
         const hero = document.querySelector('.hero2');
-        const id = /[?&]id=([0-9a-f]+)/.exec(hero?.getAttribute('data-jfmod-detail-href') ?? '')?.[1] ?? null;
+        const id = hero?.getAttribute('data-jfmod-hero-id')?.replace(/-/g, '').toLowerCase() ?? null;
         if (id === expected) hero.querySelector('.hero2 .actbar .play').click();
         return { id, title: hero?.querySelector('h1')?.textContent ?? null };
     }, expectedId);
@@ -536,7 +537,8 @@ try {
         // Finish the episode for real: resume it from 95% and stop there, which the server records as watched.
         await goHome(page);
         await waitHero(page, state => state.title === episode.SeriesName, 'the episode hero');
-        const resumeRefetched = page.waitForResponse(response => response.url().includes('/UserItems/Resume'), { timeout: 30000 });
+        // Continue Watching's refetch: the plugin's endpoint since nr.t5, the stock resume feed only after its 404.
+        const resumeRefetched = page.waitForResponse(response => /\/JellyfinMod\/Home\/ContinueWatching|\/UserItems\/Resume/.test(response.url()), { timeout: 30000 });
         await writeUserData(page, EPISODE, { PlaybackPositionTicks: Math.round(episode.RunTimeTicks * 0.95) });
         await resumeRefetched;
         await page.waitForTimeout(1500);
@@ -899,7 +901,8 @@ if (only.includes('d')) for (const layout of LAYOUTS.filter(entry => !layoutFilt
                 return { inHero: !!active?.closest('.hero2'), text: active?.textContent?.trim().slice(0, 30), card: active?.closest(":is(.card:not(.dm), .cell)")?.getAttribute('data-id') ?? null };
             });
             const first = await until(async () => { const value = await focus(); return value.inHero ? value : null; }, { timeout: 10000, label: 'TV first focus on the hero' }).catch(() => null);
-            record(`d ${layout.name}`, 'TV: first focus is the hero\'s Play', first?.inHero === true && /Play/.test(first?.text ?? ''), first);
+            // The hero's Play reads Resume while part-way (ds.t20, the user 2026-11-25).
+            record(`d ${layout.name}`, 'TV: first focus is the hero\'s Play', first?.inHero === true && /Play|Resume/.test(first?.text ?? ''), first);
             await layoutPage.keyboard.press('ArrowDown');
             await layoutPage.waitForTimeout(1200);
             const down = await focus();
@@ -946,7 +949,8 @@ if (only.includes('d')) for (const layout of LAYOUTS.filter(entry => !layoutFilt
                 // before the feeds answer, rather than a row taking it and the hero then arriving above the ring.
                 await layoutPage.waitForTimeout(61000);
                 const held = [];
-                const FEEDS = /\/UserItems\/Resume|\/Shows\/NextUp|\/Items\?.*sortBy=DatePlayed/i;
+                // Continue Watching is read from the plugin's endpoint since nr.t5; the stock feeds only after its 404.
+                const FEEDS = /\/JellyfinMod\/Home\/ContinueWatching|\/UserItems\/Resume|\/Shows\/NextUp|\/Items\?.*sortBy=DatePlayed/i;
                 const slowFeeds = async route => {
                     const started = Date.now();
                     await new Promise(resolve => setTimeout(resolve, 5000));
@@ -1001,9 +1005,18 @@ if (only.includes('d')) for (const layout of LAYOUTS.filter(entry => !layoutFilt
                 solidClass: !!header && (header.matches('.glassbar, .tvbar') || header.classList.contains('MuiAppBar-colorDefault') || header.classList.contains('jfmod-topbarSolid')),
                 design: !!header?.closest('.jfds'),
                 background: style?.backgroundColor ?? null, image: style?.backgroundImage ?? null,
-                // ds.css: the scrim is the hero picture's own ::after, 6.854em high.
+                // The scrim is the hero picture's own ::after, s4 on the golden scale (ds.t13, _golden.scss): 6.854 × --jfmod-base,
+                // which on a TV is 24.2 px rather than the picture's font size, so it is read in base units.
                 fade: header ? getComputedStyle(document.querySelector('.jfds .hero2 .pic') ?? header, '::after').backgroundImage : null,
-                fadeHeight: header ? parseFloat(getComputedStyle(document.querySelector('.jfds .hero2 .pic') ?? header, '::after').height) / parseFloat(getComputedStyle(document.querySelector('.jfds .hero2 .pic') ?? header).fontSize) : null,
+                fadeHeight: header ? (() => {
+                    const pic = document.querySelector('.jfds .hero2 .pic') ?? header;
+                    const probe = document.createElement('i');
+                    probe.style.cssText = 'position: absolute; visibility: hidden; width: var(--jfmod-base)';
+                    pic.appendChild(probe);
+                    const base = parseFloat(getComputedStyle(probe).width);
+                    probe.remove();
+                    return parseFloat(getComputedStyle(pic, '::after').height) / base;
+                })() : null,
                 tintAlpha: style ? Math.round(context.getImageData(0, 0, 1, 1).data[3] / 255 * 100) / 100 : null,
                 filter: style ? style.backdropFilter || style.webkitBackdropFilter || 'none' : null,
                 theme: document.documentElement.getAttribute('data-theme'),
