@@ -444,6 +444,15 @@ breakdown in [`PHASE4.md`](PHASE4.md) (plan-ops#8, low, single-source). Current 
   fault which the acceptance-is-a-gate rule above (2026-09-25) prevents going forward (see
   [`PHASE7.md`](PHASE7.md), *Release 0.1.0.0*). [`PARITY.md`](PARITY.md) plans the stock `/web`
   versus mod `/web-mod` parity acceptance (P7.S6); it is a plan, not evidence, and has not been run.
+  **Republished 2026-12-01** from the `main-items` line on Jellyfin 12.4.0 (user: "yes publish and rehearse on 28096"; still
+  0.1.0.0; base `jellyfin/jellyfin@sha256:fea863d0cd9e…`, the 12.4 digest pinned in `docker/Dockerfile`): index
+  `sha256:7baa0d956628be315ca656d28d92d58113d86285b81bddcc5d0965154e9a10a8` (amd64 `276f41d7b3e5…`, arm64 `540495a5cb1a…`) on
+  `0.1.0.0` and `:latest`, from plugin `ab1ad0c` and web `434a4ec5b4` (`JELLYFINMOD_PATCH_BASE=41943c6b52`, bundle
+  `612fc5d7812e`), DLL sha256 `5db8d7774d6b…`, meta.json `2026-12-01T08:22:40Z`. Rollback target: the 2026-11-01 `main-stubs`
+  index `sha256:f1f15d9443f8f66e67dbb0146ddf535882157a177bf49ccc1a65eb7cc2bc0ec4` (Jellyfin 12.0.0). Smoke on the Mac (fresh
+  install, in-place upgrade from `f1f15d94…` with Jellyfin 12.0 → 12.4, Health OK and takeover `patched` in both) and an arm64
+  start by digest passed; the image rehearsal on the production copy is recorded in the workspace's
+  `reviews/prod-upgrade-12.4/PLAN.md`. Not run: a Codex review of the release itself.
 - Phase 8 — release attributes and playback evidence: planned, not scheduled (see
   [`PHASE8.md`](PHASE8.md)).
 - Phase 9 — ratings: **accepted 2026-10-30** (the user accepted it; Codex approved the final fix delta; merged into main-stubs and main-items), started 2026-10-07 on the user's decision (see [`PHASE9.md`](PHASE9.md)). R1–R8
