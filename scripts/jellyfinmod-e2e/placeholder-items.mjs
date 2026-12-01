@@ -394,7 +394,11 @@ async function main() {
                 await page.waitForTimeout(1500);
                 const hover = await page.evaluate(selector => {
                     const button = document.querySelector(`${selector} :is(.cardOverlayContainer > .jfmod-cardGet.cardOverlayFab-primary, .disc[data-ds-action="get"])`);
-                    return { centre: !!button && !button.hidden && button.getClientRects().length > 0, title: button?.title || button?.getAttribute('aria-label') };
+                    // The disc is hidden by CSS (visibility and opacity) until hover, so read what is drawn, not the hidden flag.
+                    const style = button && getComputedStyle(button);
+                    const shown = !!style && style.visibility === 'visible' && Number(style.opacity) > 0.5 && style.display !== 'none';
+                    return { centre: shown && !button.hidden && button.getClientRects().length > 0, title: button?.title || button?.getAttribute('aria-label'),
+                        visibility: style?.visibility, opacity: style?.opacity };
                 }, card);
                 record('series', 'Shows grid: the made-again series\' card keeps the administrator\'s Get a Release in its hover centre', hover.centre, hover);
             } finally {
