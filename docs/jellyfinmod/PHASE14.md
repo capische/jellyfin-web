@@ -13,6 +13,7 @@ drawn as the design system's `noticex`, the TV button uses `btn focusable`, the 
 merged). Status on 12.4: **built (not accepted)**. Gate 1 on charlie (12.4 with the stock Trakt 33 installed, against the
 stand-in): states a, b and c in Chromium, computer, dark and light, 22 of 22 checks; plugin suites PhaseZeroSmoke, PhaseOneSmoke
 and PhaseSevenTraktIntegration pass on the Mac. Not run on 12.4: the live list, the full matrix, real Chrome, the Codex review.
+D298 (2026-12-01): the stock plugin's sign-ins are borrowed automatically from the first start (T7 in the build log).
 The old branches `feat/phase14-trakt-items` and `feat/phase14-trakt` (12.2 and 12.0) are superseded by these.
 
 
@@ -172,7 +173,7 @@ diff, the same rule as `SyncLibraryTask`), the import before the export on Sync 
   with a grey **Restart Jellyfin Now** (asks first: a restart stops playback for everyone). After the restart the assembly is not
   loaded, its scheduled tasks and Dashboard page are gone, and JellyfinMod starts. Its XML (with its tokens) is left as it was.
 - **Undo**: turn off JellyfinMod's Trakt (Disconnect), enable the plugin in Dashboard › Plugins and restart; its own sign-ins
-  may need authorizing again if they expired meanwhile.
+  need authorizing again once JellyfinMod has renewed a borrowed one (D298: refresh tokens rotate, so the copy in its XML is spent).
 - **The alternative, warn only** (a row with a link to Dashboard › Plugins): loses the one-click path; the admin must find the
   plugin, disable it and restart, and until then JellyfinMod still sends nothing. **Disabling automatically at startup** (no
   click) is not recommended: it changes another plugin without the admin seeing it, and still needs a restart.
@@ -191,9 +192,10 @@ What the user does for A: sign in at trakt.tv, create an application named Jelly
 `urn:ietf:wg:oauth:2.0:oob`, and put its two values in `plugin/.env` (I cannot create accounts or apps for you). Tests never
 need them: the stand-in accepts a test id the runner configures (see slice T0).
 
-**Existing links do not carry over.** Their tokens belong to the stock plugin's app (a refresh needs that app's secret) and the
-user ruled out using them. Each person connects once (one code). Nothing on Trakt changes; a watch made during the switch is
-sent by the first Sync Now (the diff).
+**Existing links are borrowed** (D298, user 2026-12-01, replacing "existing links do not carry over" and D296's Keep button).
+From its very first start (user, 2026-12-02) JellyfinMod reads the stock plugin's `Trakt.xml` and takes over each person's sign-in by
+itself; it renews nothing while that plugin is loaded, and afterwards renews with the stock plugin's own public app (option C, for these borrowed sign-ins only; new connections use JellyfinMod's app).
+See the T7 build-log entry. Nothing on Trakt changes; a watch made during the switch is sent by the first Sync Now (the diff).
 
 ### 3.5 What Phase 13 code is deleted
 
@@ -456,3 +458,25 @@ reviewed in the same Codex review.
   T2–T5 step run alone now gets `stockOff` first, not only the fixtures (a lone `t5people` timed out waiting for papa's
   reconnect, because JellyfinMod renews no sign-in while the stock plugin is loaded). Gate-1 screenshots in the workspace's
   `reviews/phase14/d193/`.
+- **12.4 port and T7–T8** (2026-12-01, branches `feat/native-trakt`): the work above carried onto Jellyfin 12.4 (see the status
+  note at the top). **T7, D298** (user, replacing D296's Keep button and Home switch-over notice): JellyfinMod **borrows** the
+  sign-ins people had in the stock Trakt plugin by itself, from the very first start: `TraktAccounts.BorrowStockSignInsAsync`
+  (run by the sync loop once per start, again in 10 minutes while Trakt does not answer) reads its `Trakt.xml`, and for each person
+  with an entry and no account checks the tokens with one profile read (renewing once when Trakt refuses the access token) and
+  saves them with `"app":"stock"`, so every renewal and call uses the stock plugin's own public app (`TRAKT_STOCK_CLIENT_ID`/`SECRET`,
+  built in from the ignored `.env`; a token call's `trakt-api-key` names the same app as its body). Each person once
+  (`<data>/jellyfinmod/trakt-borrowed.txt`), so a Disconnect is not undone at the next start; a sign-in Trakt no longer accepts
+  becomes an account in `reconnect` (the existing "connect again" state and Home notice). `…/Me` says `borrowed`; Settings › Trakt
+  says "Borrowed today from the Trakt plugin, so there was no code to enter." and the personal page "Borrowed from the Trakt plugin
+  today". While the stock plugin is loaded JellyfinMod sends, renews and revokes
+  nothing (refresh tokens are single-use), and uses the pair in `Trakt.xml` until it has renewed one itself (`"own"`). The notifications bar's System row is not hooked yet (that bar is not on `master`). **T8** the personal Trakt page
+  (`/catalog/trakt`) redrawn in the design system like Ratings Display (`routes/TraktPage.tsx`, `routes/traktPage.scss`; approved
+  mockups D297 in the workspace's `reviews/trakt-native/mockup-12.4/`).
+  First-install check on charlie (12.4, Phase 14 not there before, stock Trakt 33 really running, the stand-in checking the stock
+  secret), 2026-12-02: on the first start oleksii and vika (valid) were borrowed with no renewal; papa (access token run out) at the
+  next start, after the stock plugin itself had renewed it; Disconnect of vika while the stock plugin ran revoked nothing and was not
+  undone; the stock plugin's own task renewed oleksii's and papa's pairs, and after Turn Off and a restart JellyfinMod renewed
+  oleksii's newest pair and synced, again after another restart; nata (refused) went to "connect again" only then. A wrong stock
+  secret (2026-12-01) left a person unborrowed and unmarked.
+  Real Trakt: the stock client id gets a device code; a real renew was not run (it needs a
+  real stock-plugin sign-in, which it would rotate). Screenshots in the workspace's `reviews/phase14/first-install/`.

@@ -139,6 +139,10 @@ const activityRows = (me: TraktMe) => {
     ));
 };
 
+/** Activity's list on its own, for the personal Trakt page's own disclosure (D297). */
+export const TraktActivityList: FC<{ me: TraktMe }> = ({ me }) =>
+    <ScrollList label='Trakt activity, the last 30 days, newest first'>{activityRows(me)}</ScrollList>;
+
 /** Activity, closed by default (D153): the person's titles of the last 30 days, from Trakt's own answers. */
 export const TraktActivityGroup: FC<{ me: TraktMe }> = ({ me }) => {
     const [open, setOpen] = useState(false);

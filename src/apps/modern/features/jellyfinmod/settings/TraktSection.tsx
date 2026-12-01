@@ -401,7 +401,9 @@ const AccountRow: FC<{
     }
     const reconnect = account.state === 'reconnect';
     let pill: ReactNode = <StatePill kind='ok'>Linked</StatePill>;
-    let line = `Connected ${dayWords(account.connectedAt)}. These settings are yours; other people on this server connect their own account.`;
+    let line = me.borrowed ?
+        `Borrowed ${dayWords(account.connectedAt)} from the Trakt plugin, so there was no code to enter. These settings are yours; other people on this server have their own.` :
+        `Connected ${dayWords(account.connectedAt)}. These settings are yours; other people on this server connect their own account.`;
     if (reconnect) {
         pill = <StatePill kind='err'>{`Sign-in expired ${dayWords(account.stateSince)}`}</StatePill>;
         line = 'Trakt did not renew your sign-in, so nothing is sent or brought for you until you connect again. Your settings are kept.';

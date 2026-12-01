@@ -124,6 +124,8 @@ export interface TraktMe {
     activity?: TraktMeActivity[];
     /** The minutes after a watch Trakt missed before the sync sends it. */
     quietMinutes?: number;
+    /** True when the person's sign-in was borrowed from the stock Trakt plugin (D298), on `account.connectedAt`. */
+    borrowed?: boolean;
 }
 
 /** One title of the person's Trakt activity (Phase 14). */

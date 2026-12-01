@@ -27,6 +27,7 @@
 // scrobbles are recorded per item; history and collection removals are applied; mode.locked answers 423 to every user call.
 //
 // Control (loopback only): GET /state (plays, counters, request log without credentials); POST /approve [{userCode, username}];
+// POST /expire {access?, refresh?} (token suffixes: that access token answers 401, that refresh token is refused);
 // POST /code {userCode?, outcome: approve|deny|use|expire|slow_down, username?} (the device-code outcomes 200, 418, 409, 410
 // and 429 on the next poll of that code; without userCode the newest code); POST /movies {movies:[{title,year,ids,watched_at}]},
 // POST /playback {items:[...]}, POST /collection {movies:[...], shows:[...]} to seed; POST /mode
@@ -45,14 +46,17 @@ const port = Number(process.env.TRAKT_PORT ?? 42096);
 const controlPort = Number(process.env.TRAKT_CONTROL_PORT ?? 42097);
 const tlsDir = process.env.TRAKT_TLS_DIR;
 // The stock plugin's public client id (Trakt/Api/TraktURIs.cs): an application identifier it sends in every request
-// header, published in its source; not a user credential. Its secret is not checked (Phase 13's runner keeps working).
+// header, published in its source; not a user credential. Its secret is checked only when TRAKT_STOCK_CLIENT_SECRET is given
+// (Phase 14, D298: the borrowed sign-ins renew with it); Phase 13's runner, which sets none, keeps working.
 const STOCK_ID = 'bfdd2e032c30c35b368f97ef4ec81587b899bcb028b91a1d4ba5589a4b6a7267';
+const STOCK_SECRET = process.env.TRAKT_STOCK_CLIENT_SECRET || '';
 // JellyfinMod's test app (Phase 14): test values the runner builds into the plugin under test; never a real Trakt app.
 const TEST_ID = process.env.TRAKT_CLIENT_ID || 'jellyfinmod-test-client-id';
 const TEST_SECRET = process.env.TRAKT_CLIENT_SECRET || 'jellyfinmod-test-client-secret';
 const knownClient = id => id === STOCK_ID || id === TEST_ID;
-// A token call (device token, refresh, revoke) of the JellyfinMod app must carry its secret; the stock plugin's is not checked.
-const secretOk = body => body?.client_id === STOCK_ID || (body?.client_id === TEST_ID && same(body?.client_secret, TEST_SECRET));
+// A token call (device token, refresh, revoke) must carry its app's secret (the stock plugin's only when one is configured).
+const secretOk = body => (body?.client_id === STOCK_ID && (!STOCK_SECRET || same(body?.client_secret, STOCK_SECRET)))
+    || (body?.client_id === TEST_ID && same(body?.client_secret, TEST_SECRET));
 
 const P13_SHOW = { title: 'JellyfinMod P13 Show', year: 2026, ids: { trakt: 9913001, slug: 'jellyfinmod-p13-show', tvdb: '990113', imdb: null, tmdb: null, tvrage: null } };
 // The account's one show (its watch history). Phase 14 names another with POST /mode {show: {title, year, ids}} (a library's own
@@ -455,6 +459,22 @@ const control = createHttpServer(async (request, response) => {
             default: return send(response, 400, { error: 'outcome is approve, deny, use, expire or slow_down' });
         }
         return send(response, 200, { userCode: code.userCode, outcome: code.outcome, username: code.username });
+    }
+    if (request.method === 'POST' && url.pathname === '/expire') {
+        // D298's staged sign-ins: the access token whose suffix is `access` stops working (a profile read answers 401, the
+        // refresh still works); with `refresh` too, the refresh token is refused as well (a sign-in Trakt no longer accepts).
+        // Suffixes only, so the runner never handles a whole token.
+        const ends = (token, suffix) => typeof suffix === 'string' && suffix.length >= 6 && token.endsWith(suffix);
+        let expired = 0;
+        for (const token of [...state.tokens.keys()].filter(issuedToken => ends(issuedToken, body.access))) {
+            state.tokens.delete(token);
+            expired++;
+        }
+        for (const token of [...state.refreshTokens.keys()].filter(issuedToken => ends(issuedToken, body.refresh))) {
+            state.refreshTokens.delete(token);
+            expired++;
+        }
+        return send(response, 200, { expired });
     }
     if (request.method === 'POST' && url.pathname === '/contains') {
         // Whether a text (a response, a log, a database file) contains any secret this stand-in issued: an access or refresh

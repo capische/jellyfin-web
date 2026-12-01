@@ -1,0 +1,117 @@
+/* The personal Trakt page in the design system (Phase 14, D296; approved mockups D297, reviews/trakt-native/mockup-12.4).
+   Base unit B = 1em of the page column; every value a φ step of it: 0.236, 0.382, 0.618, 1, 1.236, 1.618, 2.618.
+   The rows, cards, switches and buttons are the design system's own (srow2, scard, sw, btn, rb); only these are new.
+   No flex gap, :has(), min() or max() (webOS 6). */
+
+/* The account's picture: the tile's size (2.618 B), round. */
+.jfmod-tpAvatar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.618em;
+    height: 2.618em;
+    margin-right: 1em;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--tile);
+    color: var(--tile-ink);
+
+    svg {
+        width: 1.618em;
+        height: 1.618em;
+    }
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+/* The linked dot before "Connected today": 0.618 B, the ok colour; the error colour when the connection is lost. */
+.jfmod-tpState {
+    display: inline-block;
+    width: 0.618em;
+    height: 0.618em;
+    margin-right: 0.382em;
+    border-radius: 50%;
+    background: var(--ok);
+    vertical-align: 0.0618em;
+
+    &.err { background: var(--err); }
+}
+
+/* The sign-in code (the one new piece, D297): monospace at 1.618 B with 0.236 B between letters, on the field veil. */
+.jfmod-tpCode {
+    display: flex;
+    align-items: center;
+    margin: 0 1em 1em;
+    padding: 0.618em 1em;
+    border-radius: 1em;
+    background: var(--field-bg);
+
+    code {
+        flex: 1 1 auto;
+        font: 600 1.618em/1.35 ui-monospace, Menlo, Consolas, monospace;
+        letter-spacing: 0.236em;
+        color: var(--text);
+    }
+}
+
+.layout-tv .jfmod-tpCode code { font-size: 2.618em; }
+
+.jfmod-tpOpen {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 1em 1em;
+}
+
+/* A row dimmed while nothing is connected. */
+.jfmod-tpDim .tx,
+.jfmod-tpDim .sw,
+.jfmod-tpDim .tilei,
+.jfmod-tpDim .btn { opacity: 0.45; }
+
+/* Advanced and Activity: a heading-sized button (the section heading's 1.236 B, over the design system's `button { font-size: inherit }`)
+   with its chevron (1 B) and a small count; the chevron turns when open. */
+#jfmodTraktPage .jfmod-tpMore {
+    display: flex;
+    align-items: center;
+    margin: 1.618em 0 0;
+    padding: 0.236em 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 1.236em;
+    font-weight: 600;
+    cursor: pointer;
+
+    svg {
+        width: 1em;
+        height: 1em;
+        margin-right: 0.382em;
+        transition: transform var(--d1) var(--ease);
+    }
+
+    small {
+        margin-left: 0.618em;
+        font-size: 0.618em;
+        font-weight: 400;
+        color: var(--text-70);
+    }
+
+    &.is-open svg { transform: rotate(90deg); }
+}
+
+.jfmod-tpCareful {
+    color: #f2b01e;
+    font-weight: 600;
+}
+
+/* Activity's list keeps its own rows inside a card. */
+.jfmod-tpActivity {
+    margin-top: 0.618em;
+    padding: 0.618em 1em;
+}

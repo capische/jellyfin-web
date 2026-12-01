@@ -1371,6 +1371,9 @@ Every signed-in user, for himself/herself only (the user is read from authentica
   `collection`, `uncollected`, `summary` — and `detail`), `quietMinutes`.
 - `POST /JellyfinMod/Trakt/Me/Connect`: asks Trakt for a device code and waits for the person's approval on trakt.tv in the
   background (409 `{error}`: `no_app`, `unreachable`, `refused`). `DELETE …/Me/Connect` cancels.
+- Borrowed sign-ins (D298): no endpoint. From its first start JellyfinMod borrows each person's sign-in from the stock
+  Trakt plugin's `Trakt.xml` by itself (once per person; it renews nothing while that plugin is loaded); `GET …/Me` says `borrowed: true` while the account still uses the
+  stock plugin's app, since `account.connectedAt`.
 - `PUT /JellyfinMod/Trakt/Me/Options`: changes only the named options (404 when not connected).
 - `POST /JellyfinMod/Trakt/Me/Sync`: Sync Now, 202 (joins a running sync); 409 `{error}`: `stock_plugin`, `not_connected`, `reconnect`.
 - `DELETE /JellyfinMod/Trakt/Me`: Disconnect (revokes at Trakt, best effort; forgets the tokens and the person's options).
