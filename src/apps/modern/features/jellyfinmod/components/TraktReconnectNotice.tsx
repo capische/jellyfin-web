@@ -5,16 +5,9 @@ import { useApi } from 'hooks/useApi';
 
 import { usePluginHealth } from '../hooks/useEntries';
 import { request } from '../settings/settingsApi';
-import type { TraktExport } from '../settings/settingsSections';
-import { TRAKT_PLUGIN_PAGE, TRAKT_POLL_MS, traktExportKey } from '../settings/TraktSection';
-import { useHomePart } from '../utils/homeHold';
-import type { TraktMe, TraktPerson } from '../settings/settingsSections';
 import type { TraktMe } from '../settings/settingsSections';
 import { traktMeKey } from '../settings/TraktSection';
-
-// The notice is drawn with the settings vocabulary (notice, buttons), like the setup banner.
-import '../settings/settings.scss';
-import './traktNotice.scss';
+import { useHomePart } from '../utils/homeHold';
 
 const MINUTE = 60000;
 const MINE = 'Your Trakt connection is lost. Reconnect to keep syncing your watches.';
@@ -24,7 +17,7 @@ const MINE = 'Your Trakt connection is lost. Reconnect to keep syncing your watc
  * person's sign-in, so nothing is sent or brought for that person until a reconnect. The person sees a notice with
  * Reconnect Trakt (to Settings › Trakt for an administrator, the user menu's Trakt page for everyone else). Only the person's
  * own account counts: nobody's Home shows anyone else's Trakt (D193). Nothing shows for a transient outage, which recovers by
- * itself.
+ * itself. Drawn in the design system's Home notice (`noticex`).
  */
 const TraktReconnectNotice: FC = () => {
     const { api, user } = useApi();
@@ -38,44 +31,15 @@ const TraktReconnectNotice: FC = () => {
         retry: false,
         refetchInterval: MINUTE
     });
-    // Anyone but an administrator never sees it: Home need not wait for it (Codex Astra's performance review, A3).
-    const notAdmin = !!user && !user.Policy?.IsAdministrator;
-    useHomePart('trakt', !notAdmin && (health.isPending || (enabled && status.isPending)));
-    const names = status.data?.installed ? status.data.users.filter(entry => entry.state === 'reconnect').map(entry => entry.name) : [];
-    if (!enabled || !names.length) return null;
-    return <div className='noticex' data-ds-notice='trakt' role='status'>
-        <span className='tx'>Trakt stopped receiving watches from {names.join(', ')}: its sign-in expired and could not be renewed. Watches are kept and sent after you reconnect.</span>
-        <a className='btn main focusable' href={TRAKT_PLUGIN_PAGE}>Reconnect Trakt</a>
-        <a className='btn focusable' href='#/catalog/settings?section=trakt'>Trakt Settings</a>
-    </div>;
-    const people = useQuery({
-        queryKey: api ? [...traktMeKey(api), 'Accounts'] : ['JellyfinMod', 'TraktAccounts'],
-        queryFn: () => request<TraktPerson[]>(api!, 'GET', 'Trakt/Accounts'),
-        enabled: enabled && admin,
-        retry: false,
-        staleTime: 0,
-        refetchOnMount: 'always',
-        refetchInterval: MINUTE
-    });
-    if (!enabled || !me.data) return null;
-    const mine = me.data.account?.state === 'reconnect';
-    const others = (people.data ?? []).filter(person => person.state === 'reconnect' && person.name !== me.data.viewerName).map(person => person.name);
-    if (!mine && !others.length) return null;
-    const page = admin ? '#/catalog/settings?section=trakt' : '#/catalog/trakt';
-    const text = [mine ? MINE : '', othersSentence(others)].filter(Boolean).join(' ');
+    // Home waits for its notices only for an administrator (ds.t22); anyone else gets the notice when it arrives.
+    const admin = !!user?.Policy?.IsAdministrator;
+    useHomePart('trakt', admin && (health.isPending || (enabled && me.isPending)));
     if (!enabled || me.data?.account?.state !== 'reconnect') return null;
-    const page = user?.Policy?.IsAdministrator ? '#/catalog/settings?section=trakt' : '#/catalog/trakt';
-    return (
-        <div className='jfmod-settings padded-left padded-right jfmod-traktNotice'>
-            <div className='jfmod-notice jfmod-notice-warn jfmod-setupBanner' role='status' data-jfmod-trakt-notice=''>
-                <i aria-hidden='true' />
-                <span className='jfmod-notice-text'>{MINE}</span>
-                <span className='jfmod-notice-action'>
-                    <Button variant='contained' href={page}>Reconnect Trakt</Button>
-                </span>
-            </div>
-        </div>
-    );
+    const page = admin ? '#/catalog/settings?section=trakt' : '#/catalog/trakt';
+    return <div className='noticex' data-ds-notice='trakt' data-jfmod-trakt-notice='' role='status'>
+        <span className='tx'>{MINE}</span>
+        <a className='btn main focusable' href={page}>Reconnect Trakt</a>
+    </div>;
 };
 
 export default TraktReconnectNotice;
