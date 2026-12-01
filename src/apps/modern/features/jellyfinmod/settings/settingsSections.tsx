@@ -26,7 +26,7 @@ import { indexerColour } from '../constants/indexerColours';
 import { FoundInProwlarr, type ProwlarrClient } from './FoundInProwlarr';
 import {
     blockerSentence, BLOCKER_SECTIONS, CONFLICT_MESSAGE, type ConnectionTest, type Overview, partialSave, PAUSE_SENTENCES, pathSentence, problemText, request,
-    type SecretChange, when
+    requestServer, type SecretChange, when
 } from './settingsApi';
 import { profileSummary, QualityProfileDialog, usePresets } from './qualityProfiles';
 import {
@@ -71,6 +71,9 @@ export interface SettingsData {
     tvModels?: TvModels;
     /** The signed-in person's own Trakt sign-in (`GET /JellyfinMod/Trakt/Me`, Phase 14); undefined on an older plugin. */
     traktMe?: TraktMe;
+    /** Settings › TheIntroDB and its status (IDB2); undefined on a plugin build without TheIntroDB. */
+    introDb?: IntroDbSettings;
+    introDbStatus?: IntroDbStatus;
 }
 
 /** A person's Trakt options (Phase 14): the two top switches and Advanced's settings. */
@@ -697,6 +700,55 @@ const summariseRatings = (data: SettingsData): Summary => {
     return ratings.verified ? { kind: 'ok', words: `Key tested ${when(ratings.verifiedAt)}` } : { kind: 'warn', words: 'Key not tested since it changed' };
 };
 
+/** Settings › TheIntroDB (`GET /JellyfinMod/Settings/IntroDb`, IDB2); the key is write-only. */
+export interface IntroDbSettings {
+    enabled: boolean;
+    intro: boolean;
+    recap: boolean;
+    credits: boolean;
+    preview: boolean;
+    refreshDays: number;
+    apiKeyConfigured: boolean;
+    providerOverride: boolean;
+    revision: number;
+}
+
+/** The section's status line and Advanced's lookups (`GET /JellyfinMod/IntroDb/Status`). */
+export interface IntroDbStatus {
+    enabled: boolean;
+    /** The stock TheIntroDB plugin: `active`, `turned_off` (until Jellyfin restarts) or `none`. */
+    stock: 'active' | 'turned_off' | 'none';
+    withTimes: number;
+    eligible: number;
+    withoutTimes: number;
+    requestsToday: number;
+    dailyLimit: number;
+    lastScan: string | null;
+    parkedUntil: string | null;
+    parkReason: string | null;
+}
+
+/** A time today as `11:00 AM`, another day with its date. */
+const clockTime = (iso: string) => {
+    const at = new Date(iso);
+    return at.toDateString() === new Date().toDateString() ?
+        at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) :
+        at.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+};
+
+const summariseIntroDb = (data: SettingsData): Summary => {
+    const settings = data.introDb;
+    const status = data.introDbStatus;
+    if (!settings) return { kind: 'off', words: 'Not in this plugin build' };
+    if (!settings.enabled) return { kind: 'off', words: 'Off' };
+    if (!status) return { kind: 'ok', words: 'On' };
+    const count = `${status.withTimes.toLocaleString()} of ${status.eligible.toLocaleString()}`;
+    if (status.stock !== 'none') return { kind: 'warn', words: `Waiting for the TheIntroDB plugin to be turned off · ${count} titles have skip times` };
+    if (status.parkedUntil) return { kind: 'warn', words: `TheIntroDB asked to wait · paused until ${clockTime(status.parkedUntil)}` };
+    const checked = status.lastScan ? ' · last checked ' + clockTime(status.lastScan) : '';
+    return { kind: 'ok', words: `${count} episodes and movies have skip times${checked}` };
+};
+
 export const summarise = (id: string, data: SettingsData): Summary => {
     switch (id) {
         case 'overview': return summariseOverview(data);
@@ -714,6 +766,7 @@ export const summarise = (id: string, data: SettingsData): Summary => {
         case 'interface': return summariseInterface(data);
         case 'diagnostics': return summariseDiagnostics(data);
         case 'ratings': return summariseRatings(data);
+        case 'introdb': return summariseIntroDb(data);
         default:
             return data.overview?.areas.find(candidate => candidate.id === id)?.ready ? { kind: 'ok', words: 'Ready' } : { kind: 'off', words: '' };
     }
@@ -2263,6 +2316,198 @@ export const RatingsSection: FC<SectionProps> = props => {
                 {/* The fetcher's numbers are for the rare look, so they sit in Advanced too (the user, 2026-11-07). */}
                 <RatingsFetching status={status} />
             </details>
+        </SectionFrame>
+    );
+};
+
+// ---- TheIntroDB (IDB2) ----
+
+const INTRODB_READS = ['Settings/IntroDb'];
+const introDbRead = (data: SettingsData) => !!data.introDb;
+
+/** Where a TheIntroDB key is made: its sign-in page, then API keys. */
+const INTRODB_KEY_PAGE = { href: 'https://theintrodb.org/sign-in', title: 'Open TheIntroDB, where you sign in and create an API key', text: 'Get a Key' };
+
+/** TheIntroDB's segment kinds, as the four checkboxes name them (credits become Jellyfin's Outro). */
+const INTRODB_KINDS: [keyof IntroDbSettings, string][] = [['intro', 'Intro'], ['recap', 'Recap'], ['credits', 'Credits'], ['preview', 'Preview']];
+
+/** One segment kind's checkbox. */
+const IntroDbKind: FC<{ field: string; label: string; on: boolean; onChange: (key: string, value: unknown) => void }> = ({ field, label, on, onChange }) => {
+    const toggle = useCallback(() => onChange(field, !on), [field, on, onChange]);
+    return <FormControlLabel control={<Checkbox checked={on} onChange={toggle} />} label={label} data-jfmod-introdb-kind={field} />;
+};
+
+/**
+ * The stock TheIntroDB plugin's band at the top of the section while it is loaded (plan Q2, as Trakt's D188): on, with Turn
+ * Off (asks first); then turned off and waiting for a restart, with Restart Jellyfin Now (asks first too).
+ */
+const IntroDbStockBand: FC<{ stock: 'active' | 'turned_off'; busy: boolean; turnOff: () => void; restart: () => void }> = ({ stock, busy, turnOff, restart }) => (
+    <div className='jfmod-introdb-stock' data-jfmod-introdb-stock={stock}>
+        <i className='jfmod-introdb-dot' aria-hidden='true' />
+        <div>
+            <strong>{stock === 'active' ? 'The TheIntroDB plugin is on' : 'Turned off. Restart Jellyfin to finish'}</strong>
+            <p>
+                {stock === 'active' ?
+                    'JellyfinMod leaves skip times to it until it is off, so the two never write the same times. Its times stay and keep playing.' :
+                    'Until the restart, the plugin still runs and JellyfinMod still waits.'}
+            </p>
+            {stock === 'active' ?
+                <Button variant='contained' color='error' onClick={turnOff} aria-disabled={busy || undefined} data-jfmod-introdb-action='turn-off'>
+                    Turn Off the TheIntroDB Plugin
+                </Button> :
+                <Button variant='contained' color='inherit' onClick={restart} aria-disabled={busy || undefined} data-jfmod-introdb-action='restart'>
+                    Restart Jellyfin Now
+                </Button>}
+        </div>
+    </div>
+);
+
+const pause = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
+
+/** Reads the settings again once Jellyfin answers after a restart: a read while it restarts fails, so it tries for two minutes. */
+const readAfterRestart = async (reload: () => Promise<unknown>) => {
+    for (let attempt = 0; attempt < 40; attempt++) {
+        await pause(3000);
+        const result = await reload().catch(() => undefined) as ReloadResult | undefined;
+        if (result && !result.isError && result.data?.introDbStatus) return true;
+    }
+    return false;
+};
+
+export const IntroDbSection: FC<SectionProps> = props => {
+    const { api, data, reload } = props;
+    const settings = data.introDb;
+    const status = data.introDbStatus;
+    const section = useSectionState(reload, INTRODB_READS, introDbRead);
+    const { run, setNotice } = section;
+    const [draft, set, , introDbSaved] = useDraft(settings, {}, section);
+    const keySecret = useSecretChange('introdb', settings?.revision, section.resets);
+    const apiKey = keySecret.change;
+    const [confirmDialog, ask] = useConfirm();
+    const [restarting, setRestarting] = useState(false);
+    const [advancedOpen, setAdvancedOpen] = useState(false);
+    const toggleAdvanced = useCallback((event: React.SyntheticEvent<HTMLDetailsElement>) => setAdvancedOpen(event.currentTarget.open), []);
+
+    const save = useCallback(() => run(async () => {
+        const revision = keySecret.revisionFor((draft.revision as number | undefined) ?? settings?.revision);
+        const origin = keySecret.origin(revision);
+        let saved: { revision?: number } | undefined;
+        try {
+            saved = await request<{ revision?: number }>(api, 'PATCH', 'Settings/IntroDb', {
+                ...pick(draft, ['enabled', 'intro', 'recap', 'credits', 'preview', 'refreshDays']), apiKey, revision
+            });
+        } catch (error) {
+            if ((error as { type?: string }).type === 'invalid_refresh_days') setAdvancedOpen(true);
+            throw error;
+        }
+        keySecret.saved(apiKey, { id: 'introdb', revision: saved?.revision }, origin);
+        introDbSaved(draft, sameRevision(saved), saved);
+    }, 'Saved.'), [run, api, draft, apiKey, keySecret, settings?.revision, introDbSaved]);
+
+    const typedKey = typedValue(apiKey);
+    const testBody = useMemo(() => (typedKey ? { apiKey: typedKey } : undefined), [typedKey]);
+    const idle: TestState = useMemo(() => ({ kind: 'idle' }), []);
+    const keyTestRun = useKeyTest(api, reload, 'Settings/IntroDb/Test', testBody, typedKey, settings?.revision, idle);
+    const keyTest = useMemo(() => ({
+        id: 'introdb', label: 'Test Key', run: keyTestRun.run, disabled: section.busy, typed: true,
+        result: typedKey || settings?.apiKeyConfigured ? keyTestRun.result : null, state: keyTestRun.state
+    }), [keyTestRun.run, keyTestRun.result, keyTestRun.state, section.busy, typedKey, settings?.apiKeyConfigured]);
+    const keySave = useMemo(() => ({ label: 'Save TheIntroDB Key', run: save, busy: section.busy }), [save, section.busy]);
+
+    const lookAgain = useCallback(() => run(async () => {
+        const result = await request<{ forgotten: number }>(api, 'POST', 'IntroDb/LookAgain');
+        const titles = result.forgotten === 1 ? '1 title' : `${result.forgotten} titles`;
+        return { jfmodNotice: { kind: 'ok', text: `The next segment scan asks again for ${titles}.` } };
+    }), [api, run]);
+    const turnOff = useCallback(() => ask({
+        title: 'Turn off the TheIntroDB plugin?',
+        text: 'Jellyfin keeps its settings and files. After a restart, JellyfinMod serves the same skip times. To undo, enable it in '
+            + 'Dashboard › Plugins and restart.',
+        action: 'Turn Off',
+        onConfirm: () => {
+            void run(() => request(api, 'POST', 'IntroDb/StockPlugin'));
+        }
+    }), [api, ask, run]);
+    const restart = useCallback(() => ask({
+        title: 'Restart Jellyfin now?',
+        text: 'Playback stops for everyone watching, and the server is back in about a minute.',
+        action: 'Restart',
+        onConfirm: () => {
+            setRestarting(true);
+            setNotice({ kind: 'warn', text: 'Jellyfin is restarting. This page reads the state again once it is back.' });
+            requestServer(api, 'POST', '/System/Restart')
+                .then(() => readAfterRestart(reload))
+                .then(back => setNotice(back ? null : { kind: 'err', text: 'Jellyfin has not come back yet. Reload the page in a moment.' }))
+                .catch(error => setNotice({ kind: 'err', text: problemText(error) }))
+                .finally(() => setRestarting(false));
+        }
+    }), [api, ask, reload, setNotice]);
+
+    if (!settings) {
+        return <SectionFrame id='introdb' eyebrow={props.eyebrow} title='TheIntroDB' notice={{ kind: 'warn', text: 'Unavailable in this plugin build.' }} onGo={props.onGo}><span /></SectionFrame>;
+    }
+    const on = !!draft.enabled;
+    const withoutTimes = status?.withoutTimes ?? 0;
+    return (
+        <SectionFrame id='introdb' eyebrow={props.eyebrow} title='TheIntroDB' state={summarise('introdb', data)} notice={section.notice}
+            onSave={save} saving={section.busy} next={props.next} onGo={props.onGo}
+        >
+            {status && status.stock !== 'none' && (
+                <IntroDbStockBand stock={status.stock} busy={section.busy || restarting} turnOff={turnOff} restart={restart} />
+            )}
+            <FieldForm fields={[{
+                key: 'enabled', label: 'Find skip times on TheIntroDB', type: 'bool',
+                help: <>Skip Intro, Skip Recap and Skip Credits in the player, from times{' '}
+                    <a className='jfmod-introdb-link' href='https://theintrodb.org' target='_blank' rel='noopener noreferrer'>TheIntroDB<span aria-hidden='true'> ↗</span></a>&apos;s community submitted.</>
+            }]} draft={draft} onChange={set} />
+            <div className={on ? 'jfmod-introdb-rest' : 'jfmod-introdb-rest jfmod-introdb-dim'}>
+                <div className='jfmod-group'>
+                    <h3 className='jfmod-grouptitle'>Segments</h3>
+                    <div className='jfmod-introdb-kinds'>
+                        {INTRODB_KINDS.map(([field, label]) => <IntroDbKind key={field} field={field} label={label} on={!!draft[field]} onChange={set} />)}
+                    </div>
+                </div>
+                <div className='jfmod-group jfmod-introdb-key'>
+                    <SecretField key={settings.revision} id='jfmodIntroDbKey' label='TheIntroDB API key' configured={settings.apiKeyConfigured} change={apiKey}
+                        onChange={keySecret.set} test={keyTest} save={keySave} keyPage={INTRODB_KEY_PAGE} />
+                    <div className='fieldDescription'>
+                        Not needed. With a key, times you submitted count before they are approved, and the server may ask 100,000 times a day
+                        instead of 5,000.
+                    </div>
+                    {settings.providerOverride && <Notice notice={{ kind: 'warn', text: 'This server asks a test address set in its configuration file, not TheIntroDB.' }} />}
+                </div>
+                <details className='jfmod-qp-adv jfmod-group' data-introdb='advanced' open={advancedOpen} onToggle={toggleAdvanced}>
+                    <summary>Advanced</summary>
+                    <div className='jfmod-introdb-advrow'>
+                        <FieldForm fields={[{
+                            key: 'refreshDays', label: 'Look again after (days)', type: 'int',
+                            help: 'Titles with skip times are asked again after this, so corrected times arrive.'
+                        }]} draft={draft} onChange={set} />
+                        <div className='jfmod-introdb-again'>
+                            <Button variant='contained' color='inherit' onClick={lookAgain} aria-disabled={section.busy || undefined} data-jfmod-introdb-action='look-again'>
+                                Look Again Now
+                            </Button>
+                            <div className='fieldDescription'>
+                                Asks again for the {withoutTimes === 1 ? '1 title' : `${withoutTimes} titles`} TheIntroDB had no times for, at the next
+                                segment scan. Use it after submitting times on theintrodb.org.
+                            </div>
+                        </div>
+                    </div>
+                    {status && <div className='jfmod-group jfmod-introdb-lookups'>
+                        <h3 className='jfmod-grouptitle'>Lookups</h3>
+                        <p className='jfmod-fetchline'>
+                            <span>Today <b>{status.requestsToday.toLocaleString()} of {status.dailyLimit.toLocaleString()}</b></span>
+                            <span>Without times <b>{withoutTimes === 1 ? '1 title' : `${withoutTimes.toLocaleString()} titles`}</b></span>
+                            <span>Last scan <b>{status.lastScan ? clockTime(status.lastScan) : 'not yet'}</b></span>
+                            {status.parkedUntil && <span>Paused until <b>{clockTime(status.parkedUntil)}</b></span>}
+                        </p>
+                        <div className='fieldDescription'>
+                            To leave a library out, turn TheIntroDB off under <i>Media segment providers</i> in that library&apos;s settings.
+                        </div>
+                    </div>}
+                </details>
+            </div>
+            {confirmDialog}
         </SectionFrame>
     );
 };

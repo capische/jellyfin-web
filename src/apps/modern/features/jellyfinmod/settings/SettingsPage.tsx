@@ -14,7 +14,7 @@ import { isSettingsProblem, type Overview, request } from './settingsApi';
 import { FOCUSABLE_SELECT, Notice } from './settingsWidgets';
 import {
     AutomationSection, ClientSection, DiagnosticsSection, DiscoverySection, GrabbingSection, ImportSection, IndexersSection, InterfaceSection,
-    OverviewSection, ProfilesSection, RatingsSection, RetentionSection, type SectionProps, type SettingsData, summarise, type PlaceholderLibrary, type TraktMe,
+    IntroDbSection, OverviewSection, ProfilesSection, RatingsSection, RetentionSection, type SectionProps, type SettingsData, summarise, type PlaceholderLibrary, type TraktMe,
     TvsSection
 } from './settingsSections';
 import { PlaceholdersSection } from './PlaceholdersSection';
@@ -44,6 +44,8 @@ const SECTIONS: { id: string; title: string; Component: FC<SectionProps> }[] = [
     // Phase 9: optional, display only; after the acquisition pipeline, before the interface.
     { id: 'ratings', title: 'Ratings', Component: RatingsSection },
     { id: 'trakt', title: 'Trakt', Component: TraktSection },
+    // IDB2: skip times from TheIntroDB, after Trakt.
+    { id: 'introdb', title: 'TheIntroDB', Component: IntroDbSection },
     { id: 'interface', title: 'Interface', Component: InterfaceSection },
     { id: 'diagnostics', title: 'Diagnostics', Component: DiagnosticsSection }
 ];
@@ -80,7 +82,7 @@ export const useSettingsData = (enabled: boolean) => {
                 });
             const [overview, discovery, seed, retention, acquisition, indexers, clients, profiles, importSettings, automation, automationStatus,
                 decisions, iface, reconciliation, conflicts, orphans, preview, lastRun, userList, prowlarr, placeholders, ratings,
-                ratingsStatus, tvModels, traktMe] = await Promise.all([
+                ratingsStatus, tvModels, traktMe, introDb, introDbStatus] = await Promise.all([
                 get<Overview | undefined>('Settings/Overview', undefined), get('Settings/Discovery', undefined), get('Settings/SeedProtection', undefined),
                 get('Settings/Retention', undefined), get('Settings/Acquisition', undefined), get<unknown[]>('Settings/Indexers', []),
                 get<unknown[]>('Settings/DownloadClients', []), get<unknown[]>('Settings/QualityProfiles', []), get('Settings/Import', undefined),
@@ -89,13 +91,14 @@ export const useSettingsData = (enabled: boolean) => {
                 get<unknown[]>('Reconciliation/Orphans', []), get('Retention/Preview', undefined), get('Retention/Runs/Latest', undefined), users,
                 get<unknown[] | undefined>('Settings/Prowlarr', undefined), get<PlaceholderLibrary[] | undefined>('Placeholders', undefined),
                 get('Settings/Ratings', undefined), get('Ratings/Status', undefined),
-                get('Settings/TvModels', undefined), get<TraktMe | undefined>('Trakt/Me', undefined)
+                get('Settings/TvModels', undefined), get<TraktMe | undefined>('Trakt/Me', undefined),
+                get('Settings/IntroDb', undefined), get('IntroDb/Status', undefined)
             ]);
             if (failures.includes('Settings/Overview')) throw new Error('The settings overview could not be read.');
             return {
                 overview, discovery, seed, retention, acquisition, indexers, clients, profiles, importSettings, automation, automationStatus,
                 decisions: decisions.items, iface, reconciliation, conflicts, orphans, preview, lastRun, users: userList, prowlarr, placeholders,
-                ratings, ratingsStatus, tvModels, traktMe, failures, unsupported
+                ratings, ratingsStatus, tvModels, traktMe, introDb, introDbStatus, failures, unsupported
             } as SettingsData;
         }
     });

@@ -1694,3 +1694,94 @@
 
 /* The user menu's Trakt page (Phase 14): the section in the settings area's column width. */
 .jfmod-traktPage { max-width: 62em; }
+
+/* Settings › TheIntroDB (IDB2, mockup approved 2026-12-01). Base unit 1em, the card's text; φ steps .236 .382 .618 1 1.618.
+   Kept as built: the switch, the secret field, the 40 px targets, the section padding (1.4em 1.5em) the band spans. Scoped to
+   the section, so the shared group and field rules above stay as they are. */
+.jfmod-check-section[data-section="introdb"] {
+    /* The stock plugin's band: the card's full width under the title, the theme's warning amber at a tenth. */
+    .jfmod-introdb-stock {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.618em;
+        margin: -1.4em -1.5em 1.618em;
+        padding: 1em 1.5em;
+        background: rgba(242, 176, 30, 0.1);
+        border-bottom: 0.07em solid rgba(242, 176, 30, 0.35);
+
+        strong {
+            display: block;
+            font-weight: 600;
+        }
+
+        p {
+            margin: 0.236em 0 0.618em;
+            font-size: 0.9em;
+            color: var(--jf-palette-text-secondary, rgba(255, 255, 255, 0.7));
+        }
+    }
+
+    .jfmod-introdb-dot {
+        flex: none;
+        width: 0.618em;
+        height: 0.618em;
+        margin-top: 0.45em;
+        border-radius: 50%;
+        background: var(--jf-palette-starIcon-main, #f2b01e);
+    }
+
+    /* Everything under the switch is dimmed while it is off. */
+    .jfmod-introdb-dim {
+        opacity: 0.45;
+        pointer-events: none;
+    }
+
+    .jfmod-introdb-rest > .jfmod-group { margin-top: 1.618em; }
+    .jfmod-introdb-rest .jfmod-grouptitle { margin-top: 0; }
+
+    /* The four segment kinds in one row; they wrap on a phone. */
+    .jfmod-introdb-kinds {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 1.618em;
+        row-gap: 0.618em;
+    }
+
+    /* Advanced: the days field and Look Again Now side by side, one column on a phone. */
+    .jfmod-introdb-advrow {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 1em;
+        align-items: start;
+
+        > .jfmod-group { margin-top: 0; }
+    }
+
+    /* TheIntroDB ↗ in the switch's help line: the links' look (primary at 600, underlined on hover), as Get a Key. */
+    .jfmod-introdb-link {
+        color: var(--jf-palette-primary-main, #00a4dc);
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .jfmod-introdb-link:hover,
+    .jfmod-introdb-link:focus-visible { text-decoration: underline; }
+
+    .jfmod-introdb-lookups { margin-top: 1.618em; }
+
+    .jfmod-introdb-again { padding-top: 0.618em; }
+    .jfmod-introdb-again .fieldDescription { margin-top: 0.382em; }
+
+    @media (max-width: 600px) {
+        .jfmod-introdb-advrow { grid-template-columns: 1fr; }
+    }
+}
+
+.layout-mobile .jfmod-check-section[data-section="introdb"] {
+    .jfmod-introdb-stock {
+        margin: -1.4em -1em 1.618em;
+        padding: 1em;
+    }
+
+    .jfmod-introdb-advrow { grid-template-columns: 1fr; }
+}
