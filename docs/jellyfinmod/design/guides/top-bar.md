@@ -1,5 +1,8 @@
 # Top bar and search
 
+**The bell (nb.2, the user 2026-12-01, built, not accepted):** every layout has a Bφ² bell stop just before the avatar, with a
+primary count while anything is new; it opens the notifications panel ([notifications-panel.md](notifications-panel.md)).
+
 **The bar on B (ds.t13), approved by the user 2026-11-07 ("Keep the wordmark, fold the labels first", "Looks good for me"; workspace
 `reviews/golden-pages/`), built, not accepted.** Every layout draws the bar on the golden scale (`design/_golden.scss`), so
 `--jfmod-scale` zooms it: one row of Bφ² controls with Bφ⁻² above and below (`--jfmod-bar`, 60.9 px at the computer's and tablet's

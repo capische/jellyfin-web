@@ -13,12 +13,12 @@ import { useTogglePlayedMutation } from 'apps/modern/features/libraries/hooks/ap
 import type { ItemDto } from 'types/base/models/item-dto';
 import { getDataAttributes } from 'utils/items';
 
-import { airedLabel, dayMonth, dayOf, daysAgo, missesEarlier, type NewReleaseCard, type NewReleasesView, seasonsLine, todayString,
-    type UpcomingEpisode, useNewReleases, yearMark } from '../hooks/useNewReleases';
+import { airedLabel, cardPath, dayMonth, dayOf, daysAgo, missesEarlier, type NewReleaseCard, type NewReleasesView, seasonsLine, stillOf,
+    todayString, type UpcomingEpisode, useNewReleases, yearMark } from '../hooks/useNewReleases';
 import { usePlayedAction } from '../hooks/usePlayedAction';
 import { useCardHasNoFile, useCardRelease } from '../integration/cardGetRelease';
 import { PLACEHOLDER_NOTE } from '../integration/placeholderNote';
-import { seriesEpisodePath, seriesSeasonPath } from '../utils/entryLinks';
+import { seriesSeasonPath } from '../utils/entryLinks';
 import { Cell } from '../design/Cell';
 import { Cloud, Icon } from '../design/Icon';
 import { DesignContext, Root } from '../design/Root';
@@ -37,14 +37,6 @@ const posterOptions = {
     shape: CardShape.Portrait, preferThumb: false, preferParentPoster: true, overlayText: false, showTitle: true, showParentTitle: true,
     showDetailsMenu: true, overlayPlayButton: true, context: 'home', centerText: true, allowBottomPadding: false, showYear: true, lines: 2
 };
-
-/**
- * Where a card opens: its series page with the first episode not watched of the seasons it names selected (`openItemId`, else
- * itself), a season that names only itself its series page on that season (as on Home).
- */
-const cardPath = (card: NewReleaseCard, serverId?: string | null) => (card.kind === 'season' && !card.openItemId ?
-    seriesSeasonPath({ SeriesId: card.item.SeriesId ?? card.seriesId, IndexNumber: card.seasonNumber }, serverId) :
-    seriesEpisodePath({ SeriesId: card.item.SeriesId ?? card.seriesId, Id: card.openItemId ?? card.item.Id }, serverId));
 
 /** An older plugin, which has no New Releases endpoint, answers 404. */
 const unsupported = (error: unknown) => (error as { response?: { status?: number } } | null)?.response?.status === 404;
@@ -75,18 +67,6 @@ const overviewOf = (item: ItemDto) => {
 
 const seriesPoster = (basePath: string, seriesId: string, height = 240) =>
     `${basePath}/Items/${encodeURIComponent(seriesId)}/Images/Primary?fillHeight=${height}&quality=90`;
-
-/** A List row's 16:9 still: an episode's own, else the series' backdrop. */
-const stillOf = (basePath: string, card: NewReleaseCard) => {
-    const item = card.item;
-    if (card.kind === 'episode' && item.Id && item.ImageTags?.Primary) {
-        return `${basePath}/Items/${item.Id}/Images/Primary?fillWidth=640&quality=90&tag=${encodeURIComponent(item.ImageTags.Primary)}`;
-    }
-    if (item.ParentBackdropItemId && item.ParentBackdropImageTags?.[0]) {
-        return `${basePath}/Items/${item.ParentBackdropItemId}/Images/Backdrop?fillWidth=640&quality=90&tag=${encodeURIComponent(item.ParentBackdropImageTags[0])}`;
-    }
-    return `${basePath}/Items/${encodeURIComponent(card.seriesId)}/Images/Backdrop?fillWidth=640&quality=90`;
-};
 
 /** Mark Played on a card outside `Cell`: the same save, confirmation for a season, and refresh of the user's rows. */
 const usePlayed = (item: ItemDto) => {

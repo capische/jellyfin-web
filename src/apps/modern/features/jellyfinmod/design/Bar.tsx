@@ -18,6 +18,7 @@ import RemotePlayActiveMenu from 'apps/modern/components/AppToolbar/menus/Remote
 import SyncPlayMenu from 'apps/modern/components/AppToolbar/menus/SyncPlayMenu';
 import AppUserMenu from 'components/toolbar/AppUserMenu';
 import BarSearch from './BarSearch';
+import { NotificationsBell } from './Notifications';
 import { readEnvironment, Root } from './Root';
 import { Icon, type IconName } from './Icon';
 import { Menu } from './Menu';
@@ -224,6 +225,7 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
                 {syncControl}
                 {iconLink('cast', playerInfo?.isLocalPlayer === false ? playerInfo.deviceName || playerInfo.name || 'Cast to Device' : 'Cast to Device', 'cast')}
                 {phone && <a className='bic' href='#/search' aria-label='Search'><Icon name='search' className='icon' /></a>}
+                <NotificationsBell />
                 <span className='avatar focusable' role='button' tabIndex={0} aria-label='User Menu' aria-controls='app-user-menu' aria-haspopup='menu'
                     onClick={event => open('user', event.currentTarget)} onKeyDown={activate}><Icon name='person' /></span>
                 {tv && <span className='clock'>{clock.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>}

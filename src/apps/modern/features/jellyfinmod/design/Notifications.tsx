@@ -1,0 +1,291 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { type FC, type MouseEvent, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+import focusManager from 'components/focusManager';
+import { playbackManager } from 'components/playback/playbackmanager';
+import { useApi } from 'hooks/useApi';
+import { getKeyName } from 'scripts/keyboardNavigation';
+
+import { airedLabel, cardPath, dayMonth, daysAgo, missesEarlier, type NewReleaseCard, seasonsLine, stillOf, yearMark } from '../hooks/useNewReleases';
+import { openReleasePickerForEntry } from '../integration/releasePicker';
+import { isBackKey } from '../shell/dpadModals';
+import { getEntryPath, seriesEpisodePath } from '../utils/entryLinks';
+import { Cloud, Icon } from './Icon';
+import { DesignContext, Root } from './Root';
+import './notifications.scss';
+
+/**
+ * The notifications bar (nb.2; design approved by the user 2026-12-01, workspace reviews/notifications/; guide
+ * design/guides/notifications-panel.md): a bell in the top bar with the count of new rows, and one paper panel that slides in
+ * from the right like the player's Subtitle Appearance. Opening it tells the plugin the user has seen the list: the count goes at
+ * once, and the New group and its dots stay until the panel closes. The list is read on load, every 5 minutes, on window focus
+ * and whenever the library changes (its query is under the user's `JellyfinMod` key, which `LibraryChanged` refreshes).
+ */
+
+interface NotificationRow {
+    id: string;
+    type: 'release' | 'available' | 'ready' | 'system';
+    title: string;
+    detail: string;
+    createdAt: string;
+    isNew: boolean;
+    itemId?: string;
+    itemType?: string;
+    seriesId?: string;
+    entryId?: string;
+    section?: string;
+    imageItemId?: string;
+    imageType?: string;
+    release?: NewReleaseCard;
+}
+
+interface NotificationList {
+    newCount: number;
+    items: NotificationRow[];
+}
+
+const KIND: Record<NotificationRow['type'], string> = { release: 'New Release', available: 'Available', ready: 'Ready to Watch', system: 'System' };
+/** The panel's slide, .382 s (shared-chrome motion; the mockup). */
+const SLIDE_MS = 382;
+
+const useNotifications = () => {
+    const { api, user } = useApi();
+    return useQuery({
+        queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'Notifications'],
+        queryFn: async ({ signal }) => (await api!.axiosInstance.get<NotificationList>(api!.basePath + '/JellyfinMod/Notifications', {
+            signal, headers: api!.authorizationHeader ? { Authorization: api!.authorizationHeader } : undefined
+        })).data,
+        enabled: !!api && !!user?.Id,
+        // An older plugin answers 404: no bell, and it is not asked again.
+        retry: false,
+        refetchInterval: 5 * 60 * 1000,
+        refetchOnWindowFocus: true,
+        staleTime: 30_000
+    });
+};
+
+/** `12 m ago`, `2 h ago`, `Yesterday`, `3 days ago`; a release by the day it aired: `Today`, and past 30 days its date. */
+const ago = (row: NotificationRow) => {
+    if (row.type === 'release' && row.release) {
+        const days = daysAgo(row.release.airDate);
+        if (days <= 0) return 'Today';
+        if (days === 1) return 'Yesterday';
+        return days > 30 ? dayMonth(row.release.airDate) + yearMark(row.release.airDate) : `${days} days ago`;
+    }
+    const minutes = Math.max(0, Math.round((Date.now() - Date.parse(row.createdAt)) / 60_000));
+    if (minutes < 60) return `${Math.max(1, minutes)} m ago`;
+    if (minutes < 24 * 60) return `${Math.round(minutes / 60)} h ago`;
+    const days = Math.round(minutes / (24 * 60));
+    return days === 1 ? 'Yesterday' : `${days} days ago`;
+};
+
+/** A release row's line, as the New Releases List writes it. */
+const releaseLine = (card: NewReleaseCard) => (card.kind === 'season' && !missesEarlier(card) ?
+    `Season ${card.seasonNumber} · all ${card.episodeCount} episodes · ${airedLabel(card.airDate)}` :
+    `${seasonsLine(card)} · ${airedLabel(card.airDate)}`);
+
+/** Where a row opens: a release its New Releases link, an episode its series on it, a title its page, System its Settings section. */
+const pathOf = (row: NotificationRow, serverId?: string | null) => {
+    const server = serverId ? '&serverId=' + encodeURIComponent(serverId) : '';
+    if (row.release) return cardPath(row.release, serverId);
+    if (row.type === 'system') return '#/catalog/settings' + (row.section ? '?section=' + encodeURIComponent(row.section) : '');
+    if (row.itemId && row.itemType === 'Episode' && row.seriesId) return seriesEpisodePath({ SeriesId: row.seriesId, Id: row.itemId }, serverId);
+    if (row.itemId) return '#/details?id=' + encodeURIComponent(row.itemId) + server;
+    if (row.entryId) return '#' + getEntryPath(row.entryId, serverId ?? undefined);
+    return '#/home';
+};
+
+const Thumb: FC<{ row: NotificationRow }> = ({ row }) => {
+    const { api } = useApi();
+    const [failed, setFailed] = useState(false);
+    let src: string | undefined;
+    if (api && row.release) {
+        src = stillOf(api.basePath, row.release);
+    } else if (api && row.imageItemId && row.imageType) {
+        src = `${api.basePath}/Items/${encodeURIComponent(row.imageItemId)}/Images/${row.imageType}?fillWidth=320&quality=90`;
+    }
+    const glyph = row.type === 'system' ? 'gear' : 'tv';
+    return <span className={'jfmod-nbTh' + (row.type === 'system' ? ' sys' : '')}>
+        {src && !failed ? <img src={src} alt='' loading='lazy' onError={() => setFailed(true)} /> : <Icon name={glyph} />}
+    </span>;
+};
+
+const Row: FC<{ row: NotificationRow; close: (andThen?: () => void) => void }> = ({ row, close }) => {
+    const { api, serverId } = useApi();
+    const path = pathOf(row, serverId);
+    const label = `${row.title}`;
+    let action: { icon: 'play' | 'cloud' | 'gear'; name: string; run: (opener: HTMLElement) => void } | null = null;
+    if (row.type === 'ready' && row.itemId) {
+        const itemId = row.itemId;
+        action = {
+            icon: 'play', name: 'Play', run: () => close(() => {
+                playbackManager.play({ ids: [itemId], serverId }).catch(console.error);
+            })
+        };
+    } else if (row.type === 'available' && row.entryId && api) {
+        // The release picker on the title, as a card's Download opens it (cardGetRelease.tsx): an episode preselected.
+        const nativeItemId = row.itemType === 'Episode' ? row.itemId : undefined;
+        const entryId = row.entryId;
+        action = {
+            icon: 'cloud', name: 'Download', run: () => close(() => {
+                openReleasePickerForEntry(api, entryId, { nativeItemId }).catch(console.error);
+            })
+        };
+    } else if (row.type === 'system') {
+        action = {
+            icon: 'gear', name: 'Settings', run: () => close(() => {
+                window.location.href = path;
+            })
+        };
+    }
+    const onRow = (event: MouseEvent<HTMLAnchorElement>) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        close(() => {
+            window.location.href = path;
+        });
+    };
+    return <div className={'jfmod-nbItem' + (row.isNew ? '' : ' seen')}>
+        <a className='jfmod-nbRow focusable' href={path} onClick={onRow}>
+            <Thumb row={row} />
+            <span className='jfmod-nbTx'>
+                <span className='jfmod-nbK'>{row.isNew && <span className='dot' aria-label='New' />}{KIND[row.type]} · <span className='ago'>{ago(row)}</span></span>
+                <span className='jfmod-nbT'>{row.title}</span>
+                <span className='jfmod-nbD'>{row.release ? releaseLine(row.release) : row.detail}</span>
+            </span>
+        </a>
+        {action && <button type='button' className={'jfmod-nbAct focusable' + (action.icon === 'play' ? ' play' : '')}
+            aria-label={`${action.name} ${label}`} data-tip={`${action.name} ${label}`}
+            onClick={event => action?.run(event.currentTarget)}>
+            {action.icon === 'cloud' ? <Cloud /> : <Icon name={action.icon} />}</button>}
+    </div>;
+};
+
+/** Up and Down walk the rows, Right reaches a row's button and Left comes back (the TV's remote; the computer's keys too). */
+const step = (panel: HTMLElement, key: string) => {
+    const active = document.activeElement as HTMLElement | null;
+    const items = Array.from(panel.querySelectorAll<HTMLElement>('.jfmod-nbItem'));
+    const item = active?.closest<HTMLElement>('.jfmod-nbItem');
+    const index = item ? items.indexOf(item) : -1;
+    const rowOf = (at: number) => items[at]?.querySelector<HTMLElement>('.jfmod-nbRow');
+    let next: HTMLElement | null | undefined;
+    if (key === 'ArrowDown') next = index < 0 ? rowOf(0) : rowOf(index + 1);
+    else if (key === 'ArrowUp') next = index <= 0 ? panel.querySelector<HTMLElement>('.jfmod-nbX') : rowOf(index - 1);
+    else if (key === 'ArrowRight' && item && active?.classList.contains('jfmod-nbRow')) next = item.querySelector<HTMLElement>('.jfmod-nbAct');
+    else if (key === 'ArrowLeft' && item && active?.classList.contains('jfmod-nbAct')) next = rowOf(index);
+    if (!next) return;
+    focusManager.focus(next);
+    next.scrollIntoView({ block: 'nearest' });
+};
+
+const Panel: FC<{ list: NotificationList; bell: HTMLElement | null; onClosed: () => void }> = ({ list, bell, onClosed }) => {
+    const device = useContext(DesignContext);
+    const ref = useRef<HTMLElement>(null);
+    const [shown, setShown] = useState(false);
+    const closing = useRef(false);
+    const close = useCallback((andThen?: () => void) => {
+        if (closing.current) return;
+        closing.current = true;
+        setShown(false);
+        // A row's own target (a page, playback, the picker) goes first; Close, Esc, Back and a click outside give the bell its focus back.
+        if (andThen) {
+            andThen();
+        } else if (bell?.isConnected) {
+            focusManager.focus(bell);
+        }
+        window.setTimeout(onClosed, device === 'tv' ? 0 : SLIDE_MS);
+    }, [bell, device, onClosed]);
+    useLayoutEffect(() => {
+        const panel = ref.current;
+        if (!panel) return;
+        // Drawn off screen first, then slid in.
+        panel.getBoundingClientRect();
+        const frame = requestAnimationFrame(() => setShown(true));
+        const first = panel.querySelector<HTMLElement>('.jfmod-nbRow') ?? panel.querySelector<HTMLElement>('.jfmod-nbX');
+        if (first) focusManager.focus(first);
+        const key = (event: KeyboardEvent) => {
+            const name = getKeyName(event);
+            if (isBackKey(name)) {
+                event.preventDefault();
+                event.stopPropagation();
+                close();
+                return;
+            }
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(name)) {
+                event.preventDefault();
+                event.stopPropagation();
+                step(panel, name);
+            }
+        };
+        const outside = (event: Event) => {
+            const target = event.target as Node;
+            if (!panel.contains(target) && !bell?.contains(target)) close();
+        };
+        document.addEventListener('keydown', key, true);
+        document.addEventListener('pointerdown', outside);
+        return () => {
+            cancelAnimationFrame(frame);
+            document.removeEventListener('keydown', key, true);
+            document.removeEventListener('pointerdown', outside);
+        };
+    }, [bell, close]);
+    const fresh = list.items.filter(row => row.isNew);
+    const earlier = list.items.filter(row => !row.isNew);
+    return createPortal(<Root className='jfmod-nbRoot'>
+        {/* A tap on the scrim is a tap outside the panel, which closes it. */}
+        {device === 'phone' && <div className={'jfmod-nbScrim' + (shown ? ' in' : '')} />}
+        <section ref={ref} className={'jfmod-nb focuscontainer-y' + (shown ? ' in' : '')} role='dialog' aria-label='Notifications'>
+            <div className='jfmod-nbHead'>
+                <b>Notifications</b><small>{list.items.length ? 'Last 30 days' : ''}</small>
+                <button type='button' className='jfmod-nbX focusable' aria-label='Close' onClick={() => close()}><Icon name='close' /></button>
+            </div>
+            <div className='jfmod-nbList'>
+                {list.items.length === 0 && <div className='jfmod-nbEmpty'>
+                    <Icon name='bell' /><b>Nothing new</b>
+                    <p>New episodes, finished downloads and releases found for what you want show here.</p>
+                </div>}
+                {fresh.length > 0 && <div className='jfmod-nbCap'>New</div>}
+                {fresh.map(row => <Row key={row.id} row={row} close={close} />)}
+                {earlier.length > 0 && <div className='jfmod-nbCap'>Earlier</div>}
+                {earlier.map(row => <Row key={row.id} row={row} close={close} />)}
+            </div>
+        </section>
+    </Root>, document.body);
+};
+
+/** The bell, just before the avatar on every layout, and its panel. */
+export const NotificationsBell: FC = () => {
+    const { api, user } = useApi();
+    const queryClient = useQueryClient();
+    const { data } = useNotifications();
+    const ref = useRef<HTMLButtonElement>(null);
+    // The list as it was when the panel opened: its New group and dots stay until it closes.
+    const [open, setOpen] = useState<NotificationList | null>(null);
+    const closed = useCallback(() => setOpen(null), []);
+    useEffect(() => () => setOpen(null), []);
+    if (!data) return null;
+    const count = data.newCount;
+    const toggle = () => {
+        if (open) return;
+        setOpen(data);
+        const key = ['JellyfinMod', api?.basePath, user?.Id, 'Notifications'];
+        queryClient.setQueryData<NotificationList>(key, previous => previous && {
+            newCount: 0, items: previous.items.map(row => ({ ...row, isNew: false }))
+        });
+        if (api) {
+            api.axiosInstance.post(api.basePath + '/JellyfinMod/Notifications/Seen', null, {
+                headers: api.authorizationHeader ? { Authorization: api.authorizationHeader } : undefined
+            }).catch(console.error);
+        }
+    };
+    let countLabel = '';
+    if (count) countLabel = count > 99 ? '99+' : String(count);
+    return <>
+        <button ref={ref} type='button' className={'bic focusable jfmod-nbBell' + (open ? ' on' : '')} aria-expanded={!!open}
+            aria-label={'Notifications' + (count ? `, ${count} new` : '')} data-tip='Notifications' onClick={toggle}>
+            <Icon name='bell' className='icon' />{countLabel && <span className='jfmod-nbCnt'>{countLabel}</span>}
+        </button>
+        {open && <Panel list={open} bell={ref.current} onClosed={closed} />}
+    </>;
+};

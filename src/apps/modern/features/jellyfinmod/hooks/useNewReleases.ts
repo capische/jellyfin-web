@@ -5,6 +5,8 @@ import globalize from 'lib/globalize';
 import { useApi } from 'hooks/useApi';
 import type { ItemDto } from 'types/base/models/item-dto';
 
+import { seriesEpisodePath, seriesSeasonPath } from '../utils/entryLinks';
+
 /** One New Releases card (NEW-RELEASES.md §3): a season out in full, or the latest aired episode not on disk. */
 export interface NewReleaseCard {
     seriesId: string;
@@ -141,3 +143,23 @@ export const todayString = () => {
 
 /** Whole days from `date` to today (0 today, 1 yesterday). */
 export const daysAgo = (date: string) => Math.round((dayOf(todayString()).getTime() - dayOf(date).getTime()) / 864e5);
+
+/**
+ * Where a card opens: its series page with the first episode not watched of the seasons it names selected (`openItemId`, else
+ * itself), a season that names only itself its series page on that season (as on Home).
+ */
+export const cardPath = (card: NewReleaseCard, serverId?: string | null) => (card.kind === 'season' && !card.openItemId ?
+    seriesSeasonPath({ SeriesId: card.item.SeriesId ?? card.seriesId, IndexNumber: card.seasonNumber }, serverId) :
+    seriesEpisodePath({ SeriesId: card.item.SeriesId ?? card.seriesId, Id: card.openItemId ?? card.item.Id }, serverId));
+
+/** A List row's 16:9 still: an episode's own, else the series' backdrop. */
+export const stillOf = (basePath: string, card: NewReleaseCard) => {
+    const item = card.item;
+    if (card.kind === 'episode' && item.Id && item.ImageTags?.Primary) {
+        return `${basePath}/Items/${item.Id}/Images/Primary?fillWidth=640&quality=90&tag=${encodeURIComponent(item.ImageTags.Primary)}`;
+    }
+    if (item.ParentBackdropItemId && item.ParentBackdropImageTags?.[0]) {
+        return `${basePath}/Items/${item.ParentBackdropItemId}/Images/Backdrop?fillWidth=640&quality=90&tag=${encodeURIComponent(item.ParentBackdropImageTags[0])}`;
+    }
+    return `${basePath}/Items/${encodeURIComponent(card.seriesId)}/Images/Backdrop?fillWidth=640&quality=90`;
+};

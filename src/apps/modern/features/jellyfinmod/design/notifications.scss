@@ -1,0 +1,412 @@
+/* The notifications bar (nb.2; design approved by the user 2026-12-01, workspace reviews/notifications/mockup; guide
+   design/guides/notifications-panel.md). The golden scale of _golden.scss on the surface's B (computer 18 px, phone 17.4 px,
+   TV 24.2 px): the bell a Bφ² stop with a B-high primary count; the panel Bφ⁷ wide, full height, flush right, paper, sliding in
+   .382 s. Named exceptions: 16:9 thumbs, the 40 px touch minimum, the count's half-height corners, the paper's 1 px edge and
+   shadow, the phone's 88 % width over a 61.8 % scrim. webOS-safe: no min()/max(), no flex gap, no aspect-ratio, no inset. */
+
+/* stylelint-disable no-descending-specificity -- the states follow the parts they change, in reading order. */
+
+/* The bell: a Bφ² round stop like SyncPlay and Cast (the bar's .bic), Bφ¹ glyph. */
+.jfds .jfmod-nbBell {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+}
+
+.jfds .jfmod-nbBell.on { background: var(--tint); }
+
+/* The count: a primary pill B high, Bφ⁻¹ 700 figures, Bφ⁻³ padding, Bφ⁻⁴ in from the stop's corner; 99+ past 99. */
+.jfds .jfmod-nbCnt {
+    position: absolute;
+    top: var(--jfmod-s-4);
+    right: var(--jfmod-s-4);
+    box-sizing: border-box;
+    min-width: var(--jfmod-s0);
+    height: var(--jfmod-s0);
+    padding: 0 var(--jfmod-s-3);
+    border-radius: var(--jfmod-s0);
+    background: var(--primary);
+    box-shadow: 0 0 0 var(--jfmod-s-5) rgba(0, 0, 0, 0.3);
+    color: #fff;
+    font-size: var(--jfmod-s-1);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: var(--jfmod-s0);
+    text-align: center;
+    pointer-events: none;
+}
+
+/* The panel: full height on the right edge, paper (menus.md), no corners on the screen's edges, a soft shadow on its open
+   edge; it slides in and out in .382 s. The Root around it carries the surface's tokens and theme; it stands above the app
+   bar (MUI 1100) and under MUI's modals (1300) and the dialogs. */
+.jfds.jfmod-nbRoot {
+    position: fixed;
+    z-index: 1200;
+    top: 0;
+    right: 0;
+    width: 0;
+    height: 0;
+}
+
+.jfds .jfmod-nb {
+    --nb-62: rgba(255, 255, 255, 0.618);
+    --nb-76: rgba(255, 255, 255, 0.764);
+    --nb-85: rgba(255, 255, 255, 0.854);
+    --nb-hover: rgba(255, 255, 255, 0.05);
+    --nb-rb: rgba(255, 255, 255, 0.09);
+    --nb-rb-hover: rgba(255, 255, 255, 0.236);
+    --nb-play: rgba(255, 255, 255, 0.854);
+    --nb-play-ink: #101010;
+
+    position: fixed;
+    z-index: 2;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: var(--jfmod-s7);
+    max-width: 100%;
+    padding: 0 var(--jfmod-s-2) var(--jfmod-s-2);
+    background: var(--paper);
+    box-shadow: calc(-1 * var(--jfmod-s-2)) 0 var(--jfmod-s1) rgba(0, 0, 0, 0.45), -1px 0 0 var(--hair);
+    color: var(--text);
+    font-family: jfmod-inter, system-ui, sans-serif;
+    font-size: var(--jfmod-s0);
+    line-height: 1.618;
+    transform: translateX(105%);
+    transition: transform 0.382s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.jfds[data-theme='light'] .jfmod-nb {
+    --nb-62: rgba(0, 0, 0, 0.538);
+    --nb-76: rgba(0, 0, 0, 0.665);
+    --nb-85: rgba(0, 0, 0, 0.744);
+    --nb-hover: rgba(0, 0, 0, 0.04);
+    --nb-rb: rgba(0, 0, 0, 0.06);
+    --nb-rb-hover: rgba(0, 0, 0, 0.146);
+    --nb-play: rgba(16, 16, 16, 0.854);
+    --nb-play-ink: #fff;
+}
+
+.jfds .jfmod-nb.in { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .jfds .jfmod-nb { transition: none; }
+}
+
+/* The head: as tall as the bar; the title Bφ 600, "Last 30 days" at 61.8 %, a round Close. */
+.jfds .jfmod-nbHead {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: var(--jfmod-bar);
+    padding: 0 var(--jfmod-s-2) 0 var(--jfmod-s-1);
+}
+
+.jfds .jfmod-nbHead b {
+    font-size: var(--jfmod-s1);
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.jfds .jfmod-nbHead small {
+    flex: 1;
+    min-width: 0;
+    margin-left: var(--jfmod-s-2);
+    color: var(--nb-62);
+    font-size: 1em;
+    white-space: nowrap;
+}
+
+.jfds .jfmod-nbX,
+.jfds .jfmod-nbAct {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--jfmod-s2);
+    min-width: 40px;
+    height: var(--jfmod-s2);
+    min-height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.jfds .jfmod-nbX:hover { background: var(--nb-rb); }
+
+.jfds .jfmod-nbX svg,
+.jfds .jfmod-nbAct svg {
+    width: var(--jfmod-s1);
+    height: var(--jfmod-s1);
+    fill: currentColor;
+}
+
+.jfds .jfmod-nbList {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+/* The groups' captions: Bφ⁻¹ 600 caps at 61.8 %. */
+.jfds .jfmod-nbCap {
+    padding: var(--jfmod-s-1) var(--jfmod-s-1) var(--jfmod-s-2);
+    color: var(--nb-62);
+    font-size: var(--jfmod-s-1);
+    font-weight: 600;
+    letter-spacing: var(--jfmod-s-7);
+    line-height: 1;
+    text-transform: uppercase;
+}
+
+.jfds .jfmod-nbCap:first-child { padding-top: var(--jfmod-s-3); }
+
+/* A row: Bφ⁻² padding, Bφ⁻¹ corners; the link's own layer paints the whole row's hover and focus, under its button. */
+.jfds .jfmod-nbItem {
+    position: relative;
+    z-index: 0;
+    display: flex;
+    align-items: center;
+    padding: var(--jfmod-s-2);
+    border-radius: var(--jfmod-s-1);
+}
+
+.jfds .jfmod-nbRow {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+    outline: none;
+}
+
+.jfds .jfmod-nbRow::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: var(--jfmod-s-1);
+}
+
+.jfds .jfmod-nbItem:hover .jfmod-nbRow::before { background: var(--nb-hover); }
+
+/* Keyboard and TV focus: the tint with the Bφ⁻³ inner primary ring, instant; a click leaves none. */
+.jfds .jfmod-nbRow:focus::before {
+    background: var(--tint);
+    box-shadow: inset 0 0 0 var(--jfmod-s-3) var(--primary);
+}
+
+html.ds-pointer .jfds.dev-computer .jfmod-nbRow:focus::before,
+html.ds-pointer .jfds.dev-tablet .jfmod-nbRow:focus::before,
+html.ds-pointer .jfds.dev-phone .jfmod-nbRow:focus::before {
+    box-shadow: none;
+    background: none;
+}
+
+html.ds-pointer .jfds .jfmod-nbItem:hover .jfmod-nbRow:focus::before { background: var(--nb-hover); }
+
+/* The thumb: Bφ⁴ wide, 16:9, Bφ⁻¹ corners; System a grey tile with its glyph. */
+.jfds .jfmod-nbTh {
+    position: relative;
+    display: block;
+    flex: none;
+    width: var(--jfmod-s4);
+    height: 0;
+    padding-top: calc(var(--jfmod-s4) * 0.5625);
+    overflow: hidden;
+    border-radius: var(--jfmod-s-1);
+    background: var(--nb-rb);
+    color: var(--nb-85);
+}
+
+.jfds .jfmod-nbTh img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.jfds .jfmod-nbTh svg {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--jfmod-s1);
+    height: var(--jfmod-s1);
+    margin: calc(var(--jfmod-s1) / -2) 0 0 calc(var(--jfmod-s1) / -2);
+    fill: currentColor;
+}
+
+/* The text, Bφ⁻¹ after the thumb: the caption (type · when, the dot Bφ⁻² before it while new), the title B 600, two lines of
+   detail at 85.4 %. Long text ellipsizes and never runs under the button. */
+.jfds .jfmod-nbTx {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: var(--jfmod-s-1);
+    line-height: 1.382;
+}
+
+.jfds .jfmod-nbK {
+    display: flex;
+    align-items: center;
+    margin-bottom: var(--jfmod-s-3);
+    overflow: hidden;
+    color: var(--nb-62);
+    font-size: var(--jfmod-s-1);
+    font-weight: 600;
+    letter-spacing: var(--jfmod-s-7);
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.jfds .jfmod-nbK .dot {
+    flex: none;
+    width: var(--jfmod-s-2);
+    height: var(--jfmod-s-2);
+    margin-right: var(--jfmod-s-2);
+    border-radius: 50%;
+    background: var(--primary);
+}
+
+.jfds .jfmod-nbK .ago {
+    margin-left: 0.3em;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.jfds .jfmod-nbT {
+    display: block;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jfds .jfmod-nbItem.seen .jfmod-nbT { font-weight: 400; }
+.jfds .jfmod-nbItem.seen .jfmod-nbTh img { opacity: 0.854; }
+
+.jfds .jfmod-nbD {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--nb-85);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* The action: the guide's round icon-only row action, Bφ⁻¹ after the text; Play in Play's white. */
+.jfds .jfmod-nbAct {
+    position: relative;
+    z-index: 1;
+    margin-left: var(--jfmod-s-1);
+    background: var(--nb-rb);
+}
+
+.jfds .jfmod-nbAct:hover { background: var(--nb-rb-hover); }
+
+.jfds .jfmod-nbAct.play {
+    background: var(--nb-play);
+    color: var(--nb-play-ink);
+}
+
+.jfds .jfmod-nbAct.play:hover {
+    background: #fff;
+    color: #101010;
+}
+
+.jfds[data-theme='light'] .jfmod-nbAct.play:hover {
+    background: #101010;
+    color: #fff;
+}
+
+.jfds .jfmod-nbAct:focus,
+.jfds .jfmod-nbX:focus { outline: none; }
+
+html:not(.ds-pointer) .jfds .jfmod-nbAct:focus,
+html:not(.ds-pointer) .jfds .jfmod-nbX:focus,
+.jfds.layout-tv .jfmod-nbAct:focus,
+.jfds.layout-tv .jfmod-nbX:focus { box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary); }
+
+/* The tooltip names the row (Play Peep Show), on a computer only. */
+.jfds .jfmod-nbAct[data-tip]::after { display: none; }
+
+/* The shared tooltip ([data-tip], _ds.scss), hung under the button from its right edge so the panel's edge never cuts it. */
+.jfds.dev-computer .jfmod-nbAct[data-tip]::after {
+    top: calc(100% + var(--jfmod-s-3));
+    right: 0;
+    bottom: auto;
+    left: auto;
+    display: block;
+    margin: 0;
+    transform: none;
+}
+
+/* Empty: the bell Bφ² at 61.8 %, "Nothing new" at B 600, one help line at 76.4 %, Bφ² above and below. */
+.jfds .jfmod-nbEmpty {
+    padding: var(--jfmod-s2) var(--jfmod-s1);
+    text-align: center;
+}
+
+.jfds .jfmod-nbEmpty svg {
+    display: block;
+    width: var(--jfmod-s2);
+    height: var(--jfmod-s2);
+    margin: 0 auto var(--jfmod-s-1);
+    color: var(--nb-62);
+    fill: currentColor;
+}
+
+.jfds .jfmod-nbEmpty b {
+    display: block;
+    font-weight: 600;
+}
+
+.jfds .jfmod-nbEmpty p {
+    margin: var(--jfmod-s-2) 0 0;
+    color: var(--nb-76);
+}
+
+/* The phone: the same panel at 88 % of the width over a 61.8 % scrim; a tap on the scrim closes it. */
+.jfds .jfmod-nbScrim {
+    position: fixed;
+    z-index: 1;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: rgba(0, 0, 0, 0.618);
+    opacity: 0;
+    transition: opacity 0.382s;
+}
+
+.jfds .jfmod-nbScrim.in { opacity: 1; }
+.jfds.dev-phone .jfmod-nb { width: 88%; }
+
+.jfds.dev-phone .jfmod-nbTh {
+    width: var(--jfmod-s3);
+    padding-top: calc(var(--jfmod-s3) * 0.5625);
+}
+.jfds.dev-phone .jfmod-nbHead b { font-size: var(--jfmod-s0); }
+.jfds.dev-phone .jfmod-nbHead small { visibility: hidden; }
+
+/* The TV: the remote's focus is instant; the scrollbar stays out of the overscan. */
+.jfds.layout-tv .jfmod-nbItem:hover .jfmod-nbRow::before { background: none; }
+.jfds.layout-tv .jfmod-nbRow:focus::before { background: var(--tint); }
