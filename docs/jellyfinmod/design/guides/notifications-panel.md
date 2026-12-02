@@ -1,7 +1,8 @@
 # Notifications panel
 
 **Status: design approved by the user 2026-12-01 (workspace `reviews/notifications/`, mockup `mockup/index.html`, plan `PLAN.md`;
-Q1 (a), Q2 every show), built, not accepted, gate 1 (computer and TV).**
+Q1 (a), Q2 every show), built, not accepted; gate 1 approved, gate 2 passed 2026-12-02, merged to master without a Codex
+review.**
 
 A bell in the top bar and one paper panel that slides in from the right, like the player's Subtitle Appearance. It lists what
 happened for the viewer: **New Release** (the cards of their New Releases aired in the last 30 days (the user's decision), dated by air

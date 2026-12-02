@@ -2891,5 +2891,12 @@ per-row read state, dismiss or Mark All Read; stored rows kept 30 days, at most 
 the plugin's table `Notifications` and `NotificationsSeen` (migration `Notifications`), `GET /JellyfinMod/Notifications`,
 `POST /JellyfinMod/Notifications/Seen`.
 
-**Status 2026-12-01: built (not accepted), gate 1 (computer and TV on beta).** nb.1 plugin, nb.2 web on `feat/notifications`.
+**Status 2026-12-02: built (not accepted), merged to `master` in both repositories without a Codex review** (the user: "Continue
+but don't use Codex for review for now"; "Merge notifications to master"). Gate 1 (computer and TV) approved by the user
+2026-12-01. Gate 2 passed on beta 2026-12-02: computer, tablet, TV 1080 and 720, phone, dark and light, Playwright Chromium and
+real Chrome; end to end an Available row from a real automation run that skipped a release (an episode's preselected in the
+picker, a movie's), a season pack's single Ready row through the real import, per-person System rows (two people, neither sees
+the other's), the bell's count after an import without a reload; all plugin suites. Not run: the user's re-verify, a physical
+TV. Findings left open: the light theme's caption reads 4.32:1 (the approved 61.8 %); a person's System row leads to Settings,
+which is for administrators only; a season card leaves the list 30 days after its first episode aired.
 Out of scope (the user): toasts, push, per-type settings, dismiss, a full page, real System events.
