@@ -7,7 +7,7 @@ import { playbackManager } from 'components/playback/playbackmanager';
 import { useApi } from 'hooks/useApi';
 import { getKeyName } from 'scripts/keyboardNavigation';
 
-import { airedLabel, cardPath, dayMonth, daysAgo, missesEarlier, type NewReleaseCard, seasonsLine, stillOf, yearMark } from '../hooks/useNewReleases';
+import { airedLabel, cardPath, daysAgo, missesEarlier, type NewReleaseCard, seasonsLine, stillOf } from '../hooks/useNewReleases';
 import { openReleasePickerForEntry } from '../integration/releasePicker';
 import { isBackKey } from '../shell/dpadModals';
 import { getEntryPath, seriesEpisodePath } from '../utils/entryLinks';
@@ -65,13 +65,12 @@ const useNotifications = () => {
     });
 };
 
-/** `12 m ago`, `2 h ago`, `Yesterday`, `3 days ago`; a release by the day it aired: `Today`, and past 30 days its date. */
+/** `12 m ago`, `2 h ago`, `Yesterday`, `3 days ago`; a release by the day it aired: `Today`. */
 const ago = (row: NotificationRow) => {
     if (row.type === 'release' && row.release) {
         const days = daysAgo(row.release.airDate);
         if (days <= 0) return 'Today';
-        if (days === 1) return 'Yesterday';
-        return days > 30 ? dayMonth(row.release.airDate) + yearMark(row.release.airDate) : `${days} days ago`;
+        return days === 1 ? 'Yesterday' : `${days} days ago`;
     }
     const minutes = Math.max(0, Math.round((Date.now() - Date.parse(row.createdAt)) / 60_000));
     if (minutes < 60) return `${Math.max(1, minutes)} m ago`;

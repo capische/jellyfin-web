@@ -4,7 +4,8 @@
 Q1 (a), Q2 every show), built, not accepted, gate 1 (computer and TV).**
 
 A bell in the top bar and one paper panel that slides in from the right, like the player's Subtitle Appearance. It lists what
-happened for the viewer: **New Release** (every card of their New Releases, dated by its air date, until played or downloaded),
+happened for the viewer: **New Release** (the cards of their New Releases aired in the last 30 days (the user's decision), dated by air
+date, until played or downloaded),
 **Available** (an automation run found releases for a wanted title and grabbed none), **Ready to Watch** (an import finished)
 and **System** (a note from the plugin, administrators only).
 
@@ -35,7 +36,7 @@ B is the surface's base (18 px computer and tablet, 17.4 px phone, 24.2 px TV); 
   New Releases List does (`cardPath`).
 - **Seen on open.** Opening the panel posts `Seen`: the count goes at once; the New group and its dots stay until the panel
   closes. No per-row read state, no dismiss, no Mark All Read. A stored row (Available, Ready to Watch, System) drops off after
-  30 days; a New Release row when it leaves New Releases. The list holds at most 50, newest first.
+  30 days; a New Release row 30 days after its air date, or sooner when it leaves New Releases. The list holds at most 50, newest first.
 - **Closing.** Close, Esc, a click outside (the phone's scrim) or Back slide it out and give the bell its focus back; a row's
   own target (a page, playback, the picker) goes first.
 - **Keys and the TV.** OK on the bell opens it with the first row focused (Close when empty). Up and Down walk the rows (Up from
