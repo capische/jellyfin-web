@@ -17,6 +17,10 @@ D298 (2026-12-01): the stock plugin's sign-ins are borrowed automatically from t
 Gate 1 approved 2026-12-02. Gate 2 on charlie, 2026-12-02 (stand-in): live list 129 of 129, layout matrix 108 of 108 in Chromium and in
 real Chrome, the personal page in computer, phone and both TVs, dark and light, in both browsers. Not run: the Codex review, a
 physical TV, a real renew, and the notifications row (not hooked).
+User re-verified gate 2 ("Works", 2026-12-02). **T9** (user, 2026-12-02: "for now use stock app"): until a build carries JellyfinMod's
+own Trakt app, new connections use the stock plugin's public app as well (connect, renew, revoke); borrowed sign-ins carry their
+own `"borrowed"` mark, so such a connection is not shown as borrowed. This amends D187 for now; JellyfinMod's own app replaces it
+when the user registers one.
 The old branches `feat/phase14-trakt-items` and `feat/phase14-trakt` (12.2 and 12.0) are superseded by these.
 
 
