@@ -2884,7 +2884,8 @@ A bell in the top bar before the avatar, with the count of new rows, opening a p
 Subtitle Appearance): New Release (the cards of the user's own New Releases aired in the last 30 days (the user's decision),
 judged new by air date, read at list time, gone when played or downloaded, or 30 days after airing),
 Available (an automation run skipped a release for minimum score or seeders, one row per title), Ready to Watch (an import
-finished, one row per grab, filtered by the viewer's access) and System (administrators only, one row per key). Seen on open; no
+finished, one row per grab, filtered by the viewer's access) and System (administrators, or the one person it is for (the user's
+decision: per person), one row per key and person; migration `NotificationUser`). Seen on open; no
 per-row read state, dismiss or Mark All Read; stored rows kept 30 days, at most 50 rows. Plan and mockup: workspace `reviews/notifications/`
 (approved by the user 2026-12-01); guide [notifications-panel.md](design/guides/notifications-panel.md). Owner: this slice (nb);
 the plugin's table `Notifications` and `NotificationsSeen` (migration `Notifications`), `GET /JellyfinMod/Notifications`,

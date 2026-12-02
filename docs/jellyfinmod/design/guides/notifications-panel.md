@@ -7,7 +7,7 @@ A bell in the top bar and one paper panel that slides in from the right, like th
 happened for the viewer: **New Release** (the cards of their New Releases aired in the last 30 days (the user's decision), dated by air
 date, until played or downloaded),
 **Available** (an automation run found releases for a wanted title and grabbed none), **Ready to Watch** (an import finished)
-and **System** (a note from the plugin, administrators only).
+and **System** (a note from the plugin, for administrators, or for the one person it is for).
 
 ## Anatomy and values
 
