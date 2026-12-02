@@ -118,11 +118,17 @@ async function loadFixtures() {
     const movies = await jf('oleksii', 'GET', `/Items?userId=${uid}&IncludeItemTypes=Movie&Recursive=true&Fields=ProviderIds,Path`);
     fx.movie = movies.Items.find(item => item.ProviderIds?.Imdb && item.Path);
     const series = await jf('oleksii', 'GET', `/Items?userId=${uid}&IncludeItemTypes=Series&Recursive=true&Fields=ProviderIds`);
-    fx.series = series.Items.find(item => item.ProviderIds?.Tvdb);
-    const episodes = await jf('oleksii', 'GET', `/Shows/${fx.series.Id}/Episodes?userId=${uid}&Fields=ProviderIds,Path`);
-    const real = episodes.Items.filter(item => item.LocationType === 'FileSystem').sort((a, b) => (a.ParentIndexNumber - b.ParentIndexNumber) || (a.IndexNumber - b.IndexNumber));
-    [fx.e1, fx.e2] = real;
-    fx.placeholder = episodes.Items.find(item => item.LocationType !== 'FileSystem');
+    // The first show with a TVDB id and two episode files.
+    for (const candidate of series.Items.filter(item => item.ProviderIds?.Tvdb)) {
+        const episodes = await jf('oleksii', 'GET', `/Shows/${candidate.Id}/Episodes?userId=${uid}&Fields=ProviderIds,Path`);
+        const real = episodes.Items.filter(item => item.LocationType === 'FileSystem' && item.ParentIndexNumber > 0)
+            .sort((a, b) => (a.ParentIndexNumber - b.ParentIndexNumber) || (a.IndexNumber - b.IndexNumber));
+        if (real.length < 2) continue;
+        fx.series = candidate;
+        [fx.e1, fx.e2] = real;
+        fx.placeholder = episodes.Items.find(item => item.LocationType !== 'FileSystem');
+        break;
+    }
     fx.libraries = (await me()).libraries;
     if (!fx.movie || !fx.e1 || !fx.e2) throw new Error('the environment needs a movie with an IMDb id and two episode files of a show with a TVDB id');
     // The stand-in's account knows this movie (no plays) and this show.
@@ -211,7 +217,8 @@ async function openSettings({ viewport = { width: 1440, height: 1000 }, who = 'o
         return page;
     }
     await page.evaluate(target => { location.hash = target; }, hash);
-    await page.waitForSelector('.jfmod-check-section[data-section="trakt"]', { timeout: 30000 });
+    // Settings › Trakt, or the personal page in the design system (D296).
+    await page.waitForSelector(hash === '#/catalog/trakt' ? '#jfmodTraktPage [data-jfmod-trakt-user]' : '.jfmod-check-section[data-section="trakt"]', { timeout: 30000 });
     await page.waitForTimeout(1500);
     return page;
 }
@@ -877,8 +884,8 @@ const steps = {
         record('t5people', 'user menu screenshot', 'INFO', await shot(page, 't5-user-menu'));
         await page.close();
         page = await openSettings({ who: 'papa', hash: '#/catalog/trakt' });
-        let text = await sectionText(page);
-        verify('t5people', 'the Trakt page: Connect Trakt, no stock-plugin row, no other people', /papa · not connected to Trakt/.test(text) && !/Trakt plugin is/.test(text) && !/Other people/i.test(text));
+        let text = await page.locator('#jfmodTraktPage').innerText();
+        verify('t5people', 'the Trakt page: Connect Trakt, no stock-plugin row, no other people', /Not connected/.test(text) && await page.locator('[data-jfmod-trakt-connect]').isVisible() && !/Trakt plugin is/.test(text) && !/Other people/i.test(text));
         record('t5people', 'personal page screenshot', 'INFO', await shot(page, 't5-personal-not-connected'));
         await page.locator('[data-jfmod-trakt-connect]').click();
         await page.waitForSelector('[data-jfmod-trakt-code]', { timeout: 15000 });

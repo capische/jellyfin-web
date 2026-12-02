@@ -12,8 +12,11 @@ The plugin's seven commits applied unchanged; the web's met the design-system re
 drawn as the design system's `noticex`, the TV button uses `btn focusable`, the Phase 7 adapter row and the settings styles were
 merged). Status on 12.4: **built (not accepted)**. Gate 1 on charlie (12.4 with the stock Trakt 33 installed, against the
 stand-in): states a, b and c in Chromium, computer, dark and light, 22 of 22 checks; plugin suites PhaseZeroSmoke, PhaseOneSmoke
-and PhaseSevenTraktIntegration pass on the Mac. Not run on 12.4: the live list, the full matrix, real Chrome, the Codex review.
+and PhaseSevenTraktIntegration pass on the Mac. Not run on 12.4: the live list, the full matrix, real Chrome, the Codex review (that was 2026-12-01).
 D298 (2026-12-01): the stock plugin's sign-ins are borrowed automatically from the first start (T7 in the build log).
+Gate 1 approved 2026-12-02. Gate 2 on charlie, 2026-12-02 (stand-in): live list 129 of 129, layout matrix 108 of 108 in Chromium and in
+real Chrome, the personal page in computer, phone and both TVs, dark and light, in both browsers. Not run: the Codex review, a
+physical TV, a real renew, and the notifications row (not hooked).
 The old branches `feat/phase14-trakt-items` and `feat/phase14-trakt` (12.2 and 12.0) are superseded by these.
 
 
@@ -165,8 +168,9 @@ diff, the same rule as `SyncLibraryTask`), the import before the export on Sync 
 
 ### 3.3 The stock Trakt plugin: turn it off with one click (recommended)
 
-- JellyfinMod reads only Jellyfin's own plugin list (`IPluginManager.Plugins`: id `4fe3201e-…`, status, whether its assembly is
-  loaded), never the plugin's settings.
+- JellyfinMod reads Jellyfin's own plugin list (`IPluginManager.Plugins`: id `4fe3201e-…`, status, whether its assembly is
+  loaded) and the saved sign-ins (D298), and writes one thing in the plugin's settings: `jellyfinmod://` in each user's excluded
+  locations (`TraktPlaceholderGuard`, plugin `29c4364`; its `ExcludePlaceholders` moved to `TraktStockPlugin` in the rebase).
 - **While its assembly is loaded, JellyfinMod sends nothing to Trakt for anyone** (connecting is allowed). Settings › Trakt
   shows the amber row *The Trakt plugin is on* with a red **Turn Off the Trakt Plugin**; it asks first, then calls
   `IPluginManager.DisablePlugin` (what the Dashboard's Disable does) and the row says *Turned off. Restart Jellyfin to finish*
