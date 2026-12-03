@@ -1,6 +1,7 @@
 /* eslint-disable compat/compat, no-restricted-globals, sonarjs/cognitive-complexity -- a Node acceptance runner, not shipped code */
 /* global window, document, ApiClient, location, localStorage */
-// P7.S10 acceptance: the first-run wizard and the Home banner, on a configured instance, reversibly.
+// P7.S10 acceptance: the first-run wizard and its reminder (since nm, a System row in the notifications bar; the Home banner is
+// gone), on a configured instance, reversibly.
 //
 //   JELLYFINMOD_TEST_URL=http://<host>:<isolated-port>/ JELLYFINMOD_BROWSER=chromium|chrome node settings-area.mjs
 //
@@ -97,6 +98,18 @@ const unverify = page => page.evaluate(async () => {
 });
 const setupState = page => page.evaluate(() => ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('JellyfinMod/Setup/State'), dataType: 'json' }));
 
+const signedIn = page => page.waitForFunction(() => {
+    try {
+        return !!ApiClient.getCurrentUserId();
+    } catch {
+        return false;
+    }
+}, undefined, { timeout: 30000 });
+const SETUP_TITLE = 'Finish setting up JellyfinMod';
+// The bar's setup reminder, read the way the bell reads it (the conditions are checked when the list is read).
+const setupRow = page => page.evaluate(title => ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('JellyfinMod/Notifications'), dataType: 'json' })
+    .then(list => list.items.find(row => row.title === title) ?? null), SETUP_TITLE);
+
 for (const name of only) {
     const layout = LAYOUTS[name];
     const context = await browser.newContext({ viewport: layout.viewport, isMobile: layout.isMobile, hasTouch: layout.hasTouch, userAgent: layout.userAgent });
@@ -112,7 +125,7 @@ for (const name of only) {
             await page.waitForTimeout(2000);
         }
         const initial = await setupState(page);
-        if (initial.dismissedAt) throw new Error('setup was dismissed on this instance; the banner cannot be shown');
+        if (initial.dismissedAt) throw new Error('setup was dismissed on this instance; the reminder cannot be shown');
         const discovery = await page.evaluate(() => ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('JellyfinMod/Settings/Discovery'), dataType: 'json' }));
         const open = initial.steps.filter(item => !item.optional && item.id !== 'discovery' && item.status !== 'done').map(item => item.id);
         const missing = [];
@@ -122,11 +135,17 @@ for (const name of only) {
         await unverify(page);
         await page.evaluate(() => { location.hash = '#/home'; });
         await page.reload({ waitUntil: 'domcontentloaded' });
-        const banner = page.locator('[data-ds-notice=setup]');
-        await banner.waitFor({ state: 'visible', timeout: 30000 });
-        record(name, 'An incomplete setup shows the Home banner to an administrator', true, await banner.innerText());
+        await signedIn(page);
+        await page.locator('.jfmod-nbBell').first().waitFor({ state: 'visible', timeout: 30000 });
+        const reminder = await setupRow(page);
+        record(name, 'An incomplete setup lists its reminder in the notifications bar for an administrator',
+            reminder?.type === 'system' && reminder.href === '#/catalog/settings/setup', reminder);
+        record(name, 'Home draws no setup banner', await page.locator('[data-ds-notice=setup]').count() === 0);
         if (layout.tv) await page.evaluate(() => { location.hash = '#/catalog/settings/setup'; });
-        else await banner.locator('a, button', { hasText: /^Set Up$/ }).click();
+        else {
+            await page.locator('.jfmod-nbBell').click();
+            await page.locator('.jfmod-nbItem', { hasText: SETUP_TITLE }).locator('.jfmod-nbAct').click();
+        }
         await page.locator('.jfmod-check').waitFor({ state: 'visible', timeout: 30000 });
         const step = await page.locator('.jfmod-step[aria-current="true"]').getAttribute('data-step');
         const cont = page.locator('[data-wizard="continue"]');
@@ -177,7 +196,8 @@ for (const name of only) {
         await page.evaluate(() => { location.hash = '#/home'; });
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.waitForTimeout(4000);
-        record(name, 'With setup complete the banner is gone', await banner.count() === 0);
+        await signedIn(page);
+        record(name, 'With setup complete the reminder is gone from the bar', !await setupRow(page));
         if (name === 'mobile') {
             await page.evaluate(() => { location.hash = '#/catalog/settings/setup'; });
             await page.locator('.jfmod-check').waitFor({ state: 'visible', timeout: 30000 });
@@ -185,7 +205,7 @@ for (const name of only) {
         }
         record(name, 'No page errors', errors.length === 0, errors.slice(0, 3));
     } catch (error) {
-        const where = await page.evaluate(() => `${location.hash} banner=${document.querySelectorAll('[data-ds-notice=setup]').length} check=${document.querySelectorAll('.jfmod-check').length}`).catch(() => '?');
+        const where = await page.evaluate(() => `${location.hash} bell=${document.querySelectorAll('.jfmod-nbBell').length} check=${document.querySelectorAll('.jfmod-check').length}`).catch(() => '?');
         record(name, 'run completed', false, 'NOT VERIFIED: ' + String(error?.message ?? error).split('\n')[0] + ' @ ' + where);
     } finally {
         await page.evaluate(() => localStorage.removeItem('layout')).catch(() => {});
