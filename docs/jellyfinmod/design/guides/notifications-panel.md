@@ -7,7 +7,8 @@ Codex review's five findings fixed 2026-12-03 (nb.r1: Seen through the list's ow
 **Messages in the bar (nm; proposal `reviews/notifications/messages/PROPOSAL.md`, decided by the user 2026-12-02: Q2 (a) the Home
 banners go, Q3 (a) a Needs Attention type, Q4 (b) its requester sees it too; 2026-12-03: the person who added the title counts as
 its requester, and the bell shows on Settings too): built, gate 2 (computer, phone, TV; dark and light), not accepted.**
-A fifth type, **Needs Attention**, and six **conditions** as System rows; the Home setup banner and Trakt reconnect notice are gone.
+A fifth type, **Needs Attention**, and five **conditions** as System rows; the Home setup banner is gone (Phase 14 had already
+replaced the Trakt reconnect notice with the person's own Trakt row, which gets the link glyph here).
 
 A bell in the top bar and one paper panel that slides in from the right, like the player's Subtitle Appearance. It lists what
 happened for the viewer: **New Release** (the cards of their New Releases aired in the last 30 days (the user's decision), dated by air
@@ -49,13 +50,12 @@ B is the surface's base (18 px computer and tablet, 17.4 px phone, 24.2 px TV); 
   (`GrabOperation.RequestedBy`) and by the person who added the title (its `added` History record's `userId`), each only for a
   title they may read. Detail `S2:E5 · Stopped: The library folder cannot be
   written.`, `Failed: The download client no longer has this torrent.`, `S2:E3 · Stalled at 61 %: no progress for a day`.
-- **Conditions** (System rows, `NotificationStore.ConditionAsync`, checked when a list is read: the shared ones on an
-  administrator's read, a person's Trakt row on that person's): written when first found (new, the bell lights once), kept with
+- **Conditions** (System rows, `NotificationStore.ConditionAsync`, checked on an administrator's read and seen only by
+  administrators): written when first found (new, the bell lights once), kept with
   the same date while they hold, deleted when they clear, dated again after 30 days. *Disk space is low* (automation on and below
   its floor; Settings › Automation), *Download client is offline* (the selected client's fresh snapshot, else one probe kept a
   minute, a probe with no answer too; Settings › Download Client), *Indexers are not ready* (automation on and its last run paused; Settings › Indexers),
-  *Reconnect Trakt* (that person's own row: an administrator's Settings › Trakt, anyone else's `#/catalog/trakt`, which the
-  native Trakt slice adds), *Finish setting up JellyfinMod* (`n steps left`; the wizard, whose *Stop Reminding Me* drops it),
+  *Finish setting up JellyfinMod* (`n steps left`; the wizard, whose *Stop Reminding Me* drops it),
   *Restart Jellyfin to finish* (`HasPendingRestart`; the Dashboard).
 - **Seen on open.** Opening the panel posts `Seen?asOf=…` with the shown list's own `asOf` (the server's time it was read), so a
   row written since stays new; the seen time never moves back. The count goes at once; the New group and its dots stay until the panel

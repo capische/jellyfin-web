@@ -2917,15 +2917,21 @@ Out of scope (the user): toasts, push, per-type settings, dismiss, a full page, 
 The user: "move all jellyfin / jellyfinmod messages into bar". Taken as events and problems only (Q1 not answered, taken as
 recommended: *Saved*, *Added* and the other click feedback stay toasts; confirmations and playback errors stay dialogs). A fifth
 type, **Needs Attention** (`attention`, read at list time from the Queue's blocked, failed and stalled downloads; seen by
-administrators, with Open Queue, and by the person who asked for the download, whose button opens the title page), and six
+administrators, with Open Queue, and by the person who asked for the download or added the title, whose button opens the title page), and five
 **conditions** as System rows that come and go with their problem (`NotificationStore.ConditionAsync`, checked when a list is
-read, `Services/NotificationConditions.cs`): disk space low, download client offline, indexers not ready, Reconnect Trakt (per
-person), setup not finished, restart pending. The Home setup banner and Trakt reconnect notice are removed with their Home holds;
+read, `Services/NotificationConditions.cs`): disk space low, download client offline, indexers not ready, setup not finished,
+restart pending (for administrators). The Home setup banner is removed with its Home hold (Phase 14 already replaced the Trakt
+reconnect notice with the person's own Trakt row, which owns it and gets the link glyph here);
 the wizard's *Hide the Home Banner* is *Stop Reminding Me*. No table, no migration. Owner: this slice (nm), on top of nb. Proposal,
 inventory, mockup and build plan: workspace `reviews/notifications/messages/`; guide
 [notifications-panel.md](design/guides/notifications-panel.md).
 
-**Status 2026-12-02: built (not accepted).** Gate 1 (computer and TV, dark) on beta. Not run yet: gate 2 (phone, light theme,
-the matrix, real Chrome), the Codex review. Left for later: the e2e runners that still look for the removed banners
-(`scripts/jellyfinmod-e2e/setup-wizard.mjs`, `trakt-export.mjs`, `trakt-export-matrix.mjs`); a non-administrator's Trakt row
-opens `#/catalog/trakt`, which exists only once the native Trakt slice merges.
+**Status 2026-12-03: built, gate 2 (not accepted).** Gate 1 (computer and TV, dark) approved by the user on beta. Gate 2 adds: the
+person who added a title counts as a requester of its stopped downloads (the user: "yes"; the add's `added` History record carries
+`userId`, so no column or migration), the bell on JellyfinMod Settings too (the original toolbar on computer and phone, the end of
+the TV's legacy header row), a probe that times out kept the minute like an answer, and the e2e runner that looked for the
+removed setup banner checks the bar's row instead (`setup-wizard.mjs`; Phase 14 deleted `trakt-export.mjs` and `trakt-export-matrix.mjs`
+and its own runner checks the person's Trakt row). Rebased onto Phase 14 (native Trakt): the slice's own *Reconnect Trakt*
+condition is dropped, since Phase 14 owns the person's Trakt row and the administrators' Trakt rows. Matrix on beta in
+Playwright Chromium and Google Chrome (computer, TV 1920×1080 and 1280×720, phone; dark and light; oleksii and nata; Home,
+Settings, Queue and `#/catalog/trakt`). Not run yet: the Codex review; live, the disk, indexers and restart rows (suite only).
