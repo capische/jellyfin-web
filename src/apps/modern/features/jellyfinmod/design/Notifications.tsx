@@ -45,6 +45,8 @@ interface NotificationRow {
 interface NotificationList {
     newCount: number;
     items: NotificationRow[];
+    /** The server's time this list was read at; Seen sends it back verbatim, so a row written since stays new (an older plugin sends none). */
+    asOf?: string;
 }
 
 const KIND: Record<NotificationRow['type'], string> = { release: 'New Release', available: 'Available', ready: 'Ready to Watch', system: 'System' };
@@ -268,24 +270,34 @@ export const NotificationsBell: FC = () => {
     useEffect(() => () => setOpen(null), []);
     if (!data) return null;
     const count = data.newCount;
-    const toggle = () => {
+    const toggle = async () => {
         if (open) return;
-        setOpen(data);
+        // Seen covers the list shown here, up to its own asOf: a row written since it was read stays new (Codex review of nb, P2 2).
+        const shown = data;
+        setOpen(shown);
         const key = ['JellyfinMod', api?.basePath, user?.Id, 'Notifications'];
+        // A read still under way would bring the old count back over the cleared one (P3 5): stopped first, read again after Seen.
+        await queryClient.cancelQueries({ queryKey: key });
         queryClient.setQueryData<NotificationList>(key, previous => previous && {
-            newCount: 0, items: previous.items.map(row => ({ ...row, isNew: false }))
+            ...previous, newCount: 0, items: previous.items.map(row => ({ ...row, isNew: false }))
         });
-        if (api) {
-            api.axiosInstance.post(api.basePath + '/JellyfinMod/Notifications/Seen', null, {
+        if (!api) return;
+        try {
+            await api.axiosInstance.post(api.basePath + '/JellyfinMod/Notifications/Seen', null, {
+                params: shown.asOf ? { asOf: shown.asOf } : undefined,
                 headers: api.authorizationHeader ? { Authorization: api.authorizationHeader } : undefined
-            }).catch(console.error);
+            });
+        } catch (error) {
+            console.error(error);
+        } finally {
+            void queryClient.invalidateQueries({ queryKey: key });
         }
     };
     let countLabel = '';
     if (count) countLabel = count > 99 ? '99+' : String(count);
     return <>
         <button ref={ref} type='button' className={'bic focusable jfmod-nbBell' + (open ? ' on' : '')} aria-expanded={!!open}
-            aria-label={'Notifications' + (count ? `, ${count} new` : '')} data-tip='Notifications' onClick={toggle}>
+            aria-label={'Notifications' + (count ? `, ${count} new` : '')} data-tip='Notifications' onClick={() => { void toggle(); }}>
             <Icon name='bell' className='icon' />{countLabel && <span className='jfmod-nbCnt'>{countLabel}</span>}
         </button>
         {open && <Panel list={open} bell={ref.current} onClosed={closed} />}

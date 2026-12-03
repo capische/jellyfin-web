@@ -1,7 +1,8 @@
 # Notifications panel
 
 **Status: design approved by the user 2026-12-01 (workspace `reviews/notifications/`, mockup `mockup/index.html`, plan `PLAN.md`;
-Q1 (a), Q2 every show); accepted 2026-12-02 (the user's re-verify on beta), merged to master without a Codex review.**
+Q1 (a), Q2 every show); accepted 2026-12-02 (the user's re-verify on beta), merged to master without a Codex review; the later
+Codex review's five findings fixed 2026-12-03 (nb.r1: Seen through the list's own `asOf`), the look unchanged.**
 
 A bell in the top bar and one paper panel that slides in from the right, like the player's Subtitle Appearance. It lists what
 happened for the viewer: **New Release** (the cards of their New Releases aired in the last 30 days (the user's decision), dated by air
@@ -35,7 +36,8 @@ B is the surface's base (18 px computer and tablet, 17.4 px phone, 24.2 px TV); 
   page when it names one (`href`, a `#/…` route such as a person's `#/catalog/trakt`), else Settings at its section
   (`#/catalog/settings?section=…`). New Release: no button; the row opens the series at the episode or season, as the
   New Releases List does (`cardPath`).
-- **Seen on open.** Opening the panel posts `Seen`: the count goes at once; the New group and its dots stay until the panel
+- **Seen on open.** Opening the panel posts `Seen?asOf=…` with the shown list's own `asOf` (the server's time it was read), so a
+  row written since stays new; the seen time never moves back. The count goes at once; the New group and its dots stay until the panel
   closes. No per-row read state, no dismiss, no Mark All Read. A stored row (Available, Ready to Watch, System) drops off after
   30 days; a New Release row 30 days after its air date, or sooner when it leaves New Releases. The list holds at most 50, newest first.
 - **Closing.** Close, Esc, a click outside (the phone's scrim) or Back slide it out and give the bell its focus back; a row's
