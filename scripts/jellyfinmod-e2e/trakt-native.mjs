@@ -646,7 +646,10 @@ const steps = {
         await control('/movies', { movies: [{ title: fx.movie.Name, year: fx.movie.ProductionYear, ids: { imdb: fx.movie.ProviderIds.Imdb, tmdb: Number(fx.movie.ProviderIds.Tmdb) }, watched_at: '2026-09-02T21:00:00Z' }] });
         const pausedAt = new Date(Date.now() - 60000).toISOString();
         await control('/playback', { items: [{ type: 'episode', progress: 50, paused_at: pausedAt, show: (await standin()).show, episode: { season: fx.e2.ParentIndexNumber, number: fx.e2.IndexNumber } }] });
-        const adds = (await standin()).counters['/sync/history'] ?? 0;
+        // Only oleksii's own account's history posts count: another linked person's scheduled sync may post meanwhile.
+        const own = (await me()).account?.traktUsername;
+        const ownAdds = log => log.requests.filter(entry => entry.route === '/sync/history' && entry.username === own);
+        const adds = ownAdds(await standin()).length;
         const account = await syncNow();
         const e1 = await userData(fx.e1);
         const movie = await userData(fx.movie);
@@ -658,8 +661,8 @@ const steps = {
         verify('t3import', 'a paused title gets its resume point', !e2.Played && Math.abs(e2.PlaybackPositionTicks - half) < 600000000, `${e2.PlaybackPositionTicks} / ${half}`);
         verify('t3import', 'the sync line counts what it brought', account.lastSyncBrought === 3, String(account.lastSyncBrought));
         const after = await standin();
-        verify('t3import', 'an imported watch is not sent back (no history add)', (after.counters['/sync/history'] ?? 0) === adds,
-            JSON.stringify(after.requests.filter(entry => entry.route === '/sync/history').map(entry => entry.sent)));
+        verify('t3import', 'an imported watch is not sent back (no history add)', !!own && ownAdds(after).length === adds,
+            `${own}: ${JSON.stringify(after.requests.filter(entry => entry.route === '/sync/history').map(entry => ({ account: entry.username, sent: entry.sent })))}`);
         verify('t3import', 'Activity says marked watched here and the playback position', (await activityOf(fx.e1, 'from')) === 'imported' && (await activityOf(fx.e2, 'from')) === 'position');
         const indicator = await jf('oleksii', 'GET', `/JellyfinMod/Trakt/Items/${fx.e1.Id}`);
         verify('t3import', 'the detail page\'s Trakt indicator has the history (Q16)', indicator.installed && indicator.hasHistory, JSON.stringify(indicator));
