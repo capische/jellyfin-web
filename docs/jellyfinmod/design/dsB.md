@@ -14,7 +14,7 @@ No instance, deployment, dependency, setting, plugin, branch or commit was chang
   Recently Added keeps library permissions, placeholder handling, deduplication and reclaimed exclusion. LibraryCast still owns its
   batch read and page-size-0 blank slot. Every caption has three fixed slots. Loading rows use the copied skeleton recipe.
   The source's sample Next Up row is not a duplicate feed: the existing merge remains authoritative.
-- `HomeNotices`, SetupBanner and TraktReconnectNotice draw `noticex`, `tx`, `btn` with the original permission checks, polling,
+- `HomeNotices` and SetupBanner (TraktReconnectNotice removed 2026-12-02: a person's notifications row instead) draw `noticex`, `tx`, `btn` with the original permission checks, polling,
   dismissal and links. Both notices sit after the hero. My Media tiles/buttons are omitted per D221–D224; all library targets remain
   in the bar/drawer. The TV settings/ratings footer keeps its original visibility/hooks/routes with native stacked buttons.
 - Search uses `SearchBody`, `Suggestions`, `SearchCell`, the original `libgrid > grid.searchgrid`, the phone field and TV alphabet.

@@ -7,7 +7,7 @@ import { useEffect } from 'react';
  */
 const held = new Set<string>();
 
-const HOME_PARTS = ['hero', 'setup', 'trakt'];
+const HOME_PARTS = ['hero', 'setup'];
 
 export const holdHome = () => {
     held.clear();

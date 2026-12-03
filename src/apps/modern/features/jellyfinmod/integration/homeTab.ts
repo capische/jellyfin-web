@@ -319,8 +319,7 @@ export default class ModHomeTab {
         this.heroMount = mount;
         this.unmountHero = renderComponent(HomeHero, {}, mount);
         if (layoutManager.tv) mount.classList.add('jfmod-homeHeroTv');
-        // Phase 13: the administrator's "Reconnect Trakt" notice sits under the hero, in a mount of its own that comes and
-        // goes with the hero's; it renders nothing for anyone else or while every Trakt account is fine.
+        // Home's notices (the setup banner) sit under the hero, in a mount of its own that comes and goes with the hero's.
         const notice = document.createElement('div');
         notice.className = 'jfmod-traktNoticeMount';
         mount.after(notice);
