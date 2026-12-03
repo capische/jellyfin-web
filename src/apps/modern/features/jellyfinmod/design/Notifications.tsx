@@ -343,3 +343,28 @@ export const NotificationsBell: FC = () => {
         {open && <Panel list={open} bell={ref.current} onClosed={closed} />}
     </>;
 };
+
+/**
+ * The same bell on the pages that keep the original toolbar, JellyfinMod Settings (the user, 2026-12-03: "We need notification icon
+ * here too"), in its own design root. Computer and phone draw it among the toolbar's buttons; the TV's legacy header, which hides
+ * its right side on Settings, gets it at the end of its top row (`header`).
+ */
+export const ToolbarBell: FC<{ header?: boolean }> = ({ header }) => {
+    const [host, setHost] = useState<Element | null>(null);
+    useEffect(() => {
+        if (!header) return;
+        // libraryMenu draws the header once, at start; wait for it if this page came first.
+        const find = () => document.querySelector('.skinHeader .headerTop');
+        setHost(find());
+        const wait = window.setInterval(() => {
+            const found = find();
+            if (!found) return;
+            setHost(found);
+            window.clearInterval(wait);
+        }, 500);
+        return () => window.clearInterval(wait);
+    }, [header]);
+    const bell = <Root className='jfmod-nbTool'><NotificationsBell /></Root>;
+    if (!header) return bell;
+    return host ? createPortal(bell, host) : null;
+};

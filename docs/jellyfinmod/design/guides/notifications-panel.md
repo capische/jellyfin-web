@@ -5,7 +5,8 @@ Q1 (a), Q2 every show); accepted 2026-12-02 (the user's re-verify on beta), merg
 Codex review's five findings fixed 2026-12-03 (nb.r1: Seen through the list's own `asOf`), the look unchanged.**
 
 **Messages in the bar (nm; proposal `reviews/notifications/messages/PROPOSAL.md`, decided by the user 2026-12-02: Q2 (a) the Home
-banners go, Q3 (a) a Needs Attention type, Q4 (b) its requester sees it too): built, gate 1 (computer and TV, dark), not accepted.**
+banners go, Q3 (a) a Needs Attention type, Q4 (b) its requester sees it too; 2026-12-03: the person who added the title counts as
+its requester, and the bell shows on Settings too): built, gate 2 (computer, phone, TV; dark and light), not accepted.**
 A fifth type, **Needs Attention**, and six **conditions** as System rows; the Home setup banner and Trakt reconnect notice are gone.
 
 A bell in the top bar and one paper panel that slides in from the right, like the player's Subtitle Appearance. It lists what
@@ -20,7 +21,7 @@ B is the surface's base (18 px computer and tablet, 17.4 px phone, 24.2 px TV); 
 
 | Part | Value |
 | --- | --- |
-| Bell | a Bφ² round stop like SyncPlay and Cast (`.bic`), Bφ¹ glyph, just before the avatar on every layout; `--tint` while open |
+| Bell | a Bφ² round stop like SyncPlay and Cast (`.bic`), Bφ¹ glyph, just before the avatar on every layout; `--tint` while open. On Settings, which keeps the original toolbar, the same stop after Search (computer, phone) or at the end of the TV header's top row (after the clock, with the TV bar's 0.236em primary focus ring; the header hides its right side on Settings, so the bell cannot sit before the avatar there) |
 | Count | while anything is new: a primary pill B high, min B wide, Bφ⁻³ padding, half-height corners, Bφ⁻¹ 700 tabular figures, Bφ⁻⁴ in from the stop's top right, a Bφ⁻⁵ black 30 % edge; `99+` past 99 |
 | Panel | fixed, full height, flush right, Bφ⁷ wide, `--paper`, no corners, shadow −Bφ⁻² 0 Bφ¹ black 45 % and a 1 px `--hair` edge; padding 0 Bφ⁻² Bφ⁻²; slides `translateX(105%)` → none in .382 s `cubic-bezier(.2,.8,.2,1)` both ways (none with reduced motion) |
 | Head | as tall as the bar (`--jfmod-bar`), padding 0 Bφ⁻² 0 Bφ⁻¹: **Notifications** Bφ¹ 600, *Last 30 days* B at 61.8 % Bφ⁻² after it, a round Close (Bφ², 40 px at least) |
@@ -44,14 +45,15 @@ B is the surface's base (18 px computer and tablet, 17.4 px phone, 24.2 px TV); 
   Queue for an administrator, the title page for the person who asked (the Queue may be hidden from users).
 - **Needs Attention** (`attention`, read at list time, never stored): the Queue's stopped downloads: blocked (not *import turned
   off*), failed and not retried, stalled; one row per grab; dated by its newest `import_blocked` record, when it failed, since it
-  stalled; listed while it stays stopped (not cut at 30 days). Seen by administrators and by the grab's requester
-  (`GrabOperation.RequestedBy`), each only for a title they may read. Detail `S2:E5 · Stopped: The library folder cannot be
+  stalled; listed while it stays stopped (not cut at 30 days). Seen by administrators, by the grab's requester
+  (`GrabOperation.RequestedBy`) and by the person who added the title (its `added` History record's `userId`), each only for a
+  title they may read. Detail `S2:E5 · Stopped: The library folder cannot be
   written.`, `Failed: The download client no longer has this torrent.`, `S2:E3 · Stalled at 61 %: no progress for a day`.
 - **Conditions** (System rows, `NotificationStore.ConditionAsync`, checked when a list is read: the shared ones on an
   administrator's read, a person's Trakt row on that person's): written when first found (new, the bell lights once), kept with
   the same date while they hold, deleted when they clear, dated again after 30 days. *Disk space is low* (automation on and below
   its floor; Settings › Automation), *Download client is offline* (the selected client's fresh snapshot, else one probe kept a
-  minute; Settings › Download Client), *Indexers are not ready* (automation on and its last run paused; Settings › Indexers),
+  minute, a probe with no answer too; Settings › Download Client), *Indexers are not ready* (automation on and its last run paused; Settings › Indexers),
   *Reconnect Trakt* (that person's own row: an administrator's Settings › Trakt, anyone else's `#/catalog/trakt`, which the
   native Trakt slice adds), *Finish setting up JellyfinMod* (`n steps left`; the wizard, whose *Stop Reminding Me* drops it),
   *Restart Jellyfin to finish* (`HasPendingRestart`; the Dashboard).
@@ -69,5 +71,6 @@ B is the surface's base (18 px computer and tablet, 17.4 px phone, 24.2 px TV); 
 Exceptions to φ: 16:9 thumbs; the 40 px touch minimum; the count's half-height corners and edge; the paper's 1 px edge and
 shadow; the phone's 88 % and 61.8 % scrim; the 1.382 text pitch.
 
-Code: `design/Notifications.tsx` (`NotificationsBell`), `design/notifications.scss`, mounted in `design/Bar.tsx`; the plugin's
+Code: `design/Notifications.tsx` (`NotificationsBell`, `ToolbarBell`), `design/notifications.scss`, mounted in `design/Bar.tsx`
+(Settings: `shell/ModToolbar.tsx`, and `shell/ModAppLayout.tsx` for the TV's legacy header); the plugin's
 `Api/NotificationsController.cs`, `Services/NotificationStore.cs` and `Services/NotificationConditions.cs`.

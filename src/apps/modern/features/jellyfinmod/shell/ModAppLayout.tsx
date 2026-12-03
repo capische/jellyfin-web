@@ -27,6 +27,7 @@ import './motionChrome.scss';
 import { useChromeScope } from './useChromeScope';
 import { paintPreferencesPages } from '../integration/prefsPages';
 import { Bar } from '../design/Bar';
+import { ToolbarBell } from '../design/Notifications';
 
 /*
  * Upstream's modern overrides, for the modern layout only.
@@ -74,6 +75,7 @@ const ModAppLayout: FC = () => {
     if (!layoutManager.modern) {
         return <ChromeTheme enabled={chromeEnabled}>
             <div className='jfmod-legacyDs'><LegacyAppLayout /></div>
+            {user && location.pathname.startsWith('/catalog/settings') && <ToolbarBell header />}
             {chromeEnabled && location.pathname !== '/video' && <div className='jfmod-dsLegacyBar'><Bar onDrawer={() => { void import('scripts/libraryMenu').then(({ default: libraryMenu }) => libraryMenu.onHardwareMenuButtonClick()); }} /></div>}
         </ChromeTheme>;
     }

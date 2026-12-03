@@ -17,6 +17,36 @@
 
 .jfds .jfmod-nbBell.on { background: var(--tint); }
 
+/* The same stop in the original toolbar (Settings): the bar's .bic sizes without the bar. */
+.jfds.jfmod-nbTool {
+    display: flex;
+    align-items: center;
+    margin-left: var(--jfmod-s-3);
+    background: none;
+    color: inherit;
+}
+
+.jfds.jfmod-nbTool .jfmod-nbBell {
+    align-items: center;
+    justify-content: center;
+    width: var(--jfmod-s2);
+    height: var(--jfmod-s2);
+}
+
+.jfds.jfmod-nbTool .jfmod-nbBell .icon {
+    width: var(--jfmod-s1);
+    height: var(--jfmod-s1);
+}
+
+/* The TV bar's focus ring (.tvbar button:focus), so the D-pad shows where it is; Bφ⁻² clear of the edge, where the 1280 header
+   has no padding of its own. */
+.jfds.layout-tv.jfmod-nbTool { margin-right: var(--jfmod-s-2); }
+
+.jfds.layout-tv.jfmod-nbTool .jfmod-nbBell:focus {
+    outline: none;
+    box-shadow: 0 0 0 0.236em var(--primary);
+}
+
 /* The count: a primary pill B high, Bφ⁻¹ 700 figures, Bφ⁻³ padding, Bφ⁻⁴ in from the stop's corner; 99+ past 99. */
 .jfds .jfmod-nbCnt {
     position: absolute;

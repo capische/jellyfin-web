@@ -11,6 +11,7 @@ import BaseToolbar from 'components/toolbar/AppToolbar';
 import ServerButton from 'components/toolbar/ServerButton';
 
 import { Bar } from '../design/Bar';
+import { ToolbarBell } from '../design/Notifications';
 
 interface ModToolbarProps {
     isDrawerAvailable: boolean;
@@ -42,6 +43,7 @@ const ModToolbar: FC<ModToolbarProps> = ({
                     <SyncPlayButton />
                     <RemotePlayButton />
                     <SearchButton />
+                    <ToolbarBell />
                 </>
             )}
             isDrawerAvailable={isDrawerAvailable}
