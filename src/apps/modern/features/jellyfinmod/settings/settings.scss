@@ -1733,7 +1733,6 @@
     /* Everything under the switch is dimmed while it is off. */
     .jfmod-introdb-dim {
         opacity: 0.45;
-        pointer-events: none;
     }
 
     .jfmod-introdb-rest > .jfmod-group { margin-top: 1.618em; }

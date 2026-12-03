@@ -2355,10 +2355,10 @@ const IntroDbStockBand: FC<{ stock: 'active' | 'turned_off'; busy: boolean; turn
                     'Until the restart, the plugin still runs and JellyfinMod still waits.'}
             </p>
             {stock === 'active' ?
-                <Button variant='contained' color='error' onClick={turnOff} aria-disabled={busy || undefined} data-jfmod-introdb-action='turn-off'>
+                <Button variant='contained' color='error' onClick={busy ? undefined : turnOff} aria-disabled={busy || undefined} data-jfmod-introdb-action='turn-off'>
                     Turn Off the TheIntroDB Plugin
                 </Button> :
-                <Button variant='contained' color='inherit' onClick={restart} aria-disabled={busy || undefined} data-jfmod-introdb-action='restart'>
+                <Button variant='contained' color='inherit' onClick={busy ? undefined : restart} aria-disabled={busy || undefined} data-jfmod-introdb-action='restart'>
                     Restart Jellyfin Now
                 </Button>}
         </div>
@@ -2367,12 +2367,18 @@ const IntroDbStockBand: FC<{ stock: 'active' | 'turned_off'; busy: boolean; turn
 
 const pause = (ms: number) => new Promise(resolve => window.setTimeout(resolve, ms));
 
-/** Reads the settings again once Jellyfin answers after a restart: a read while it restarts fails, so it tries for two minutes. */
+/**
+ * Reads the settings again once Jellyfin is back after a restart, trying for two minutes. It is back after a read failed and a
+ * later one succeeded, or once the stock plugin no longer reads as turned off: a read before the server went down proves nothing.
+ */
 const readAfterRestart = async (reload: () => Promise<unknown>) => {
+    let wentDown = false;
     for (let attempt = 0; attempt < 40; attempt++) {
         await pause(3000);
         const result = await reload().catch(() => undefined) as ReloadResult | undefined;
-        if (result && !result.isError && result.data?.introDbStatus) return true;
+        const status = result && !result.isError ? result.data?.introDbStatus : undefined;
+        if (!status) wentDown = true;
+        else if (wentDown || status.stock !== 'turned_off') return true;
     }
     return false;
 };
@@ -2493,7 +2499,7 @@ export const IntroDbSection: FC<SectionProps> = props => {
                             help: 'Titles with skip times are asked again after this, so corrected times arrive.'
                         }]} draft={draft} onChange={set} />
                         <div className='jfmod-introdb-again'>
-                            <Button variant='contained' color='inherit' onClick={lookAgain} aria-disabled={section.busy || undefined} data-jfmod-introdb-action='look-again'>
+                            <Button variant='contained' color='inherit' onClick={section.busy ? undefined : lookAgain} aria-disabled={section.busy || undefined} data-jfmod-introdb-action='look-again'>
                                 Look Again Now
                             </Button>
                             <div className='fieldDescription'>
