@@ -31,8 +31,9 @@ B is the surface's base (18 px computer and tablet, 17.4 px phone, 24.2 px TV); 
 
 - **Rows and actions.** Ready to Watch: Play (`playbackManager.play({ ids, serverId })`), the row opens the title page (an
   episode its series on it). Available: Download (cloud), the release picker on the title (`openReleasePickerForEntry`, an
-  episode preselected), the row opens the title page. System: Settings (gear), the row and the button open Settings at its
-  section (`#/catalog/settings?section=…`). New Release: no button; the row opens the series at the episode or season, as the
+  episode preselected), the row opens the title page. System: Settings (gear), the row and the button open its own in-app
+  page when it names one (`href`, a `#/…` route such as a person's `#/catalog/trakt`), else Settings at its section
+  (`#/catalog/settings?section=…`). New Release: no button; the row opens the series at the episode or season, as the
   New Releases List does (`cardPath`).
 - **Seen on open.** Opening the panel posts `Seen`: the count goes at once; the New group and its dots stay until the panel
   closes. No per-row read state, no dismiss, no Mark All Read. A stored row (Available, Ready to Watch, System) drops off after

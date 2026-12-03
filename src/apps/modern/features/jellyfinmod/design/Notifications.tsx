@@ -35,6 +35,8 @@ interface NotificationRow {
     seriesId?: string;
     entryId?: string;
     section?: string;
+    /** A System row's own app page (`#/…`), opened instead of its Settings section. */
+    href?: string;
     imageItemId?: string;
     imageType?: string;
     release?: NewReleaseCard;
@@ -84,10 +86,11 @@ const releaseLine = (card: NewReleaseCard) => (card.kind === 'season' && !misses
     `Season ${card.seasonNumber} · all ${card.episodeCount} episodes · ${airedLabel(card.airDate)}` :
     `${seasonsLine(card)} · ${airedLabel(card.airDate)}`);
 
-/** Where a row opens: a release its New Releases link, an episode its series on it, a title its page, System its Settings section. */
+/** Where a row opens: a release its New Releases link, an episode its series on it, a title its page, System its own app page or its Settings section. */
 const pathOf = (row: NotificationRow, serverId?: string | null) => {
     const server = serverId ? '&serverId=' + encodeURIComponent(serverId) : '';
     if (row.release) return cardPath(row.release, serverId);
+    if (row.type === 'system' && row.href?.startsWith('#/') && !row.href.startsWith('#//')) return row.href;
     if (row.type === 'system') return '#/catalog/settings' + (row.section ? '?section=' + encodeURIComponent(row.section) : '');
     if (row.itemId && row.itemType === 'Episode' && row.seriesId) return seriesEpisodePath({ SeriesId: row.seriesId, Id: row.itemId }, serverId);
     if (row.itemId) return '#/details?id=' + encodeURIComponent(row.itemId) + server;
