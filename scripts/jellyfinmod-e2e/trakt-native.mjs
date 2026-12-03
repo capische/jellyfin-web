@@ -661,10 +661,11 @@ const steps = {
         verify('t3import', 'a paused title gets its resume point', !e2.Played && Math.abs(e2.PlaybackPositionTicks - half) < 600000000, `${e2.PlaybackPositionTicks} / ${half}`);
         verify('t3import', 'the sync line counts what it brought', account.lastSyncBrought === 3, String(account.lastSyncBrought));
         const after = await standin();
-        // Only the imported titles count: a title watched here that Trakt lacks is sent, as it should be, whatever this step does
-        // (a fresh environment's own watch, such as Peep Show S1E2, went at this Sync Now and failed the old count, 2026-12-03).
-        const imported = [`movie ${fx.movie.ProviderIds.Imdb}`, `${fx.series.Name} S${fx.e1.ParentIndexNumber}E${fx.e1.IndexNumber}`];
-        verify('t3import', 'an imported watch is not sent back (no history add)', !!own && !ownAdds(after).slice(adds).some(entry => (entry.sent ?? []).some(sent => imported.includes(sent))),
+        // Only this step's fixture titles count (the two imported watches and the paused episode): a title watched here that Trakt
+        // lacks is sent, as it should be, whatever this step does (a fresh environment's own watch, such as Peep Show S1E2, went at
+        // this Sync Now and failed the old count, 2026-12-03). Labels as the stand-in writes them in `sent`.
+        const fixtures = [`movie ${fx.movie.ProviderIds.Imdb}`, ...[fx.e1, fx.e2].map(episode => `${fx.series.Name} S${episode.ParentIndexNumber}E${episode.IndexNumber}`)];
+        verify('t3import', 'an imported watch is not sent back (no history add)', !!own && !ownAdds(after).slice(adds).some(entry => (entry.sent ?? []).some(sent => fixtures.includes(sent))),
             `${own}: ${JSON.stringify(after.requests.filter(entry => entry.route === '/sync/history').map(entry => ({ account: entry.username, sent: entry.sent })))}`);
         verify('t3import', 'Activity says marked watched here and the playback position', (await activityOf(fx.e1, 'from')) === 'imported' && (await activityOf(fx.e2, 'from')) === 'position');
         const indicator = await jf('oleksii', 'GET', `/JellyfinMod/Trakt/Items/${fx.e1.Id}`);
