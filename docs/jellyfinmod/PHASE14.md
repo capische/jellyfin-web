@@ -1,6 +1,6 @@
 # Phase 14 — Trakt inside JellyfinMod
 
-**Status: built (not accepted).** JellyfinMod is its own Trakt client and the stock Trakt plugin is turned off (D186–D188 in the
+**Status: accepted, merged to `master` 2026-12-03** (12.4 line; see the 12.4 note below and the build log's last entries). JellyfinMod is its own Trakt client and the stock Trakt plugin is turned off (D186–D188 in the
 workspace's `reviews/overnight-2026-10-28/DECISIONS.md`). Planned 2026-10-31 by an Opus 5.5 high agent (`reviews/trakt-native/PLAN-draft.md`
 in the workspace, copied here as the authoritative outline); approved mockups a, b and c in the workspace's
 `reviews/trakt-native/mockup/`. Built on branches `feat/phase14-trakt-items` (from `main-items`, Jellyfin 12.2) and `feat/phase14-trakt`
@@ -488,3 +488,14 @@ reviewed in the same Codex review.
   secret (2026-12-01) left a person unborrowed and unmarked.
   Real Trakt: the stock client id gets a device code; a real renew was not run (it needs a
   real stock-plugin sign-in, which it would rotate). Screenshots in the workspace's `reviews/phase14/first-install/`.
+- **Reviews and merge** (2026-12-02/03): Fable (read-only) and Codex GPT-6.1 Sol at medium effort (the user's request) reviewed both
+  branches; Opus high fixed 13 items (`p14.r1`: one per-person history gate and held titles so a watch reaches Trakt once, collection
+  changes only for people with access, no write retried after a timeout or 504, the rewatch reset only in the import and removals,
+  borrow and renewal safe against cancellation and exceptions, no Disconnect undone, Careful unwatched only after the first Sync Now and
+  never for waiting titles, multi-episode files, options rechecked at the batch, the import stamp as a hash). Codex re-reviewed that
+  delta once; Opus fixed its four items (`p14.r2`: counted holds, the Disconnect re-read before a borrow links, a 409 on a
+  multi-episode stop, the runner check). Round 2 was not reviewed. **T10/T11** notifications: each person's own row ("Trakt sign-in
+  borrowed", "Connect Trakt again", opening `#/catalog/trakt`) replaces the Home Trakt banner; administrators get "Trakt is paused: the
+  Trakt plugin is on", "Restart Jellyfin to finish" and "Trakt refuses JellyfinMod's app" (user, 2026-12-03). The live list's
+  1-in-7 failure was the restored environment's own watch (Peep Show S1E2) sent, correctly, at the first Sync Now after a restore; the
+  check now looks only at the step's own titles. Live list 130/130 on charlie; matrices 108/108 in Chromium and Chrome (round 1).
