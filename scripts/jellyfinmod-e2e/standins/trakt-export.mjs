@@ -282,6 +282,11 @@ const handler = async (request, response) => {
     if (request.method === 'POST') {
         const body = await readJson(request) ?? {};
         if (route === '/sync/history') {
+            // What was sent, without credentials: movies by IMDb id, episodes as show title with SxE (a failed check prints it).
+            entry.sent = [...(body.movies ?? []).map(movie => `movie ${movie.ids?.imdb ?? movie.title}`),
+                ...(body.shows ?? []).flatMap(show => (show.seasons ?? []).flatMap(season => (season.episodes ?? [])
+                    .map(episode => `${show.title ?? show.ids?.tvdb} S${season.number}E${episode.number}`))),
+                ...(body.episodes ?? []).map(episode => `episode ${JSON.stringify(episode.ids ?? {})}`)];
             // A write Trakt refuses (the reads before it succeed): the plugin logs it and its task still says Completed.
             const fail = state.mode.failHistory;
             if (fail && fail.count > 0) {

@@ -657,7 +657,9 @@ const steps = {
         const half = Math.round((fx.e2.RunTimeTicks ?? 0) / 2);
         verify('t3import', 'a paused title gets its resume point', !e2.Played && Math.abs(e2.PlaybackPositionTicks - half) < 600000000, `${e2.PlaybackPositionTicks} / ${half}`);
         verify('t3import', 'the sync line counts what it brought', account.lastSyncBrought === 3, String(account.lastSyncBrought));
-        verify('t3import', 'an imported watch is not sent back (no history add)', ((await standin()).counters['/sync/history'] ?? 0) === adds);
+        const after = await standin();
+        verify('t3import', 'an imported watch is not sent back (no history add)', (after.counters['/sync/history'] ?? 0) === adds,
+            JSON.stringify(after.requests.filter(entry => entry.route === '/sync/history').map(entry => entry.sent)));
         verify('t3import', 'Activity says marked watched here and the playback position', (await activityOf(fx.e1, 'from')) === 'imported' && (await activityOf(fx.e2, 'from')) === 'position');
         const indicator = await jf('oleksii', 'GET', `/JellyfinMod/Trakt/Items/${fx.e1.Id}`);
         verify('t3import', 'the detail page\'s Trakt indicator has the history (Q16)', indicator.installed && indicator.hasHistory, JSON.stringify(indicator));
@@ -903,20 +905,17 @@ const steps = {
         await me('papa');
         await until('papa reconnect', async () => (await me('papa')).account?.state === 'reconnect', 15000, 500);
         await control('/mode', { rejectRefresh: false, tokenSeconds: 7776000 });
+        // Papa's own notifications row says so and opens his/her Trakt page; Home has no Trakt banner; oleksii gets no row about
+        // papa (D193; a Home banner is only for an unusable Jellyfin, the user 2026-12-02).
+        const traktRow = async who => (await jf(who, 'GET', '/JellyfinMod/Notifications')).items?.find(row => row.type === 'system' && /Trakt/.test(row.title));
+        const papaRow = await until('papa\'s Trakt row', () => traktRow('papa'), 15000, 500);
+        verify('t5people', 'papa\'s own row: Connect Trakt again, opening the personal page', papaRow.title === 'Connect Trakt again' && papaRow.href === '#/catalog/trakt', papaRow.title);
         page = await openSettings({ who: 'papa', hash: '#/home' });
-        await page.waitForSelector('[data-jfmod-trakt-notice]', { timeout: 20000 });
-        text = await page.locator('[data-jfmod-trakt-notice]').innerText();
-        verify('t5people', 'papa\'s Home: connection lost, Reconnect Trakt to the personal page', /^Your Trakt connection is lost\. Reconnect to keep syncing your watches\./.test(text) && await page.locator('[data-jfmod-trakt-notice] a[href="#/catalog/trakt"]').isVisible());
-        record('t5people', 'papa home notice screenshot', 'INFO', await shot(page, 't5-home-notice-person'));
+        verify('t5people', 'papa\'s Home has no Trakt banner', await page.locator('[data-ds-notice="trakt"]').count() === 0);
+        record('t5people', 'papa home screenshot', 'INFO', await shot(page, 't5-home-person'));
         await page.close();
         verify('t5people', 'papa is still in reconnect for the administrator\'s look', (await me('papa')).account?.state === 'reconnect' && (await me()).account?.state === 'linked');
-        page = await openSettings({ hash: '#/home' });
-        await page.waitForTimeout(3000);
-        text = await page.locator('.homePage, .jfmod-homeHero').first().innerText().catch(() => '');
-        verify('t5people', 'the administrator\'s Home: no Trakt notice and nothing about papa', await page.locator('[data-jfmod-trakt-notice]').count() === 0
-            && !/Trakt connection is lost|papa/i.test(text));
-        record('t5people', 'admin home screenshot', 'INFO', await shot(page, 't5-home-admin-no-notice'));
-        await page.close();
+        verify('t5people', 'the administrator gets no row about papa', !(await traktRow('oleksii')) || !/papa/i.test((await traktRow('oleksii')).detail));
         await call('papa', 'DELETE', '/JellyfinMod/Trakt/Me');
     },
 
