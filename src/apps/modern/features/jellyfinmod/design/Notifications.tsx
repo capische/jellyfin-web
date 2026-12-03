@@ -11,7 +11,7 @@ import { airedLabel, cardPath, daysAgo, missesEarlier, type NewReleaseCard, seas
 import { openReleasePickerForEntry } from '../integration/releasePicker';
 import { isBackKey } from '../shell/dpadModals';
 import { getEntryPath, seriesEpisodePath } from '../utils/entryLinks';
-import { Cloud, Icon } from './Icon';
+import { Cloud, Icon, type IconName } from './Icon';
 import { DesignContext, Root } from './Root';
 import './notifications.scss';
 
@@ -25,7 +25,7 @@ import './notifications.scss';
 
 interface NotificationRow {
     id: string;
-    type: 'release' | 'available' | 'ready' | 'system';
+    type: 'release' | 'available' | 'ready' | 'system' | 'attention';
     title: string;
     detail: string;
     createdAt: string;
@@ -39,6 +39,12 @@ interface NotificationRow {
     href?: string;
     imageItemId?: string;
     imageType?: string;
+    /** Needs Attention's mark on the picture. */
+    mark?: 'failed' | 'stalled';
+    /** The words of the detail drawn in the error colour (`Stopped:`, `Failed:`). */
+    alert?: string;
+    /** A System row's glyph; the gear without one. */
+    icon?: string;
     release?: NewReleaseCard;
 }
 
@@ -49,7 +55,16 @@ interface NotificationList {
     asOf?: string;
 }
 
-const KIND: Record<NotificationRow['type'], string> = { release: 'New Release', available: 'Available', ready: 'Ready to Watch', system: 'System' };
+const KIND: Record<NotificationRow['type'], string> = {
+    release: 'New Release', available: 'Available', ready: 'Ready to Watch', system: 'System', attention: 'Needs Attention'
+};
+/** The glyphs a System row may name (nm: storage, client, list, link, refresh); anything else is the gear. */
+const SYSTEM_GLYPHS: IconName[] = ['storage', 'client', 'list', 'link', 'refresh', 'gear'];
+/** The download state mark's failed `!` and stalled bars (`downloadMark.ts`), in the card mark's stroke. */
+const MARKS = {
+    failed: <><path d='M12 4.6V12.6' strokeWidth='4.4' /><circle cx='12' cy='19' r='2.2' fill='currentColor' stroke='none' /></>,
+    stalled: <path d='M9 6V18M15 6V18' />
+};
 /** The panel's slide, .382 s (shared-chrome motion; the mockup). */
 const SLIDE_MS = 382;
 
@@ -109,17 +124,39 @@ const Thumb: FC<{ row: NotificationRow }> = ({ row }) => {
     } else if (api && row.imageItemId && row.imageType) {
         src = `${api.basePath}/Items/${encodeURIComponent(row.imageItemId)}/Images/${row.imageType}?fillWidth=320&quality=90`;
     }
-    const glyph = row.type === 'system' ? 'gear' : 'tv';
+    let glyph: IconName = 'tv';
+    if (row.type === 'system') glyph = SYSTEM_GLYPHS.find(name => name === row.icon) ?? 'gear';
     return <span className={'jfmod-nbTh' + (row.type === 'system' ? ' sys' : '')}>
         {src && !failed ? <img src={src} alt='' loading='lazy' onError={() => setFailed(true)} /> : <Icon name={glyph} />}
+        {row.mark && <span className={'jfmod-nbMk glassy ' + row.mark} role='img' aria-label={row.mark === 'stalled' ? 'Stalled' : 'Failed'}>
+            <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2.3' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
+                {MARKS[row.mark]}</svg></span>}
     </span>;
 };
 
+/** The detail, its alert words (Needs Attention's `Stopped:` or `Failed:`) in the error colour. */
+const detailOf = (row: NotificationRow): React.ReactNode[] => {
+    const alert = row.alert ?? '';
+    const at = alert ? row.detail.indexOf(alert) : -1;
+    if (at < 0) return [row.detail];
+    return [row.detail.slice(0, at), <span key='err' className='err'>{alert}</span>, row.detail.slice(at + alert.length)];
+};
+
+/**
+ * Needs Attention's and System's buttons, each opening a page. Administrators settle a stopped download on the Queue (Retry,
+ * Remove); the person who asked for it sees it on the title page, since the Queue may be hidden from users (QueueVisibleToUsers).
+ */
+const pageAction = (row: NotificationRow, path: string, administrator: boolean): { icon: IconName; name: string; to: string } | null => {
+    if (row.type === 'attention') return administrator ? { icon: 'client', name: 'Open Queue for', to: '#/catalog/queue' } : { icon: 'right', name: 'Open', to: path };
+    if (row.type !== 'system') return null;
+    return path.startsWith('#/dashboard') ? { icon: 'dash', name: 'Dashboard', to: path } : { icon: 'gear', name: 'Settings', to: path };
+};
+
 const Row: FC<{ row: NotificationRow; close: (andThen?: () => void) => void }> = ({ row, close }) => {
-    const { api, serverId } = useApi();
+    const { api, serverId, user } = useApi();
     const path = pathOf(row, serverId);
     const label = `${row.title}`;
-    let action: { icon: 'play' | 'cloud' | 'gear'; name: string; run: (opener: HTMLElement) => void } | null = null;
+    let action: { icon: 'play' | 'cloud' | IconName; name: string; run: (opener: HTMLElement) => void } | null = null;
     if (row.type === 'ready' && row.itemId) {
         const itemId = row.itemId;
         action = {
@@ -136,12 +173,15 @@ const Row: FC<{ row: NotificationRow; close: (andThen?: () => void) => void }> =
                 openReleasePickerForEntry(api, entryId, { nativeItemId }).catch(console.error);
             })
         };
-    } else if (row.type === 'system') {
-        action = {
-            icon: 'gear', name: 'Settings', run: () => close(() => {
-                window.location.href = path;
-            })
-        };
+    } else {
+        const page = pageAction(row, path, !!user?.Policy?.IsAdministrator);
+        if (page) {
+            action = {
+                icon: page.icon, name: page.name, run: () => close(() => {
+                    window.location.href = page.to;
+                })
+            };
+        }
     }
     const onRow = (event: MouseEvent<HTMLAnchorElement>) => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -156,7 +196,7 @@ const Row: FC<{ row: NotificationRow; close: (andThen?: () => void) => void }> =
             <span className='jfmod-nbTx'>
                 <span className='jfmod-nbK'>{row.isNew && <span className='dot' aria-label='New' />}{KIND[row.type]} · <span className='ago'>{ago(row)}</span></span>
                 <span className='jfmod-nbT'>{row.title}</span>
-                <span className='jfmod-nbD'>{row.release ? releaseLine(row.release) : row.detail}</span>
+                <span className='jfmod-nbD'>{row.release ? releaseLine(row.release) : detailOf(row)}</span>
             </span>
         </a>
         {action && <button type='button' className={'jfmod-nbAct focusable' + (action.icon === 'play' ? ' play' : '')}

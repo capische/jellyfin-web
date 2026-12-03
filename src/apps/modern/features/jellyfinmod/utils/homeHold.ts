@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 
 /**
- * Home is drawn in one go (the user, 2026-11-25: "everything is supposed to be in place with no moving"): the hero and the
- * notices under it arrive after the rows and used to push them down. The Home tab holds the page hidden (`homeTab.ts`) until
+ * Home is drawn in one go (the user, 2026-11-25: "everything is supposed to be in place with no moving"): the hero arrives after
+ * the rows and used to push them down. The Home tab holds the page hidden (`homeTab.ts`) until
  * each part named here has said whether it draws anything.
  */
 const held = new Set<string>();
 
-const HOME_PARTS = ['hero', 'setup'];
+const HOME_PARTS = ['hero'];
 
 export const holdHome = () => {
     held.clear();

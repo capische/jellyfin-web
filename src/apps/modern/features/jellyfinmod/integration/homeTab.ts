@@ -9,7 +9,6 @@ import { renderComponent } from 'utils/reactUtils';
 
 import HomeHero from '../components/HomeHero';
 import { heroHeight } from '../design/Hero';
-import { HomeNotices } from '../design/HomeNotices';
 import { composeHomeSections, unmountHomeRows } from './homeSections';
 import { holdHome, homeHeld } from '../utils/homeHold';
 
@@ -101,8 +100,6 @@ export default class ModHomeTab {
     private sections: HTMLElement | null;
     private heroMount: HTMLElement | null = null;
     private unmountHero: (() => void) | null = null;
-    private traktNoticeMount: HTMLElement | null = null;
-    private unmountTraktNotice: (() => void) | null = null;
     private generation = 0;
     private stopHold: (() => void) | null = null;
     /**
@@ -225,10 +222,6 @@ export default class ModHomeTab {
         this.stopHold?.();
         this.unmountHero?.();
         this.unmountHero = null;
-        this.unmountTraktNotice?.();
-        this.unmountTraktNotice = null;
-        this.traktNoticeMount?.remove();
-        this.traktNoticeMount = null;
         this.heroMount?.remove();
         this.heroMount = null;
         this.sections = null;
@@ -309,7 +302,7 @@ export default class ModHomeTab {
     /** The hero sits above the sections, and only where there is room for it. */
     private mountHero() {
         if (this.heroMount || !this.sections) return;
-        // Before the hero and the notices mount, so each one's first word is heard.
+        // Before the hero mounts, so its first word is heard.
         holdHome();
         // The TV layout gets the hero too, but the shell has to be able to focus past it; that is why it is a
         // sibling of the sections rather than wrapping them.
@@ -319,23 +312,19 @@ export default class ModHomeTab {
         this.heroMount = mount;
         this.unmountHero = renderComponent(HomeHero, {}, mount);
         if (layoutManager.tv) mount.classList.add('jfmod-homeHeroTv');
-        // Home's notices (the setup banner) sit under the hero, in a mount of its own that comes and goes with the hero's.
-        const notice = document.createElement('div');
-        notice.className = 'jfmod-traktNoticeMount';
-        mount.after(notice);
-        this.traktNoticeMount = notice;
-        this.unmountTraktNotice = renderComponent(HomeNotices, {}, notice);
+        // The setup banner and the Trakt reconnect notice that stood under the hero are rows of the notifications bar now (nm, the
+        // user 2026-12-02: "Notifications should be used").
         // With what stands under the rows (the TV's settings buttons), so nothing shows alone and is then pushed down.
         const under = Array.from(this.sections.parentElement?.children ?? []).filter((node): node is HTMLElement => node instanceof HTMLElement
             && !!(this.sections!.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));
-        this.drawTogether([mount, notice, this.sections, ...under]);
+        this.drawTogether([mount, this.sections, ...under]);
     }
 
     /**
      * Nothing arrives above a row already on screen (`utils/homeHold.ts`). The hero's room is kept from the start (its height
-     * is the window's, `heroHeight`) and the hero is shown in it once it is chosen and its ratings line has settled; the notices
-     * and the rows, laid out but hidden, are shown together as soon as the notices know whether they show (the user,
-     * 2026-11-25: a placeholder is fine, so the rows need not wait for the hero). A second at most for either.
+     * is the window's, `heroHeight`) and the hero is shown in it once it is chosen and its ratings line has settled; the rows
+     * show at once (the user, 2026-11-25: a placeholder is fine, so the rows need not wait for the hero; the notices they once
+     * waited for are rows of the notifications bar now). A second at most for the hero.
      */
     private drawTogether(parts: HTMLElement[]) {
         const [hero, ...rest] = parts;
@@ -377,7 +366,7 @@ export default class ModHomeTab {
             if (chosen) hero.style.minHeight = '';
             const ratings = hero.querySelector('.jfmod-metaRatings');
             if (!heroShown && chosen && (!ratings || ratings.querySelector('[data-jfmod-rating-sources]'))) showHero();
-            if (!restShown && !homeHeld('setup') && !homeHeld('trakt')) showRest();
+            if (!restShown) showRest();
             if (heroShown && restShown && chosen) stop();
             else frame = requestAnimationFrame(check);
         };

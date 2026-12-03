@@ -253,6 +253,45 @@ html.ds-pointer .jfds .jfmod-nbItem:hover .jfmod-nbRow:focus::before { backgroun
     fill: currentColor;
 }
 
+/* Needs Attention (nm, the user 2026-12-02): the download state mark's card mark on the thumb, a Bφ¹ round box of card glass
+   (`.glassy`: dark, light, the TV's solid black 66 %) Bφ⁻³ in from the bottom-right corner, its glyph B: the failed `!`, or the
+   stalled bars at 55 %. The phone's Bφ³ thumb takes a Bφ⁰ box and a Bφ⁻¹ glyph. */
+.jfds .jfmod-nbTh .jfmod-nbMk {
+    position: absolute;
+    right: var(--jfmod-s-3);
+    bottom: var(--jfmod-s-3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--jfmod-s1);
+    height: var(--jfmod-s1);
+    border-radius: 50%;
+}
+
+.jfds .jfmod-nbTh .jfmod-nbMk svg {
+    position: static;
+    width: var(--jfmod-s0);
+    height: var(--jfmod-s0);
+    margin: 0;
+    fill: none;
+}
+
+.jfds .jfmod-nbTh .jfmod-nbMk.stalled svg { opacity: 0.55; }
+
+.jfds.dev-phone .jfmod-nbTh .jfmod-nbMk {
+    width: var(--jfmod-s0);
+    height: var(--jfmod-s0);
+}
+
+.jfds.dev-phone .jfmod-nbTh .jfmod-nbMk svg {
+    width: var(--jfmod-s-1);
+    height: var(--jfmod-s-1);
+}
+
+/* The failure's words in the error ink, regular weight, as the Queue row prints them (red only for failure's words). */
+.jfds .jfmod-nbD .err { color: #ff7b72; }
+.jfds[data-theme='light'] .jfmod-nbD .err { color: #c62828; }
+
 /* The text, Bφ⁻¹ after the thumb: the caption (type · when, the dot Bφ⁻² before it while new), the title B 600, two lines of
    detail at 85.4 %. Long text ellipsizes and never runs under the button. */
 .jfds .jfmod-nbTx {

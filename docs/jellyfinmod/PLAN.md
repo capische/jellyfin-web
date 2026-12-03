@@ -2911,3 +2911,21 @@ the other's), the bell's count after an import without a reload; all plugin suit
 TV. Findings left open: the light theme's caption reads 4.32:1 (the approved 61.8 %); a person's System row leads to Settings,
 which is for administrators only; a season card leaves the list 30 days after its first episode aired.
 Out of scope (the user): toasts, push, per-type settings, dismiss, a full page, real System events.
+
+## nm — messages into the notifications bar (2026-12-02)
+
+The user: "move all jellyfin / jellyfinmod messages into bar". Taken as events and problems only (Q1 not answered, taken as
+recommended: *Saved*, *Added* and the other click feedback stay toasts; confirmations and playback errors stay dialogs). A fifth
+type, **Needs Attention** (`attention`, read at list time from the Queue's blocked, failed and stalled downloads; seen by
+administrators, with Open Queue, and by the person who asked for the download, whose button opens the title page), and six
+**conditions** as System rows that come and go with their problem (`NotificationStore.ConditionAsync`, checked when a list is
+read, `Services/NotificationConditions.cs`): disk space low, download client offline, indexers not ready, Reconnect Trakt (per
+person), setup not finished, restart pending. The Home setup banner and Trakt reconnect notice are removed with their Home holds;
+the wizard's *Hide the Home Banner* is *Stop Reminding Me*. No table, no migration. Owner: this slice (nm), on top of nb. Proposal,
+inventory, mockup and build plan: workspace `reviews/notifications/messages/`; guide
+[notifications-panel.md](design/guides/notifications-panel.md).
+
+**Status 2026-12-02: built (not accepted).** Gate 1 (computer and TV, dark) on beta. Not run yet: gate 2 (phone, light theme,
+the matrix, real Chrome), the Codex review. Left for later: the e2e runners that still look for the removed banners
+(`scripts/jellyfinmod-e2e/setup-wizard.mjs`, `trakt-export.mjs`, `trakt-export-matrix.mjs`); a non-administrator's Trakt row
+opens `#/catalog/trakt`, which exists only once the native Trakt slice merges.

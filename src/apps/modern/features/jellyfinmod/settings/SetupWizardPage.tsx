@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import React, { type FC, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -75,7 +76,7 @@ const WizardRail: FC<{
         <div className='jfmod-check-links'>
             <a href='#/catalog/settings'>All Settings</a>
             {!setup.dismissedAt && (
-                <a href='#/catalog/settings/setup' onClick={onDismiss}>Hide the Home Banner</a>
+                <a href='#/catalog/settings/setup' onClick={onDismiss}>Stop Reminding Me</a>
             )}
         </div>
     </nav>
@@ -120,6 +121,7 @@ const blockerInstructions = (reasons: string[], data: SettingsData): string => {
  */
 const SetupWizardPage: FC = () => {
     const { api, user } = useApi();
+    const queryClient = useQueryClient();
     const isAdmin = !!user?.Policy?.IsAdministrator;
     const health = usePluginHealth();
     const available = health.data?.ok === true && health.data.capabilities.includes(SETUP_CAPABILITY);
@@ -158,8 +160,10 @@ const SetupWizardPage: FC = () => {
     const wizardContinue = useMemo(() => (next ? { blockers, run: continueToNext } : null), [next, blockers, continueToNext]);
     const dismiss = useCallback((event: React.MouseEvent<HTMLAnchorElement>) => {
         event.preventDefault();
-        void request(api!, 'POST', 'Setup/Dismiss').then(() => settings.refetch());
-    }, [api, settings]);
+        // The bar's "Finish setting up" row goes with the reminder (nm): its list is read again.
+        void request(api!, 'POST', 'Setup/Dismiss').then(() => Promise.all([settings.refetch(),
+            queryClient.invalidateQueries({ queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'Notifications'] })]));
+    }, [api, settings, queryClient, user]);
     // Resume at the first incomplete step, then stay there: finishing it must not move the page by itself.
     useEffect(() => {
         if (setup && !params.get('step')) setParams({ step: firstOpen }, { replace: true });
