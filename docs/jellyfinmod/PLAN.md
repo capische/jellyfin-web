@@ -2891,8 +2891,8 @@ per-row read state, dismiss or Mark All Read; stored rows kept 30 days, at most 
 the plugin's table `Notifications` and `NotificationsSeen` (migration `Notifications`), `GET /JellyfinMod/Notifications`,
 `POST /JellyfinMod/Notifications/Seen`.
 
-**Status 2026-12-02: built (not accepted), merged to `master` in both repositories without a Codex review** (the user: "Continue
-but don't use Codex for review for now"; "Merge notifications to master"). Gate 1 (computer and TV) approved by the user
+**Status 2026-12-02: accepted** (the user's re-verify on beta: "looks good"), **merged to `master` in both repositories without
+a Codex review** (the user: "Continue but don't use Codex for review for now"; "Merge notifications to master"). Gate 1 (computer and TV) approved by the user
 2026-12-01. Gate 2 passed on beta 2026-12-02: computer, tablet, TV 1080 and 720, phone, dark and light, Playwright Chromium and
 real Chrome; end to end an Available row from a real automation run that skipped a release (an episode's preselected in the
 picker, a movie's), a season pack's single Ready row through the real import, per-person System rows (two people, neither sees
