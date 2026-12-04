@@ -270,7 +270,7 @@ const step = (panel: HTMLElement, key: string) => {
     next.scrollIntoView({ block: 'nearest' });
 };
 
-const Panel: FC<{ list: NotificationList; bell: HTMLElement | null; onClosed: () => void; onRead: (ids: string[] | null) => void }> = ({
+const Panel: FC<{ list: NotificationList; bell: HTMLElement | null; onClosed: () => void; onRead: (ids: string[] | null) => Promise<boolean> }> = ({
     list, bell, onClosed, onRead
 }) => {
     const device = useContext(DesignContext);
@@ -280,13 +280,21 @@ const Panel: FC<{ list: NotificationList; bell: HTMLElement | null; onClosed: ()
     const [readIds, setReadIds] = useState<ReadonlySet<string>>(() => new Set());
     const [allRead, setAllRead] = useState(false);
     const isUnread = (row: NotificationRow) => row.unread && !allRead && !readIds.has(row.id);
+    // A read the server refused is undone, so a row never looks read while the bell still counts it (nm review P2).
+    const unreadAgain = useCallback((ids: string[]) => {
+        setReadIds(previous => new Set([...previous].filter(id => !ids.includes(id))));
+    }, []);
     const read = useCallback((ids: string[]) => {
         setReadIds(previous => new Set([...previous, ...ids]));
-        onRead(ids);
-    }, [onRead]);
+        void onRead(ids).then(saved => {
+            if (!saved) unreadAgain(ids);
+        });
+    }, [onRead, unreadAgain]);
     const readAll = () => {
         setAllRead(true);
-        onRead(null);
+        void onRead(null).then(saved => {
+            if (!saved) setAllRead(false);
+        });
         const closer = ref.current?.querySelector<HTMLElement>('.jfmod-nbX:not(.all)');
         if (closer) focusManager.focus(closer);
     };
@@ -379,7 +387,7 @@ export const NotificationsBell: FC = () => {
     useEffect(() => () => setOpen(null), []);
     const asOf = open?.asOf;
     // Rows read (ids), or every row (null): up to the shown list's own asOf, so a row written since stays unread (Codex review of nb, P2 2).
-    const onRead = useCallback(async (ids: string[] | null) => {
+    const onRead = useCallback(async (ids: string[] | null): Promise<boolean> => {
         const key = ['JellyfinMod', api?.basePath, user?.Id, 'Notifications'];
         // A read still under way would bring the old count back over the new one (P3 5): stopped first, read again after.
         await queryClient.cancelQueries({ queryKey: key });
@@ -388,21 +396,20 @@ export const NotificationsBell: FC = () => {
             const items = previous.items.map(row => (!ids || ids.includes(row.id) ? { ...row, unread: false } : row));
             return { ...previous, items, unreadCount: items.filter(row => row.unread).length };
         });
-        if (!api) return;
+        if (!api) return false;
         try {
             await api.axiosInstance.post(api.basePath + '/JellyfinMod/Notifications/Read', ids ? { ids } : null, {
                 params: asOf ? { asOf } : undefined,
                 headers: api.authorizationHeader ? { Authorization: api.authorizationHeader } : undefined
             });
+            return true;
         } catch (error) {
             console.error(error);
+            return false;
         } finally {
             void queryClient.invalidateQueries({ queryKey: key });
         }
     }, [api, user, queryClient, asOf]);
-    const read = useCallback((ids: string[] | null) => {
-        void onRead(ids);
-    }, [onRead]);
     if (!data) return null;
     const count = data.unreadCount;
     let countLabel = '';
@@ -414,7 +421,7 @@ export const NotificationsBell: FC = () => {
             }}>
             <Icon name='bell' className='icon' />{countLabel && <span className='jfmod-nbCnt'>{countLabel}</span>}
         </button>
-        {open && <Panel list={open} bell={ref.current} onClosed={closed} onRead={read} />}
+        {open && <Panel list={open} bell={ref.current} onClosed={closed} onRead={onRead} />}
     </>;
 };
 
