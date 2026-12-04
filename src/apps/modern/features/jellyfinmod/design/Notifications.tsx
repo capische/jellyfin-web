@@ -408,7 +408,13 @@ export const NotificationsBell: FC = () => {
             return true;
         } catch (error) {
             console.error(error);
-            setOpen(shown => shown && { ...shown, items: shown.items.map(row => (taken.has(row.id) ? { ...row, unread: true } : row)) });
+            const giveBack = (list: NotificationList): NotificationList => {
+                const items = list.items.map(row => (taken.has(row.id) ? { ...row, unread: true } : row));
+                return { ...list, items, unreadCount: items.filter(row => row.unread).length };
+            };
+            // In the cache too, so a panel opened before the refetch lands copies them unread (nm re-review 2, P2).
+            queryClient.setQueryData<NotificationList>(key, previous => previous && giveBack(previous));
+            setOpen(shown => shown && giveBack(shown));
             return false;
         } finally {
             void queryClient.invalidateQueries({ queryKey: key });
