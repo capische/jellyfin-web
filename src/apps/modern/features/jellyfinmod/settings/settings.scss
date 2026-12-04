@@ -1159,7 +1159,7 @@
     outline-offset: 0.12em;
 }
 
-/* Two actions in one notice (the Home setup banner's Set up and Dismiss) sit apart. Last, as the most specific of the
+/* Two actions in one notice sit apart (the Home setup banner that had Set up and Dismiss is gone, nm). Last, as the most specific of the
    row-spacing rules. */
 .jfmod-notice-action > * + *,
 .jfmod-notice-action > .MuiButtonBase-root + .MuiButtonBase-root { margin-left: 0.86em; }

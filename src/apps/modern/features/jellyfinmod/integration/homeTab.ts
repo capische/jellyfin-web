@@ -313,7 +313,7 @@ export default class ModHomeTab {
         this.unmountHero = renderComponent(HomeHero, {}, mount);
         if (layoutManager.tv) mount.classList.add('jfmod-homeHeroTv');
         // The setup banner and the Trakt reconnect notice that stood under the hero are rows of the notifications bar now (nm, the
-        // user 2026-12-02: "Notifications should be used").
+        // user 2026-12-02: "Notifications should be used"; the banner's removal confirmed 2026-12-04).
         // With what stands under the rows (the TV's settings buttons), so nothing shows alone and is then pushed down.
         const under = Array.from(this.sections.parentElement?.children ?? []).filter((node): node is HTMLElement => node instanceof HTMLElement
             && !!(this.sections!.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING));

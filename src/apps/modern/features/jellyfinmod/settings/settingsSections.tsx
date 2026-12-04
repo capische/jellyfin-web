@@ -19,6 +19,7 @@ import React, { type Dispatch, type FC, type SetStateAction, useCallback, useEff
 import { queryClient } from 'utils/query/queryClient';
 
 import PhoneMark, { PHONE_PROFILE_LABEL } from '../components/PhoneMark';
+import { useSystemNotice } from '../design/Notifications';
 import { SlowSetupGroup } from '../components/SlowSetup';
 import { indexerColour } from '../constants/indexerColours';
 
@@ -903,6 +904,8 @@ export const ClientSection: FC<SectionProps> = props => {
     const client = selectedClient(data);
     // `username` is optional but not nullable on the server: a new client left without one sends '', as the Dashboard page does.
     const section = useSectionState(reload, CLIENT_READS);
+    // The bar's "Download client is offline" row, said here too while it lasts (nm, READ-PROPOSAL 1a): the test shows only its last answer.
+    const offline = useSystemNotice('condition.client');
     // The client form's draft leaves out the path mappings and their version, which have a draft of their own: a mappings
     // save must not read as the client changing under its form.
     const clientRecord = useMemo(() => client && Object.fromEntries(Object.entries(client)
@@ -1068,7 +1071,7 @@ export const ClientSection: FC<SectionProps> = props => {
         { key: 'enabled', label: 'Send grabs to this client', type: 'bool' }
     ];
     return (
-        <SectionFrame id='client' eyebrow={props.eyebrow} title='Download Client' state={summarise('client', data)} notice={section.notice}
+        <SectionFrame id='client' eyebrow={props.eyebrow} title='Download Client' state={summarise('client', data)} notice={section.notice ?? offline}
             onSave={save} saving={section.busy} saveMeta={client ? undefined : 'Not saved yet.'} next={props.next} onGo={props.onGo}
             actions={client && <Button variant='contained' color='inherit' disabled={section.busy} onClick={testClient} data-test='client'>Test</Button>}
         >
@@ -1464,6 +1467,8 @@ export const IndexersSection: FC<SectionProps> = props => {
     // Indexer is grey; without one, Add Indexer is. Prowlarr's own Save / Add Prowlarr stays grey either way.
     const prowlarrSource = !!data.prowlarr?.[0];
     const section = useSectionState(reload);
+    // The bar's "Indexers are not ready" row, said here too while it lasts (nm, READ-PROPOSAL 1a): the counts do not say automation waits.
+    const notReady = useSystemNotice('condition.indexers');
     const [confirmDialog, ask] = useConfirm();
     const [editing, setEditing] = useState<any | null | undefined>(undefined);
     const add = useCallback(() => setEditing(null), []);
@@ -1482,7 +1487,7 @@ export const IndexersSection: FC<SectionProps> = props => {
     }, [reload]);
     const prowlarr = useProwlarrCard(props);
     return (
-        <SectionFrame id='indexers' eyebrow={props.eyebrow} title='Indexers' state={summarise('indexers', data)} notice={section.notice}
+        <SectionFrame id='indexers' eyebrow={props.eyebrow} title='Indexers' state={summarise('indexers', data)} notice={section.notice ?? notReady}
             footerAction={prowlarr.footer} next={props.next} onGo={props.onGo}
         >
             {/* Prowlarr first: one address and a key is all most people give; its Save and Sync Now are the section's bottom

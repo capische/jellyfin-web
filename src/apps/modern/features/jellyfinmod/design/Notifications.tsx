@@ -17,10 +17,12 @@ import './notifications.scss';
 
 /**
  * The notifications bar (nb.2; design approved by the user 2026-12-01, workspace reviews/notifications/; guide
- * design/guides/notifications-panel.md): a bell in the top bar with the count of new rows, and one paper panel that slides in
- * from the right like the player's Subtitle Appearance. Opening it tells the plugin the user has seen the list: the count goes at
- * once, and the New group and its dots stay until the panel closes. The list is read on load, every 5 minutes, on window focus
- * and whenever the library changes (its query is under the user's `JellyfinMod` key, which `LibraryChanged` refreshes).
+ * design/guides/notifications-panel.md): a bell in the top bar with the count of unread rows, and one paper panel that slides in
+ * from the right like the player's Subtitle Appearance. Opening it reads nothing (nm read state, the user 2026-12-04): a row is
+ * read when it is opened, its button pressed or its Mark as Read, or with Mark All as Read; New holds the rows unread when the
+ * panel opened and Earlier the rest, and a row read while it is open keeps its place. The list is read on load, every 5 minutes,
+ * on window focus and whenever the library changes (its query is under the user's `JellyfinMod` key, which `LibraryChanged`
+ * refreshes).
  */
 
 interface NotificationRow {
@@ -29,7 +31,7 @@ interface NotificationRow {
     title: string;
     detail: string;
     createdAt: string;
-    isNew: boolean;
+    unread: boolean;
     itemId?: string;
     itemType?: string;
     seriesId?: string;
@@ -45,13 +47,15 @@ interface NotificationRow {
     alert?: string;
     /** A System row's glyph; the gear without one. */
     icon?: string;
+    /** A System row's code (`condition.client`, `trakt-app-refused`), so its Settings section can repeat it. */
+    code?: string;
     release?: NewReleaseCard;
 }
 
 interface NotificationList {
-    newCount: number;
+    unreadCount: number;
     items: NotificationRow[];
-    /** The server's time this list was read at; Seen sends it back verbatim, so a row written since stays new (an older plugin sends none). */
+    /** The server's time this list was read at; Read sends it back verbatim, so a row written since stays unread. */
     asOf?: string;
 }
 
@@ -68,7 +72,7 @@ const MARKS = {
 /** The panel's slide, .382 s (shared-chrome motion; the mockup). */
 const SLIDE_MS = 382;
 
-const useNotifications = () => {
+export const useNotifications = () => {
     const { api, user } = useApi();
     return useQuery({
         queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'Notifications'],
@@ -82,6 +86,15 @@ const useNotifications = () => {
         refetchOnWindowFocus: true,
         staleTime: 30_000
     });
+};
+
+/**
+ * The System row of a code while it is listed (nm, READ-PROPOSAL 1a): the Settings section a row opens repeats it in its own
+ * notice when the section says nothing of its own about it (Download Client, Indexers, Trakt's refused app).
+ */
+export const useSystemNotice = (code: string) => {
+    const row = useNotifications().data?.items.find(item => item.type === 'system' && item.code === code);
+    return row ? { kind: 'warn' as const, text: `${row.title}. ${row.detail}` } : null;
 };
 
 /** `12 m ago`, `2 h ago`, `Yesterday`, `3 days ago`; a release by the day it aired: `Today`. */
@@ -152,8 +165,15 @@ const pageAction = (row: NotificationRow, path: string, administrator: boolean):
     return path.startsWith('#/dashboard') ? { icon: 'dash', name: 'Dashboard', to: path } : { icon: 'gear', name: 'Settings', to: path };
 };
 
-const Row: FC<{ row: NotificationRow; close: (andThen?: () => void) => void }> = ({ row, close }) => {
+const Row: FC<{ row: NotificationRow; unread: boolean; check: boolean; close: (andThen?: () => void) => void; read: (ids: string[]) => void }> = ({
+    row, unread, check, close, read
+}) => {
     const { api, serverId, user } = useApi();
+    const link = useRef<HTMLAnchorElement>(null);
+    // Opening a row or pressing its button reads it.
+    const opened = () => {
+        if (unread) read([row.id]);
+    };
     const path = pathOf(row, serverId);
     const label = `${row.title}`;
     let action: { icon: 'play' | 'cloud' | IconName; name: string; run: (opener: HTMLElement) => void } | null = null;
@@ -184,49 +204,92 @@ const Row: FC<{ row: NotificationRow; close: (andThen?: () => void) => void }> =
         }
     }
     const onRow = (event: MouseEvent<HTMLAnchorElement>) => {
+        opened();
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         close(() => {
             window.location.href = path;
         });
     };
-    return <div className={'jfmod-nbItem' + (row.isNew ? '' : ' seen')}>
-        <a className='jfmod-nbRow focusable' href={path} onClick={onRow}>
+    // Mark as Read: the row loses its dot and weight where it is, and its row takes the focus back.
+    const markRead = () => {
+        read([row.id]);
+        if (link.current) focusManager.focus(link.current);
+    };
+    return <div className={'jfmod-nbItem' + (unread ? ' unread' : ' seen')}>
+        {/* Before the row, so the row keeps its tint while the check holds the TV's focus; only on a computer or a TV (none on touch). */}
+        {unread && check && <button type='button' className='jfmod-nbRc glassy focusable' aria-label={`Mark as Read: ${label}`} data-tip='Mark as Read'
+            onClick={markRead}><Icon name='check' /></button>}
+        <a ref={link} className='jfmod-nbRow focusable' href={path} onClick={onRow}>
             <Thumb row={row} />
             <span className='jfmod-nbTx'>
-                <span className='jfmod-nbK'>{row.isNew && <span className='dot' aria-label='New' />}{KIND[row.type]} · <span className='ago'>{ago(row)}</span></span>
+                <span className='jfmod-nbK'>{unread && <span className='dot' aria-label='Unread' />}{KIND[row.type]} · <span className='ago'>{ago(row)}</span></span>
                 <span className='jfmod-nbT'>{row.title}</span>
                 <span className='jfmod-nbD'>{row.release ? releaseLine(row.release) : detailOf(row)}</span>
             </span>
         </a>
         {action && <button type='button' className={'jfmod-nbAct focusable' + (action.icon === 'play' ? ' play' : '')}
             aria-label={`${action.name} ${label}`} data-tip={`${action.name} ${label}`}
-            onClick={event => action?.run(event.currentTarget)}>
+            onClick={event => {
+                opened();
+                action?.run(event.currentTarget);
+            }}>
             {action.icon === 'cloud' ? <Cloud /> : <Icon name={action.icon} />}</button>}
     </div>;
 };
 
-/** Up and Down walk the rows, Right reaches a row's button and Left comes back (the TV's remote; the computer's keys too). */
+/** Where Left and Right go within a row: the row, its button on the right, its Mark as Read on the left. */
+const across = (item: HTMLElement, active: HTMLElement, key: string) => {
+    const row = item.querySelector<HTMLElement>('.jfmod-nbRow');
+    if (active === row) return item.querySelector<HTMLElement>(key === 'ArrowRight' ? '.jfmod-nbAct' : '.jfmod-nbRc');
+    const back = key === 'ArrowRight' ? 'jfmod-nbRc' : 'jfmod-nbAct';
+    return active.classList.contains(back) ? row : null;
+};
+
+/**
+ * Up and Down walk the rows, Right reaches a row's button and Left comes back; Left from an unread row reaches its Mark as Read and
+ * Right returns. Up from the first row reaches the head (Mark All as Read while shown, then Close), where Left and Right move
+ * between the two (the TV's remote; the computer's keys too).
+ */
 const step = (panel: HTMLElement, key: string) => {
     const active = document.activeElement as HTMLElement | null;
     const items = Array.from(panel.querySelectorAll<HTMLElement>('.jfmod-nbItem'));
     const item = active?.closest<HTMLElement>('.jfmod-nbItem');
     const index = item ? items.indexOf(item) : -1;
     const rowOf = (at: number) => items[at]?.querySelector<HTMLElement>('.jfmod-nbRow');
+    const all = panel.querySelector<HTMLElement>('.jfmod-nbX.all');
+    const closer = panel.querySelector<HTMLElement>('.jfmod-nbX:not(.all)');
+    const heads: Record<string, HTMLElement | null | undefined> = { ArrowRight: active === all ? closer : null, ArrowLeft: active === closer ? all : null };
     let next: HTMLElement | null | undefined;
     if (key === 'ArrowDown') next = index < 0 ? rowOf(0) : rowOf(index + 1);
-    else if (key === 'ArrowUp') next = index <= 0 ? panel.querySelector<HTMLElement>('.jfmod-nbX') : rowOf(index - 1);
-    else if (key === 'ArrowRight' && item && active?.classList.contains('jfmod-nbRow')) next = item.querySelector<HTMLElement>('.jfmod-nbAct');
-    else if (key === 'ArrowLeft' && item && active?.classList.contains('jfmod-nbAct')) next = rowOf(index);
+    else if (key === 'ArrowUp') next = index <= 0 ? all ?? closer : rowOf(index - 1);
+    else if (item && active) next = across(item, active, key);
+    else next = heads[key];
     if (!next) return;
     focusManager.focus(next);
     next.scrollIntoView({ block: 'nearest' });
 };
 
-const Panel: FC<{ list: NotificationList; bell: HTMLElement | null; onClosed: () => void }> = ({ list, bell, onClosed }) => {
+const Panel: FC<{ list: NotificationList; bell: HTMLElement | null; onClosed: () => void; onRead: (ids: string[] | null) => void }> = ({
+    list, bell, onClosed, onRead
+}) => {
     const device = useContext(DesignContext);
     const ref = useRef<HTMLElement>(null);
     const [shown, setShown] = useState(false);
+    // What was read while the panel is open: those rows lose their dot and weight where they are (nm read state).
+    const [readIds, setReadIds] = useState<ReadonlySet<string>>(() => new Set());
+    const [allRead, setAllRead] = useState(false);
+    const isUnread = (row: NotificationRow) => row.unread && !allRead && !readIds.has(row.id);
+    const read = useCallback((ids: string[]) => {
+        setReadIds(previous => new Set([...previous, ...ids]));
+        onRead(ids);
+    }, [onRead]);
+    const readAll = () => {
+        setAllRead(true);
+        onRead(null);
+        const closer = ref.current?.querySelector<HTMLElement>('.jfmod-nbX:not(.all)');
+        if (closer) focusManager.focus(closer);
+    };
     const closing = useRef(false);
     const close = useCallback((andThen?: () => void) => {
         if (closing.current) return;
@@ -274,14 +337,20 @@ const Panel: FC<{ list: NotificationList; bell: HTMLElement | null; onClosed: ()
             document.removeEventListener('pointerdown', outside);
         };
     }, [bell, close]);
-    const fresh = list.items.filter(row => row.isNew);
-    const earlier = list.items.filter(row => !row.isNew);
+    // The groups as the panel opened: New the rows unread then, Earlier the rest, each newest first.
+    const fresh = list.items.filter(row => row.unread);
+    const earlier = list.items.filter(row => !row.unread);
+    // Mark as Read on a computer or a TV only: nothing hovers on a touch screen, where opening a row reads it.
+    const check = device === 'computer' || device === 'tv';
+    const anyUnread = list.items.some(isUnread);
     return createPortal(<Root className='jfmod-nbRoot'>
         {/* A tap on the scrim is a tap outside the panel, which closes it. */}
         {device === 'phone' && <div className={'jfmod-nbScrim' + (shown ? ' in' : '')} />}
         <section ref={ref} className={'jfmod-nb focuscontainer-y' + (shown ? ' in' : '')} role='dialog' aria-label='Notifications'>
             <div className='jfmod-nbHead'>
                 <b>Notifications</b><small>{list.items.length ? 'Last 30 days' : ''}</small>
+                {anyUnread && <button type='button' className='jfmod-nbX all focusable' aria-label='Mark All as Read' data-tip='Mark All as Read'
+                    onClick={readAll}><Icon name='doneAll' /></button>}
                 <button type='button' className='jfmod-nbX focusable' aria-label='Close' onClick={() => close()}><Icon name='close' /></button>
             </div>
             <div className='jfmod-nbList'>
@@ -290,41 +359,39 @@ const Panel: FC<{ list: NotificationList; bell: HTMLElement | null; onClosed: ()
                     <p>New episodes, finished downloads and releases found for what you want show here.</p>
                 </div>}
                 {fresh.length > 0 && <div className='jfmod-nbCap'>New</div>}
-                {fresh.map(row => <Row key={row.id} row={row} close={close} />)}
+                {fresh.map(row => <Row key={row.id} row={row} unread={isUnread(row)} check={check} close={close} read={read} />)}
                 {earlier.length > 0 && <div className='jfmod-nbCap'>Earlier</div>}
-                {earlier.map(row => <Row key={row.id} row={row} close={close} />)}
+                {earlier.map(row => <Row key={row.id} row={row} unread={false} check={check} close={close} read={read} />)}
             </div>
         </section>
     </Root>, document.body);
 };
 
-/** The bell, just before the avatar on every layout, and its panel. */
+/** The bell, just before the avatar on every layout, with the count of unread rows, and its panel. */
 export const NotificationsBell: FC = () => {
     const { api, user } = useApi();
     const queryClient = useQueryClient();
     const { data } = useNotifications();
     const ref = useRef<HTMLButtonElement>(null);
-    // The list as it was when the panel opened: its New group and dots stay until it closes.
+    // The list as it was when the panel opened: its groups stay until it closes.
     const [open, setOpen] = useState<NotificationList | null>(null);
     const closed = useCallback(() => setOpen(null), []);
     useEffect(() => () => setOpen(null), []);
-    if (!data) return null;
-    const count = data.newCount;
-    const toggle = async () => {
-        if (open) return;
-        // Seen covers the list shown here, up to its own asOf: a row written since it was read stays new (Codex review of nb, P2 2).
-        const shown = data;
-        setOpen(shown);
+    const asOf = open?.asOf;
+    // Rows read (ids), or every row (null): up to the shown list's own asOf, so a row written since stays unread (Codex review of nb, P2 2).
+    const onRead = useCallback(async (ids: string[] | null) => {
         const key = ['JellyfinMod', api?.basePath, user?.Id, 'Notifications'];
-        // A read still under way would bring the old count back over the cleared one (P3 5): stopped first, read again after Seen.
+        // A read still under way would bring the old count back over the new one (P3 5): stopped first, read again after.
         await queryClient.cancelQueries({ queryKey: key });
-        queryClient.setQueryData<NotificationList>(key, previous => previous && {
-            ...previous, newCount: 0, items: previous.items.map(row => ({ ...row, isNew: false }))
+        queryClient.setQueryData<NotificationList>(key, previous => {
+            if (!previous) return previous;
+            const items = previous.items.map(row => (!ids || ids.includes(row.id) ? { ...row, unread: false } : row));
+            return { ...previous, items, unreadCount: items.filter(row => row.unread).length };
         });
         if (!api) return;
         try {
-            await api.axiosInstance.post(api.basePath + '/JellyfinMod/Notifications/Seen', null, {
-                params: shown.asOf ? { asOf: shown.asOf } : undefined,
+            await api.axiosInstance.post(api.basePath + '/JellyfinMod/Notifications/Read', ids ? { ids } : null, {
+                params: asOf ? { asOf } : undefined,
                 headers: api.authorizationHeader ? { Authorization: api.authorizationHeader } : undefined
             });
         } catch (error) {
@@ -332,15 +399,22 @@ export const NotificationsBell: FC = () => {
         } finally {
             void queryClient.invalidateQueries({ queryKey: key });
         }
-    };
+    }, [api, user, queryClient, asOf]);
+    const read = useCallback((ids: string[] | null) => {
+        void onRead(ids);
+    }, [onRead]);
+    if (!data) return null;
+    const count = data.unreadCount;
     let countLabel = '';
     if (count) countLabel = count > 99 ? '99+' : String(count);
     return <>
         <button ref={ref} type='button' className={'bic focusable jfmod-nbBell' + (open ? ' on' : '')} aria-expanded={!!open}
-            aria-label={'Notifications' + (count ? `, ${count} new` : '')} data-tip='Notifications' onClick={() => { void toggle(); }}>
+            aria-label={'Notifications' + (count ? `, ${count} unread` : '')} data-tip='Notifications' onClick={() => {
+                if (!open) setOpen(data);
+            }}>
             <Icon name='bell' className='icon' />{countLabel && <span className='jfmod-nbCnt'>{countLabel}</span>}
         </button>
-        {open && <Panel list={open} bell={ref.current} onClosed={closed} />}
+        {open && <Panel list={open} bell={ref.current} onClosed={closed} onRead={read} />}
     </>;
 };
 

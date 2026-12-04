@@ -174,6 +174,13 @@
 
 .jfds .jfmod-nbX:hover { background: var(--nb-rb); }
 
+/* Mark All as Read (nm read state, the user 2026-12-04): drawn as Close, right before it at the head's Bφ⁻² gap, while a row is
+   unread; Material done_all. */
+.jfds .jfmod-nbX.all {
+    position: relative;
+    margin-right: var(--jfmod-s-2);
+}
+
 .jfds .jfmod-nbX svg,
 .jfds .jfmod-nbAct svg {
     width: var(--jfmod-s1);
@@ -318,12 +325,80 @@ html.ds-pointer .jfds .jfmod-nbItem:hover .jfmod-nbRow:focus::before { backgroun
     height: var(--jfmod-s-1);
 }
 
+/* Mark as Read (nm read state, the user 2026-12-04): the Needs Attention mark's recipe on the thumb's top-left corner, a Bφ¹ round
+   box of card glass Bφ⁻³ in, its check B. The row's own target, beside the link (so it never takes the row's tap), placed over
+   the thumb: the item's Bφ⁻² padding, the thumb's half height above the centre. Only on an unread row, while it is hovered or
+   holds the focus on a computer, or holds the TV's focus; none on touch layouts. */
+.jfds .jfmod-nbRc {
+    position: absolute;
+    z-index: 2;
+    top: calc(50% - var(--jfmod-s4) * 0.28125 + var(--jfmod-s-3));
+    left: calc(var(--jfmod-s-2) + var(--jfmod-s-3));
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--jfmod-s1);
+    height: var(--jfmod-s1);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    font: inherit;
+    cursor: pointer;
+}
+
+.jfds .jfmod-nbRc svg {
+    width: var(--jfmod-s0);
+    height: var(--jfmod-s0);
+    fill: currentColor;
+}
+
+/* The computer shows the check on hover, and on focus only after a key, since a click on the bell also puts the focus on the first row. */
+.jfds.dev-computer .jfmod-nbItem.unread:hover .jfmod-nbRc,
+html:not(.ds-pointer) .jfds.dev-computer .jfmod-nbItem.unread:focus-within .jfmod-nbRc,
+.jfds.layout-tv .jfmod-nbItem.unread:focus-within .jfmod-nbRc { display: flex; }
+
+/* Hover: white 23.6 % over the glass, the row action's hover (light white 85.4 %). */
+.jfds.dev-computer .jfmod-nbRc:hover { background: rgba(255, 255, 255, 0.236); }
+.jfds.dev-computer[data-theme='light'] .jfmod-nbRc:hover { background: rgba(255, 255, 255, 0.854); }
+.jfds .jfmod-nbRc:focus { outline: none; }
+
+/* Keyboard and TV focus: the primary Bφ⁻³ ring outside, no fill, no growth; the row keeps its tint without the ring. */
+html:not(.ds-pointer) .jfds .jfmod-nbRc:focus,
+.jfds.layout-tv .jfmod-nbRc:focus { box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary); }
+
+.jfds .jfmod-nbRc:focus + .jfmod-nbRow::before { background: var(--tint); }
+
+/* The computer's tooltips hang Bφ⁻² under their buttons: Mark as Read's from its left edge, Mark All's from its right edge, so the
+   panel never cuts either. Sized in B as the approved drawing has them (0.854 B, Bφ⁻³ × Bφ⁻¹ padding, Bφ⁻¹ corners), not in the
+   shared tooltip's rem, which is the app's 14.88 px. */
+.jfds.dev-computer .jfmod-nbRc[data-tip]::after,
+.jfds.dev-computer .jfmod-nbX.all[data-tip]::after {
+    top: calc(100% + var(--jfmod-s-2));
+    bottom: auto;
+    margin: 0;
+    padding: var(--jfmod-s-3) var(--jfmod-s-1);
+    border-radius: var(--jfmod-s-1);
+    font-size: calc(var(--jfmod-s0) * 0.854);
+    line-height: 1.382;
+    transform: none;
+}
+
+.jfds.dev-computer .jfmod-nbRc[data-tip]::after {
+    right: auto;
+    left: 0;
+}
+
+.jfds.dev-computer .jfmod-nbX.all[data-tip]::after {
+    right: 0;
+    left: auto;
+}
+
 /* The failure's words in the error ink, regular weight, as the Queue row prints them (red only for failure's words). */
 .jfds .jfmod-nbD .err { color: #ff7b72; }
 .jfds[data-theme='light'] .jfmod-nbD .err { color: #c62828; }
 
-/* The text, Bφ⁻¹ after the thumb: the caption (type · when, the dot Bφ⁻² before it while new), the title B 600, two lines of
-   detail at 85.4 %. Long text ellipsizes and never runs under the button. */
+/* The text, Bφ⁻¹ after the thumb: the caption (type · when, the dot Bφ⁻² before it while unread), the title B 600 (400 once read),
+   two lines of detail at 85.4 %. Long text ellipsizes and never runs under the button. */
 .jfds .jfmod-nbTx {
     display: block;
     flex: 1 1 auto;
@@ -474,6 +549,17 @@ html:not(.ds-pointer) .jfds .jfmod-nbX:focus,
     padding-top: calc(var(--jfmod-s3) * 0.5625);
 }
 .jfds.dev-phone .jfmod-nbHead b { font-size: var(--jfmod-s0); }
+
+/* About half the computer's text width, so twice its lines (READ-PROPOSAL 1a): the title two, the detail four; a short row keeps
+   its height. */
+.jfds.dev-phone .jfmod-nbT {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.jfds.dev-phone .jfmod-nbD { -webkit-line-clamp: 4; }
 .jfds.dev-phone .jfmod-nbHead small { visibility: hidden; }
 
 /* The TV: the remote's focus is instant; the scrollbar stays out of the overscan. */

@@ -2935,3 +2935,18 @@ and its own runner checks the person's Trakt row). Rebased onto Phase 14 (native
 condition is dropped, since Phase 14 owns the person's Trakt row and the administrators' Trakt rows. Matrix on beta in
 Playwright Chromium and Google Chrome (computer, TV 1920×1080 and 1280×720, phone; dark and light; oleksii and nata; Home,
 Settings, Queue and `#/catalog/trakt`). Not run yet: the Codex review; live, the disk, indexers and restart rows (suite only).
+
+The user, 2026-12-04: on TV Settings the bell after the clock is OK ("bell after clock ok"), and removing the Home setup banner is
+confirmed ("banner removal yes").
+
+**nm.7–8, read state and copy that fits (2026-12-04): built, gate 1 (not accepted).** Proposal
+`reviews/notifications/messages/READ-PROPOSAL.md`, mockup `read.html`, approved by the user "1a 2a 3a". nm.7: the nine System
+rewrites (the six Trakt rows are Native Trakt's copy, changed in place), the phone's title on two lines and detail on four, and
+Settings › Download Client, Indexers and Trakt (the refused app) repeat their row in the section's notice (the list's new `code`).
+nm.8: a read state per row replaces Seen on open: table `NotificationReads (UserId, Key, ReadAt)` (migration
+`NotificationReads`), `POST /JellyfinMod/Notifications/Read?asOf=` with row ids or none for Mark All (which moves
+`NotificationsSeen.SeenAt`, kept, and drops that user's older reads), `POST Seen` removed, `isNew`/`newCount` now
+`unread`/`unreadCount`, reads pruned after 30 days; the panel's Mark as Read check (computer hover, TV Left; none on touch), Mark
+All as Read in the head while something is unread, New holding the unread rows and Earlier the read ones. Gate 1 on beta in
+Playwright Chromium (computer and TV 1920×1080, dark, oleksii). Not run yet: phone, tablet, light, TV 1280×720, Google Chrome,
+nata, the e2e runners, the Codex review.

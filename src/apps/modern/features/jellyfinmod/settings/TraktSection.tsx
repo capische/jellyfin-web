@@ -19,6 +19,7 @@ import { type SectionProps, summariseTrakt, type TraktMe, type TraktOptions, tra
 import { problemText, request, requestServer } from './settingsApi';
 import { IconAction, type NoticeState, SectionFrame, StatePill, useConfirm } from './settingsWidgets';
 import { clock, TraktActivityGroup } from './TraktActivity';
+import { useSystemNotice } from '../design/Notifications';
 
 import '../components/slowSetup.scss';
 
@@ -144,6 +145,8 @@ export const TraktSection: FC<SectionProps> = props => {
     const me = status.data ?? data.traktMe;
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState<NoticeState | null>(null);
+    // The bar's "Trakt refuses this app" row, said here too while it lasts (nm, READ-PROPOSAL 1a): the section has no line of its own for it.
+    const refused = useSystemNotice('trakt-app-refused');
     const [confirmDialog, ask] = useConfirm();
     const minutesLeft = useMinutesLeft(me?.connecting?.expiresAt);
     const { refetch: refresh } = status;
@@ -242,7 +245,7 @@ export const TraktSection: FC<SectionProps> = props => {
 
     const account = me.account;
     const options: TraktOptions = account?.options ?? DEFAULTS;
-    let shown: NoticeState | null = notice;
+    let shown: NoticeState | null = notice ?? refused;
     if (!shown && !account && !me.connecting && me.outcome) shown = { kind: 'warn', text: OUTCOME[me.outcome] ?? OUTCOME.failed };
     // Nothing connected: the top switches are drawn off and dimmed; Advanced shows the defaults a new account starts with.
     const dim = !linked;
