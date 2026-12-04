@@ -387,7 +387,7 @@ export const NotificationsBell: FC = () => {
     useEffect(() => () => setOpen(null), []);
     const asOf = open?.asOf;
     // Rows read (ids), or every row (null): up to the shown list's own asOf, so a row written since stays unread (Codex review of nb, P2 2).
-    const onRead = useCallback(async (ids: string[] | null): Promise<boolean> => {
+    const readNow = useCallback(async (ids: string[] | null): Promise<boolean> => {
         const key = ['JellyfinMod', api?.basePath, user?.Id, 'Notifications'];
         // A read still under way would bring the old count back over the new one (P3 5): stopped first, read again after.
         await queryClient.cancelQueries({ queryKey: key });
@@ -420,6 +420,13 @@ export const NotificationsBell: FC = () => {
             void queryClient.invalidateQueries({ queryKey: key });
         }
     }, [api, user, queryClient, asOf]);
+    // One read at a time, so a refused read is given back before a later one starts and never undoes it (nm re-review 3, P2).
+    const reads = useRef<Promise<unknown>>(Promise.resolve());
+    const onRead = useCallback((ids: string[] | null) => {
+        const run = reads.current.then(() => readNow(ids));
+        reads.current = run;
+        return run;
+    }, [readNow]);
     if (!data) return null;
     const count = data.unreadCount;
     let countLabel = '';
