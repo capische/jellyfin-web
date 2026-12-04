@@ -1,6 +1,7 @@
 import Box from '@mui/material/Box';
 import { type Theme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
+import { useQuery } from '@tanstack/react-query';
 import React, { StrictMode, useCallback, useEffect, useState, type FC } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 
@@ -11,6 +12,7 @@ import { LibraryProvider } from 'apps/modern/features/libraries/hooks/useLibrary
 import { isLibraryPath } from 'apps/modern/features/libraries/utils/path';
 import AppBody from 'components/AppBody';
 import CustomCss from 'components/CustomCss';
+import { getUserViewsQuery } from 'hooks/api/useUserViews';
 import OffsetAppBar from 'components/OffsetAppBar';
 import ThemeCss from 'components/ThemeCss';
 import layoutManager from 'components/layoutManager';
@@ -57,8 +59,12 @@ if (layoutManager.modern) void import('apps/modern/AppOverrides.scss');
  */
 const ModAppLayout: FC = () => {
     const [isDrawerActive, setIsDrawerActive] = useState(false);
-    const { user } = useApi();
+    const { api, user } = useApi();
     const location = useLocation();
+    // The libraries stay watched for the whole session. Otherwise leaving a page whose last watcher started the first
+    // load (the phone's drawer, the bar's navigation) cancels it, and Home's and the menu's `fetchQuery` waiting on it
+    // reject with an unhandled CancelledError.
+    useQuery({ ...getUserViewsQuery(api, { userId: user?.Id }), enabled: !!api && !!user?.Id });
 
     const isMediumScreen = useMediaQuery((theme: Theme) => theme.breakpoints.up('md'));
     const isDrawerAvailable = isDrawerPath(location.pathname) && Boolean(user) && !isMediumScreen;
