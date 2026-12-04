@@ -499,3 +499,17 @@ reviewed in the same Codex review.
   Trakt plugin is on", "Restart Jellyfin to finish" and "Trakt refuses JellyfinMod's app" (user, 2026-12-03). The live list's
   1-in-7 failure was the restored environment's own watch (Peep Show S1E2) sent, correctly, at the first Sync Now after a restore; the
   check now looks only at the step's own titles. Live list 130/130 on charlie; matrices 108/108 in Chromium and Chrome (round 1).
+- **Follow-ups** (2026-12-04, user: "build the follow-ups", then "run Fable and Codex review and merge"): built by Opus high
+  (`p14.f1`): stale collection details repaired against Trakt's collection `metadata`; a waiting title schedules a sync only when the sync
+  would send it, and a waiting row Trakt already has reads "already on Trakt"; instant marks go in requests of 100 instead of dropping
+  marks over 100; the borrowed copy follows the stock plugin's renewals in `Trakt.xml`; a renewed token keeps its app for calls in flight;
+  a sign-in left unused by a cancelled or failed connect is removed and revoked (never the stock plugin's own pair); every episode of a
+  multi-episode file counts in the collection; a removed title's exclusion uses the libraries captured at removal. Reviewed by Fable and
+  Codex GPT-6.1 Sol medium; Opus fixed their findings (`p14.f2`: only Trakt's own detail values, a lost HDR or 3D repaired with
+  Trakt's own `collected_at` per episode, details cached per item, not-found adds not reposted, safer borrowed-copy saves and link
+  cancels, held titles stay waiting, a sync scheduled when sending turns on); the f2 delta re-reviewed once by Codex, its one item fixed
+  and not reviewed again. Live list 145/145 on charlie (new steps `t1unused`, `t2waiting`, `t4details`); `t4collection` and `t4details`
+  again on the final commit. Not proven live: more than 100 marks, a stock-plugin renewal followed by the borrowed copy, a
+  multi-episode file. Known limits: Trakt cannot clear an HDR value (resent at most once per start); the audio and channel lists come
+  from Trakt's list as known, not confirmed from its docs. Web copy not made: an Activity line for "already on Trakt" and the waiting
+  wording while "Send watches Trakt is missing" is off.
