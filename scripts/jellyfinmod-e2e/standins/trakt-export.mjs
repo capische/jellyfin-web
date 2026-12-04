@@ -163,6 +163,44 @@ const paged = (url, items) => {
     };
 };
 
+// One posted show's episodes into (or out of) the collection's row of that show.
+const collectEpisodes = (list, index, item, removing, response2) => {
+    if (removing) {
+        if (index < 0) return;
+        const row = list[index];
+        for (const season of item.seasons) {
+            const held = row.seasons?.find(have => have.number === season.number);
+            if (!held) continue;
+            const gone = new Set((season.episodes ?? []).map(episode => episode.number));
+            response2.deleted.episodes += held.episodes.filter(episode => gone.has(episode.number)).length;
+            held.episodes = held.episodes.filter(episode => !gone.has(episode.number));
+        }
+        row.seasons = (row.seasons ?? []).filter(season => season.episodes.length > 0);
+        if (row.seasons.length === 0) list.splice(index, 1);
+        return;
+    }
+    const { title, year, ids } = item;
+    const row = index >= 0 ? list[index] : { show: { title, year, ids }, seasons: [] };
+    if (index < 0) list.push(row);
+    row.seasons ??= [];
+    for (const season of item.seasons) {
+        let held = row.seasons.find(have => have.number === season.number);
+        if (!held) {
+            held = { number: season.number, episodes: [] };
+            row.seasons.push(held);
+        }
+        for (const episode of season.episodes ?? []) {
+            const { number, collected_at: at, ...metadata } = episode;
+            const stored = { number, collected_at: at ?? new Date().toISOString(), metadata };
+            const have = held.episodes.findIndex(entry => entry.number === number);
+            if (have >= 0) held.episodes[have] = stored;
+            else held.episodes.push(stored);
+            response2.added.episodes++;
+        }
+    }
+    row.last_collected_at = new Date().toISOString();
+};
+
 const handler = async (request, response) => {
     const url = new URL(request.url, 'https://api.trakt.tv');
     const route = url.pathname;
@@ -368,6 +406,12 @@ const handler = async (request, response) => {
                 for (const item of body[key] ?? []) {
                     const list = state.collection[key];
                     const index = list.findIndex(have => sameMovie(have[key === 'movies' ? 'movie' : 'show']?.ids, item.ids));
+                    // A show with seasons: its episodes are collected (or removed) one by one, each with its own details, and
+                    // /sync/collection/shows lists them under the show's top-level seasons, as Trakt does.
+                    if (key === 'shows' && Array.isArray(item.seasons)) {
+                        collectEpisodes(list, index, item, removing, response2);
+                        continue;
+                    }
                     if (removing) {
                         if (index >= 0) list.splice(index, 1);
                         response2.deleted[key === 'movies' ? 'movies' : 'episodes']++;

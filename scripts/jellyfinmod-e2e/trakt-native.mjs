@@ -680,10 +680,18 @@ const steps = {
             await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { scrobble: true, sendMissing: true });
             await syncNow();
             verify('t2waiting', 'back on, Sync Now sends it once and it reads sent', (await plays(fx.e1)).length === 1 && (await activityOf(fx.e1)) === 'sent', `${(await plays(fx.e1)).length} ${await activityOf(fx.e1)}`);
-            // Trakt down at the stop: e2 waits; meanwhile Trakt gets its play elsewhere; the sync has nothing to send for it.
+            // Trakt down at the stop: e2 waits; meanwhile Trakt gets its play elsewhere; the sync has nothing to send for it. The
+            // stand-in's down mode refuses new connections only, so the step first waits out the open keep-alive connection the Sync Now
+            // just before left (the 2026-12-04 failure on charlie: the scrobbles went through it), as t2offline's gap does.
             await control('/mode', { down: true });
+            await sleep(20000);
+            const from = (await standin()).scrobbles.length;
             await play(fx.e2);
-            await until('e2 waiting', async () => (await activityOf(fx.e2)) === 'waiting', 60000, 1000);
+            try {
+                await until('e2 waiting', async () => (await activityOf(fx.e2)) === 'waiting', 60000, 1000);
+            } catch (error) {
+                throw new Error(`${error.message}; e2 reads ${await activityOf(fx.e2)}, scrobbles ${scrobblesOf(await standin(), fx.e2, from).join(',') || 'none'}`);
+            }
             await control('/plays', { plays: [{ season: fx.e2.ParentIndexNumber, number: fx.e2.IndexNumber, watched_at: new Date().toISOString() }] });
             await control('/mode', { down: false });
             await syncNow();
@@ -871,14 +879,16 @@ const steps = {
         }
     },
 
-    // p14.f1 (item 1): with "Send file details" on, the sync sends a title the collection holds with other file details, and only
-    // that title; once Trakt holds them it sends nothing; with it off, other details send nothing.
+    // p14.f1 (item 1), p14.f2: with "Send file details" on, the sync sends a title the collection holds with other file details, and
+    // only that title (the episodes are listed under their show's seasons, so they are compared too), with Trakt's own collected_at;
+    // once Trakt holds them it sends nothing; with it off, other details send nothing; an HDR and a 3D Trakt holds that the file
+    // does not have count as other details.
     async t4details() {
         const sentPosts = (state, from) => state.requests.slice(from).filter(entry => entry.route === '/sync/collection').map(entry => entry.sent ?? []);
         const row = state => state.collection.movies.find(entry => entry.movie?.ids?.imdb === fx.movie.ProviderIds.Imdb);
-        const stale = async () => {
+        const stale = async (change = { resolution: 'sd_480p' }) => {
             const state = await standin();
-            const movies = state.collection.movies.map(entry => (entry.movie?.ids?.imdb === fx.movie.ProviderIds.Imdb ? { ...entry, metadata: { ...entry.metadata, resolution: 'sd_480p' } } : entry));
+            const movies = state.collection.movies.map(entry => (entry.movie?.ids?.imdb === fx.movie.ProviderIds.Imdb ? { ...entry, metadata: { ...entry.metadata, ...change } } : entry));
             await control('/collection', { movies, shows: state.collection.shows });
         };
         try {
@@ -889,6 +899,8 @@ const steps = {
             verify('t4details', 'the first sync fills the collection with file details', row(await standin())?.metadata?.resolution === 'hd_1080p', JSON.stringify(row(await standin())?.metadata ?? null));
             // Trakt's copy goes stale while JellyfinMod is not running (the real case: a file replaced while the collection was off, or
             // an update that failed); within one run a title whose details were already sent is not sent again for them.
+            const collectedAt = row(await standin())?.collected_at;
+            verify('t4details', 'the episodes are in the collection under their show\'s seasons', (await standin()).collection.shows.some(show => show.seasons?.some(season => season.episodes?.length > 0)));
             await stale();
             await restartEnv();
             let from = (await standin()).requests.length;
@@ -896,14 +908,25 @@ const steps = {
             const posts = sentPosts(await standin(), from);
             verify('t4details', 'the sync sends the title with other details on Trakt, and only it', posts.length === 1 && posts[0].join(',') === `movie ${fx.movie.ProviderIds.Imdb}`
                 && row(await standin())?.metadata?.resolution === 'hd_1080p', JSON.stringify(posts));
+            verify('t4details', 'the repair keeps Trakt\'s collected_at', row(await standin())?.collected_at === collectedAt, `${collectedAt} / ${row(await standin())?.collected_at}`);
             from = (await standin()).requests.length;
             await syncNow();
             verify('t4details', 'once Trakt holds them, the next sync sends nothing', sentPosts(await standin(), from).length === 0, JSON.stringify(sentPosts(await standin(), from)));
+            const own = row(await standin())?.metadata ?? {};
             await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { collectionDetails: false });
             await stale();
             from = (await standin()).requests.length;
             await syncNow();
             verify('t4details', '"Send file details" off: other details send nothing', sentPosts(await standin(), from).length === 0, JSON.stringify(sentPosts(await standin(), from)));
+            // An HDR and a 3D on Trakt the file does not have (or another HDR than the file's).
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { collectionDetails: true });
+            await stale({ resolution: own.resolution, hdr: own.hdr === 'hlg' ? 'hdr10' : 'hlg', '3d': !own['3d'] });
+            await restartEnv();
+            from = (await standin()).requests.length;
+            await syncNow();
+            const repaired = row(await standin())?.metadata ?? {};
+            verify('t4details', 'an HDR and a 3D the file does not have are sent again', sentPosts(await standin(), from).length === 1 && (repaired.hdr ?? null) === (own.hdr ?? null)
+                && !!repaired['3d'] === !!own['3d'], `${JSON.stringify(sentPosts(await standin(), from))} ${JSON.stringify(repaired)}`);
         } finally {
             await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { collection: false, collectionKeep: true, collectionDetails: true });
         }
