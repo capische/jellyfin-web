@@ -12,7 +12,8 @@ banner's removal is confirmed): built, gate 2 (computer, phone, TV; dark and lig
 **Read state and copy that fits (proposal `reviews/notifications/messages/READ-PROPOSAL.md`, mockup `read.html`): read state
 approved by the user 2026-12-04 (1a copy that fits, 2a a read state per row, 3a New holds the unread rows); gate 1 (computer
 and TV, dark) approved by the user 2026-12-04 ("yes"), with the computer's check on keyboard focus only after a key accepted
-("ok"); built, gate 1, not accepted.**
+("ok"); built, gate 2 (computer, TV 1920 and 1280, phone 375 and 360; dark and light; oleksii and nata; Playwright
+Chromium and Google Chrome), not accepted.**
 A fifth type, **Needs Attention**, and five **conditions** as System rows; the Home setup banner is gone (Phase 14 had already
 replaced the Trakt reconnect notice with the person's own Trakt row, which gets the link glyph here).
 

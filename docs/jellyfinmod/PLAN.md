@@ -2951,3 +2951,17 @@ All as Read in the head while something is unread, New holding the unread rows a
 Playwright Chromium (computer and TV 1920×1080, dark, oleksii). Not run yet: phone, tablet, light, TV 1280×720, Google Chrome,
 nata, the e2e runners, the Codex review. Gate 1 approved by the user 2026-12-04 ("yes"); the computer showing the check on keyboard
 focus only after a key (a click on the bell also focuses the first row), where the mockup shows it on any focus, accepted ("ok").
+
+**Status 2026-12-04: nm.7–8 built, gate 2 (not accepted).** Matrix on beta in Playwright Chromium and Google Chrome: computer,
+TV 1920×1080 and 1280×720, phone 375 and 360 px; dark and light; oleksii and nata; Home, Settings, Queue and `#/catalog/trakt`;
+nothing read on opening, the check (computer hover, TV Left and OK; none on the phone), read by opening a row, the next open (New
+and Earlier), Mark All and the open after it, Esc giving the bell its focus, nata reading her row while oleksii's copy stays
+unread, the phone's two title and four detail lines in use with nothing cut. Section notices live: Download Client (the offline
+client), Indexers (a real automation run paused because acquisition is not ready) and Trakt (a stored refused-app row: this build
+carries no Trakt app, so the refusal itself cannot happen on beta). Not run: `setup-wizard.mjs` (beta is not among the local
+environments it accepts, and its setup is unfinished), `trakt-native.mjs` (it needs an environment started with the Trakt
+stand-in and a build with the stand-in's test app), the tablet layout, Back as its own close path (only Escape was pressed), the
+refused-app trigger (no suite raises it), the physical TVs, the Codex review. Seen and left as proposed: the phone's caption can
+cut (*NEEDS ATTENTION · Yesterd…*). The first matrix order (a hash change to the Trakt page right after sign-in) logged an
+unhandled `CancelledError` on the phone, before any read, while the bar's first `UserViews` load was aborted; the matrix lets
+Home settle first, and the bar's cancelled load is a follow-up for its owner.
