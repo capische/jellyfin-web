@@ -7,13 +7,15 @@ Codex review's five findings fixed 2026-12-03 (nb.r1: Seen through the list's ow
 **Messages in the bar (nm; proposal `reviews/notifications/messages/PROPOSAL.md`, decided by the user 2026-12-02: Q2 (a) the Home
 banners go, Q3 (a) a Needs Attention type, Q4 (b) its requester sees it too; 2026-12-03: the person who added the title counts as
 its requester, and the bell shows on Settings too; 2026-12-04: on TV Settings the bell after the clock is OK, and the Home setup
-banner's removal is confirmed): built, gate 2 (computer, phone, TV; dark and light), not accepted.**
+banner's removal is confirmed): accepted 2026-12-04 (the user's re-verify on beta, "Approved"); Codex review fixed and approved; merged.
+The title's adder sees a stopped download only when automation asked for it (review fix): one a person asked for stays theirs.**
 
 **Read state and copy that fits (proposal `reviews/notifications/messages/READ-PROPOSAL.md`, mockup `read.html`): read state
 approved by the user 2026-12-04 (1a copy that fits, 2a a read state per row, 3a New holds the unread rows); gate 1 (computer
 and TV, dark) approved by the user 2026-12-04 ("yes"), with the computer's check on keyboard focus only after a key accepted
 ("ok"); built, gate 2 (computer, TV 1920 and 1280, phone 375 and 360; dark and light; oleksii and nata; Playwright
-Chromium and Google Chrome), not accepted.**
+Chromium and Google Chrome); accepted 2026-12-04 ("Approved"); merged after the Codex review. A read the server refuses is given
+back as unread, in the open panel and the cached list, and reads are sent one at a time (review fixes; the look unchanged).**
 A fifth type, **Needs Attention**, and five **conditions** as System rows; the Home setup banner is gone (Phase 14 had already
 replaced the Trakt reconnect notice with the person's own Trakt row, which gets the link glyph here).
 

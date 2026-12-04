@@ -2965,3 +2965,13 @@ refused-app trigger (no suite raises it), the physical TVs, the Codex review. Se
 cut (*NEEDS ATTENTION · Yesterd…*). The first matrix order (a hash change to the Trakt page right after sign-in) logged an
 unhandled `CancelledError` on the phone, before any read, while the bar's first `UserViews` load was aborted; the matrix lets
 Home settle first, and the bar's cancelled load is a follow-up for its owner.
+
+**Status 2026-12-04: nm accepted and merged.** The user re-verified on beta and approved ("Approved"). Rebased onto Phase 14's
+f1–f2 fixes; all 14 plugin suites passed. Codex review (gpt-6.1-sol, high) of `origin/master..feat/messages`: three P2s, then
+four re-reviews of the fix deltas until approved (nm.9): the title's adder counts only when automation asked for the download (a
+download a person asked for stays theirs; `GrabOperation.RequestedBy` is never empty); a torrent missing, back and missing again
+gets a new `import_blocked` record and date (only a returned missing torrent clears it, so import turned off still writes one
+record, checked in Phase 5); a read the server refuses is given back as unread in the open panel and the cached list, and reads
+are sent one at a time. Re-run: Phase 1 smoke, Phase 4 and Phase 5 suites, the refused-read checks in Playwright Chromium and
+Google Chrome on beta (the last change, reads one at a time, in Chromium only). Follow-ups stay as listed above (the cancelled
+`UserViews` load, the phone caption, the untested runners, tablet and Back).
