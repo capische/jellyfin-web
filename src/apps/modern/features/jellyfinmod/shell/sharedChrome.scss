@@ -710,8 +710,14 @@ html.jfmod-chrome.jfmod-chromePlayer {
  * ink, white on hover, glyph 1.26 with a 0.27 gap, press 0.96 in 0.146s. Its height is the control bar's (the user 2026-12-04,
  * "Match the controls"): 3.764, a 3 button and 0.382 padding each side, as the countdown pill; its side padding Hφ⁻³ 0.888 and
  * minimum width Hφ¹ 6.09 follow from that height H. Its right edge lines up with the control pills and it sits 1.618 (φ) above
- * upstream's 8rem, clear of the remaining time. */
+ * upstream's 8rem, clear of the remaining time. On a phone held upright (the user 2026-12-04, "Fine": clear of the remaining
+ * time and seek bar), where the control pills wrap to two rows, it sits at 12rem, the top of the time row and the countdown
+ * pill's phone place, plus a φ⁻² 0.382 gap; held sideways the pills share one row and 9.618 is already clear. */
     .skip-button-container { bottom: 9.618rem; }
+
+    @media (orientation: portrait) {
+        &.layout-mobile .skip-button-container { bottom: 12.382rem; }
+    }
 
     .skip-button {
         box-sizing: border-box;
