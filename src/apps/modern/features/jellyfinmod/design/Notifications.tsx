@@ -391,6 +391,9 @@ export const NotificationsBell: FC = () => {
         const key = ['JellyfinMod', api?.basePath, user?.Id, 'Notifications'];
         // A read still under way would bring the old count back over the new one (P3 5): stopped first, read again after.
         await queryClient.cancelQueries({ queryKey: key });
+        // The rows this read takes from unread, so a refused save gives them back to whichever panel is open by then (nm re-review P2).
+        const taken = new Set((queryClient.getQueryData<NotificationList>(key)?.items ?? [])
+            .filter(row => row.unread && (!ids || ids.includes(row.id))).map(row => row.id));
         queryClient.setQueryData<NotificationList>(key, previous => {
             if (!previous) return previous;
             const items = previous.items.map(row => (!ids || ids.includes(row.id) ? { ...row, unread: false } : row));
@@ -405,6 +408,7 @@ export const NotificationsBell: FC = () => {
             return true;
         } catch (error) {
             console.error(error);
+            setOpen(shown => shown && { ...shown, items: shown.items.map(row => (taken.has(row.id) ? { ...row, unread: true } : row)) });
             return false;
         } finally {
             void queryClient.invalidateQueries({ queryKey: key });
