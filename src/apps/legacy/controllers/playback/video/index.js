@@ -20,6 +20,7 @@ import globalize from 'lib/globalize';
 import { appHost } from 'components/apphost';
 import layoutManager from 'components/layoutManager';
 import { paintPlayer } from 'apps/modern/features/jellyfinmod/integration/playerDesign';
+import { creditsUpNext } from 'apps/modern/features/jellyfinmod/integration/autoSkip';
 import * as userSettings from 'scripts/settings/userSettings';
 import keyboardnavigation from 'scripts/keyboardNavigation';
 import 'styles/scrollstyles.scss';
@@ -694,6 +695,8 @@ export default function (view) {
     }
 
     function showComingUpNextIfNeeded(player, currentItem, currentTimeTicks, runtimeTicks) {
+        // JellyfinMod (IDB3): with Skip for credits that lead to the next item, the mod counts down to it when they start.
+        if (creditsUpNext(playbackManager, runtimeTicks)) return;
         if (runtimeTicks && currentTimeTicks && !comingUpNextDisplayed && !currentVisibleMenu && currentItem.Type === 'Episode' && userSettings.enableNextVideoInfoOverlay()) {
             let showAtSecondsLeft = 30;
             if (runtimeTicks >= 50 * TICKS_PER_MINUTE) {

@@ -3,6 +3,7 @@ import type { MediaSegmentDto } from '@jellyfin/sdk/lib/generated-client/models/
 import { MediaSegmentType } from '@jellyfin/sdk/lib/generated-client/models/media-segment-type';
 import { getMediaSegmentApi } from '@jellyfin/sdk/lib/utils/api/media-segment-api';
 
+import { countDownToSkip, noteSegments, resetAutoSkip } from 'apps/modern/features/jellyfinmod/integration/autoSkip';
 import type { PlaybackManager } from 'components/playback/playbackmanager';
 import { TICKS_PER_MILLISECOND, TICKS_PER_SECOND } from 'constants/time';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -74,13 +75,16 @@ class MediaSegmentManager extends PlaybackSubscriber {
 
         const action = this.mediaSegmentTypeActions[mediaSegment.Type];
         if (action === MediaSegmentAction.Skip) {
-            this.skipSegment(mediaSegment);
+            // JellyfinMod (IDB3): Skip counts down first; skipSegment still decides the segments it ignores.
+            if (countDownToSkip(this.playbackManager, this.player, mediaSegment, this.lastTime)) this.isLastSegmentIgnored = true;
+            else this.skipSegment(mediaSegment);
         } else if (action === MediaSegmentAction.AskToSkip) {
             this.promptToSkip(mediaSegment);
         }
     }
 
     onPlayerPlaybackStart(_e: Event, state: PlayerState) {
+        const playback = resetAutoSkip();
         this.isLastSegmentIgnored = false;
         this.lastSegmentIndex = 0;
         this.lastTime = -1;
@@ -117,7 +121,12 @@ class MediaSegmentManager extends PlaybackSubscriber {
         void this.fetchMediaSegments(
             api,
             itemId,
-            Object.keys(this.mediaSegmentTypeActions).map(t => t as keyof typeof MediaSegmentType));
+            Object.keys(this.mediaSegmentTypeActions).map(t => t as keyof typeof MediaSegmentType))
+            .then(() => noteSegments(playback, this.mediaSegments, type => this.mediaSegmentTypeActions?.[type] === MediaSegmentAction.Skip));
+    }
+
+    onPlayerPlaybackStop() {
+        resetAutoSkip();
     }
 
     onPlayerTimeUpdate() {

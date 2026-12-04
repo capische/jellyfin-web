@@ -11,3 +11,6 @@ round, white 85.4 % with `#101010` ink, white on hover, a 1.26rem glyph after th
 player is always dark, so there is no light variant. Placement: its right edge lines up with the control pills (3.3 % in), and
 it sits at 9.618rem from the bottom (upstream's 8rem + φ), clear of the remaining time. Upstream's show/hide fade and timing
 are unchanged. Code: `shell/sharedChrome.scss`, the `html.jfmod-chrome.jfmod-chromePlayer` block.
+
+**Auto-skip (IDB3, approved 2026-12-04):** this button is what **Ask to Skip** shows. **Skip**, now the default for Intro and
+Credits, shows no Skip button: it counts down on a filling pill instead ([autoskip-countdown.md](autoskip-countdown.md)).

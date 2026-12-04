@@ -1,0 +1,65 @@
+# Auto-skip countdown
+
+**Status — design C approved by the user, 2026-12-04 ("C, keep white text, white ring on TV, remove in X", mockup
+`reviews/introdb-native/autoskip-v2/index.html?d=C`; it replaces the first approved card of the same day, with Skip still the
+default for Intro and Credits); gate 1 look approved, then sized as the player's own controls (user, 2026-12-04: "all those
+should be the same or used golden ratio", chose "Same as controls"); built, not accepted (IDB3).** Phone, TV and real Chrome follow at gate 2.
+
+Upstream's per-user *Settings › Playback › Media Segment Actions* keeps its three choices; **Skip** now counts down 5 s before
+it skips, **Ask to Skip** is the plain [Skip button](skip-button.md) as before, **None** is off. Intro and Outro default to Skip
+(a saved choice stands).
+
+- **One glass pill** in the Skip button's place (right 3.3 %, 9.618em from the bottom of the player's type), as wide as its
+  content: the sentence, then a round **×**. No number on screen.
+  - *Skipping Intro*, *Skipping Recap*, *Skipping Preview*, *Skipping Credits* (upstream's segment names; *Credits* for an
+    outro).
+  - *Next Episode* (*Next Video* for anything else) when the credits run to the end, something plays after them and Up Next
+    is on in the user's settings (upstream's own rule for Up Next). The pill then appears when the credits start, and
+    upstream's Up Next does not open 30–40 s before the end. With no next item the credits get *Skipping Credits*. When the
+    credits action is not Skip, upstream's Up Next dialog is unchanged.
+  - The pill's accessible name keeps the seconds: *Skipping Intro in 3 seconds* (`role="timer"`).
+- **Glass** — the player's glass variables, the [card glass](card-glass.md) dark recipe: `rgba(32,32,32,.12)` with
+  `blur(12px) saturate(180%) contrast(.7) brightness(.85)`; black 66 % without blur on the TV and where blur is missing.
+- **The fill** — the whole pill fills primary `#00a4dc` from the left over the 5 s, in 0.1 s linear steps, inside the pill's
+  round shape. The sentence is drawn twice, once on the glass and once inside the fill, clipped with it (the Resume
+  technique), so it stays white over both.
+- **×** — the controls' round button (`.dbtn` values: 3em, 1.6em glyph, the size of Play/Pause), white glyph on white 14.6 % (φ⁻⁴), 23.6 % (φ⁻³) on hover, pressed to 96 %. Its `aria-label`, `title` and
+  `data-tip` read *Cancel*. TV: × takes focus and shows a white ring, 0.15em wide at 0.15em offset (the user's choice over
+  the shared primary ring, so it shows over the blue); a keyboard focus on a computer shows the same ring.
+- **Phone** — the pill spans the width with Up Next's 5 % margins (12em up); × sits at the right end.
+- **Motion** — the pill rises Bφ¹ and fades in over 0.382 s; it sinks B and fades out over 0.236 s on cancel, at 0 and
+  when playback leaves the segment. With reduced motion it appears at once and fades out without sinking; the fill still runs.
+- **Behaviour** — at 0 the player seeks to the segment's end (to the next item for *Next Episode*, or when the segment has no
+  end) and the pill goes. *Next Episode* plays the next item only where upstream would at the end, with *Play next episode
+  automatically* on; with it off the credits are skipped to their end and upstream's end of playback applies. Only ×, Back
+  (the remote's Back) or Escape cancel; the segment then plays and the player stays. A press on the pill's body does nothing and never pauses the video. The count holds while playback is paused; moving the
+  mouse or opening the controls changes nothing. Seeking out of the segment ends the count without a skip. Once skipped or
+  cancelled, the same segment does not count down again in that playback.
+- **HDR** — the pill's contents dim as upstream dims what is drawn over HDR video on webOS 6 and newer (the fill too).
+
+## Sizes
+
+In em of the player's type (14.88px computer, 20px TV, 14.4px phone), the em of the control bar, so the pill and the control
+bar are one height and × is the size of Play/Pause on every layout (user, 2026-12-04, "Same as controls"; the
+[Skip button](skip-button.md) has the same height):
+
+| Value | em | From |
+| --- | --- | --- |
+| Pill padding (top, right, bottom) | 0.382 | `.actbar`, φ⁻² |
+| Pill corners | 3 | `.actbar` |
+| × size | 3 | `.dbtn`, as Play/Pause |
+| × glyph | 1.6 | `.dbtn` |
+| Pill height (0.382 + 3 + 0.382) | 3.764 | the control bar's |
+| Sentence (600, Inter), its left padding, × to sentence | 1.1124 | mockup C's step Bφ¹, B = 0.6875em |
+
+| Layout | Pill | × | Sentence |
+| --- | --- | --- | --- |
+| Computer | 56px | 44.6px | 16.6px |
+| TV | 75.3px | 60px | 22.2px |
+| Phone | 54.2px | 43.2px | 16px |
+
+Exceptions: the place (the Skip button's right 3.3 % and 9.618em; the phone's 5 % and 12em); the TV ring's 0.15em. Mockup C
+drew the pill at 60.2px with a 46.6px × on a computer; the controls' sizes replace those.
+
+Code: `integration/autoSkip.ts` (`showPill`, `countDownToSkip`, `creditsUpNext`), `integration/autoSkip.scss`; thin adapters
+in `mediaSegmentManager.ts`, `mediaSegmentSettings.ts` and `video/index.js` (PHASE7 §3.2).

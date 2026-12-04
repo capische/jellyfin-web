@@ -1,0 +1,151 @@
+/* Auto-skip countdown (IDB3; design C chosen by the user 2026-12-04, "C, keep white text, white ring on TV, remove in X"; sized
+   as the player's own controls, the user 2026-12-04, "Same as controls"; guide autoskip-countdown.md). One glass pill that
+   fills primary blue over 5 s, a round × at its right end.
+   In em of the player's type (14.88px computer, 20px TV, 14.4px phone), as the control bar: the pill is `.actbar` (0.382em
+   padding, 3em corners, so 3.764em high around a 3em button) and × is `.dbtn` (3em round, 1.6em glyph). The sentence keeps
+   mockup C's step: B = 0.6875em, the sentence and its side padding Bφ¹ = 1.1124em. No inset, gap, min() or max(): webOS 6. */
+.jfmod-capSlot {
+    position: fixed;
+    z-index: 4;
+    right: 3.3%;
+    bottom: 9.618em;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.dev-phone .jfmod-capSlot {
+    left: 5%;
+    right: 5%;
+    bottom: 12em;
+}
+
+.jfmod-cap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 0.382em 0.382em 0.382em 1.1124em;
+    border-radius: 3em;
+    color: #fff;
+
+    /* The player's glass: the card-glass dark recipe; black 66 % without blur on the TV and where blur is missing. */
+    background: var(--player-glass-bg, rgba(0, 0, 0, 0.66));
+    backdrop-filter: var(--player-glass-filter, none);
+    animation: jfmod-capIn 0.382s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    transition: opacity 0.236s ease, transform 0.236s ease;
+}
+
+.dev-phone .jfmod-cap { flex: 1 1 auto; }
+
+/* Rises Bφ¹ in, sinks B out. */
+.jfmod-out .jfmod-cap {
+    opacity: 0;
+    transform: translateY(0.6875em);
+    animation: none;
+    pointer-events: none;
+}
+
+@keyframes jfmod-capIn {
+    from {
+        opacity: 0;
+        transform: translateY(1.1124em);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* The sentence at Bφ¹ / 600 in the mod font, white over the glass and over the blue. */
+.jfmod-capSay {
+    font: 600 1.1124em/1 'jfmod-inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+    white-space: nowrap;
+}
+
+/* The fill runs inside the pill's round shape; the label is drawn again on it and clipped with it (the Resume technique). */
+.jfmod-capFill {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+.jfmod-capClip {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    overflow: hidden;
+    background: #00a4dc;
+    transition: width 0.1s linear;
+}
+
+/* left 1em of its Bφ¹ type = the pill's Bφ¹ padding, so both copies of the label line up. */
+.jfmod-capClip .jfmod-capSay {
+    position: absolute;
+    top: 50%;
+    left: 1em;
+    transform: translateY(-50%);
+}
+
+/* × : the controls' round button (`.dbtn`: 3em, glyph 1.6em), Bφ¹ from the sentence; white on a white 14.6 % (φ⁻⁴) disc, so
+   it shows over the blue, 23.6 % (φ⁻³) on hover. */
+.jfmod-capX {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3em;
+    height: 3em;
+    margin-left: 1.1124em;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    font-size: 1em;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.146);
+    cursor: pointer;
+    transition: background-color 0.146s ease, transform 0.146s ease;
+}
+
+.jfmod-capX:hover { background: rgba(255, 255, 255, 0.236); }
+.jfmod-capX:active { transform: scale(0.96); }
+
+.jfmod-capX svg {
+    width: 1.6em;
+    height: 1.6em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.dev-phone .jfmod-capX { margin-left: auto; }
+
+/* A white ring (the user's choice over the shared primary one), so it stays visible over the blue fill. Two rules: webOS 6
+   (Chromium 79) has no :focus-visible and would drop a selector list holding it, the TV's :focus with it. */
+.jfmod-capX:focus-visible {
+    outline: 0.15em solid #fff;
+    outline-offset: 0.15em;
+}
+
+.layout-tv .jfmod-capX:focus {
+    outline: 0.15em solid #fff;
+    outline-offset: 0.15em;
+}
+
+/* As upstream dims what is drawn over HDR video on webOS 6 and newer. */
+.hdrPlayback .jfmod-cap > * { filter: brightness(var(--hdr-overlay-brightness, 65%)); }
+
+@media (prefers-reduced-motion: reduce) {
+    .jfmod-cap { animation: none; }
+    .jfmod-out .jfmod-cap { transform: none; }
+    .jfmod-capX { transition: none; }
+    .jfmod-capX:active { transform: none; }
+}

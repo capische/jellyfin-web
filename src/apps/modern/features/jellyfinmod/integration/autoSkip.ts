@@ -1,0 +1,208 @@
+import type { MediaSegmentDto } from '@jellyfin/sdk/lib/generated-client/models/media-segment-dto';
+import { MediaSegmentType } from '@jellyfin/sdk/lib/generated-client/models/media-segment-type';
+import { MediaType } from '@jellyfin/sdk/lib/generated-client/models/media-type';
+
+import focusManager from 'components/focusManager';
+import layoutManager from 'components/layoutManager';
+import type { PlaybackManager } from 'components/playback/playbackmanager';
+import { TICKS_PER_MILLISECOND, TICKS_PER_SECOND } from 'constants/time';
+import globalize from 'lib/globalize';
+import { ServerConnections } from 'lib/jellyfin-apiclient';
+import * as userSettings from 'scripts/settings/userSettings';
+import type { PlayerPlugin } from 'types/plugin';
+import './autoSkip.scss';
+
+/**
+ * Auto-skip with a countdown (IDB3; design C chosen by the user 2026-12-04; guide `autoskip-countdown.md`). Upstream's per-user
+ * Media Segment Action "Skip" counts down 5 s on one glass pill before it skips: *Skipping Intro* (Recap, Preview, Credits), or
+ * *Next Episode* when the credits run to the end and something plays after them (Up Next then waits for the credits instead
+ * of the last 30–40 s). The pill fills blue over the 5 s; its round × (and Back, and Esc) cancels and the segment plays; the
+ * count holds while playback is paused. "Ask to Skip" and "None" stay upstream's.
+ */
+
+const COUNTDOWN_MS = 5000;
+const LEAVE_MS = 236;
+
+type Player = PlayerPlugin | undefined;
+
+/** The segment's name: upstream's, but Credits for an outro. */
+const segmentName = (type?: MediaSegmentType) => (type === MediaSegmentType.Outro ?
+    globalize.translate('MediaSegmentCredits') :
+    globalize.translate(`MediaSegmentType.${type}`));
+
+/** The pill: the sentence, the same sentence again inside the blue fill (clipped with it), and the round ×. */
+const pillHtml = (say: string) => {
+    const cancel = globalize.translate('ButtonCancel');
+    return `<div class="jfmod-cap" role="timer"><span class="jfmod-capSay">${say}</span>`
+        + `<span class="jfmod-capFill" aria-hidden="true"><span class="jfmod-capClip"><span class="jfmod-capSay">${say}</span></span></span>`
+        + `<button type="button" class="jfmod-capX focusable" aria-label="${cancel}" title="${cancel}" data-tip="${cancel}">`
+        + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+};
+
+/** Where the credits stand for the item playing: the mod owns its Up Next from the moment the segments say so. */
+let credits: { segment: MediaSegmentDto } | undefined;
+let card: { segment: MediaSegmentDto; slot: HTMLElement; stop: () => void } | undefined;
+/** Counts the items played, so segments fetched for an item that has since stopped are dropped. */
+let playback = 0;
+
+/** Ends the pill: it sinks out (no movement with reduced motion) and is removed. */
+const hideCard = () => {
+    if (!card) return;
+    const { slot, stop } = card;
+    card = undefined;
+    stop();
+    slot.classList.add('jfmod-out');
+    setTimeout(() => slot.remove(), LEAVE_MS + 50);
+};
+
+/** A new item plays: its segments and upstream's actions, read once they are fetched (`forPlayback` from `resetAutoSkip`). */
+export function noteSegments(forPlayback: number, segments: MediaSegmentDto[], skips: (type: MediaSegmentType) => boolean) {
+    if (forPlayback !== playback) return;
+    hideCard();
+    const outro = segments.find(segment => segment.Type === MediaSegmentType.Outro);
+    credits = outro && skips(MediaSegmentType.Outro) ? { segment: outro } : undefined;
+}
+
+/** Playback stopped or the next item started: nothing of the last item counts down any more. Returns the new playback's number. */
+export function resetAutoSkip() {
+    hideCard();
+    credits = undefined;
+    return ++playback;
+}
+
+/** The credits run to the end, something plays after them and Up Next is on: upstream's own rule for its Up Next. */
+const creditsLeadToNext = (playbackManager: PlaybackManager, segment: MediaSegmentDto, runtimeTicks: number) => !!runtimeTicks
+    && (segment.EndTicks ?? Infinity) >= runtimeTicks - TICKS_PER_SECOND
+    && !!playbackManager.getNextItem()
+    && userSettings.enableNextVideoInfoOverlay();
+
+/** For the player: true while this item's credits bring the next item, so upstream's Up Next does not open 30–40 s before the end. */
+export const creditsUpNext = (playbackManager: PlaybackManager, runtimeTicks: number) =>
+    !!credits && creditsLeadToNext(playbackManager, credits.segment, runtimeTicks);
+
+/**
+ * Shows the pill in the player and counts down: the fill grows over 5 s and holds while playback is paused; at 0 `onDone`;
+ * the × or Back (the remote's Back, Esc) cancels. A press on the pill's body does nothing and never reaches the video.
+ */
+function showPill(playbackManager: PlaybackManager, player: Player, segment: MediaSegmentDto, say: string, stillDue: () => boolean, onDone: () => void) {
+    hideCard();
+    const anchor = document.querySelector('.upNextContainer');
+    if (!anchor?.parentElement) return false;
+    const slot = document.createElement('div');
+    slot.className = 'jfmod-capSlot';
+    slot.innerHTML = pillHtml(say);
+    anchor.parentElement.insertBefore(slot, anchor.nextSibling);
+    const pill = slot.querySelector<HTMLElement>('.jfmod-cap')!;
+    const clip = slot.querySelector<HTMLElement>('.jfmod-capClip')!;
+    const button = slot.querySelector<HTMLButtonElement>('.jfmod-capX')!;
+    const keep = (e: Event) => e.stopPropagation();
+    slot.addEventListener('pointerdown', keep);
+    slot.addEventListener('click', keep);
+
+    let elapsed = 0;
+    let last = Date.now();
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let shown = -1;
+    const stop = () => {
+        if (timer) clearInterval(timer);
+        timer = undefined;
+        window.removeEventListener('command', onCommand, true);
+        document.removeEventListener('keydown', onKey, true);
+    };
+    const cancel = () => {
+        if (card?.slot === slot) hideCard();
+    };
+    // Back (the remote, a gamepad, Esc on the TV) arrives as the input manager's command; Esc on a computer as a key.
+    function onCommand(e: Event) {
+        if ((e as CustomEvent<{ command?: string }>).detail?.command !== 'back') return;
+        e.preventDefault();
+        e.stopPropagation();
+        cancel();
+    }
+    function onKey(e: KeyboardEvent) {
+        if (e.key !== 'Escape' || layoutManager.tv) return;
+        e.preventDefault();
+        e.stopPropagation();
+        cancel();
+    }
+    const tick = () => {
+        const now = Date.now();
+        if (!playbackManager.paused(player)) elapsed += now - last;
+        last = now;
+        if (!stillDue()) {
+            cancel();
+            return;
+        }
+        clip.style.width = `${Math.min(100, (elapsed / COUNTDOWN_MS) * 100)}%`;
+        const seconds = Math.max(0, Math.ceil((COUNTDOWN_MS - elapsed) / 1000));
+        if (seconds !== shown) {
+            shown = seconds;
+            pill.setAttribute('aria-label', globalize.translate('MediaSegmentCountdownLabel', say, seconds));
+        }
+        if (elapsed >= COUNTDOWN_MS) {
+            cancel();
+            onDone();
+        }
+    };
+
+    button.addEventListener('click', cancel);
+    window.addEventListener('command', onCommand, true);
+    document.addEventListener('keydown', onKey, true);
+    card = { segment, slot, stop };
+    timer = setInterval(tick, 100);
+    tick();
+    if (layoutManager.tv) setTimeout(() => focusManager.focus(button), 50);
+    return true;
+}
+
+/**
+ * *Next Episode* at 0: the next item plays now only where upstream would play it at the end, with the user's *Play next
+ * episode automatically* on (or a next item that is not a video). Otherwise the credits are skipped to their end, as
+ * upstream's own skip does, and upstream decides there. Credits without an end go to the next item, as upstream's skip does.
+ */
+function playNextOrSkip(playbackManager: PlaybackManager, player: Player, segment: MediaSegmentDto) {
+    const next = playbackManager.getNextItem()?.item;
+    const end = segment.EndTicks;
+    if (!end || !next) {
+        playbackManager.nextTrack(player);
+        return;
+    }
+    const forPlayback = playback;
+    void Promise.resolve(ServerConnections.getApiClient(next.ServerId)?.getCurrentUser())
+        .then(user => !!user?.Configuration?.EnableNextEpisodeAutoPlay || next.MediaType !== MediaType.Video, () => false)
+        .then(autoPlay => {
+            if (forPlayback !== playback) return;
+            if (autoPlay) playbackManager.nextTrack(player);
+            else playbackManager.seek(end, player);
+        });
+}
+
+/**
+ * Upstream's Skip action for a segment that just started. Returns false when upstream's own skip should run instead: it
+ * ignores a segment played into from behind its start, or shorter than a second, and so does this. Otherwise it counts down
+ * on the pill: *Next Episode* for credits that lead to the next item, else *Skipping Intro* (Recap, Preview, Credits).
+ */
+export function countDownToSkip(playbackManager: PlaybackManager, player: Player, segment: MediaSegmentDto, lastTime: number): boolean {
+    if (segment.StartTicks !== undefined && lastTime > segment.StartTicks) {
+        if (credits?.segment === segment) credits = undefined;
+        return false;
+    }
+    if (segment.StartTicks && segment.EndTicks && segment.EndTicks - segment.StartTicks < TICKS_PER_SECOND) return false;
+    // A pill for this segment is counting already; one for another segment (left by a seek) gives way to this one.
+    if (card?.segment === segment) return true;
+
+    const inSegment = () => {
+        const time = playbackManager.currentTime(player) * TICKS_PER_MILLISECOND;
+        return time >= (segment.StartTicks ?? 0) - TICKS_PER_SECOND && (segment.EndTicks === undefined || time < segment.EndTicks);
+    };
+    if (credits?.segment === segment && creditsLeadToNext(playbackManager, segment, playbackManager.duration(player))) {
+        const next = playbackManager.getNextItem()?.item;
+        const say = globalize.translate(next?.Type === 'Episode' ? 'HeaderNextEpisode' : 'HeaderNextVideo');
+        return showPill(playbackManager, player, segment, say, inSegment, () => playNextOrSkip(playbackManager, player, segment));
+    }
+    const say = globalize.translate('MediaSegmentSkipping', segmentName(segment.Type));
+    return showPill(playbackManager, player, segment, say, inSegment, () => {
+        if (segment.EndTicks) playbackManager.seek(segment.EndTicks, player);
+        else playbackManager.nextTrack(player);
+    });
+}
