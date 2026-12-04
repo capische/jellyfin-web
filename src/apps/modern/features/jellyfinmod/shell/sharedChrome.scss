@@ -706,19 +706,21 @@ html.jfmod-chrome.jfmod-chromePlayer {
     --jfmod-chrome-error: #ff7b72;
 
     /* Skip Intro, Skip Outro and Skip Recap (upstream `.skip-button`, the user 2026-11-07: "It should be the same" as Play): the title
- * page's Play button exactly, in rem because the player sits outside `.jfds`: 0.9 type at 600, 3 high, 0.9 side padding, round,
- * white 85.4% with #101010 ink, white on hover, glyph 1.26 with a 0.27 gap, press 0.96 in 0.146s. Its right edge lines up with
- * the control pills and it sits 1.618 (φ) above upstream's 8rem, clear of the remaining time. */
+ * page's Play button's look, in rem because the player sits outside `.jfds`: 0.9 type at 600, round, white 85.4% with #101010
+ * ink, white on hover, glyph 1.26 with a 0.27 gap, press 0.96 in 0.146s. Its height is the control bar's (the user 2026-12-04,
+ * "Match the controls"): 3.764, a 3 button and 0.382 padding each side, as the countdown pill; its side padding Hφ⁻³ 0.888 and
+ * minimum width Hφ¹ 6.09 follow from that height H. Its right edge lines up with the control pills and it sits 1.618 (φ) above
+ * upstream's 8rem, clear of the remaining time. */
     .skip-button-container { bottom: 9.618rem; }
 
     .skip-button {
         box-sizing: border-box;
         justify-content: center;
         gap: 0.27rem;
-        min-width: 6.168rem;
-        height: 3rem;
+        min-width: 6.09rem;
+        height: 3.764rem;
         margin-right: 3.3%;
-        padding: 0 0.9rem;
+        padding: 0 0.888rem;
         border-radius: 3rem;
         background: rgba(255, 255, 255, 0.854);
         color: #101010;
