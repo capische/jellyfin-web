@@ -358,8 +358,10 @@ const handler = async (request, response) => {
             return reply(200, response2);
         }
         if (route === '/sync/collection' || route === '/sync/collection/remove') {
-            // Applied: movies and shows are added (with any file details sent) or removed by their ids.
+            // Applied: movies and shows are added (with any file details sent, kept and served as Trakt's `metadata`, which
+            // /sync/collection/* returns) or removed by their ids. What was sent, without credentials: movies by IMDb id, shows by title.
             state.collectionPosts++;
+            entry.sent = [...(body.movies ?? []).map(movie => `movie ${movie.ids?.imdb ?? movie.title}`), ...(body.shows ?? []).map(show => `show ${show.title ?? show.ids?.tvdb}`)];
             const removing = route.endsWith('/remove');
             const response2 = syncResponse();
             for (const key of ['movies', 'shows']) {
@@ -370,8 +372,8 @@ const handler = async (request, response) => {
                         if (index >= 0) list.splice(index, 1);
                         response2.deleted[key === 'movies' ? 'movies' : 'episodes']++;
                     } else {
-                        const { title, year, ids, ...details } = item;
-                        const row = { collected_at: item.collected_at ?? new Date().toISOString(), [key === 'movies' ? 'movie' : 'show']: { title, year, ids }, details };
+                        const { title, year, ids, collected_at: at, ...metadata } = item;
+                        const row = { collected_at: at ?? new Date().toISOString(), [key === 'movies' ? 'movie' : 'show']: { title, year, ids }, metadata };
                         if (index >= 0) list[index] = row;
                         else list.push(row);
                         response2.added[key === 'movies' ? 'movies' : 'episodes']++;

@@ -5,7 +5,9 @@
 //
 //   P13_ENV=delta P13_OWNER="Phase 14 Trakt" P14_OUT=<folder> node trakt-native.mjs [step...]
 //
-// Steps (default: all of T1 in order): t1shots t1outcomes t1secrets t1people t1stock t1refresh t1disconnect t1restore.
+// Steps (default: all of T1 in order): t1shots t1outcomes t1secrets t1people t1stock t1refresh t1disconnect t1unused t1restore.
+// Phase 14 follow-ups (p14.f1): t1unused (a cancelled connect leaves no sign-in), t2waiting (waiting titles: no sync loop,
+// already on Trakt), t4details (stale collection details repaired); t4collection also removes nothing of a switched-off library.
 // Each step leaves what the next needs; t1restore puts the stock Trakt plugin back on and disconnects every account.
 // A T2-T5 step run without stockOff gets it first: JellyfinMod renews no sign-in and sends nothing while the stock plugin
 // is loaded, so those steps need it off (a lone t5people timed out waiting for papa's reconnect, 2026-11-01).
@@ -469,6 +471,29 @@ const steps = {
         verify('t1disconnect', 'papa\'s own Disconnect', (await call('papa', 'DELETE', '/JellyfinMod/Trakt/Me')).status === 204 && !(await me('papa')).account);
     },
 
+    // p14.f1 (item 6): a connect cancelled after Trakt gave the tokens (during the slowed profile read) leaves no account, and the
+    // pair is revoked at Trakt.
+    async t1unused() {
+        await signIn('papa');
+        await call('papa', 'DELETE', '/JellyfinMod/Trakt/Me');
+        const before = (await standin()).revoked;
+        await control('/mode', { slowGets: 6000 });
+        try {
+            await jf('papa', 'POST', '/JellyfinMod/Trakt/Me/Connect');
+            await control('/code', { outcome: 'approve', username: 'papa-trakt' });
+            // The tokens are issued (a live refresh token for papa-trakt): JellyfinMod is reading the profile now.
+            await until('the tokens issued', async () => (await standin()).liveRefreshTokens['papa-trakt'] === 1, 20000, 200);
+            await call('papa', 'DELETE', '/JellyfinMod/Trakt/Me/Connect');
+            await sleep(8000);
+            verify('t1unused', 'a connect cancelled while linking leaves no account', !(await me('papa')).account);
+            verify('t1unused', 'its sign-in is revoked at Trakt', (await standin()).revoked === before + 1 && !(await standin()).liveRefreshTokens['papa-trakt'],
+                `${(await standin()).revoked - before} revoked, ${JSON.stringify((await standin()).liveRefreshTokens)}`);
+        } finally {
+            await control('/mode', { slowGets: 0 });
+            await call('papa', 'DELETE', '/JellyfinMod/Trakt/Me/Connect');
+        }
+    },
+
 
     // The stock plugin off for everything T2 on (JellyfinMod sends nothing while it is loaded); t1restore turns it on again.
     async stockOff() {
@@ -634,6 +659,44 @@ const steps = {
         await page.close();
     },
 
+    // p14.f1 (item 2): a title left waiting brings no sync back while the sync would not send it ("Send watches Trakt is missing"
+    // off); a waiting title Trakt already has reads "already on Trakt" after the sync, not sent, and gets no second play.
+    async t2waiting() {
+        await control('/reset', {});
+        await loadFixtures();
+        for (const item of [fx.e1, fx.e2]) await unplay(item);
+        await sleep(6000);
+        try {
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { scrobble: false, sendMissing: false });
+            await syncNow();
+            await play(fx.e1);
+            await until('the title waiting', async () => (await activityOf(fx.e1)) === 'waiting', 20000, 1000);
+            verify('t2waiting', 'sending missing watches off: a waiting title schedules no sync', !(await me()).account.nextSyncAt, (await me()).account.nextSyncAt ?? '');
+            const synced = await syncNow();
+            verify('t2waiting', 'nor does the sync after it', !synced.nextSyncAt && (await activityOf(fx.e1)) === 'waiting', `${synced.nextSyncAt ?? ''} ${await activityOf(fx.e1)}`);
+            const last = (await me()).account.lastSyncAt;
+            await sleep(75000);
+            verify('t2waiting', 'no sync ran in more than the quiet time (1 min)', (await me()).account.lastSyncAt === last, `${last} / ${(await me()).account.lastSyncAt}`);
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { scrobble: true, sendMissing: true });
+            await syncNow();
+            verify('t2waiting', 'back on, Sync Now sends it once and it reads sent', (await plays(fx.e1)).length === 1 && (await activityOf(fx.e1)) === 'sent', `${(await plays(fx.e1)).length} ${await activityOf(fx.e1)}`);
+            // Trakt down at the stop: e2 waits; meanwhile Trakt gets its play elsewhere; the sync has nothing to send for it.
+            await control('/mode', { down: true });
+            await play(fx.e2);
+            await until('e2 waiting', async () => (await activityOf(fx.e2)) === 'waiting', 60000, 1000);
+            await control('/plays', { plays: [{ season: fx.e2.ParentIndexNumber, number: fx.e2.IndexNumber, watched_at: new Date().toISOString() }] });
+            await control('/mode', { down: false });
+            await syncNow();
+            verify('t2waiting', 'a waiting title Trakt already has reads "already on Trakt", with no second play', (await activityOf(fx.e2)) === 'already on Trakt' && (await plays(fx.e2)).length === 1,
+                `${await activityOf(fx.e2)}, ${(await plays(fx.e2)).length} play(s)`);
+        } finally {
+            await control('/mode', { down: false });
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { scrobble: true, sendMissing: true });
+            for (const item of [fx.e1, fx.e2]) await unplay(item);
+            await sleep(6000);
+        }
+    },
+
 
     // Bringing: Trakt's watches become watched here with Trakt's time; the 10-minute rule and the higher play count; resume points.
     async t3import() {
@@ -741,7 +804,7 @@ const steps = {
             await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { collection: true, collectionKeep: true, collectionDetails: true });
             await syncNow();
             const state = await standin();
-            verify('t4collection', 'the sync adds what the collection lacks, with file details', state.collection.movies.some(row => row.movie?.ids?.imdb === fx.movie.ProviderIds.Imdb && row.details?.resolution === 'hd_1080p')
+            verify('t4collection', 'the sync adds what the collection lacks, with file details', state.collection.movies.some(row => row.movie?.ids?.imdb === fx.movie.ProviderIds.Imdb && row.metadata?.resolution === 'hd_1080p')
                 && state.collection.shows.length > 0, `${state.collection.movies.length} movie(s), ${state.collection.shows.length} show(s)`);
             const sentEpisodes = JSON.stringify(state.collection.shows);
             verify('t4collection', 'placeholders are never sent to the collection', !/"number":3/.test(sentEpisodes) || !fx.placeholder, sentEpisodes.slice(0, 200));
@@ -753,8 +816,8 @@ const steps = {
             let posts = (await standin()).collectionPosts;
             await scan();
             await until('the fixture movie in the collection', collected, 60000, 1000);
-            verify('t4collection', 'a library add reaches the collection once, with its file details', (await standin()).collectionPosts === posts + 1 && (await collected()).details?.resolution === 'sd_480p',
-                `${(await standin()).collectionPosts - posts} post(s), ${JSON.stringify((await collected()).details)}`);
+            verify('t4collection', 'a library add reaches the collection once, with its file details', (await standin()).collectionPosts === posts + 1 && (await collected()).metadata?.resolution === 'sd_480p',
+                `${(await standin()).collectionPosts - posts} post(s), ${JSON.stringify((await collected()).metadata)}`);
             // An update with the same file details sends nothing; other file details send one update.
             posts = (await standin()).collectionPosts;
             await jf('oleksii', 'POST', `/Items/${(await fixture()).Id}/Refresh?metadataRefreshMode=FullRefresh&replaceAllMetadata=false`);
@@ -763,7 +826,7 @@ const steps = {
             rmSync(file);
             cpSync(movieFile, file);
             await scan();
-            await until('the new file details', async () => (await collected())?.details?.resolution === 'hd_1080p', 60000, 1000);
+            await until('the new file details', async () => (await collected())?.metadata?.resolution === 'hd_1080p', 60000, 1000);
             verify('t4collection', 'an update with other file details reaches the collection once', (await standin()).collectionPosts === posts + 1, `${(await standin()).collectionPosts - posts} post(s)`);
             // A removal: kept with keep on; removed with keep off.
             posts = (await standin()).collectionPosts;
@@ -773,12 +836,27 @@ const steps = {
                 `${(await standin()).collectionPosts - posts} post(s)`);
             await cleanEntries();
             await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { collectionKeep: false });
-            mkdirSync(folder, { recursive: true });
-            cpSync(join(source, episodeFile), file);
-            writeFileSync(join(folder, 'movie.nfo'), '<?xml version="1.0" encoding="utf-8"?><movie><title>JellyfinMod P14 Movie</title><year>2026</year><imdbid>tt9914001</imdbid><tmdbid>9914001</tmdbid></movie>');
-            await scan();
-            await until('the fixture back', async () => (await fixture())?.LocationType === 'FileSystem', 60000, 2000);
-            await sleep(12000);
+            const readd = async () => {
+                mkdirSync(folder, { recursive: true });
+                cpSync(join(source, episodeFile), file);
+                writeFileSync(join(folder, 'movie.nfo'), '<?xml version="1.0" encoding="utf-8"?><movie><title>JellyfinMod P14 Movie</title><year>2026</year><imdbid>tt9914001</imdbid><tmdbid>9914001</tmdbid></movie>');
+                await scan();
+                await until('the fixture back', async () => (await fixture())?.LocationType === 'FileSystem', 60000, 2000);
+                await sleep(12000);
+            };
+            // p14.f1 (item 8): keep off, but the title's library switched off: its removal goes nowhere (decided by the libraries it was
+            // in when it was removed, not read again from the removed title).
+            const movies = fx.libraries.find(library => library.name === 'Movies');
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { excludedLibraries: [movies.id] });
+            await readd();
+            posts = (await standin()).collectionPosts;
+            await removeItem();
+            rmSync(folder, { recursive: true, force: true });
+            verify('t4collection', 'keep off, its library switched off: a removed title stays in the collection', !!(await collected()) && (await standin()).collectionPosts === posts,
+                `${(await standin()).collectionPosts - posts} post(s)`);
+            await cleanEntries();
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { excludedLibraries: [] });
+            await readd();
             await removeItem();
             rmSync(folder, { recursive: true, force: true });
             await until('the removal', async () => !(await collected()), 60000, 1000);
@@ -788,8 +866,46 @@ const steps = {
             rmSync(folder, { recursive: true, force: true });
             await cleanEntries().catch(() => undefined);
             await sleep(3000);
-            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { collection: false, collectionKeep: true });
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { collection: false, collectionKeep: true, excludedLibraries: [] });
             verify('t4collection', 'no JellyfinMod P14 fixture is left in the library', !(await fixture()));
+        }
+    },
+
+    // p14.f1 (item 1): with "Send file details" on, the sync sends a title the collection holds with other file details, and only
+    // that title; once Trakt holds them it sends nothing; with it off, other details send nothing.
+    async t4details() {
+        const sentPosts = (state, from) => state.requests.slice(from).filter(entry => entry.route === '/sync/collection').map(entry => entry.sent ?? []);
+        const row = state => state.collection.movies.find(entry => entry.movie?.ids?.imdb === fx.movie.ProviderIds.Imdb);
+        const stale = async () => {
+            const state = await standin();
+            const movies = state.collection.movies.map(entry => (entry.movie?.ids?.imdb === fx.movie.ProviderIds.Imdb ? { ...entry, metadata: { ...entry.metadata, resolution: 'sd_480p' } } : entry));
+            await control('/collection', { movies, shows: state.collection.shows });
+        };
+        try {
+            await control('/reset', {});
+            await loadFixtures();
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { collection: true, collectionKeep: true, collectionDetails: true });
+            await syncNow();
+            verify('t4details', 'the first sync fills the collection with file details', row(await standin())?.metadata?.resolution === 'hd_1080p', JSON.stringify(row(await standin())?.metadata ?? null));
+            // Trakt's copy goes stale while JellyfinMod is not running (the real case: a file replaced while the collection was off, or
+            // an update that failed); within one run a title whose details were already sent is not sent again for them.
+            await stale();
+            await restartEnv();
+            let from = (await standin()).requests.length;
+            await syncNow();
+            const posts = sentPosts(await standin(), from);
+            verify('t4details', 'the sync sends the title with other details on Trakt, and only it', posts.length === 1 && posts[0].join(',') === `movie ${fx.movie.ProviderIds.Imdb}`
+                && row(await standin())?.metadata?.resolution === 'hd_1080p', JSON.stringify(posts));
+            from = (await standin()).requests.length;
+            await syncNow();
+            verify('t4details', 'once Trakt holds them, the next sync sends nothing', sentPosts(await standin(), from).length === 0, JSON.stringify(sentPosts(await standin(), from)));
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { collectionDetails: false });
+            await stale();
+            from = (await standin()).requests.length;
+            await syncNow();
+            verify('t4details', '"Send file details" off: other details send nothing', sentPosts(await standin(), from).length === 0, JSON.stringify(sentPosts(await standin(), from)));
+        } finally {
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { collection: false, collectionKeep: true, collectionDetails: true });
         }
     },
 
