@@ -2949,4 +2949,5 @@ nm.8: a read state per row replaces Seen on open: table `NotificationReads (User
 `unread`/`unreadCount`, reads pruned after 30 days; the panel's Mark as Read check (computer hover, TV Left; none on touch), Mark
 All as Read in the head while something is unread, New holding the unread rows and Earlier the read ones. Gate 1 on beta in
 Playwright Chromium (computer and TV 1920×1080, dark, oleksii). Not run yet: phone, tablet, light, TV 1280×720, Google Chrome,
-nata, the e2e runners, the Codex review.
+nata, the e2e runners, the Codex review. Gate 1 approved by the user 2026-12-04 ("yes"); the computer showing the check on keyboard
+focus only after a key (a click on the bell also focuses the first row), where the mockup shows it on any focus, accepted ("ok").
