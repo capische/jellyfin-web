@@ -23,7 +23,7 @@ it skips, **Ask to Skip** is the plain [Skip button](skip-button.md) as before, 
 - **The fill** — the whole pill fills primary `#00a4dc` from the left over the 5 s, in 0.1 s linear steps, inside the pill's
   round shape. The sentence is drawn twice, once on the glass and once inside the fill, clipped with it (the Resume
   technique), so it stays white over both.
-- **×** — the controls' round button (`.dbtn` values: 3em, 1.6em glyph, the size of Play/Pause), white glyph on white 14.6 % (φ⁻⁴), 23.6 % (φ⁻³) on hover, pressed to 96 %. Its `aria-label`, `title` and
+- **×** — the controls' round button (`.dbtn` values: 3em, 1.6em glyph, the size of Play/Pause), white glyph, bare at rest like every other × in the app (`.rb`, the notifications bar's ×; the user 2026-12-05), white 14.6 % (φ⁻⁴) on hover, pressed to 96 %. Its `aria-label`, `title` and
   `data-tip` read *Cancel*. TV: × takes focus and shows a white ring, 0.15em wide at 0.15em offset (the user's choice over
   the shared primary ring, so it shows over the blue); a keyboard focus on a computer shows the same ring.
 - **Phone** — the pill spans the width with Up Next's 5 % margins (12em up); × sits at the right end.

@@ -93,8 +93,8 @@
     transform: translateY(-50%);
 }
 
-/* × : the controls' round button (`.dbtn`: 3em, glyph 1.6em), Bφ¹ from the sentence; white on a white 14.6 % (φ⁻⁴) disc, so
-   it shows over the blue, 23.6 % (φ⁻³) on hover. */
+/* × : the controls' round button (`.dbtn`: 3em, glyph 1.6em), Bφ¹ from the sentence; bare at rest like every other × (the
+   user 2026-12-05: "let's be consistent"), a white 14.6 % (φ⁻⁴) disc on hover. */
 .jfmod-capX {
     position: relative;
     flex: none;
@@ -109,12 +109,12 @@
     border-radius: 50%;
     font-size: 1em;
     color: #fff;
-    background: rgba(255, 255, 255, 0.146);
+    background: transparent;
     cursor: pointer;
     transition: background-color 0.146s ease, transform 0.146s ease;
 }
 
-.jfmod-capX:hover { background: rgba(255, 255, 255, 0.236); }
+.jfmod-capX:hover { background: rgba(255, 255, 255, 0.146); }
 .jfmod-capX:active { transform: scale(0.96); }
 
 .jfmod-capX svg {
