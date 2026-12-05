@@ -717,6 +717,16 @@ html.jfmod-chrome.jfmod-chromePlayer {
 
     @media (orientation: portrait) {
         &.layout-mobile .skip-button-container { bottom: 12.382rem; }
+
+        /* While Skip shows, the title keeps the series and number and drops the episode's name, cut without dots (the user
+           2026-12-05: "keep Peep Show - S1:E1 and no ..."); it stops 9rem short of the right edge, the button's width and inset. */
+        &.layout-mobile:has(.skip-button-container .skip-button:not(.hide)) .jfmod-osdName {
+            overflow: hidden;
+            padding-right: 9rem;
+            white-space: nowrap;
+        }
+
+        &.layout-mobile:has(.skip-button-container .skip-button:not(.hide)) .jfmod-osdEpisode { display: none; }
     }
 
     .skip-button {

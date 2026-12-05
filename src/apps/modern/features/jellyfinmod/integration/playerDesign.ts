@@ -4,6 +4,18 @@ import { icons } from '../design/icons';
 
 const svg = (name: keyof typeof icons) => `<svg data-ds-icon="${name}" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
 
+/** An episode's own name sits in its own span, so a phone can drop it while Skip Intro shows ("Peep Show - S1:E1"). */
+const paintName = (name: Element, text: string, item?: { Type?: string | null; Name?: string | null } | null) => {
+    const episode = item?.Type === 'Episode' && item.Name ? ` - ${item.Name}` : '';
+    const split = !!episode && text.endsWith(episode);
+    name.textContent = split ? text.slice(0, -episode.length) : text;
+    if (!split) return;
+    const span = document.createElement('span');
+    span.className = 'jfmod-osdEpisode';
+    span.textContent = episode;
+    name.append(span);
+};
+
 /** The player's template carries the mockup's markup; this adds its root classes (always dark), its icons and its title line. */
 export const paintPlayer = (view: HTMLElement) => {
     view.querySelectorAll<HTMLElement>('[data-ds-i]').forEach(button => {
@@ -31,10 +43,11 @@ export const paintPlayer = (view: HTMLElement) => {
         titleContainer?.classList.toggle('jfmod-empty', !originalTitle?.textContent?.trim());
         const ends = endsAt?.textContent ?? '';
         if (endsAt && ends !== ends.trim()) endsAt.textContent = ends.trim();
-        if (name) name.textContent = (pageTitle?.textContent ?? '').replace(/ \(\d{4}\)$/, '');
+        const text = (pageTitle?.textContent ?? '').replace(/ \(\d{4}\)$/, '');
         const player = playbackManager.getCurrentPlayer();
+        const item = player && playbackManager.currentItem(player);
+        if (name) paintName(name, text, item);
         if (!player) return;
-        const item = playbackManager.currentItem(player);
         const height = playbackManager.currentMediaSource(player)?.MediaStreams?.find((stream: { Type?: string }) => stream.Type === 'Video')?.Height;
         if (facts) facts.textContent = [item?.ProductionYear, height && `${height}p`].filter(Boolean).join(' · ');
     };
