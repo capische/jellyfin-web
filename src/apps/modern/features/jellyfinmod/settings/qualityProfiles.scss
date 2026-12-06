@@ -33,10 +33,15 @@
     border-bottom-color: var(--jf-palette-primary-main, #00a4dc);
 }
 
+/* φ steps of the dialog's 1em: Bφ⁻¹ between the buttons, Bφ⁻² between wrapped rows and above the line under them. */
 .jfmod-qp-seg {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3em;
+    gap: 0.382em 0.618em;
+}
+
+.jfmod-qp-seg + .fieldDescription {
+    margin-top: 0.382em;
 }
 
 .jfmod-qp-segbtn {
@@ -233,3 +238,12 @@
 
 /* The Predefined heading opens the dialog body, so it takes no top margin. */
 .jfmod-qp .jfmod-grouptitle { margin-top: 0; }
+
+/* TV: a focused disclosure takes the settings dialog's TV ring (settings.scss: 0.16em in the text colour, 0.12em off), not the
+   browser's thin one (user, 2026-12-05: "use the TV ring for Advanced"). */
+.layout-tv .jfmod-qp .jfmod-qp-adv > summary:focus,
+.layout-tv .jfmod-qp .jfmod-qp-ordertried > summary:focus {
+    outline: 0.16em solid #fff;
+    outline: 0.16em solid var(--jf-palette-text-primary, #fff);
+    outline-offset: 0.12em;
+}

@@ -136,6 +136,14 @@ const scrollIntoModalView = (element: HTMLElement, modal: HTMLElement) => {
     }
 };
 
+/** The pop-up's scrolling part (a dialog's content) that holds the element, if any. */
+const scrollerOf = (element: HTMLElement, modal: HTMLElement) => {
+    for (let parent = element.parentElement; parent && parent !== modal; parent = parent.parentElement) {
+        if (/auto|scroll/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight + 1) return parent;
+    }
+    return null;
+};
+
 const focusWithin = (element: HTMLElement, modal: HTMLElement) => {
     focusManager.focus(element);
     scrollIntoModalView(element, modal);
@@ -174,7 +182,13 @@ const move = (modal: HTMLElement, direction: Direction) => {
 
     // A control inside a row moves on as its row does, so Down from a row's settings button reaches the next row.
     const source = candidates.find(candidate => candidate !== active && candidate.contains(active)) ?? active;
-    MOVES[direction](source, { container: modal, focusableElements: outermost(candidates) });
+    // Up and Down stay inside a dialog's scrolling content while it has a control that way: one scrolled out of sight is
+    // farther than the dialog's actions, which would otherwise win (the quality profile's opened Advanced, P4.FU9).
+    const scroller = direction === 'up' || direction === 'down' ? scrollerOf(source, modal) : null;
+    if (scroller) {
+        MOVES[direction](source, { container: scroller, focusableElements: outermost(candidates).filter(candidate => scroller.contains(candidate)) });
+    }
+    if (document.activeElement === active) MOVES[direction](source, { container: modal, focusableElements: outermost(candidates) });
 
     const moved = document.activeElement as HTMLElement | null;
     if (moved && moved !== active && modal.contains(moved)) scrollIntoModalView(moved, modal);

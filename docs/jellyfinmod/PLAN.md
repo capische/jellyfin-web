@@ -860,6 +860,16 @@ breakdown in [`PHASE4.md`](PHASE4.md) (plan-ops#8, low, single-source). Current 
   `quality-profiles.mjs` passes on local environment echo in Chromium (desktop, phone, a TV smoke) and real Chrome (desktop,
   phone). Not run: the Pi, the Dashboard page's own profile editor (unchanged), `s11-fresh.mjs` (Pi image rig; it still
   drives the old dialog and expects an empty profile step, so it needs updating), Codex review.
+  **P4.FU9 follow-up, built (not accepted) 2026-12-05, gate 1 (`fix/settings-design-checks`):** the dialog's segmented
+  buttons take the φ gaps (0.618em apart, 0.382em between wrapped rows and above the line under them; they touched at
+  0.3em), and on the TV the remote reaches and opens Advanced and Change the order tried (each summary a D-pad stop; Up and
+  Down stay inside a dialog's scrolling content before its actions, `shell/dpadModals.ts`, UX §13 rule 9). Guide:
+  [quality-profiles.md](design/guides/quality-profiles.md). Gate 1 approved by the user 2026-12-05 with the summaries' TV
+  ring. Gate 2 on local environment charlie: `settings-design.mjs` 835/835 on Chromium and on real Chrome,
+  `quality-profiles.mjs` 124/124 on both. A keyboard walk of every settings and wizard dialog on the TV: all controls reached except some
+  of the profile dialog's segmented buttons and matrix cells, which Right skips on master too (fewer reached there); a follow-up.
+  `tv-shell.mjs` grid menus' remote Back fails intermittently on master and on this build alike (design menus, not MUI pop-ups).
+  Not run: a physical TV, Codex review.
   **P4.FU10, built (not accepted) 2026-10-17: a grab is queued from the moment it is made, on every page and device** (user,
   testing 28096 after adding a season pack and opening the season: its rows showed Not Downloaded; "it is better to show queued
   state than a wrong one"; [UX.md](UX.md) §3.3 and §9.1, [API.md](API.md) *Queue*). Owner: Phase 4 follow-up (P4.FU6's

@@ -833,6 +833,32 @@ for (const name of only) {
                 record(name, 'profiles dialog: every quality has Move Up, Move Down and Remove; the ends are refused, not disabled',
                     order.length > 0 && JSON.stringify(order) === JSON.stringify(expected), order);
                 if (layout.tv) {
+                    // The order list sits in Advanced › Change the Order Tried, both closed (P4.FU9): the remote opens them, Down
+                    // to each one's summary and Enter there, then Down reaches the first quality.
+                    const opened = [];
+                    await page.locator('.MuiDialog-paper [data-qp="predefined"]').focus();
+                    for (const toggle of ['advanced', 'order-toggle']) {
+                        let onIt = false;
+                        for (let press = 0; press < 40 && !onIt; press++) {
+                            await page.keyboard.press('ArrowDown');
+                            await page.waitForTimeout(150);
+                            onIt = await page.evaluate(qp => !!document.activeElement?.matches(`.MuiDialog-paper [data-qp="${qp}"] > summary`), toggle);
+                        }
+                        if (onIt) {
+                            await page.keyboard.press('Enter');
+                            await page.waitForTimeout(300);
+                        }
+                        opened.push(await page.evaluate(qp => !!document.querySelector(`.MuiDialog-paper [data-qp="${qp}"]`)?.open, toggle));
+                    }
+                    let inFirst = false;
+                    for (let press = 0; press < 10 && !inFirst; press++) {
+                        await page.keyboard.press('ArrowDown');
+                        await page.waitForTimeout(150);
+                        inFirst = await page.evaluate(() => !!document.activeElement?.closest('.jfmod-qrow')
+                            && document.activeElement.closest('.jfmod-qrow') === document.querySelector('.MuiDialog-paper .jfmod-qrow'));
+                    }
+                    record(name, 'profiles dialog: the remote opens Advanced and Change the Order Tried with Down and Enter, and Down reaches the first quality',
+                        opened.every(Boolean) && inFirst, { opened, inFirst });
                     // The remote walks onto a refused arrow too: Left from the first quality's Move Down reaches its Move Up,
                     // and Enter there moves nothing.
                     const firstDown = page.locator('.MuiDialog-paper .jfmod-qrow').first().locator('[data-row-action="down"]');

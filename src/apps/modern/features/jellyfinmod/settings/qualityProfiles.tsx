@@ -467,7 +467,7 @@ export const QualityProfileDialog: FC<DialogProps> = ({ api, profile: initial, q
                 <div className='jfmod-qp-sum' data-qp='summary'><Sentence record={draft} /></div>
                 {problems.map(problem => <div key={problem} className='jfmod-qp-problem' role='alert'>{problem}</div>)}
                 <details className='jfmod-qp-adv' data-qp='advanced'>
-                    <summary>Advanced<span className='jfmod-qp-advstate' data-qp='custom'>{custom ? 'custom values' : 'set by the simple choices above'}</span></summary>
+                    <summary tabIndex={0}>Advanced<span className='jfmod-qp-advstate' data-qp='custom'>{custom ? 'custom values' : 'set by the simple choices above'}</span></summary>
                     <div className='jfmod-qp-field'>
                         <span className='jfmod-qp-label'>Allowed qualities — source × resolution</span>
                         <table className='jfmod-qp-matrix'>
@@ -501,7 +501,7 @@ export const QualityProfileDialog: FC<DialogProps> = ({ api, profile: initial, q
                     {/* The order editor is for exceptions only (user, 2026-10-15: "I would assume order, and it's too advanced"); the matrix sets the
                         usual order and the record keeps whatever order this list has. */}
                     <details className='jfmod-qp-ordertried' data-qp='order-toggle'>
-                        <summary>Change the order tried</summary>
+                        <summary tabIndex={0}>Change the order tried</summary>
                         <div className='fieldDescription'>
                             The matrix already sets the usual order: higher resolution first, then Remux, Blu-ray, WEB-DL, WEBRip, HDTV. Change it here only for an
                             exception, such as WEB-DL before Blu-ray.

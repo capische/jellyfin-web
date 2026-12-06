@@ -88,6 +88,17 @@ Simple by default, the whole model under Advanced. The 80 % path is open, pick a
 Fields: label `.jfmod-qp-label` .88em secondary; inputs 6 % white fill with a bottom hairline, radius `.2em .2em 0 0`,
 focus underline in the primary; every size in `em`; no `gap` outside the dialog's own flex rows that already use it.
 
+Segmented buttons are separate bordered buttons, not a joined control, so they keep the spacing of buttons side by side
+(`fix/settings-design-checks`, 2026-12-05, gate 1 approved by the user the same day; it was 0.3em, 4–6 px, which the settings
+design check counts as touching). B = the dialog's 1em: **Bφ⁻¹ (0.618em)** between the buttons, **Bφ⁻² (0.382em)** between
+wrapped rows, and Bφ⁻² above the `fieldDescription` right under them (File size, Prefer), which sat on them at 0 px.
+
+On the TV the remote reaches **Advanced** and **Change the order tried**: each `<summary>` has `tabIndex={0}`, a stop of the
+pop-up's D-pad (`shell/dpadModals.ts`), and Enter opens it. Focused, it draws the settings dialog's TV ring: a 0.16em
+outline in the text colour (`--jf-palette-text-primary`), 0.12em off the summary, as on the dialog's buttons and row icons, not
+the browser's thin blue one (user, 2026-12-05: "use the TV ring for Advanced"; gate 1 approved the same day). Up and Down stay inside the dialog's scrolling content while it has a
+control that way, so Down from an opened Advanced goes into the matrix rather than to Cancel (same date and gate).
+
 ## Words
 
 - Quality ids are **pretty-printed** everywhere the user reads them: `remux-2160p` → **4K Remux**, `bluray-1080p` →

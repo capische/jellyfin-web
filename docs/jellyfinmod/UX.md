@@ -1846,7 +1846,9 @@ explicit that TV bugs are only reachable by D-pad at 1920x1080.
 9. **MUI pop-ups obey the remote** (PHASE7 decision 13, 2026-09-24). Back closes the top menu,
    popover or dialog and nothing else, whichever key the remote sends; arrows move inside it and
    never into the page behind; Enter toggles checkboxes and switches; opening one focuses its first
-   control. `shell/dpadModals.ts` does this for every MUI pop-up, so a new screen gets it by using
+   control. Up and Down stay inside a dialog's scrolling content while it has a control that way, then
+   reach its actions; a `<summary>` in a pop-up is a stop when it has `tabIndex={0}` (P4.FU9, 2026-12-05).
+   `shell/dpadModals.ts` does this for every MUI pop-up, so a new screen gets it by using
    MUI rather than by handling keys itself.
 10. **Enter toggles a switch outside a pop-up too** (P7.TV, user 2026-10-28: "fix TV enter"). Browsers
    toggle a checkbox on Space only; `shell/dpadModals.ts` makes the remote's OK toggle a focused
