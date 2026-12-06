@@ -20,6 +20,7 @@ touch target, the safe-area insets, the video's own aspect ratio, 1 px chapter m
 - **Transport** on the picture's centre: Play/Pause a white disc s3 (white 85.4 % playing, full white paused, the glyph nudged
   to the optical centre) with an s2 `#101010` glyph; **skip back** and **skip forward** s2 either side of it, s1 glyphs in
   44 pt targets. The glyphs carry the user's own lengths (*Settings › Playback*, `skipBackLength` / `skipForwardLength`).
+  The length is Inter Bold, named (a button's `inherit` is the system font on iOS), its ink centred on the ring's centre.
 - **Bottom block**, s-1 above the bottom inset, gutter to gutter:
   - the **bar**: s-3 at rest, no thumb, white 30 % track, primary fill, chapters as 1 px white 61.8 % marks, in a 44 pt hit
     area;

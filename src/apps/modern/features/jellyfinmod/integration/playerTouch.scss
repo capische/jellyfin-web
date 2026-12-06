@@ -167,7 +167,9 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
         }
 
         .jfmod-pcSkip[disabled] { opacity: 0.382; }
-        .jfmod-pcSkipGlyph text { font-family: inherit; }
+        // The player's Inter by name: a <button> takes the system font on iOS, so `inherit` drew the number in SF (the user 2026-12-06,
+        // "5 is not centered").
+        .jfmod-pcSkipGlyph text { font-family: jfmod-inter, system-ui, sans-serif; }
 
         // The bar at the top of the block, gutter to gutter: s-3 at rest with no thumb (AVPlayer), in a 44 pt hit area.
         .tline {

@@ -19,12 +19,13 @@ const FEEDBACK_MS = 800;
 
 const svg = (name: keyof typeof icons) => `<svg data-ds-icon="${name}" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
 
-/** The round arrow with the length inside it (the mockup's glyph); forward is the mirror of back. */
+/** The round arrow with the length inside it (the mockup's glyph); forward is the mirror of back. The baseline puts Inter Bold's
+ * digits' ink centre on the ring's centre (12, 12). */
 const skipGlyph = (seconds: number, forward: boolean) => '<svg class="jfmod-pcSkipGlyph" viewBox="0 0 24 24" aria-hidden="true">'
     + `<g${forward ? ' transform="translate(24 0) scale(-1 1)"' : ''}>`
     + '<path d="M12 3a9 9 0 1 1-8.2 5.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
     + '<path d="M14.6 0.6 12 3l2.6 2.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>'
-    + `<text x="12" y="15.4" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor">${seconds}</text></svg>`;
+    + `<text x="12" y="15.25" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor">${seconds}</text></svg>`;
 
 // The setters double as getters when given no value (upstream's userSettings).
 const lengths = () => ({
