@@ -84,7 +84,14 @@ const HeroBody: FC<Props> = ({ item, backdrop, overview, details, onPlay, error 
     const shown = useShownUserData(item.Id, item.UserData?.Played, item.UserData?.IsFavorite);
     const [height, setHeight] = useState(heroHeight);
     useLayoutEffect(() => {
-        const resize = () => setHeight(heroHeight());
+        // Only a width change counts: iOS Safari resizes the window's height each time its toolbar hides or shows during a
+        // scroll, and following that made the hero, and everything under it, jump while scrolling.
+        let width = window.innerWidth;
+        const resize = () => {
+            if (window.innerWidth === width) return;
+            width = window.innerWidth;
+            setHeight(heroHeight());
+        };
         window.addEventListener('resize', resize);
         return () => window.removeEventListener('resize', resize);
     }, []);
