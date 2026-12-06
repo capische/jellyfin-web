@@ -1,6 +1,7 @@
 import { playbackManager } from 'components/playback/playbackmanager';
 import { readEnvironment } from '../design/Root';
 import { icons } from '../design/icons';
+import { paintTouchControls } from './playerTouch';
 
 const svg = (name: keyof typeof icons) => `<svg data-ds-icon="${name}" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
 
@@ -56,8 +57,10 @@ export const paintPlayer = (view: HTMLElement) => {
     if (originalTitle) titles.observe(originalTitle, { childList: true, characterData: true, subtree: true });
     if (endsAt) titles.observe(endsAt, { childList: true });
     title();
+    const touch = paintTouchControls(view);
 
     return () => {
+        touch();
         environment.disconnect();
         titles.disconnect();
         window.removeEventListener('resize', update);

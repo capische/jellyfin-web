@@ -16,7 +16,7 @@ portrait), where the control pills wrap to two rows, it sits at 12.382rem: base 
 about 11 px between the button and the remaining time, as on a computer (the button sits about 4 px above its container's
 bottom). While it shows there, the title keeps the series and episode number and drops the episode's name (`.jfmod-osdEpisode`), on one line cut without dots, 9rem short of the right edge (the button's width and inset; the user 2026-12-05: "keep Peep Show - S1:E1 and no ..."). Held sideways the pills share one
 row and 9.618rem is already clear. Computer and TV are unchanged.
-Upstream's show/hide fade and timing are unchanged. Code: `shell/sharedChrome.scss`, the `html.jfmod-chrome.jfmod-chromePlayer` block.
+On the iPhone held upright (the player controls redesign, [player-controls.md](player-controls.md), gate 1 built, not accepted) it sits s-1 above the bottom block (its bar, times and tools), its right edge on the s0 gutter. Upstream's show/hide fade and timing are unchanged. Code: `shell/sharedChrome.scss`, the `html.jfmod-chrome.jfmod-chromePlayer` block.
 
 **Auto-skip (IDB3, approved 2026-12-04):** this button is what **Ask to Skip** shows. **Skip**, now the default for Intro and
 Credits, shows no Skip button: it counts down on a filling pill instead ([autoskip-countdown.md](autoskip-countdown.md)).

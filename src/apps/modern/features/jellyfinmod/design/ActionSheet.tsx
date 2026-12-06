@@ -24,7 +24,7 @@ const aliases: Record<string, string> = {
     favorite: 'heart', person: 'person', check: 'check', close: 'close', stop: 'close', swap_horiz: 'swap'
 };
 const paths: Record<string, string> = { ...icons, ...menuIcons, download: menuIcons.down };
-const playerIcons: Record<string, string> = { aspectratio: 'ratio', playbackrate: 'speed', quality: 'hd', repeatmode: 'repeat', suboffset: 'subs', subtitleappearance: 'subs', stats: 'stats' };
+const playerIcons: Record<string, string> = { aspectratio: 'ratio', playbackrate: 'speed', quality: 'hd', repeatmode: 'repeat', suboffset: 'subs', subtitleappearance: 'subs', stats: 'stats', 'jfmod-previousepisode': 'previous' };
 
 export const MenuIcon: FC<{ name: string }> = ({ name }) => <svg viewBox='0 0 24 24' aria-hidden='true'><path d={paths[aliases[name] || name] || menuIcons.info} /></svg>;
 

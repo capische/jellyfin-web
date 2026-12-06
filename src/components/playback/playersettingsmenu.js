@@ -1,5 +1,6 @@
 import actionsheet from '../actionSheet/actionSheet';
 import { playerSubmenu } from 'apps/modern/features/jellyfinmod/design/playerMenu';
+import { choosePreviousEpisode, previousEpisodeItems } from 'apps/modern/features/jellyfinmod/integration/playerTouch';
 import { playbackManager } from '../playback/playbackmanager';
 import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -187,7 +188,8 @@ function showPlaybackRateMenu(player, btn, boxed, parent) {
 function showWithUser(options, player, user) {
     const supportedCommands = playbackManager.getSupportedCommands(player);
 
-    const menuItems = [];
+    // JellyfinMod: the iPhone's More starts with Previous Episode (player controls, decision A).
+    const menuItems = previousEpisodeItems(player);
     if (supportedCommands.indexOf('SetAspectRatio') !== -1) {
         const currentAspectRatioId = playbackManager.getAspectRatio(player);
         const currentAspectRatio = playbackManager.getSupportedAspectRatios(player).filter(function (i) {
@@ -291,6 +293,7 @@ export function show(options) {
 
 function handleSelectedOption(id, options, player) {
     const parent = () => show(options);
+    if (choosePreviousEpisode(id, player)) return Promise.resolve();
     switch (id) {
         case 'quality':
             return showQualityMenu(player, options.positionTo, options.boxed, parent);

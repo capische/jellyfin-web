@@ -26,7 +26,7 @@ it skips, **Ask to Skip** is the plain [Skip button](skip-button.md) as before, 
 - **×** — the controls' round button (`.dbtn` values: 3em, 1.6em glyph, the size of Play/Pause), white glyph, bare at rest like every other × in the app (`.rb`, the notifications bar's ×; the user 2026-12-05), white 14.6 % (φ⁻⁴) on hover, pressed to 96 %. Its `aria-label`, `title` and
   `data-tip` read *Cancel*. TV: × takes focus and shows a white ring, 0.15em wide at 0.15em offset (the user's choice over
   the shared primary ring, so it shows over the blue); a keyboard focus on a computer shows the same ring.
-- **Phone** — the pill spans the width with Up Next's 5 % margins (12em up); × sits at the right end.
+- **Phone** — the pill spans the width with Up Next's 5 % margins (12em up); × sits at the right end. On the iPhone held upright ([player-controls.md](player-controls.md), gate 1 built, not accepted) it spans the s0 gutters and sits s-1 above the bottom block.
 - **Motion** — the pill rises Bφ¹ and fades in over 0.382 s; it sinks B and fades out over 0.236 s on cancel, at 0 and
   when playback leaves the segment. With reduced motion it appears at once and fades out without sinking; the fill still runs.
 - **Behaviour** — at 0 the player seeks to the segment's end (to the next item for *Next Episode*, or when the segment has no

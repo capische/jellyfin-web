@@ -2990,3 +2990,19 @@ record, checked in Phase 5); a read the server refuses is given back as unread i
 are sent one at a time. Re-run: Phase 1 smoke, Phase 4 and Phase 5 suites, the refused-read checks in Playwright Chromium and
 Google Chrome on beta (the last change, reads one at a time, in Chromium only). Follow-ups stay as listed above (the cancelled
 `UserViews` load, the phone caption, the untested runners, tablet and Back).
+
+## pc — player controls redesign (2026-12-05)
+
+The video player's controls redesigned for every layout: phone and tablet YouTube-style (centre transport with the user's skip
+lengths, double tap to seek with a ripple, bar, times and tools along the bottom), iOS drawn as AVPlayer, the TV as Netflix /
+YouTube on TV (option b), Previous Episode first in the phone's More (decision A). Design, decisions and mockup: workspace
+`reviews/player-controls/` (approved by the user 2026-12-05); guide [player-controls.md](design/guides/player-controls.md).
+Owner: this slice (pc) for the player's controls; the countdown and Skip button stay IDB3's
+([autoskip-countdown.md](design/guides/autoskip-countdown.md), [skip-button.md](design/guides/skip-button.md)), placed here.
+
+**Status 2026-12-06: pc.1 built, gate 1 (not accepted).** The first look: the iPhone held upright only (no title, Close / PiP /
+AirPlay discs, centre transport, double tap, bottom block, seeking, paused, Previous Episode in More, the countdown's and Skip's
+place), on web `feat/player-controls`, deployed to beta and shot in Playwright WebKit as an iPhone (390×844). Upstream's
+`video/index.js` is untouched; the behaviour is mod code (`integration/playerTouch.ts`), the More adapter in
+`playersettingsmenu.js` and one string (PHASE7 §3.2). Not built yet: Android, iPhone landscape, tablet, computer, TV, the tabbed
+Audio / Subtitles / Quality sheet, the chapters strip. Not run: the matrix, real Chrome, a physical iPhone, the Codex review.

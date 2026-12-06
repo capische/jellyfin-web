@@ -1,0 +1,46 @@
+# Player controls (phone, touch)
+
+**Status — design approved by the user 2026-12-05 ("approved, trim the dash"; decisions in the workspace's
+`reviews/player-controls/DECISIONS.md`, mockup `reviews/player-controls/mockup/index.html?layout=phone&os=ios`); gate 1
+(first look): the iPhone held upright only, built, not accepted (pc.1).** Android, iPhone landscape, tablet, computer and
+TV keep today's player until their gates; the tabbed Audio / Subtitles / Quality sheet and the chapters strip are not built
+yet (today's sheets stay behind the buttons).
+
+The iPhone player held upright draws AVPlayer's layout over the picture. Base unit B = 17.4 px (the phone's golden base,
+`--jfmod-s0`); every value is a φ step of it (`sN` = B·φᴺ, `sh` = B·φ^-½, `sH` = B·φ^½). Named exceptions: the 44 pt iOS
+touch target, the safe-area insets, the video's own aspect ratio, 1 px chapter marks.
+
+## Anatomy
+
+- **Dim and fades** — a flat 23.6 % (φ⁻³) black over the picture; a top fade 61.8 % → 0 over s4; a bottom fade from 0 at s4
+  above the bottom block to 85.4 % at the edge (38.2 % and 14.6 % at the ramp's φ points). They go with the controls.
+- **No header, no title** (the user, 2026-12-05). The top row: **Close** at the left, **Picture in Picture** and **AirPlay**
+  at the right; [card-glass](card-glass.md) discs s2 with sH glyphs, s-2 below the top inset on the s0 gutters, s-1 apart.
+  SyncPlay and Cast are not drawn here. Close goes back, as upstream's Back.
+- **Transport** on the picture's centre: Play/Pause a white disc s3 (white 85.4 % playing, full white paused, the glyph nudged
+  to the optical centre) with an s2 `#101010` glyph; **skip back** and **skip forward** s2 either side of it, s1 glyphs in
+  44 pt targets. The glyphs carry the user's own lengths (*Settings › Playback*, `skipBackLength` / `skipForwardLength`).
+- **Bottom block**, s-1 above the bottom inset, gutter to gutter:
+  - the **bar**: s-3 at rest, no thumb, white 30 % track, primary fill, chapters as 1 px white 61.8 % marks, in a 44 pt hit
+    area;
+  - the **times**: elapsed at the left, remaining (`-17:14`, upstream's sign) at the right, sh 600 white 85.4 %;
+  - the **tools row** at the right, s-2 apart, the last glyph on the gutter: **Next Episode** (when there is one), **Audio &
+    Subtitles** (the speech bubble: one of them opens its list, both ask which), **More** (⋯). More starts with
+    **Previous Episode** when the queue has one (decision A). sH glyphs in 44 pt targets.
+- **Seeking** (the thumb dragged): the bar grows to s-2 with an s0 white thumb; the transport, the top row and the tools fade;
+  the times follow the thumb; the preview shows the time at s0 600, s0 above the bar, over the thumb and stopped at the bar's
+  ends, with the trickplay still above it (s-2 corners) when the server has one.
+- **Double tap** on the left or right half seeks back or forward by the user's length; a single tap still shows or hides the
+  controls (it waits 0.3 s for a second tap). Feedback: a card-glass disc s4 centred 23.6 % in from its edge, the s2 skip glyph
+  and `−10 s` / `+30 s` under it at sh 600, a white 14.6 % ripple from s3 to s4; in over 0.146 s, out after 0.8 s. The controls
+  stay as they were. Reduced motion drops the ripple's growth.
+- **Countdown and Skip** — the [auto-skip countdown](autoskip-countdown.md) and the [Skip button](skip-button.md) sit s-1
+  above the bottom block, the countdown gutter to gutter, Skip's right edge on the gutter.
+
+## Code
+
+`integration/playerTouch.ts` (`paintTouchControls`: the injected Close, skip, Audio & Subtitles and double-tap elements, the
+gesture, seeking; `previousEpisodeItems` / `choosePreviousEpisode` for More), `integration/playerTouch.scss` (everything under
+`.page.jfds.jfmod-dsPlayer.plat-iphone.dev-phone` in `@media (orientation: portrait)`), called from
+`integration/playerDesign.ts`; the More adapter in `components/playback/playersettingsmenu.js` (PHASE7 §3.2). The screenshot
+script sets the insets through `--jfmod-pcSat` / `--jfmod-pcSab` (Playwright has none).
