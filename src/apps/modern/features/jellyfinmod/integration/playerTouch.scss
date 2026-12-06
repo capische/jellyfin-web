@@ -126,8 +126,9 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
 
         .btnAirPlay .material-icons { font-size: var(--pc-sH); }
 
-        // The transport on the picture's centre: the white disc s3 with an s2 glyph, skip back and forward s2 either side
-        // of it, s1 glyphs in 44 pt targets.
+        // The transport on the picture's centre: the white disc s3 with an s2 glyph; skip back and forward s1 either side of it,
+        // s2 glyphs in s3 targets (the user 2026-12-06, "bigger"), their centres s3 + s1 from the picture's centre, under the
+        // double-tap disc.
         .btnPause {
             position: fixed;
             z-index: 1;
@@ -152,19 +153,25 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
             z-index: 1;
             top: 50%;
             display: flex;
-            width: $target;
-            height: $target;
-            margin-top: $target * -0.5;
+            align-items: center;
+            justify-content: center;
+            width: var(--jfmod-s3);
+            height: var(--jfmod-s3);
+            margin-top: calc(var(--jfmod-s3) / -2);
             color: #fff;
         }
 
-        .jfmod-pcBack { left: calc(50% - var(--jfmod-s3) / 2 - var(--jfmod-s2) - #{$target}); }
-        .jfmod-pcFwd { left: calc(50% + var(--jfmod-s3) / 2 + var(--jfmod-s2)); }
+        .jfmod-pcBack { left: calc(50% - var(--jfmod-s3) * 1.5 - var(--jfmod-s1)); }
+        .jfmod-pcFwd { left: calc(50% + var(--jfmod-s3) / 2 + var(--jfmod-s1)); }
 
         .jfmod-pcSkip svg {
-            width: var(--jfmod-s1);
-            height: var(--jfmod-s1);
+            width: var(--jfmod-s2);
+            height: var(--jfmod-s2);
         }
+
+        // The feedback disc takes the button's place while it shows.
+        &[data-pc-tap='back'] .jfmod-pcBack,
+        &[data-pc-tap='forward'] .jfmod-pcFwd { visibility: hidden; }
 
         .jfmod-pcSkip[disabled] { opacity: 0.382; }
         // The player's Inter by name: a <button> takes the system font on iOS, so `inherit` drew the number in SF (the user 2026-12-06,
@@ -256,12 +263,13 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
             padding: 0;
         }
 
-        .ctrls .dbtn:not(.btnPip, .btnAirPlay) {
+        .ctrls .dbtn:not(.btnPip, .btnAirPlay, .jfmod-pcSkip) {
             width: $target;
             height: $target;
         }
 
-        .ctrls .dbtn > svg {
+        // Not the skip pair's: they sit in this row's markup but draw on the picture (s2 in s3, above).
+        .ctrls .dbtn:not(.jfmod-pcSkip) > svg {
             width: var(--pc-sH);
             height: var(--pc-sH);
         }
@@ -346,7 +354,7 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
             left: var(--pc-gl);
         }
 
-        // Double tap: a card-glass disc s4, centred 23.6 % in from its edge, the s2 skip glyph and the length under it at
+        // Double tap: a card-glass disc s4, centred on that side's skip button, the s2 skip glyph and the length under it at
         // B·φ^-½ 600; a white 14.6 % ripple from s3 to s4. In over 0.146 s, out after 0.8 s; the controls stay as they were.
         .jfmod-pcTap {
             position: fixed;
@@ -370,8 +378,9 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
             pointer-events: none;
         }
 
-        .jfmod-pcTap[data-side='back'] { left: calc(23.6% - var(--jfmod-s4) / 2); }
-        .jfmod-pcTap[data-side='forward'] { right: calc(23.6% - var(--jfmod-s4) / 2); }
+        // Centred on that side's skip button (s3 + s1 from the picture's centre), whatever the phone's width.
+        .jfmod-pcTap[data-side='back'] { left: calc(50% - var(--jfmod-s3) - var(--jfmod-s1) - var(--jfmod-s4) / 2); }
+        .jfmod-pcTap[data-side='forward'] { left: calc(50% + var(--jfmod-s3) + var(--jfmod-s1) - var(--jfmod-s4) / 2); }
 
         .jfmod-pcTap.on {
             opacity: 1;
@@ -384,9 +393,10 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
             height: var(--jfmod-s2);
         }
 
+        // Under the glyph, out of the flow: the glyph stays on the disc's centre, where the button's glyph was.
         .jfmod-pcTapSays {
-            position: relative;
-            margin-top: var(--jfmod-s-3);
+            position: absolute;
+            top: calc(50% + var(--jfmod-s2) / 2 + var(--jfmod-s-3));
             font-size: var(--pc-sh);
             font-weight: 600;
             color: rgba(255, 255, 255, 0.854);
@@ -406,7 +416,30 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
         }
 
         .jfmod-pcTap.go .jfmod-pcRipple { animation: jfmod-pcRipple 0.382s $ease both; }
+
+        // Each skip: the arrow swings 60° the way it skips and back, the number grows by φ⁻² and back, both in 0.382 s
+        // (the mirrored forward arrow turns clockwise from the same rule).
+        .jfmod-pcTap .jfmod-pcSkipGlyph g path {
+            transform-box: view-box;
+            transform-origin: 12px 12px;
+        }
+
+        .jfmod-pcTap.go .jfmod-pcSkipGlyph g path { animation: jfmod-pcTurn 0.382s $ease; }
+
+        .jfmod-pcTap.go .jfmod-pcSkipGlyph text {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: jfmod-pcBump 0.382s $ease;
+        }
     }
+}
+
+@keyframes jfmod-pcTurn {
+    38.2% { transform: rotate(-60deg); }
+}
+
+@keyframes jfmod-pcBump {
+    38.2% { transform: scale(1.236); }
 }
 
 @keyframes jfmod-pcRipple {
@@ -428,6 +461,8 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
 
 @media (prefers-reduced-motion: reduce) {
     #{$pc} .jfmod-pcTap { transform: none; }
-    #{$pc} .jfmod-pcTap.go .jfmod-pcRipple { animation: none; }
+    #{$pc} .jfmod-pcTap.go .jfmod-pcRipple,
+    #{$pc} .jfmod-pcTap.go .jfmod-pcSkipGlyph g path,
+    #{$pc} .jfmod-pcTap.go .jfmod-pcSkipGlyph text { animation: none; }
     #{$pc} .dbtn:active { transform: none; }
 }

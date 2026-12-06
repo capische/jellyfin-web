@@ -66,8 +66,6 @@ export const paintTouchControls = (view: HTMLElement) => {
     forward.title = globalize.translate('FastForward');
     pause?.before(back);
     pause?.after(forward);
-    back.addEventListener('click', () => playbackManager.rewind(playbackManager.getCurrentPlayer()));
-    forward.addEventListener('click', () => playbackManager.fastForward(playbackManager.getCurrentPlayer()));
     // Upstream disables its own pair when the stream cannot seek.
     const upstreamBack = view.querySelector<HTMLButtonElement>('.btnRewind');
     const seekable = new MutationObserver(() => {
@@ -128,29 +126,46 @@ export const paintTouchControls = (view: HTMLElement) => {
         forward.innerHTML = skipGlyph(f, true);
         back.setAttribute('aria-label', `${globalize.translate('Rewind')} ${b} s`);
         forward.setAttribute('aria-label', `${globalize.translate('FastForward')} ${f} s`);
-        feedback[0].innerHTML = `<span class="jfmod-pcRipple"></span>${skipGlyph(b, false)}<span class="jfmod-pcTapSays">−${b} s</span>`;
-        feedback[1].innerHTML = `<span class="jfmod-pcRipple"></span>${skipGlyph(f, true)}<span class="jfmod-pcTapSays">+${f} s</span>`;
+        feedback[0].innerHTML = `<span class="jfmod-pcRipple"></span>${skipGlyph(b, false)}<span class="jfmod-pcTapSays"></span>`;
+        feedback[1].innerHTML = `<span class="jfmod-pcRipple"></span>${skipGlyph(f, true)}<span class="jfmod-pcTapSays"></span>`;
     };
     paintLengths();
     view.addEventListener('viewshow', paintLengths);
 
+    // A skip button and a double tap show the same feedback: the disc over that side's button, the ripple, the arrow turning
+    // and the running total, which grows while the taps keep coming on the same side (YouTube's).
     let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
+    let shownSide: 0 | 1 | undefined;
+    let total = 0;
     const seekBy = (side: 0 | 1) => {
         const player = playbackManager.getCurrentPlayer();
         if (!player) return;
         if (side) playbackManager.fastForward(player);
         else playbackManager.rewind(player);
+        const { back: b, forward: f } = lengths();
+        total = (shownSide === side ? total : 0) + (side ? f : b);
+        shownSide = side;
         feedback.forEach(disc => {
-            disc.classList.remove('on', 'go');
+            disc.classList.remove('go');
+            if (disc !== feedback[side]) disc.classList.remove('on');
         });
         const disc = feedback[side];
+        const says = disc.querySelector('.jfmod-pcTapSays');
+        if (says) says.textContent = `${side ? '+' : '−'}${total} s`;
+        view.dataset.pcTap = side ? 'forward' : 'back';
         clearTimeout(feedbackTimer);
-        // A frame without the classes restarts the ripple for a quick second double tap.
+        // A frame without `go` restarts the ripple and the turn for the next tap.
         requestAnimationFrame(() => {
             disc.classList.add('on', 'go');
-            feedbackTimer = setTimeout(() => disc.classList.remove('on', 'go'), FEEDBACK_MS);
+            feedbackTimer = setTimeout(() => {
+                disc.classList.remove('on', 'go');
+                shownSide = undefined;
+                delete view.dataset.pcTap;
+            }, FEEDBACK_MS);
         });
     };
+    back.addEventListener('click', () => seekBy(0));
+    forward.addEventListener('click', () => seekBy(1));
 
     // One tap shows or hides the controls, as upstream does; two taps within 300 ms on a half seek instead, and the controls
     // stay as they were. Upstream toggles on the first touch at once, so a touch on the picture is held here (capture, before
@@ -167,10 +182,18 @@ export const paintTouchControls = (view: HTMLElement) => {
         e.stopPropagation();
         const now = Date.now();
         lastTouch = now;
+        const side = e.clientX < window.innerWidth / 2 ? 0 : 1;
+        // While the feedback shows, each further tap on that half seeks again.
+        if (shownSide === side) {
+            clearTimeout(tapTimer);
+            lastTap = 0;
+            seekBy(side);
+            return;
+        }
         if (now - lastTap < TAP_MS) {
             clearTimeout(tapTimer);
             lastTap = 0;
-            seekBy(e.clientX < window.innerWidth / 2 ? 0 : 1);
+            seekBy(side);
             return;
         }
         lastTap = now;
