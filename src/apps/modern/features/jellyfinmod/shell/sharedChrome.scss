@@ -695,6 +695,12 @@ html.jfmod-chrome.layout-tv {
     }
 }
 
+/* Upstream makes the page transparent while a video plays (`transparentDocument`, for apps that draw video under the page). In a
+ * browser the video is the page's own black `.videoPlayerContainer`, and the empty page shows white, which Safari copies into its
+ * status bar and toolbar (the user 2026-12-06, white bands above and below the video). Black there, !important as upstream's
+ * rule is; native players, which have no `.videoPlayerContainer`, keep it clear. */
+html.jfmod-chrome.jfmod-chromePlayer.transparentDocument:has(.videoPlayerContainer) { background: #000 !important; }
+
 /* The player menus follow the same paper recipe in both themes. */
 html.jfmod-chrome.jfmod-chromePlayer {
     --jfmod-chrome-paper: #202020;
