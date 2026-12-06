@@ -868,6 +868,11 @@ breakdown in [`PHASE4.md`](PHASE4.md) (plan-ops#8, low, single-source). Current 
   ring. Gate 2 on local environment charlie: `settings-design.mjs` 835/835 on Chromium and on real Chrome,
   `quality-profiles.mjs` 124/124 on both. A keyboard walk of every settings and wizard dialog on the TV: all controls reached except some
   of the profile dialog's segmented buttons and matrix cells, which Right skips on master too (fewer reached there); a follow-up.
+  Fixed the same day: Left and Right stay on the focused control's row while it has a control that way (`shell/dpadModals.ts`,
+  UX §13 rule 9). focusManager counted a control on another row that spans the source sideways (the Predefined picker, the
+  Advanced summary) as no distance away, and took the dialog's whole content as the row of a segmented button, so that control
+  won. The walk now reaches every control of the profile dialog (77 of 77), and Right and Left step through every segmented row
+  and matrix row in order; at a row's end they move as before.
   `tv-shell.mjs` grid menus' remote Back fails intermittently on master and on this build alike (design menus, not MUI pop-ups).
   Not run: a physical TV, Codex review.
   **P4.FU10, built (not accepted) 2026-10-17: a grab is queued from the moment it is made, on every page and device** (user,

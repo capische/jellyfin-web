@@ -24,7 +24,8 @@ import './dpadModals.scss';
  * - **On the TV layout, arrows move within the top pop-up only**, spatially and with the same `focusManager` the
  *   rest of the TV uses, over the controls a remote can operate — menu items, accordion headers, buttons,
  *   checkboxes and switches. Right steps into a control nested in a row (the settings button inside a menu item),
- *   Left steps back out. Text fields keep Left and Right for the caret.
+ *   Left steps back out. Left and Right stay on the row while it has a control that way, so they visit a row's buttons
+ *   and checkboxes in order. Text fields keep Left and Right for the caret.
  * - **Enter works on everything a remote can reach.** MUI's own buttons and menu items already take Enter; a
  *   checkbox or switch does not (browsers toggle those on Space, and a remote has none), so Enter toggles it, and
  *   Enter on a menu row whose only control is a switch toggles that switch.
@@ -187,6 +188,17 @@ const move = (modal: HTMLElement, direction: Direction) => {
     const scroller = direction === 'up' || direction === 'down' ? scrollerOf(source, modal) : null;
     if (scroller) {
         MOVES[direction](source, { container: scroller, focusableElements: outermost(candidates).filter(candidate => scroller.contains(candidate)) });
+    }
+    // Left and Right stay on the source's row while it has a control that way. focusManager counts a control on another row
+    // that spans the source sideways (a full-width picker, a summary) as no distance away, so it beat the next segmented
+    // button or matrix checkbox, and Right skipped them (the quality profile dialog, P4.FU9).
+    if (direction === 'left' || direction === 'right') {
+        const box = source.getBoundingClientRect();
+        const row = outermost(candidates).filter(candidate => {
+            const other = candidate.getBoundingClientRect();
+            return other.top < box.bottom && box.top < other.bottom;
+        });
+        MOVES[direction](source, { container: modal, focusableElements: row });
     }
     if (document.activeElement === active) MOVES[direction](source, { container: modal, focusableElements: outermost(candidates) });
 

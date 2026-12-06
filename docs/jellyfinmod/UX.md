@@ -1848,6 +1848,8 @@ explicit that TV bugs are only reachable by D-pad at 1920x1080.
    never into the page behind; Enter toggles checkboxes and switches; opening one focuses its first
    control. Up and Down stay inside a dialog's scrolling content while it has a control that way, then
    reach its actions; a `<summary>` in a pop-up is a stop when it has `tabIndex={0}` (P4.FU9, 2026-12-05).
+   Left and Right stay on the control's row while it has a control that way, so they visit a row of
+   segmented buttons or matrix checkboxes in order (P4.FU9, 2026-12-05).
    `shell/dpadModals.ts` does this for every MUI pop-up, so a new screen gets it by using
    MUI rather than by handling keys itself.
 10. **Enter toggles a switch outside a pop-up too** (P7.TV, user 2026-10-28: "fix TV enter"). Browsers

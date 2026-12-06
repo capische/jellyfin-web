@@ -98,6 +98,8 @@ pop-up's D-pad (`shell/dpadModals.ts`), and Enter opens it. Focused, it draws th
 outline in the text colour (`--jf-palette-text-primary`), 0.12em off the summary, as on the dialog's buttons and row icons, not
 the browser's thin blue one (user, 2026-12-05: "use the TV ring for Advanced"; gate 1 approved the same day). Up and Down stay inside the dialog's scrolling content while it has a
 control that way, so Down from an opened Advanced goes into the matrix rather than to Cancel (same date and gate).
+Left and Right stay on the focused control's row while it has a control that way, so they visit each segmented button and
+each matrix checkbox of a row in order; at a row's end they move as before (2026-12-05, a fix with no change to the look).
 
 ## Words
 
