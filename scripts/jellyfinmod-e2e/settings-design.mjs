@@ -155,7 +155,8 @@ const audit = (page, rootSelector = '.jfmod-check-main') => page.evaluate(select
         let rowName = null;
         if (row?.matches('.jfmod-qrow')) rowName = row.querySelector('.jfmod-qname')?.textContent.trim() ?? null;
         else if (row?.matches('.jfmod-maprow')) rowName = 'Mapping ' + ([...row.parentElement.querySelectorAll(':scope > .jfmod-maprow')].indexOf(row) + 1);
-        else if (row) rowName = (row.querySelector('.jfmod-brow-main strong')?.firstChild?.textContent ?? '').trim().replace(/\.$/, '');
+        // The name is the title's first piece with text: an indexer's title starts with its empty colour dot (P4.FU25).
+        else if (row) rowName = ([...row.querySelector('.jfmod-brow-main strong')?.childNodes ?? []].find(node => node.textContent.trim())?.textContent ?? '').trim().replace(/\.$/, '');
         return { text: icon ? '' : el.textContent.trim(), label: el.getAttribute('aria-label'), action: el.dataset.secretAction ?? el.dataset.rowAction ?? null, icon,
             inListRow: !!row, fieldSave: !!el.closest('.jfmod-secret-inputrow'), rowName, refused: el.getAttribute('aria-disabled') === 'true',
             variant: icon ? 'icon' : variant(el), tint: icon ? (el.classList.contains('jfmod-iconbtn-red') ? 'red' : 'grey') : tint(el),
