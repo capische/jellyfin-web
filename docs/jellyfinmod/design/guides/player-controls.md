@@ -38,9 +38,9 @@ touch target, the safe-area insets, the video's own aspect ratio, 1 px chapter m
   decision, 2026-12-07, after the user saw "grey-ish then bigger lighter"): the s2 skip glyph takes the button's place in the
   same frame, the **running total** fades in under it in 0.146 s at sh 600 with a dark text shadow (`−10 s`, `−20 s`, … while
   the taps keep coming on one side; the user 2026-12-06), a white 14.6 % s4 circle fades in over 0.090 s and out by
-  0.382 s, at one size (it grew from s3 at first, which read as two circles; the user 2026-12-07), and per tap the arrow swings 60° the way it skips and back while the number grows by φ⁻² (1.236) and back, both
-  0.382 s. 0.8 s after the last tap the button is back in the same frame and the total fades in 0.236 s. The controls stay as
-  they were. Reduced motion drops the ripple, the swing and the bump; the total's fade stays. The player draws no system tap
+  0.382 s, at one size (it grew from s3 at first, which read as two circles; the user 2026-12-07), and per tap the arrow swings 60° the way it skips and back in 0.382 s; the number stays still (it grew by φ⁻² at
+  first, which read as a wobble; the user 2026-12-07). 0.8 s after the last tap the button is back in the same frame and the total fades in 0.236 s. The controls stay as
+  they were. Reduced motion drops the ripple and the swing; the total's fade stays. The player draws no system tap
   highlight (`-webkit-tap-highlight-color: transparent`): Safari's grey on a plain button showed as a second, darker circle.
 - **Keys and the remote** (every layout but the iPhone's taps; approved 2026-12-07): when upstream seeks by the user's length
   (← → J L on a computer or tablet, the remote's ⏪ ⏩ on a TV), the same feedback shows over the middle of the half it skips

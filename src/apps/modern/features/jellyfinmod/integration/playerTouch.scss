@@ -431,28 +431,18 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
 
     .jfmod-pcTap.go .jfmod-pcRipple { animation: jfmod-pcRipple 0.382s $ease both; }
 
-    // Each skip: the arrow swings 60° the way it skips and back, the number grows by φ⁻² and back, both in 0.382 s
-    // (the mirrored forward arrow turns clockwise from the same rule).
+    // Each skip: the arrow swings 60° the way it skips and back in 0.382 s; the number stays still (Codex and Fable, the user
+    // 2026-12-07: a constant that grows reads as a wobble). The mirrored forward arrow turns clockwise from the same rule.
     .jfmod-pcTap .jfmod-pcSkipGlyph g path {
         transform-box: view-box;
         transform-origin: 12px 12px;
     }
 
     .jfmod-pcTap.go .jfmod-pcSkipGlyph g path { animation: jfmod-pcTurn 0.382s $ease; }
-
-    .jfmod-pcTap.go .jfmod-pcSkipGlyph text {
-        transform-box: fill-box;
-        transform-origin: center;
-        animation: jfmod-pcBump 0.382s $ease;
-    }
 }
 
 @keyframes jfmod-pcTurn {
     38.2% { transform: rotate(-60deg); }
-}
-
-@keyframes jfmod-pcBump {
-    38.2% { transform: scale(1.236); }
 }
 
 // One circle, s4 throughout: in over 0.090 s (23.6 % of 0.382 s), out by 0.382 s. It grew from s3 before, which showed as a
@@ -465,7 +455,6 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
 
 @media (prefers-reduced-motion: reduce) {
     .page.jfds.jfmod-dsPlayer .jfmod-pcTap.go .jfmod-pcRipple,
-    .page.jfds.jfmod-dsPlayer .jfmod-pcTap.go .jfmod-pcSkipGlyph g path,
-    .page.jfds.jfmod-dsPlayer .jfmod-pcTap.go .jfmod-pcSkipGlyph text { animation: none; }
+    .page.jfds.jfmod-dsPlayer .jfmod-pcTap.go .jfmod-pcSkipGlyph g path { animation: none; }
     #{$pc} .dbtn:active { transform: none; }
 }
