@@ -48,7 +48,12 @@ if (typeof document !== 'undefined') {
     // An unknown webOS version (NetCast) counts as old.
     if (browser.web0s && (browser.web0sVersion ?? 0) <= LEGACY_WEBOS_MAX_VERSION) document.documentElement.classList.add('jfmod-webos-legacy');
     document.addEventListener('pointerdown', () => document.documentElement.classList.add('ds-pointer'), true);
-    document.addEventListener('keydown', () => document.documentElement.classList.remove('ds-pointer'), true);
+    // In the player, Space and the arrows are playback shortcuts, not navigation: only Tab brings the rings back there (the user
+    // 2026-12-07, a ring on the last clicked button after Space in desktop Safari).
+    document.addEventListener('keydown', e => {
+        const html = document.documentElement;
+        if (e.key === 'Tab' || !html.classList.contains('jfmod-chromePlayer')) html.classList.remove('ds-pointer');
+    }, true);
 }
 
 const buttonFocus = (target: EventTarget | null, focusedOn?: Device) => {
