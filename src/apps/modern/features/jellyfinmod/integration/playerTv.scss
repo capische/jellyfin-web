@@ -1,0 +1,246 @@
+/* The TV player, option (b), Netflix / YouTube on TV (reviews/player-controls/PROPOSAL-tv-codex.md, chosen by the user
+   2026-12-05; gate 2; guide player-controls.md): one title line, the rail between the gutters with elapsed and −remaining
+   under it, then four labelled actions — Play/Pause, Audio & Subtitles, Next Episode (when there is one), More. No pills, no
+   top row. Base B = 24.2 px (the view's --jfmod-s* tokens on `.dev-tv`); sN = B × φᴺ, B·φ^-½ for the times. Named
+   exceptions: the TV's 60 px round targets (3em of the player's 20 px type, the control bar's geometry), the countdown pill and
+   the Skip button in the player's rem (their guides).
+   webOS 6 (Chromium 79): no :has(), flex gap, inset, :focus-visible or min()/max() here, nor in a list with a TV selector. */
+
+// B and its steps in px, for the Skip button on <body>.
+$b: 24.2px;
+$b-2: $b * 0.3819660113;
+$b-1: $b * 0.6180339887;
+$b-h: $b * 0.7861513778;
+$b1: $b * 1.6180339887;
+$b2: $b * 2.6180339887;
+
+// The block from the title's top to the screen's bottom: the title s1, the rail s0 s-1 below it, the times s-2 under the rail,
+// the actions s0 below (a 60 px disc, s-2, the s0 label) and the s1 inset.
+$block: 1.2 * $b1 + $b-1 + $b + $b-2 + 1.2 * $b-h + $b + 60px + $b-2 + 1.2 * $b + $b1;
+
+// Ask to Skip at the countdown's place: s-1 above the title, its right edge on the s2 gutter.
+html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button-container { bottom: $block + $b-1; }
+html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2; }
+
+.page.jfds.jfmod-dsPlayer.layout-tv {
+    // The bottom block on the s2 gutters, s1 above the edge; its box carries the fade: nothing → 61.8 % at the title's top over
+    // s4 (38.2 % and 14.6 % at the ramp's φ points) → 85.4 % at the edge. No full-picture dim.
+    .videoOsdBottom.low {
+        padding: var(--jfmod-s4) var(--jfmod-s2) var(--jfmod-s1);
+        background: linear-gradient(to top, rgba(0, 0, 0, 0.854) 0, rgba(0, 0, 0, 0.618) calc(100% - var(--jfmod-s4)), rgba(0, 0, 0, 0.382) calc(100% - var(--jfmod-s4) * 0.618), rgba(0, 0, 0, 0.146) calc(100% - var(--jfmod-s4) * 0.382), rgba(0, 0, 0, 0) 100%);
+    }
+
+    // One title line at s1, fitted with "…" (playerTouch.ts); no facts.
+    .jfmod-osdName {
+        overflow: hidden;
+        font-size: var(--jfmod-s1);
+        line-height: 1.2;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .player .sub,
+    .osdMainTextContainer,
+    .osdSecondaryMediaInfo { display: none; }
+
+    // The rail between the gutters, s-1 under the title, in an s0 band; elapsed and −remaining s-2 under it at B·φ^-½ 600.
+    .tline {
+        flex-wrap: wrap;
+        margin: var(--jfmod-s-1) 0 0;
+        font-size: calc(var(--jfmod-s0) * 0.7861513778);
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.854);
+    }
+
+    .tline::before { line-height: 1.2; }
+
+    .tline .tt {
+        font-size: 1em;
+        line-height: 1.2;
+    }
+
+    .tline .startTimeText { flex: 1 1 auto; }
+
+    .tline .track {
+        order: -1;
+        flex: 1 1 100%;
+        height: var(--jfmod-s0);
+        margin: 0 0 var(--jfmod-s-2);
+    }
+
+    .track .mdl-slider-background-flex-container,
+    .track .sliderMarkerContainer,
+    .track .sliderBubbleTrack {
+        margin: 0;
+        padding: 0;
+    }
+
+    .track .mdl-slider-background-flex-container,
+    .track .mdl-slider-background-flex { height: var(--jfmod-s-3); }
+
+    .track .mdl-slider-background-flex {
+        margin-top: calc(var(--jfmod-s-3) / -2);
+        border-radius: var(--jfmod-s-3);
+    }
+
+    .track .mdl-slider-background-upper { background: rgba(255, 255, 255, 0.3); }
+
+    .track .osdPositionSlider::-webkit-slider-thumb {
+        width: var(--jfmod-s0);
+        height: var(--jfmod-s0);
+        background: #fff;
+    }
+
+    // On the rail: the primary s-3 ring round the thumb, which the remote moves; the rail grows to s-2 (the seeking state).
+    .track .osdPositionSlider:focus::-webkit-slider-thumb { box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary); }
+
+    &.jfmod-pcSeeking .track .mdl-slider-background-flex-container,
+    &.jfmod-pcSeeking .track .mdl-slider-background-flex,
+    .track:focus-within .mdl-slider-background-flex-container,
+    .track:focus-within .mdl-slider-background-flex { height: var(--jfmod-s-2); }
+
+    &.jfmod-pcSeeking .track .mdl-slider-background-flex,
+    .track:focus-within .mdl-slider-background-flex { margin-top: calc(var(--jfmod-s-2) / -2); }
+
+    .track .sliderMarkerContainer { top: 50%; }
+
+    .track .sliderMarker {
+        width: 1px;
+        height: var(--jfmod-s-3);
+        margin-top: calc(var(--jfmod-s-3) / -2);
+        transform: none;
+        background: rgba(255, 255, 255, 0.618);
+    }
+
+    // The actions, s0 under the times, s1 apart: each a 60 px disc with an s1 glyph and its s0 label s-2 beneath.
+    .ctrls.buttons {
+        justify-content: flex-start;
+        align-items: flex-start;
+        margin: var(--jfmod-s0) 0 0;
+    }
+
+    .actbar.glassy {
+        display: contents;
+        background: none;
+    }
+
+    .btnRecord,
+    .btnPreviousTrack,
+    .btnPreviousChapter,
+    .btnRewind,
+    .btnFastForward,
+    .btnNextChapter,
+    .btnUserRating,
+    .volumeButtons,
+    .btnAudio,
+    .btnSubtitles,
+    .btnAirPlay,
+    .btnPip,
+    .btnFullscreen,
+    .btnVideoOsdSettings [data-ds-icon='gear'] { display: none; }
+
+    .btnVideoOsdSettings [data-ds-icon='moreH'] { display: block; }
+
+    .btnPause { order: 1; }
+    .jfmod-pcTracks { order: 2; }
+    .btnNextTrack { order: 3; }
+    .btnVideoOsdSettings { order: 4; }
+
+    .ctrls .btnPause,
+    .ctrls .jfmod-pcTracks,
+    .ctrls .btnNextTrack,
+    .ctrls .btnVideoOsdSettings {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: auto;
+        min-width: 3em;
+        height: auto;
+        margin: 0 0 0 var(--jfmod-s1);
+        padding: 3em 0 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        color: #fff;
+    }
+
+    .ctrls .btnPause { margin-left: 0; }
+
+    .ctrls .btnPause.hide,
+    .ctrls .jfmod-pcTracks.hide,
+    .ctrls .btnNextTrack.hide { display: none; }
+
+    .ctrls .btnPause::before,
+    .ctrls .jfmod-pcTracks::before,
+    .ctrls .btnNextTrack::before,
+    .ctrls .btnVideoOsdSettings::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 50%;
+        width: 3em;
+        height: 3em;
+        margin-left: -1.5em;
+        border-radius: 50%;
+        background: var(--player-glass-bg);
+    }
+
+    .ctrls .btnPause::before { background: rgba(255, 255, 255, 0.854); }
+    .ctrls .btnPause svg { color: #101010; }
+
+    .ctrls .btnPause svg,
+    .ctrls .jfmod-pcTracks svg,
+    .ctrls .btnNextTrack svg,
+    .ctrls .btnVideoOsdSettings svg {
+        position: absolute;
+        top: calc(1.5em - var(--jfmod-s1) / 2);
+        left: 50%;
+        width: var(--jfmod-s1);
+        height: var(--jfmod-s1);
+        margin: 0 0 0 calc(var(--jfmod-s1) / -2);
+    }
+
+    .ctrls .btnPause::after,
+    .ctrls .jfmod-pcTracks::after,
+    .ctrls .btnNextTrack::after,
+    .ctrls .btnVideoOsdSettings::after {
+        content: attr(data-jfmod-label);
+        margin-top: var(--jfmod-s-2);
+        font-size: var(--jfmod-s0);
+        font-weight: 600;
+        line-height: 1.2;
+        white-space: nowrap;
+        color: rgba(255, 255, 255, 0.854);
+    }
+
+    // Focus: the primary s-3 ring round the disc, no fill, no growth, at once; the label turns white.
+    .ctrls .btnPause:focus,
+    .ctrls .jfmod-pcTracks:focus,
+    .ctrls .btnNextTrack:focus,
+    .ctrls .btnVideoOsdSettings:focus {
+        outline: none;
+        box-shadow: none;
+        background: none;
+        transform: none;
+    }
+
+    .ctrls .btnPause:focus::before,
+    .ctrls .jfmod-pcTracks:focus::before,
+    .ctrls .btnNextTrack:focus::before,
+    .ctrls .btnVideoOsdSettings:focus::before { box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary); }
+
+    .ctrls .btnPause:focus::after,
+    .ctrls .jfmod-pcTracks:focus::after,
+    .ctrls .btnNextTrack:focus::after,
+    .ctrls .btnVideoOsdSettings:focus::after { color: #fff; }
+
+    // The countdown above the title, s-1 clear, its right edge on the s2 gutter.
+    .jfmod-capSlot {
+        right: var(--jfmod-s2);
+        bottom: calc(1.2 * var(--jfmod-s1) + var(--jfmod-s-1) + var(--jfmod-s0) + var(--jfmod-s-2) + 1.2 * var(--jfmod-s0) * 0.7861513778 + var(--jfmod-s0) + 60px + var(--jfmod-s-2) + 1.2 * var(--jfmod-s0) + var(--jfmod-s1) + var(--jfmod-s-1));
+    }
+}
+
+// No top row on the TV (b): Back is the remote's; the header (Back, SyncPlay, the clock) is not drawn while the player shows.
+html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skinHeader.osdHeader { display: none; }

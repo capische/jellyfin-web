@@ -464,7 +464,7 @@ change to a file and the change to its row go in the same commit.
 | `src/components/dialog/dialog.js` | redesign D268: draws the mockup's markup or presents through the mod's design components | re-apply the small presentation change on a merge | permanent |
 | `src/components/dialogHelper/dialogHelper.js` | redesign D268: draws the mockup's markup or presents through the mod's design components | re-apply the small presentation change on a merge | permanent |
 | `src/components/loading/loading.ts` | redesign D268: draws the mockup's markup or presents through the mod's design components | re-apply the small presentation change on a merge | permanent |
-| `src/components/playback/playersettingsmenu.js` | redesign D268: draws the mockup's markup or presents through the mod's design components; on the iPhone held upright More starts with Previous Episode (pc.1: two calls into `integration/playerTouch.ts`) | re-apply the small presentation change on a merge | permanent |
+| `src/components/playback/playersettingsmenu.js` | redesign D268: draws the mockup's markup or presents through the mod's design components; on a touch phone and on the TV More / Settings starts with Previous Episode (pc.1–2: two calls into `integration/playerTouch.ts`) | re-apply the small presentation change on a merge | permanent |
 | `src/components/prompt/prompt.js` | redesign D268: draws the mockup's markup or presents through the mod's design components | re-apply the small presentation change on a merge | permanent |
 
 Removing a row means restoring the upstream text of that file on `jellyfin-mod`, verified by

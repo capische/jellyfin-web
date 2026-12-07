@@ -3006,3 +3006,13 @@ place), on web `feat/player-controls`, deployed to beta and shot in Playwright W
 `video/index.js` is untouched; the behaviour is mod code (`integration/playerTouch.ts`), the More adapter in
 `playersettingsmenu.js` and one string (PHASE7 §3.2). Not built yet: Android, iPhone landscape, tablet, computer, TV, the tabbed
 Audio / Subtitles / Quality sheet, the chapters strip. Not run: the matrix, real Chrome, a physical iPhone, the Codex review.
+
+**Status 2026-12-07: pc.2 built, gate 2 (not accepted).** Gate 1 approved by the user 2026-12-07. Built on the same branch: the
+Android phone upright (Back, a one-line title cut at a whole word, Cast, PiP, elapsed / total, Previous Episode first in
+Settings), the phone sideways on iOS and Android, the touch tablet both ways (the iPad follows the iPhone, the Android tablet the
+Android skin, Previous · Next Episode at the bottom left), the computer refinements (fade to 61.8 % at the title, φ type and
+timeline, the bar grows while seeking) and the TV option (b) layout (`integration/playerTv.scss`; the remote's semantics stay
+upstream's: OK with the controls hidden toggles playback, Left / Right reveal without seeking). Deployed to beta and run as the
+layout matrix in Playwright Chromium / WebKit and Google Chrome (workspace `reviews/player-controls/gate2/`). Not built: the
+tabbed Audio / Subtitles / Quality sheet, the chapters strip, iOS chapters, the TV volume and chapters in More, (b)'s remote
+rows. Not run: webOS on the C1, physical phones and tablets, the Codex review.

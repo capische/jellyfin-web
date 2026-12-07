@@ -1,21 +1,26 @@
 import actionsheet from 'components/actionSheet/actionSheet';
 import { playbackManager } from 'components/playback/playbackmanager';
+import { show as showCastMenu } from 'components/playback/playerSelectionMenu';
 import layoutManager from 'components/layoutManager';
 import { appRouter } from 'components/router/appRouter';
+import { EventType } from 'constants/eventType';
 import globalize from 'lib/globalize';
 import browser from 'scripts/browser';
 import { getDisplayRunningTime } from 'scripts/datetime';
 import { getKeyName } from 'scripts/keyboardNavigation';
 import * as userSettings from 'scripts/settings/userSettings';
+import Events from 'utils/events';
 import { icons } from '../design/icons';
 import './playerTouch.scss';
+import './playerTv.scss';
 
-/* The iPhone player held upright (reviews/player-controls, approved 2026-12-05; gate 1): the transport on the picture, skip
-   back and forward with the viewer's Playback lengths, double-tap seeking, Close / PiP / AirPlay at the top and the tools row
-   at the bottom. Upstream's controller and its buttons stay; this adds the mod's buttons beside them and the gestures, and
-   playerTouch.scss lays them out. Every other device and orientation keeps today's player. Guide: player-controls.md. */
+/* The touch player (reviews/player-controls, approved 2026-12-05): iPhone and iPad in the iOS skin, Android phones and tablets
+   in the Android skin, in either orientation (gate 1 drew the iPhone held upright, gate 2 the rest). The transport on the
+   picture, skip back and forward with the viewer's Playback lengths, double-tap seeking, a top row (iOS: Close / PiP / AirPlay;
+   Android: Back, the title, Cast, PiP) and the tools at the bottom; tablets add the Previous / Next Episode pair. The TV draws
+   option (b): one title line, the rail, four labelled actions (playerTv.scss). Upstream's controller and its buttons stay; this
+   adds the mod's buttons beside them and the gestures. A computer keeps the bar. Guide: player-controls.md. */
 
-const portrait = window.matchMedia('(orientation: portrait)');
 const TAP_MS = 300;
 const FEEDBACK_MS = 800;
 
@@ -35,12 +40,20 @@ const lengths = () => ({
     forward: Math.round(userSettings.skipForwardLength(undefined) / 1000)
 });
 
-/** True on an iPhone's player held upright: the layout playerTouch.scss draws. */
-const upright = (view: Element) => view.classList.contains('plat-iphone') && view.classList.contains('dev-phone') && portrait.matches;
+/** The touch skin: iOS on an iPhone or iPad (upstream knows iPadOS by its touch points), Android on an Android phone or tablet.
+ * Keyed on the platform, not the width: a tablet held sideways is wider than the computer's 900 px. */
+const touchSkin = () => {
+    if (layoutManager.tv) return undefined;
+    if (browser.iOS) return 'ios';
+    return browser.android ? 'android' : undefined;
+};
+
+/** True in the touch player: the layout playerTouch.scss draws. */
+const touchView = (view: Element) => view.classList.contains('plat-touch');
 
 /** The skip feedback (guide player-controls.md): one disc per side, the arrow turning, the ripple and the running total, which
- * grows while the skips keep coming on the same side (YouTube's). The iPhone shows it over its skip buttons; every other
- * layout over the middle of the half it skips towards. */
+ * grows while the skips keep coming on the same side (YouTube's). The touch player shows it over its skip buttons; the
+ * computer and the TV over the middle of the half it skips towards. */
 const skipFeedback = (view: HTMLElement) => {
     const discs = (['back', 'forward'] as const).map(side => {
         const disc = document.createElement('div');
@@ -100,10 +113,12 @@ const keySide = (e: KeyboardEvent): 0 | 1 | undefined => {
     return undefined;
 };
 
-/** For the player's More menu: Previous Episode first, when the queue has an earlier item (upstream's Previous Track). */
+/** For the player's More (iOS) / Settings (Android) menu on a phone and More on the TV: Previous Episode first, when the queue
+ * has an earlier item (upstream's Previous Track). Tablets and computers keep the button. */
 export const previousEpisodeItems = (player: unknown) => {
     const view = document.querySelector('.jfmod-dsPlayer');
-    if (!view || !upright(view) || playbackManager.getCurrentPlaylistIndex(player) <= 0) return [];
+    const menu = !!view && ((touchView(view) && view.classList.contains('dev-phone')) || view.classList.contains('layout-tv'));
+    if (!menu || playbackManager.getCurrentPlaylistIndex(player) <= 0) return [];
     return [{ name: globalize.translate('PreviousEpisode'), id: 'jfmod-previousepisode' }];
 };
 
@@ -111,6 +126,113 @@ export const choosePreviousEpisode = (id: string, player: unknown) => {
     if (id !== 'jfmod-previousepisode') return false;
     playbackManager.previousTrack(player);
     return true;
+};
+
+/** One title line ending in "…" without a dangling separator ("Peep Show - S1:E1…", the user 2026-12-05: "trim the dash"):
+ * the touch top row and the TV. CSS's ellipsis cannot drop the " -", so the cut is measured. Returns false where the player
+ * keeps upstream's title (a computer). */
+const fitted = new WeakMap<HTMLElement, string>();
+const fitTitle = (name: HTMLElement) => {
+    const full = fitted.get(name);
+    if (full === undefined) return;
+    name.textContent = full;
+    // Not laid out (the controls hidden, or the iPhone held upright, which has no title): measured again when shown.
+    if (!name.clientWidth || name.scrollWidth <= name.clientWidth) return;
+    // The cut drops what would dangle before the dots: spaces and the separators " - ", ":", "·", ",".
+    const cut = (n: number) => {
+        let end = n;
+        while (end > 0 && ' -–—:·,'.includes(full[end - 1])) end--;
+        return full.slice(0, end) + '…';
+    };
+    const fits = (n: number) => {
+        name.textContent = cut(n);
+        return name.scrollWidth <= name.clientWidth;
+    };
+    // Whole words first ("Peep Show - S1:E1…" rather than "Peep Show - S1:E1 - Wa…"); a first word too long for the line is cut
+    // where it must.
+    const words = [...full.matchAll(/ /g)].map(match => match.index).filter(n => n > 0 && fits(n));
+    if (words.length) {
+        name.textContent = cut(words[words.length - 1]);
+        return;
+    }
+    let low = 0;
+    let high = full.length;
+    while (low < high) {
+        const mid = Math.ceil((low + high) / 2);
+        if (fits(mid)) low = mid;
+        else high = mid - 1;
+    }
+    name.textContent = cut(low);
+};
+
+export const paintFittedTitle = (name: HTMLElement, text: string) => {
+    const view = name.closest('.jfmod-dsPlayer');
+    if (!view || !(touchView(view) || view.classList.contains('layout-tv'))) return false;
+    // Upstream rewrites Ends At every second, which calls this again: measure only when the text changes (and on show or turn).
+    if (fitted.get(name) === text) return true;
+    fitted.set(name, text);
+    fitTitle(name);
+    return true;
+};
+
+/** A plain round button of the mod's in the player. */
+const button = (className: string, title: string, icon?: keyof typeof icons) => {
+    const elem = document.createElement('button');
+    elem.type = 'button';
+    elem.className = `dbtn ${className}`;
+    elem.title = title;
+    elem.setAttribute('aria-label', title);
+    if (icon) elem.innerHTML = svg(icon);
+    return elem;
+};
+
+/** Audio & Subtitles: one button opening today's two lists, or the one there is (the tabbed sheet is a later gate). */
+const tracksButton = (view: HTMLElement) => {
+    const audio = view.querySelector<HTMLElement>('.btnAudio');
+    const subtitles = view.querySelector<HTMLElement>('.btnSubtitles');
+    const tracks = button('jfmod-pcTracks', `${globalize.translate('Audio')} & ${globalize.translate('Subtitles')}`, layoutManager.tv ? 'subs' : 'bubble');
+    view.querySelector('.btnVideoOsdSettings')?.before(tracks);
+    // Hidden when neither list is there (upstream shows Audio for two tracks or more, Subtitles when there are any).
+    const there = () => tracks.classList.toggle('hide', !!audio?.classList.contains('hide') && !!subtitles?.classList.contains('hide'));
+    const lists = new MutationObserver(there);
+    [audio, subtitles].forEach(elem => {
+        if (elem) lists.observe(elem, { attributes: true, attributeFilter: ['class'] });
+    });
+    there();
+    tracks.addEventListener('click', () => {
+        const shown = [audio, subtitles].filter((elem): elem is HTMLElement => !!elem && !elem.classList.contains('hide'));
+        if (shown.length < 2) {
+            shown[0]?.click();
+            return;
+        }
+        actionsheet.show({
+            items: [{ name: globalize.translate('Audio'), id: 'audio' }, { name: globalize.translate('Subtitles'), id: 'subtitles' }],
+            positionTo: tracks
+        }).then(id => (id === 'audio' ? audio : subtitles)?.click(), () => undefined);
+    });
+    return tracks;
+};
+
+/** TV option (b): the four actions carry their labels (Pause / Play, Audio & Subtitles, Next Episode, More), drawn under the
+ * disc by playerTv.scss from `data-jfmod-label`. */
+const paintTv = (view: HTMLElement) => {
+    const pause = view.querySelector<HTMLElement>('.btnPause');
+    const next = view.querySelector<HTMLElement>('.btnNextTrack');
+    const settings = view.querySelector<HTMLElement>('.btnVideoOsdSettings');
+    tracksButton(view).dataset.jfmodLabel = `${globalize.translate('Audio')} & ${globalize.translate('Subtitles')}`;
+    if (next) next.dataset.jfmodLabel = globalize.translate('HeaderNextEpisode');
+    if (settings) {
+        settings.dataset.jfmodLabel = globalize.translate('ButtonMore');
+        settings.insertAdjacentHTML('beforeend', svg('moreH'));
+    }
+    // Upstream swaps the icon's class between pause and play_arrow.
+    const label = () => {
+        if (pause) pause.dataset.jfmodLabel = globalize.translate(pause.querySelector('.play_arrow') ? 'Play' : 'ButtonPause');
+    };
+    label();
+    const state = new MutationObserver(label);
+    if (pause) state.observe(pause, { attributes: true, subtree: true, attributeFilter: ['class'] });
+    return () => state.disconnect();
 };
 
 export const paintTouchControls = (view: HTMLElement) => {
@@ -122,25 +244,72 @@ export const paintTouchControls = (view: HTMLElement) => {
         if (side !== undefined && playbackManager.getCurrentPlayer() && !view.classList.contains('hide')) feedback.show(side);
     };
     window.addEventListener('keydown', onKey);
-    const stopKeys = () => {
-        feedback.stop();
-        window.removeEventListener('keydown', onKey);
-        view.removeEventListener('viewshow', feedback.paint);
+
+    // Seeking, on every layout: the bar grows and the thumb shows while the slider is dragged (or moved by keys).
+    const slider = view.querySelector<HTMLInputElement>('.osdPositionSlider');
+    const positionText = view.querySelector('.osdPositionText');
+    const durationText = view.querySelector('.osdDurationText');
+    // On touch the times follow the thumb, as in the mockup; Android shows elapsed / total, iOS elapsed and −remaining. Upstream
+    // rewrites them on every time update, so an observer puts the mod's times back.
+    const touchTimes = () => {
+        if (!slider || !touchView(view)) return;
+        const runtime = playbackManager.duration(playbackManager.getCurrentPlayer()) || 0;
+        if (!runtime) return;
+        const seeking = view.classList.contains('jfmod-pcSeeking');
+        const at = Math.round(runtime * Number(slider.value) / 100);
+        let duration: string | undefined;
+        if (view.classList.contains('plat-android')) duration = getDisplayRunningTime(runtime);
+        else if (seeking) duration = '-' + getDisplayRunningTime(runtime - at);
+        const texts: [Element | null, string | undefined][] = [[positionText, seeking ? getDisplayRunningTime(at) : undefined], [durationText, duration]];
+        for (const [elem, text] of texts) {
+            if (text && elem && elem.textContent !== text) elem.textContent = text;
+        }
     };
-    if (!browser.iOS || browser.ipad) return stopKeys;
-    view.classList.add('plat-iphone');
+    const times = new MutationObserver(touchTimes);
+    [positionText, durationText].forEach(elem => {
+        if (elem) times.observe(elem, { childList: true, characterData: true, subtree: true });
+    });
+    const seekingOn = () => {
+        view.classList.add('jfmod-pcSeeking');
+        touchTimes();
+    };
+    const seekingOff = () => {
+        view.classList.remove('jfmod-pcSeeking');
+        touchTimes();
+    };
+    slider?.addEventListener('input', seekingOn);
+    slider?.addEventListener('change', seekingOff);
+
+    // The fitted title is measured again when the controls show and when the window turns.
+    const name = view.querySelector<HTMLElement>('.jfmod-osdName');
+    const refit = () => requestAnimationFrame(() => {
+        if (name) fitTitle(name);
+    });
+    window.addEventListener('resize', refit);
+    Events.on(document, EventType.SHOW_VIDEO_OSD, refit);
+
+    const stopTv = layoutManager.tv ? paintTv(view) : () => undefined;
+    const stopShared = () => {
+        stopTv();
+        feedback.stop();
+        times.disconnect();
+        window.removeEventListener('keydown', onKey);
+        window.removeEventListener('resize', refit);
+        Events.off(document, EventType.SHOW_VIDEO_OSD, refit);
+        view.removeEventListener('viewshow', feedback.paint);
+        slider?.removeEventListener('input', seekingOn);
+        slider?.removeEventListener('change', seekingOff);
+    };
+    const skin = touchSkin();
+    if (!skin) return stopShared;
+    view.classList.add('plat-touch', `plat-${skin}`);
+    const ios = skin === 'ios';
 
     // The transport: skip back and forward either side of upstream's Play/Pause (upstream hides its own Rewind and Fast
     // Forward below 50em with !important).
     const pause = view.querySelector('.btnPause');
-    const back = document.createElement('button');
-    const forward = document.createElement('button');
-    back.type = 'button';
-    forward.type = 'button';
-    back.className = 'dbtn jfmod-pcSkip jfmod-pcBack';
-    forward.className = 'dbtn jfmod-pcSkip jfmod-pcFwd';
-    back.title = globalize.translate('Rewind');
-    forward.title = globalize.translate('FastForward');
+    const back = button('jfmod-pcSkip jfmod-pcBack', globalize.translate('Rewind'));
+    const forward = button('jfmod-pcSkip jfmod-pcFwd', globalize.translate('FastForward'));
     pause?.before(back);
     pause?.after(forward);
     // Upstream disables its own pair when the stream cannot seek.
@@ -151,42 +320,31 @@ export const paintTouchControls = (view: HTMLElement) => {
     });
     if (upstreamBack) seekable.observe(upstreamBack, { attributes: true, attributeFilter: ['disabled'] });
 
-    // Close, at the top left like AVPlayer's; the header (Back, SyncPlay, Cast) is not shown on the iPhone held upright.
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'dbtn jfmod-pcClose';
-    close.title = globalize.translate('ButtonClose');
-    close.setAttribute('aria-label', close.title);
-    close.innerHTML = svg('close');
-    view.querySelector('.osdControls')?.prepend(close);
+    // The top row; the header (Back, SyncPlay, Cast) is not shown on touch. iOS: Close at the left like AVPlayer's, PiP and
+    // AirPlay at the right, the title between them held sideways. Android: Back, the title and its facts, Cast, PiP.
+    const top = document.createElement('div');
+    top.className = 'jfmod-pcTop';
+    const close = button('jfmod-pcClose', globalize.translate(ios ? 'ButtonClose' : 'ButtonBack'), ios ? 'close' : 'back');
     close.addEventListener('click', () => {
         appRouter.back().catch((err: unknown) => console.error('[playerTouch] back failed', err));
     });
+    const titles = document.createElement('div');
+    titles.className = 'jfmod-pcTitles';
+    titles.append(...[view.querySelector('.jfmod-osdName'), view.querySelector('.player .sub')].filter((elem): elem is Element => !!elem));
+    top.append(close, titles);
+    if (!ios) {
+        const cast = button('jfmod-pcCast', globalize.translate('ButtonCast'), 'cast');
+        cast.addEventListener('click', () => showCastMenu(cast));
+        top.append(cast);
+    }
+    top.append(...[view.querySelector('.btnPip'), view.querySelector('.btnAirPlay')].filter((elem): elem is Element => !!elem));
+    view.querySelector('.osdControls')?.prepend(top);
 
-    // Audio & Subtitles: one bubble opening today's two lists (the tabbed sheet is a later gate).
-    const audio = view.querySelector<HTMLElement>('.btnAudio');
-    const subtitles = view.querySelector<HTMLElement>('.btnSubtitles');
-    const settings = view.querySelector('.btnVideoOsdSettings');
-    const tracks = document.createElement('button');
-    tracks.type = 'button';
-    tracks.className = 'dbtn jfmod-pcTracks';
-    tracks.title = `${globalize.translate('Audio')} & ${globalize.translate('Subtitles')}`;
-    tracks.setAttribute('aria-label', tracks.title);
-    tracks.innerHTML = svg('bubble');
-    settings?.before(tracks);
-    tracks.addEventListener('click', () => {
-        const shown = [audio, subtitles].filter((button): button is HTMLElement => !!button && !button.classList.contains('hide'));
-        if (shown.length < 2) {
-            shown[0]?.click();
-            return;
-        }
-        actionsheet.show({
-            items: [{ name: globalize.translate('Audio'), id: 'audio' }, { name: globalize.translate('Subtitles'), id: 'subtitles' }],
-            positionTo: tracks
-        }).then(id => (id === 'audio' ? audio : subtitles)?.click(), () => undefined);
-    });
-    // More: upstream's settings menu under AVPlayer's dots.
-    settings?.insertAdjacentHTML('beforeend', svg('moreH'));
+    if (ios) {
+        tracksButton(view);
+        // More: upstream's settings menu under AVPlayer's dots.
+        view.querySelector('.btnVideoOsdSettings')?.insertAdjacentHTML('beforeend', svg('moreH'));
+    }
 
     const paintLengths = () => {
         const { back: b, forward: f } = lengths();
@@ -218,7 +376,7 @@ export const paintTouchControls = (view: HTMLElement) => {
     let handingOver = false;
     const controlsOrPanels = '.videoOsdBottom, .upNextContainer, .jfmod-capSlot, .playerSubtitleSettings, .skip-button-container, button, input';
     const onPointerDown = (e: PointerEvent) => {
-        if (handingOver || e.pointerType !== 'touch' || !upright(view)) return;
+        if (handingOver || e.pointerType !== 'touch') return;
         const target = e.target as Element | null;
         if (!target || !view.contains(target) || target.closest(controlsOrPanels)) return;
         e.stopPropagation();
@@ -242,7 +400,7 @@ export const paintTouchControls = (view: HTMLElement) => {
         tapTimer = setTimeout(() => {
             // Upstream's own single-tap path (its toggle is private): the same touch, a moment later.
             handingOver = true;
-            /* eslint-disable compat/compat -- iPhones with this player run Safari 13 or newer, which has PointerEvent. */
+            /* eslint-disable compat/compat -- the touch player runs on iOS Safari 13+ and Android Chrome, which have PointerEvent. */
             view.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
             window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch' }));
             /* eslint-enable compat/compat */
@@ -251,46 +409,17 @@ export const paintTouchControls = (view: HTMLElement) => {
     };
     // Upstream's double click is a mouse's full screen; a double tap must not reach it.
     const onDoubleClick = (e: MouseEvent) => {
-        if (upright(view) && Date.now() - lastTouch < 2 * TAP_MS) e.stopPropagation();
+        if (Date.now() - lastTouch < 2 * TAP_MS) e.stopPropagation();
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('dblclick', onDoubleClick, true);
 
-    // Seeking: the bar grows and everything but the bar, the times and the preview fades while the slider is dragged.
-    // The times follow the thumb, as in the mockup; upstream rewrites them on every time update, so an observer puts the scrub times back.
-    const slider = view.querySelector<HTMLInputElement>('.osdPositionSlider');
-    const positionText = view.querySelector('.osdPositionText');
-    const durationText = view.querySelector('.osdDurationText');
-    const scrubTimes = () => {
-        if (!slider || !view.classList.contains('jfmod-pcSeeking')) return;
-        const runtime = playbackManager.duration(playbackManager.getCurrentPlayer()) || 0;
-        const at = Math.round(runtime * Number(slider.value) / 100);
-        const texts: [Element | null, string][] = [[positionText, getDisplayRunningTime(at)], [durationText, '-' + getDisplayRunningTime(runtime - at)]];
-        for (const [elem, text] of texts) {
-            if (runtime && elem && elem.textContent !== text) elem.textContent = text;
-        }
-    };
-    const times = new MutationObserver(scrubTimes);
-    [positionText, durationText].forEach(elem => {
-        if (elem) times.observe(elem, { childList: true, characterData: true, subtree: true });
-    });
-    const seekingOn = () => {
-        view.classList.add('jfmod-pcSeeking');
-        scrubTimes();
-    };
-    const seekingOff = () => view.classList.remove('jfmod-pcSeeking');
-    slider?.addEventListener('input', seekingOn);
-    slider?.addEventListener('change', seekingOff);
-
     return () => {
         seekable.disconnect();
-        times.disconnect();
         clearTimeout(tapTimer);
-        stopKeys();
+        stopShared();
         document.removeEventListener('pointerdown', onPointerDown, true);
         document.removeEventListener('dblclick', onDoubleClick, true);
         view.removeEventListener('viewshow', paintLengths);
-        slider?.removeEventListener('input', seekingOn);
-        slider?.removeEventListener('change', seekingOff);
     };
 };

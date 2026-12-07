@@ -1490,10 +1490,15 @@ html.layout-tv { --jfmod-barh: calc(24.2px * 3.3819660113 * var(--jfmod-scale, 1
         background: none;
     }
 
+    /* The computer's bar (reviews/player-controls PROPOSAL-codex.md §Computer, gate 2; B = 18 px): s2 side gutters, the s1 bottom
+       inset; the block's own box carries the fade, nothing → 61.8 % at the title's top over s4 (38.2 % and 14.6 % at the ramp's
+       φ points) → 85.4 % at the edge, so the title never sits on the gradient's clear start (the lamp at 6:49 of Peep Show).
+       The touch player and the TV draw their own (playerTouch.scss, playerTv.scss). */
     .videoOsdBottom.low {
         position: fixed;
         display: block;
-        padding-top: 4.236em;
+        padding: var(--jfmod-s4) var(--jfmod-s2) var(--jfmod-s1);
+        background: linear-gradient(to top, rgba(0, 0, 0, 0.854) 0, rgba(0, 0, 0, 0.618) calc(100% - var(--jfmod-s4)), rgba(0, 0, 0, 0.382) calc(100% - var(--jfmod-s4) * 0.618), rgba(0, 0, 0, 0.146) calc(100% - var(--jfmod-s4) * 0.382), rgba(0, 0, 0, 0) 100%);
     }
 
     .osdControls { padding: 0; }
@@ -1505,16 +1510,31 @@ html.layout-tv { --jfmod-barh: calc(24.2px * 3.3819660113 * var(--jfmod-scale, 1
 
     &.dev-phone .ctrls.buttons { flex-wrap: wrap; }
 
+    // The pills sit s0 under the timeline: .ctrls carries the gap, so the design system's 1.618em above an .actbar is not added.
     .actbar.glassy {
+        margin-top: 0;
         background: var(--player-glass-bg);
         backdrop-filter: var(--player-glass-filter);
     }
 
+    // The countdown keeps its height (autoSkip.scss); its right edge on the s2 gutter, as the pills'.
+    .jfmod-capSlot { right: var(--jfmod-s2); }
+
+    // The title s1 on one line, its facts s−½ in white 85.4 % s-3 under it.
     .jfmod-osdName {
         margin: 0;
+        overflow: hidden;
         font-family: inherit;
-        font-size: 1.618em;
+        font-size: var(--jfmod-s1);
         font-weight: 600;
+        line-height: 1.2;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .player .sub {
+        margin-top: var(--jfmod-s-3);
+        font-size: calc(var(--jfmod-s0) * 0.7861513778);
         line-height: 1.2;
     }
 
@@ -1535,7 +1555,22 @@ html.layout-tv { --jfmod-barh: calc(24.2px * 3.3819660113 * var(--jfmod-scale, 1
         font-size: 0.854em;
     }
 
-    .tline .track { background: none; }
+    // The timeline s-1 under the facts, its times s−½ 600 in white 85.4 %; the pills s0 below it.
+    .tline {
+        margin-top: var(--jfmod-s-1);
+        font-size: calc(var(--jfmod-s0) * 0.7861513778);
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.854);
+    }
+
+    .tline .tt { font-size: 1em; }
+
+    .tline .track {
+        margin: 0 var(--jfmod-s-1);
+        background: none;
+    }
+
+    .ctrls { margin-top: var(--jfmod-s0); }
 
     .track .sliderContainer {
         position: absolute;
@@ -1545,18 +1580,30 @@ html.layout-tv { --jfmod-barh: calc(24.2px * 3.3819660113 * var(--jfmod-scale, 1
         left: 0;
     }
 
+    // The bar s-3 with an s−½ thumb; seeking (the thumb dragged) it grows to s-2 with an s0 thumb.
     .track .mdl-slider-background-flex-container,
-    .track .mdl-slider-background-flex { height: 0.236em; }
+    .track .mdl-slider-background-flex {
+        height: var(--jfmod-s-3);
+        transition: height 0.236s cubic-bezier(0.236, 0, 0, 1);
+    }
 
     .track .mdl-slider-background-flex {
         background: rgba(255, 255, 255, 0.3);
-        border-radius: 0.2em;
+        border-radius: var(--jfmod-s-3);
     }
 
     .track input::-webkit-slider-thumb {
-        width: 1em;
-        height: 1em;
+        width: calc(var(--jfmod-s0) * 0.7861513778);
+        height: calc(var(--jfmod-s0) * 0.7861513778);
         background: #fff;
+    }
+
+    &.jfmod-pcSeeking .track .mdl-slider-background-flex-container,
+    &.jfmod-pcSeeking .track .mdl-slider-background-flex { height: var(--jfmod-s-2); }
+
+    &.jfmod-pcSeeking .track input::-webkit-slider-thumb {
+        width: var(--jfmod-s0);
+        height: var(--jfmod-s0);
     }
 
     .dbtn .material-icons { font-size: 1.4em; }

@@ -1,7 +1,7 @@
 import { playbackManager } from 'components/playback/playbackmanager';
 import { readEnvironment } from '../design/Root';
 import { icons } from '../design/icons';
-import { paintTouchControls } from './playerTouch';
+import { paintFittedTitle, paintTouchControls } from './playerTouch';
 
 const svg = (name: keyof typeof icons) => `<svg data-ds-icon="${name}" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
 
@@ -34,7 +34,7 @@ export const paintPlayer = (view: HTMLElement) => {
 
     // Upstream puts the title in the header's page title, and the controller's own .osdTitle stays empty for video.
     const pageTitle = document.querySelector('.skinHeader .pageTitle');
-    const name = view.querySelector('.jfmod-osdName');
+    const name = view.querySelector<HTMLElement>('.jfmod-osdName');
     const facts = view.querySelector('.jfmod-osdFacts');
     // Upstream pads Ends At with spaces for its own layout; here it follows the facts after a dot.
     const endsAt = view.querySelector('.endsAtText');
@@ -47,7 +47,8 @@ export const paintPlayer = (view: HTMLElement) => {
         const text = (pageTitle?.textContent ?? '').replace(/ \(\d{4}\)$/, '');
         const player = playbackManager.getCurrentPlayer();
         const item = player && playbackManager.currentItem(player);
-        if (name) paintName(name, text, item);
+        // The touch top row and the TV fit the title on one line; the computer keeps its episode span.
+        if (name && !paintFittedTitle(name, text)) paintName(name, text, item);
         if (!player) return;
         const height = playbackManager.currentMediaSource(player)?.MediaStreams?.find((stream: { Type?: string }) => stream.Type === 'Video')?.Height;
         if (facts) facts.textContent = [item?.ProductionYear, height && `${height}p`].filter(Boolean).join(' · ');
@@ -56,8 +57,9 @@ export const paintPlayer = (view: HTMLElement) => {
     if (pageTitle) titles.observe(pageTitle, { childList: true, characterData: true, subtree: true });
     if (originalTitle) titles.observe(originalTitle, { childList: true, characterData: true, subtree: true });
     if (endsAt) titles.observe(endsAt, { childList: true });
-    title();
+    // Before the first title: the touch and TV classes decide how it is drawn.
     const touch = paintTouchControls(view);
+    title();
 
     return () => {
         touch();

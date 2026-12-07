@@ -1,363 +1,522 @@
-/* The iPhone player held upright (reviews/player-controls/mockup, ?layout=phone&os=ios; approved by the user 2026-12-05; gate 1;
-   guide player-controls.md). Base B = 17.4 px, the phone's (the view's --jfmod-s* tokens); sN = B × φᴺ, the half steps
-   B·φ^-½ (13.7 px, times and the double-tap length) and B·φ^½ (22.1 px, tool glyphs). Named exceptions: the 44 pt iOS
-   target, the runtime safe insets, the player's rem geometry of the countdown pill and the Skip button (their guides), 1 px
-   chapter marks. Every other layout, and the iPhone held sideways, keep today's player: nothing here applies to them. */
+/* The touch player (reviews/player-controls/mockup; approved by the user 2026-12-05; gate 1 the iPhone held upright, gate 2 the
+   rest; guide player-controls.md): iPhone and iPad in the iOS skin, Android phones and tablets in the Android skin, either way
+   up. Base B = 17.4 px on a phone and 18 px on a tablet (the view's --jfmod-s* tokens); sN = B × φᴺ, the half steps B·φ^-½
+   (times, the double-tap length) and B·φ^½ (tool glyphs). Named exceptions: the 44 pt iOS and 48 dp Android targets, the
+   runtime safe insets, the player's rem geometry of the countdown pill and the Skip button (their guides), 1 px chapter
+   marks. A computer and a TV keep the bar (playerTv.scss for the TV): nothing here applies to them. */
 
-// The phone's steps in px, for the rules outside `.jfds` (the Skip button sits on <body>).
-$b: 17.4px;
-$s-1: $b * 0.6180339887;
-$sh: $b * 0.7861513778;
-$target: 44px;
 $ease: cubic-bezier(0.236, 0, 0, 1);
-$pc: '.page.jfds.jfmod-dsPlayer.plat-iphone.dev-phone';
-$pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
+$t: '.page.jfds.jfmod-dsPlayer.plat-touch';
+$t-html: 'html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch)';
 
-// The mod's own buttons exist only on an iPhone, and show only held upright; the skip feedback shows on every layout.
+// The steps in px, for the rules outside `.jfds` (the Skip button sits on <body>): phone B 17.4, tablet B 18.
+$p: 17.4px;
+$p-2: $p * 0.3819660113;
+$p-1: $p * 0.6180339887;
+$p-h: $p * 0.7861513778;
+$b: 18px;
+$b-1: $b * 0.6180339887;
+$b-h: $b * 0.7861513778;
+$b1: $b * 1.6180339887;
+$b2: $b * 2.6180339887;
+
+// The mod's own buttons exist only on touch (and the TV's Audio & Subtitles, playerTv.scss); the skip feedback shows everywhere.
 .page.jfds.jfmod-dsPlayer .jfmod-pcSkip,
-.page.jfds.jfmod-dsPlayer .jfmod-pcClose,
 .page.jfds.jfmod-dsPlayer .jfmod-pcTracks,
 .page.jfds.jfmod-dsPlayer .btnVideoOsdSettings [data-ds-icon='moreH'] { display: none; }
 
 /* No system tap highlight: Safari's default grey on a plain <button> drew a dark circle under the skip feedback's white ripple
    (the user 2026-12-07, "some whiter or darker circle"). It inherits, so the whole player. */
-#{$pc} { -webkit-tap-highlight-color: transparent; }
+#{$t} { -webkit-tap-highlight-color: transparent; }
 
-/* The safe insets, through properties a screenshot can set, and the bottom block's height: the bar's and the tools row's
-   44 pt targets with the times line between them (pulled up s-2 under the bar, s-2 above the tools), s-1 above the inset. */
-#{$pc-html} {
+/* The safe insets, through properties a screenshot can set, and the bottom block's height above the inset, per skin and size:
+   the bar's target, pulled up s-2 under it, then iOS's times line and tools row (Android's phone: one line of times and tools;
+   a tablet: the times line, then the episode pair and the tools, its row as high as the larger of the target and the s2 pair). */
+#{$t-html} {
     --jfmod-pcSat: env(safe-area-inset-top);
     --jfmod-pcSab: env(safe-area-inset-bottom);
     --jfmod-pcSal: env(safe-area-inset-left);
     --jfmod-pcSar: env(safe-area-inset-right);
-    --jfmod-pcBlock: calc(var(--jfmod-pcSab) + #{$s-1 + 2 * $target + 1.2 * $sh});
+    --jfmod-pcBlock: calc(var(--jfmod-pcSab) + #{$p-1 + 2 * 44px + 1.2 * $p-h});
 }
 
-@media (orientation: portrait) {
-    // No header: Close, Picture in Picture and AirPlay are the top row (AVPlayer; SyncPlay and Cast are not drawn).
-    #{$pc-html} .skinHeader.osdHeader { display: none; }
+html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch.plat-android.dev-phone) {
+    --jfmod-pcBlock: calc(var(--jfmod-pcSab) + #{$p-1 + 2 * 48px - $p-2});
+}
 
-    // Skip Intro (Ask to Skip) at the countdown's place: s-1 above the bottom block, its right edge on the gutter.
-    #{$pc-html} .skip-button-container { bottom: calc(var(--jfmod-pcBlock) + #{$s-1}); }
-    #{$pc-html} .skip-button { margin-right: calc(var(--jfmod-pcSar) + #{$b}); }
+html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch.plat-ios:not(.dev-phone)) {
+    --jfmod-pcBlock: calc(var(--jfmod-pcSab) + #{$b-1 + 44px + 1.2 * $b-h + $b2});
+}
 
-    #{$pc} {
-        --pc-sh: calc(var(--jfmod-s0) * 0.7861513778);
-        --pc-sH: calc(var(--jfmod-s0) * 1.2720196495);
-        --pc-gl: calc(var(--jfmod-pcSal) + var(--jfmod-s0));
-        --pc-gr: calc(var(--jfmod-pcSar) + var(--jfmod-s0));
+html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch.plat-android:not(.dev-phone)) {
+    --jfmod-pcBlock: calc(var(--jfmod-pcSab) + #{$b-1 + 2 * 48px + 1.2 * $b-h});
+}
 
-        touch-action: manipulation;
+// No header: the top row is the mod's (Close / Back, the title, Cast, PiP, AirPlay; SyncPlay is not drawn).
+#{$t-html} .skinHeader.osdHeader { display: none; }
 
-        // The bottom block: s-1 above the safe inset, on the s0 gutters; its own box carries the bottom fade, nothing → 61.8 %
-        // at the block's top over s4 (38.2 % and 14.6 % at the ramp's φ points) → 85.4 % at the edge.
-        .videoOsdBottom.low {
-            padding: var(--jfmod-s4) var(--pc-gr) calc(var(--jfmod-pcSab) + var(--jfmod-s-1)) var(--pc-gl);
-            background: linear-gradient(to top, rgba(0, 0, 0, 0.854) 0, rgba(0, 0, 0, 0.618) calc(100% - var(--jfmod-s4)), rgba(0, 0, 0, 0.382) calc(100% - var(--jfmod-s4) * 0.618), rgba(0, 0, 0, 0.146) calc(100% - var(--jfmod-s4) * 0.382), rgba(0, 0, 0, 0) 100%);
-        }
+// Skip Intro (Ask to Skip) at the countdown's place: s-1 above the bottom block, its right edge on the gutter.
+#{$t-html} .skip-button-container { bottom: calc(var(--jfmod-pcBlock) + #{$p-1}); }
+#{$t-html} .skip-button { margin-right: calc(var(--jfmod-pcSar) + #{$p}); }
+html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch:not(.dev-phone)) .skip-button-container { bottom: calc(var(--jfmod-pcBlock) + #{$b-1}); }
+html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch:not(.dev-phone)) .skip-button { margin-right: calc(var(--jfmod-pcSar) + #{$b1}); }
 
-        // The flat 23.6 % dim (φ⁻³) over the picture and the top fade, 61.8 % → nothing over s4; they go with the controls.
-        .videoOsdBottom.low::before {
-            content: '';
-            position: fixed;
-            z-index: -1;
-            top: 0;
-            right: 0;
-            bottom: 0;
-            left: 0;
-            background: linear-gradient(rgba(0, 0, 0, 0.618), rgba(0, 0, 0, 0)) 0 0 / 100% var(--jfmod-s4) no-repeat, rgba(0, 0, 0, 0.236);
+/* The title is the top row's, fitted on one line with "…" (playerTouch.ts): the phone rule that pads it clear of Skip and drops
+   the episode's name (sharedChrome.scss) has no place here. */
+#{$t-html} #{$t} .jfmod-osdName {
+    padding-right: 0;
+    overflow: hidden;
+}
+
+#{$t} {
+    --pc-sh: calc(var(--jfmod-s0) * 0.7861513778);
+    --pc-sH: calc(var(--jfmod-s0) * 1.2720196495);
+    --pc-t: 44px;
+    --pc-g: var(--jfmod-s0);
+    --pc-gl: calc(var(--jfmod-pcSal) + var(--pc-g));
+    --pc-gr: calc(var(--jfmod-pcSar) + var(--pc-g));
+
+    touch-action: manipulation;
+
+    &.plat-android { --pc-t: 48px; }
+    &:not(.dev-phone) { --pc-g: var(--jfmod-s1); }
+
+    // The bottom block: s-1 above the safe inset, on the gutters; its own box carries the bottom fade, nothing → 61.8 % at the
+    // block's top over s4 (38.2 % and 14.6 % at the ramp's φ points) → 85.4 % at the edge.
+    .videoOsdBottom.low {
+        padding: var(--jfmod-s4) var(--pc-gr) calc(var(--jfmod-pcSab) + var(--jfmod-s-1)) var(--pc-gl);
+        background: linear-gradient(to top, rgba(0, 0, 0, 0.854) 0, rgba(0, 0, 0, 0.618) calc(100% - var(--jfmod-s4)), rgba(0, 0, 0, 0.382) calc(100% - var(--jfmod-s4) * 0.618), rgba(0, 0, 0, 0.146) calc(100% - var(--jfmod-s4) * 0.382), rgba(0, 0, 0, 0) 100%);
+    }
+
+    // The flat 23.6 % dim (φ⁻³) over the picture and the top fade, 61.8 % → nothing over s4; they go with the controls.
+    .videoOsdBottom.low::before {
+        content: '';
+        position: fixed;
+        z-index: -1;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        background: linear-gradient(rgba(0, 0, 0, 0.618), rgba(0, 0, 0, 0)) 0 0 / 100% var(--jfmod-s4) no-repeat, rgba(0, 0, 0, 0.236);
+        pointer-events: none;
+    }
+
+    .osdControls { padding: 0; }
+
+    .osdMainTextContainer,
+    .osdSecondaryMediaInfo { display: none; }
+
+    // The two pills become one row of tools; their transport goes to the picture and PiP and AirPlay to the top row.
+    .actbar.glassy {
+        display: contents;
+        backdrop-filter: none;
+    }
+
+    .dbtn { background: none; }
+
+    .dbtn:active,
+    .actbar .play.round:active { transform: scale(0.96); }
+
+    .dbtn,
+    .actbar .play.round { transition: transform 0.146s $ease; }
+
+    // Upstream's own Rewind and Fast Forward give way to the skip pair (upstream hides them itself only below 50em).
+    .btnRecord,
+    .btnPreviousChapter,
+    .btnRewind,
+    .btnFastForward,
+    .btnNextChapter,
+    .btnUserRating,
+    .volumeButtons { display: none; }
+
+    &.plat-ios .btnAudio,
+    &.plat-ios .btnSubtitles,
+    &.plat-ios .btnFullscreen,
+    &.plat-ios .btnVideoOsdSettings [data-ds-icon='gear'] { display: none; }
+
+    // A phone has Previous Episode in More / Settings (decision A); a tablet keeps the pair.
+    &.dev-phone .btnPreviousTrack { display: none; }
+
+    // The top row, s-2 below the inset on the gutters: iOS's card-glass discs s2 s-1 apart, Android's bare targets s-2 apart.
+    .jfmod-pcTop {
+        position: fixed;
+        z-index: 1;
+        top: calc(var(--jfmod-pcSat) + var(--jfmod-s-2));
+        right: var(--pc-gr);
+        left: var(--pc-gl);
+        display: flex;
+        align-items: center;
+        gap: var(--jfmod-s-1);
+        transition: opacity 0.236s $ease;
+    }
+
+    &.plat-android .jfmod-pcTop { gap: var(--jfmod-s-2); }
+
+    .jfmod-pcTop .dbtn {
+        display: flex;
+        flex: none;
+        width: var(--pc-t);
+        height: var(--pc-t);
+        margin: 0;
+    }
+
+    .jfmod-pcTop .dbtn.hide { display: none; }
+
+    &.plat-ios .jfmod-pcTop .dbtn {
+        width: var(--jfmod-s2);
+        height: var(--jfmod-s2);
+        background: var(--player-glass-bg);
+        backdrop-filter: var(--player-glass-filter);
+    }
+
+    .jfmod-pcTop svg {
+        width: var(--pc-sH);
+        height: var(--pc-sH);
+    }
+
+    .jfmod-pcTop .btnAirPlay .material-icons { font-size: var(--pc-sH); }
+
+    // The title and (Android) its facts between them: s0 600 and B·φ^-½ in white 85.4 %, one line each.
+    .jfmod-pcTitles {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .jfmod-osdName {
+        margin: 0;
+        font-size: var(--jfmod-s0);
+        font-weight: 600;
+        line-height: 1.2;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .jfmod-pcTitles .sub {
+        margin: var(--jfmod-s-4) 0 0;
+        overflow: hidden;
+        font-size: var(--pc-sh);
+        line-height: 1.2;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: rgba(255, 255, 255, 0.854);
+    }
+
+    // iOS: no facts; held upright no title at all (the user, 2026-12-05), held sideways one line s-2 from Close.
+    &.plat-ios .jfmod-pcTitles .sub { display: none; }
+    &.plat-ios .jfmod-osdName { margin-left: var(--jfmod-s-2); }
+
+    // The transport on the picture's centre: the white disc s3 with an s2 glyph; skip back and forward either side of it, s2
+    // glyphs in s3 targets (the user 2026-12-06, "bigger"), their centres s3 + s1 from the picture's centre, under the
+    // double-tap disc.
+    .btnPause {
+        position: fixed;
+        z-index: 1;
+        top: 50%;
+        left: 50%;
+        width: var(--jfmod-s3);
+        height: var(--jfmod-s3);
+        margin: calc(var(--jfmod-s3) / -2) 0 0 calc(var(--jfmod-s3) / -2);
+    }
+
+    .btnPause svg {
+        width: var(--jfmod-s2);
+        height: var(--jfmod-s2);
+    }
+
+    // Paused: Play in full white, its glyph nudged to the optical centre.
+    .btnPause:has(.play_arrow) { background: #fff; }
+    .btnPause:has(.play_arrow) svg { margin-left: calc(var(--jfmod-s2) * 0.08); }
+
+    .jfmod-pcSkip {
+        position: fixed;
+        z-index: 1;
+        top: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--jfmod-s3);
+        height: var(--jfmod-s3);
+        margin-top: calc(var(--jfmod-s3) / -2);
+        color: #fff;
+    }
+
+    .jfmod-pcBack { left: calc(50% - var(--jfmod-s3) * 1.5 - var(--jfmod-s1)); }
+    .jfmod-pcFwd { left: calc(50% + var(--jfmod-s3) / 2 + var(--jfmod-s1)); }
+
+    .jfmod-pcSkip svg {
+        width: var(--jfmod-s2);
+        height: var(--jfmod-s2);
+    }
+
+    // The feedback disc takes the button's place while it shows.
+    &[data-pc-tap='back'] .jfmod-pcBack,
+    &[data-pc-tap='forward'] .jfmod-pcFwd { visibility: hidden; }
+
+    .jfmod-pcSkip[disabled] { opacity: 0.382; }
+
+    // The bar at the top of the block, gutter to gutter: s-3 in its target's hit area; iOS draws no thumb at rest (AVPlayer),
+    // Android an s-1 one.
+    .tline {
+        flex-wrap: wrap;
+        margin: 0;
+    }
+
+    .tline::before {
+        font-size: var(--pc-sh);
+        line-height: 1.2;
+    }
+
+    .tline .track {
+        order: -1;
+        flex: 1 1 100%;
+        height: var(--pc-t);
+        margin: 0 0 calc(-1 * var(--jfmod-s-2));
+    }
+
+    .track .sliderContainer { height: auto; }
+
+    // The input runs half a scrubbing thumb past each end, so the thumb's centre meets the bar's ends.
+    .track .osdPositionSlider {
+        width: calc(100% + var(--jfmod-s0));
+        height: 100%;
+        margin: 0 calc(var(--jfmod-s0) / -2);
+    }
+
+    .track .mdl-slider-background-flex-container,
+    .track .sliderMarkerContainer,
+    .track .sliderBubbleTrack {
+        margin: 0;
+        padding: 0;
+    }
+
+    .track .mdl-slider-background-flex-container,
+    .track .mdl-slider-background-flex {
+        height: var(--jfmod-s-3);
+        transition: height 0.236s $ease, margin 0.236s $ease;
+    }
+
+    .track .mdl-slider-background-flex {
+        margin-top: calc(var(--jfmod-s-3) / -2);
+        border-radius: var(--jfmod-s-3);
+    }
+
+    .track .mdl-slider-background-upper { background: rgba(255, 255, 255, 0.3); }
+
+    .track .osdPositionSlider::-webkit-slider-thumb {
+        width: var(--jfmod-s0);
+        height: var(--jfmod-s0);
+        background: #fff;
+        opacity: 0;
+        transition: opacity 0.236s $ease, width 0.236s $ease, height 0.236s $ease;
+    }
+
+    &.plat-android .track .osdPositionSlider::-webkit-slider-thumb {
+        width: var(--jfmod-s-1);
+        height: var(--jfmod-s-1);
+        opacity: 1;
+    }
+
+    // Chapters as 1 px marks in white 61.8 % on the bar only.
+    .track .sliderMarkerContainer { top: 50%; }
+
+    .track .sliderMarker {
+        width: 1px;
+        height: var(--jfmod-s-3);
+        margin-top: calc(var(--jfmod-s-3) / -2);
+        transform: none;
+        background: rgba(255, 255, 255, 0.618);
+    }
+
+    // The times, B·φ^-½ 600 in white 85.4 %: iOS elapsed at the left and −remaining at the right; Android elapsed / total.
+    .tline .tt {
+        font-size: var(--pc-sh);
+        font-weight: 600;
+        line-height: 1.2;
+        color: rgba(255, 255, 255, 0.854);
+    }
+
+    &.plat-ios .tline .startTimeText { flex: 1 1 auto; }
+
+    &.plat-android .tline .endTimeText::before {
+        content: '/';
+        margin: 0 var(--jfmod-s-3);
+        opacity: 0.618;
+    }
+
+    // The tools row at the right, s-2 apart, the last glyph on the gutter. iOS: Next Episode, Audio & Subtitles (the bubble: one
+    // of them opens its list, both ask which), More (⋯). Android: Next Episode, Subtitles, Audio, Settings, Full Screen.
+    .ctrls.buttons {
+        justify-content: flex-end;
+        flex-wrap: nowrap;
+        gap: var(--jfmod-s-2);
+        margin: var(--jfmod-s-2) 0 0;
+        padding: 0;
+    }
+
+    .ctrls .dbtn:not(.jfmod-pcSkip) {
+        width: var(--pc-t);
+        height: var(--pc-t);
+    }
+
+    // Not the skip pair's: they sit in this row's markup but draw on the picture (s2 in s3, above).
+    .ctrls .dbtn:not(.jfmod-pcSkip) > svg {
+        width: var(--pc-sH);
+        height: var(--pc-sH);
+    }
+
+    &.plat-android .btnNextTrack { order: 1; }
+    &.plat-android .btnSubtitles { order: 2; }
+    &.plat-android .btnAudio { order: 3; }
+    &.plat-android .btnVideoOsdSettings { order: 4; }
+    &.plat-android .btnFullscreen { order: 5; }
+
+    &.plat-ios .jfmod-pcTracks:not(.hide),
+    &.plat-ios .btnVideoOsdSettings [data-ds-icon='moreH'] { display: flex; }
+
+    &.plat-ios .btnVideoOsdSettings,
+    &.plat-android .btnFullscreen,
+    &.plat-android .btnFullscreen.hide ~ .btnVideoOsdSettings { margin-right: calc((var(--pc-sH) - var(--pc-t)) / 2); }
+
+    // Android's phone: elapsed / total at the left and the tools on the same line, s-1 apart; if they cannot fit at 48 dp the
+    // tools wrap to the next line, s-2 below.
+    &.plat-android.dev-phone .osdControls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        row-gap: var(--jfmod-s-2);
+    }
+
+    &.plat-android.dev-phone .tline { display: contents; }
+
+    &.plat-android.dev-phone .ctrls.buttons {
+        flex: 1 1 auto;
+        margin: 0 0 0 var(--jfmod-s-1);
+    }
+
+    // A tablet: the times line, then Previous · Next Episode at the left (s2 boxes s-2 apart, the first glyph on the gutter) and
+    // the tools at the right.
+    &:not(.dev-phone) .ctrls::before {
+        content: '';
+        flex: 1 1 auto;
+    }
+
+    &:not(.dev-phone) .ctrls .btnPreviousTrack,
+    &:not(.dev-phone) .ctrls .btnNextTrack {
+        order: -1;
+        width: var(--jfmod-s2);
+        height: var(--jfmod-s2);
+    }
+
+    &:not(.dev-phone) .btnPreviousTrack { margin-left: calc((var(--pc-sH) - var(--jfmod-s2)) / 2); }
+    &:not(.dev-phone) .btnPreviousTrack.hide + .btnNextTrack { margin-left: calc((var(--pc-sH) - var(--jfmod-s2)) / 2); }
+
+    // The hit area reaches the platform's target around the s2 box.
+    &:not(.dev-phone) .btnPreviousTrack::after,
+    &:not(.dev-phone) .btnNextTrack::after {
+        content: '';
+        position: absolute;
+        top: calc((var(--jfmod-s2) - var(--pc-t)) / 2);
+        right: calc((var(--jfmod-s2) - var(--pc-t)) / 2);
+        bottom: calc((var(--jfmod-s2) - var(--pc-t)) / 2);
+        left: calc((var(--jfmod-s2) - var(--pc-t)) / 2);
+    }
+
+    .ctrls,
+    .jfmod-pcTop { transition: opacity 0.236s $ease; }
+
+    // Seeking: the bar grows to s-2 with the s0 thumb; the transport, the top row and the tools fade; the bar, the times and the
+    // preview stay.
+    &.jfmod-pcSeeking {
+        .ctrls,
+        .jfmod-pcTop {
+            opacity: 0;
             pointer-events: none;
         }
 
-        .osdControls { padding: 0; }
-
-        // No title on the iPhone held upright (the user, 2026-12-05).
-        .jfmod-osdName,
-        .player .sub,
-        .osdMainTextContainer,
-        .osdSecondaryMediaInfo { display: none; }
-
-        // The two pills become one row of tools; their transport goes to the picture and PiP and AirPlay to the top.
-        .actbar.glassy {
-            display: contents;
-            backdrop-filter: none;
-        }
-
-        .dbtn { background: none; }
-
-        .dbtn:active,
-        .actbar .play.round:active { transform: scale(0.96); }
-
-        .dbtn,
-        .actbar .play.round { transition: transform 0.146s $ease; }
-
-        .btnRecord,
-        .btnPreviousTrack,
-        .btnPreviousChapter,
-        .btnNextChapter,
-        .btnUserRating,
-        .volumeButtons,
-        .btnAudio,
-        .btnSubtitles,
-        .btnFullscreen,
-        .btnVideoOsdSettings [data-ds-icon='gear'] { display: none; }
-
-        // Top row: Close at the left, PiP and AirPlay at the right; card-glass discs s2 with B·φ^½ glyphs, s-2 below the inset.
-        .jfmod-pcClose,
-        .ctrls .btnPip,
-        .ctrls .btnAirPlay {
-            position: fixed;
-            z-index: 1;
-            top: calc(var(--jfmod-pcSat) + var(--jfmod-s-2));
-            display: flex;
-            width: var(--jfmod-s2);
-            height: var(--jfmod-s2);
-            background: var(--player-glass-bg);
-            backdrop-filter: var(--player-glass-filter);
-        }
-
-        .jfmod-pcClose { left: var(--pc-gl); }
-        .btnAirPlay { right: var(--pc-gr); }
-        .btnPip { right: calc(var(--pc-gr) + var(--jfmod-s2) + var(--jfmod-s-1)); }
-        .btnAirPlay.hide + .btnPip { right: var(--pc-gr); }
-
-        .jfmod-pcClose svg,
-        .btnPip svg {
-            width: var(--pc-sH);
-            height: var(--pc-sH);
-        }
-
-        .btnAirPlay .material-icons { font-size: var(--pc-sH); }
-
-        // The transport on the picture's centre: the white disc s3 with an s2 glyph; skip back and forward s1 either side of it,
-        // s2 glyphs in s3 targets (the user 2026-12-06, "bigger"), their centres s3 + s1 from the picture's centre, under the
-        // double-tap disc.
-        .btnPause {
-            position: fixed;
-            z-index: 1;
-            top: 50%;
-            left: 50%;
-            width: var(--jfmod-s3);
-            height: var(--jfmod-s3);
-            margin: calc(var(--jfmod-s3) / -2) 0 0 calc(var(--jfmod-s3) / -2);
-        }
-
-        .btnPause svg {
-            width: var(--jfmod-s2);
-            height: var(--jfmod-s2);
-        }
-
-        // Paused: Play in full white, its glyph nudged to the optical centre.
-        .btnPause:has(.play_arrow) { background: #fff; }
-        .btnPause:has(.play_arrow) svg { margin-left: calc(var(--jfmod-s2) * 0.08); }
-
-        .jfmod-pcSkip {
-            position: fixed;
-            z-index: 1;
-            top: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: var(--jfmod-s3);
-            height: var(--jfmod-s3);
-            margin-top: calc(var(--jfmod-s3) / -2);
-            color: #fff;
-        }
-
-        .jfmod-pcBack { left: calc(50% - var(--jfmod-s3) * 1.5 - var(--jfmod-s1)); }
-        .jfmod-pcFwd { left: calc(50% + var(--jfmod-s3) / 2 + var(--jfmod-s1)); }
-
-        .jfmod-pcSkip svg {
-            width: var(--jfmod-s2);
-            height: var(--jfmod-s2);
-        }
-
-        // The feedback disc takes the button's place while it shows.
-        &[data-pc-tap='back'] .jfmod-pcBack,
-        &[data-pc-tap='forward'] .jfmod-pcFwd { visibility: hidden; }
-
-        .jfmod-pcSkip[disabled] { opacity: 0.382; }
-
-        // The bar at the top of the block, gutter to gutter: s-3 at rest with no thumb (AVPlayer), in a 44 pt hit area.
-        .tline {
-            flex-wrap: wrap;
-            margin: 0;
-        }
-
-        .tline::before {
-            font-size: var(--pc-sh);
-            line-height: 1.2;
-        }
-
-        .tline .track {
-            order: -1;
-            flex: 1 1 100%;
-            height: $target;
-            margin: 0 0 calc(-1 * var(--jfmod-s-2));
-        }
-
-        .track .sliderContainer { height: auto; }
-
-        // The input runs half a scrubbing thumb past each end, so the thumb's centre meets the bar's ends.
-        .track .osdPositionSlider {
-            width: calc(100% + var(--jfmod-s0));
-            height: 100%;
-            margin: 0 calc(var(--jfmod-s0) / -2);
-        }
-
         .track .mdl-slider-background-flex-container,
-        .track .sliderMarkerContainer,
-        .track .sliderBubbleTrack {
-            margin: 0;
-            padding: 0;
-        }
+        .track .mdl-slider-background-flex,
+        .track .sliderMarker { height: var(--jfmod-s-2); }
 
-        .track .mdl-slider-background-flex-container,
-        .track .mdl-slider-background-flex {
-            height: var(--jfmod-s-3);
-            transition: height 0.236s $ease, margin 0.236s $ease;
-        }
-
-        .track .mdl-slider-background-flex {
-            margin-top: calc(var(--jfmod-s-3) / -2);
-            border-radius: var(--jfmod-s-3);
-        }
-
-        .track .mdl-slider-background-upper { background: rgba(255, 255, 255, 0.3); }
+        .track .mdl-slider-background-flex,
+        .track .sliderMarker { margin-top: calc(var(--jfmod-s-2) / -2); }
 
         .track .osdPositionSlider::-webkit-slider-thumb {
             width: var(--jfmod-s0);
             height: var(--jfmod-s0);
-            background: #fff;
-            opacity: 0;
-            transition: opacity 0.236s $ease;
+            opacity: 1;
         }
-
-        // Chapters as 1 px marks in white 61.8 % on the bar only.
-        .track .sliderMarkerContainer { top: 50%; }
-
-        .track .sliderMarker {
-            width: 1px;
-            height: var(--jfmod-s-3);
-            margin-top: calc(var(--jfmod-s-3) / -2);
-            transform: none;
-            background: rgba(255, 255, 255, 0.618);
-        }
-
-        // Elapsed at the left, −remaining at the right, B·φ^-½ 600 in white 85.4 %.
-        .tline .tt {
-            font-size: var(--pc-sh);
-            font-weight: 600;
-            line-height: 1.2;
-            color: rgba(255, 255, 255, 0.854);
-        }
-
-        .tline .startTimeText { flex: 1 1 auto; }
-
-        // The tools row under the times, at the right, s-2 apart: Next Episode, Audio & Subtitles, More; the last glyph on the gutter.
-        .ctrls.buttons {
-            justify-content: flex-end;
-            flex-wrap: nowrap;
-            gap: var(--jfmod-s-2);
-            margin: var(--jfmod-s-2) 0 0;
-            padding: 0;
-        }
-
-        .ctrls .dbtn:not(.btnPip, .btnAirPlay, .jfmod-pcSkip) {
-            width: $target;
-            height: $target;
-        }
-
-        // Not the skip pair's: they sit in this row's markup but draw on the picture (s2 in s3, above).
-        .ctrls .dbtn:not(.jfmod-pcSkip) > svg {
-            width: var(--pc-sH);
-            height: var(--pc-sH);
-        }
-
-        .jfmod-pcTracks,
-        .btnVideoOsdSettings [data-ds-icon='moreH'] { display: flex; }
-        .btnVideoOsdSettings { margin-right: calc((var(--pc-sH) - #{$target}) / 2); }
-
-        .ctrls:not(:has(.btnAudio:not(.hide), .btnSubtitles:not(.hide))) .jfmod-pcTracks { display: none; }
-
-        .ctrls,
-        .jfmod-pcClose { transition: opacity 0.236s $ease; }
-
-        // Seeking: the bar grows to s-2 with the s0 thumb; the transport, the top row and the tools fade; the bar, the times
-        // and the preview stay.
-        &.jfmod-pcSeeking {
-            .ctrls,
-            .jfmod-pcClose {
-                opacity: 0;
-                pointer-events: none;
-            }
-
-            .track .mdl-slider-background-flex-container,
-            .track .mdl-slider-background-flex,
-            .track .sliderMarker { height: var(--jfmod-s-2); }
-
-            .track .mdl-slider-background-flex,
-            .track .sliderMarker { margin-top: calc(var(--jfmod-s-2) / -2); }
-
-            .track .osdPositionSlider::-webkit-slider-thumb { opacity: 1; }
-        }
-
-        // The scrub preview: the time at s0 600, s0 above the bar's centre, over the thumb and stopped at the bar's ends;
-        // a trickplay still above it with s-2 corners. A chapter's own image and name are not a preview of the place.
-        .track .sliderBubbleTrack { top: 50%; }
-
-        .track .sliderBubble {
-            padding: 0;
-            background: none;
-            transform: translate(-50%, calc(-100% - var(--jfmod-s0)));
-        }
-
-        .track .chapterThumbContainer {
-            box-shadow: none;
-            background: none;
-        }
-
-        .track .chapterThumb,
-        .track .chapterThumbText-dim { display: none; }
-
-        .track .chapterThumbWrapper {
-            border-radius: var(--jfmod-s-2);
-            box-shadow: 0 var(--jfmod-s-2) var(--jfmod-s0) rgba(0, 0, 0, 0.618);
-        }
-
-        .track .chapterThumbTextContainer {
-            position: static;
-            min-width: 0;
-            padding: 0;
-            background: none;
-            text-align: center;
-        }
-
-        .track .chapterThumbWrapper + .chapterThumbTextContainer { margin-top: var(--jfmod-s-2); }
-
-        .track .sliderBubbleText,
-        .track .chapterThumbText {
-            margin: 0;
-            padding: 0;
-            font-size: var(--jfmod-s0);
-            font-weight: 600;
-            line-height: 1.2;
-            font-variant-numeric: tabular-nums;
-            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-            white-space: nowrap;
-        }
-
-        // The countdown spans the gutters s-1 above the bottom block; × at its right end.
-        .jfmod-capSlot {
-            right: var(--pc-gr);
-            bottom: calc(var(--jfmod-pcBlock) + var(--jfmod-s-1));
-            left: var(--pc-gl);
-        }
-
-        // Centred on that side's skip button (s3 + s1 from the picture's centre), whatever the phone's width.
-        .jfmod-pcTap[data-side='back'] { left: calc(50% - var(--jfmod-s3) - var(--jfmod-s1) - var(--jfmod-s4) / 2); }
-        .jfmod-pcTap[data-side='forward'] { left: calc(50% + var(--jfmod-s3) + var(--jfmod-s1) - var(--jfmod-s4) / 2); }
     }
+
+    // The scrub preview: the time at s0 600, s0 above the bar's centre, over the thumb and stopped at the bar's ends; a trickplay
+    // still above it with s-2 corners. A chapter's own image and name are not a preview of the place.
+    .track .sliderBubbleTrack { top: 50%; }
+
+    .track .sliderBubble {
+        padding: 0;
+        background: none;
+        transform: translate(-50%, calc(-100% - var(--jfmod-s0)));
+    }
+
+    .track .chapterThumbContainer {
+        box-shadow: none;
+        background: none;
+    }
+
+    .track .chapterThumb,
+    .track .chapterThumbText-dim { display: none; }
+
+    .track .chapterThumbWrapper {
+        border-radius: var(--jfmod-s-2);
+        box-shadow: 0 var(--jfmod-s-2) var(--jfmod-s0) rgba(0, 0, 0, 0.618);
+    }
+
+    .track .chapterThumbTextContainer {
+        position: static;
+        min-width: 0;
+        padding: 0;
+        background: none;
+        text-align: center;
+    }
+
+    .track .chapterThumbWrapper + .chapterThumbTextContainer { margin-top: var(--jfmod-s-2); }
+
+    .track .sliderBubbleText,
+    .track .chapterThumbText {
+        margin: 0;
+        padding: 0;
+        font-size: var(--jfmod-s0);
+        font-weight: 600;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+        white-space: nowrap;
+    }
+
+    // The countdown s-1 above the bottom block: on a phone held upright gutter to gutter, × at its right end; held sideways and
+    // on a tablet content-width at the right gutter.
+    .jfmod-capSlot {
+        right: var(--pc-gr);
+        bottom: calc(var(--jfmod-pcBlock) + var(--jfmod-s-1));
+        left: auto;
+    }
+
+    &.dev-phone .jfmod-capSlot { left: var(--pc-gl); }
+
+    // Centred on that side's skip button (s3 + s1 from the picture's centre), whatever the width.
+    .jfmod-pcTap[data-side='back'] { left: calc(50% - var(--jfmod-s3) - var(--jfmod-s1) - var(--jfmod-s4) / 2); }
+    .jfmod-pcTap[data-side='forward'] { left: calc(50% + var(--jfmod-s3) + var(--jfmod-s1) - var(--jfmod-s4) / 2); }
+}
+
+@media (orientation: portrait) {
+    // No title on an iPhone or iPad held upright (the user, 2026-12-05); the empty title still spaces the row.
+    #{$t}.plat-ios .jfmod-pcTitles { visibility: hidden; }
+}
+
+@media (orientation: landscape) {
+    #{$t}.dev-phone .jfmod-capSlot { left: auto; }
+
+    #{$t}.dev-phone .jfmod-cap { flex: none; }
+    #{$t}.dev-phone .jfmod-capX { margin-left: 1.1124em; }
 }
 
 .page.jfds.jfmod-dsPlayer {
@@ -456,5 +615,5 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
 @media (prefers-reduced-motion: reduce) {
     .page.jfds.jfmod-dsPlayer .jfmod-pcTap.go .jfmod-pcRipple,
     .page.jfds.jfmod-dsPlayer .jfmod-pcTap.go .jfmod-pcSkipGlyph g path { animation: none; }
-    #{$pc} .dbtn:active { transform: none; }
+    #{$t} .dbtn:active { transform: none; }
 }

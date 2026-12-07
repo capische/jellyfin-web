@@ -1,16 +1,21 @@
-# Player controls (phone, touch)
+# Player controls
 
 **Status — design approved by the user 2026-12-05 ("approved, trim the dash"; decisions in the workspace's
-`reviews/player-controls/DECISIONS.md`, mockup `reviews/player-controls/mockup/index.html?layout=phone&os=ios`); gate 1
-(first look): the iPhone held upright only, built, not accepted (pc.1).** Android, iPhone landscape, tablet, computer and
-TV keep today's player until their gates; the tabbed Audio / Subtitles / Quality sheet and the chapters strip are not built
-yet (today's sheets stay behind the buttons).
+`reviews/player-controls/DECISIONS.md`, mockup `reviews/player-controls/mockup/index.html`); gate 1 (the iPhone held upright and
+the key / remote skip feedback) approved 2026-12-07; gate 2 (every other layout) built, not accepted (pc.2).** The tabbed Audio /
+Subtitles / Quality sheet and the chapters strip are not built yet (today's sheets stay behind the buttons).
 
-The iPhone player held upright draws AVPlayer's layout over the picture. Base unit B = 17.4 px (the phone's golden base,
-`--jfmod-s0`); every value is a φ step of it (`sN` = B·φᴺ, `sh` = B·φ^-½, `sH` = B·φ^½). Named exceptions: the 44 pt iOS
-touch target, the safe-area insets, the video's own aspect ratio, 1 px chapter marks.
+Three families. **Touch** — iPhone and iPad in the iOS skin, Android phones and tablets in the Android skin, either way up,
+keyed on the platform (`browser.iOS`, `browser.android`), not the width: a tablet held sideways is wider than the computer's
+900 px. **Computer** — the two glass pills, refined. **TV** — option (b), Netflix / YouTube on TV. Base unit B per surface:
+phone 17.4 px, tablet and computer 18 px, TV 24.2 px (`--jfmod-s0`); every value is a φ step of it (`sN` = B·φᴺ, `sh` =
+B·φ^-½, `sH` = B·φ^½). Named exceptions: the 44 pt iOS and 48 dp Android targets, the safe-area insets, the video's own
+aspect ratio, 1 px chapter marks, the computer's 56 px pills and 44.6 px buttons, the TV's 60 px discs, the countdown and Skip
+geometry of their guides.
 
-## Anatomy
+## Touch
+
+The iPhone held upright is gate 1's drawing below; the other touch layouts differ only where listed after it.
 
 - **Dim and fades** — a flat 23.6 % (φ⁻³) black over the picture; a top fade 61.8 % → 0 over s4; a bottom fade from 0 at s4
   above the bottom block to 85.4 % at the edge (38.2 % and 14.6 % at the ramp's φ points). They go with the controls.
@@ -49,10 +54,62 @@ touch target, the safe-area insets, the video's own aspect ratio, 1 px chapter m
 - **Countdown and Skip** — the [auto-skip countdown](autoskip-countdown.md) and the [Skip button](skip-button.md) sit s-1
   above the bottom block, the countdown gutter to gutter, Skip's right edge on the gutter.
 
+### The other touch layouts (gate 2)
+
+- **Held sideways (iPhone, iPad)**: the title shows in the top row, one line s0 600, s-2 after Close, ending in "…"; held
+  upright an iPhone or iPad has none (the user, 2026-12-05).
+- **Android skin**: the top row is **Back**, the **title** (one line s0 600) over its **facts** (sh, white 85.4 %, s-4 under
+  it), **Cast** (the cast picker, `playerSelectionMenu`) and **Picture in Picture**: bare sH glyphs in 48 dp targets, s-2
+  apart. The bar shows an s-1 white thumb at rest (s0 seeking). The times read **elapsed / total** (`6:49 / 24:03`, the slash
+  white 61.8 %, s-3 either side). On a phone the times and the tools share one line, s-1 apart, the tools at the right:
+  **Next Episode**, **Subtitles**, **Audio**, **Settings** (gear), **Full Screen**; they wrap to a second line s-2 below if
+  they cannot fit at 48 dp. Settings starts with **Previous Episode** when the queue has one (decision A).
+- **The title's cut** (touch and TV): one line ending in "…" at a whole word, without a dangling separator — "Peep Show -
+  S1:E1…", not "Peep Show - S1:E1 - Wa…" or "… S1:E1 -…" (the user, 2026-12-05: "trim the dash"). Measured in
+  `playerTouch.ts`, again when the controls show and when the window turns.
+- **Tablets** (iPad, Android tablet; B 18, gutters s1): the times line under the bar (each skin's own), then **Previous
+  Episode · Next Episode** at the bottom left — s2 boxes s-2 apart, the first glyph on the gutter, the platform target as the
+  hit area — and the skin's tools at the right; Previous Episode is not in More / Settings there. The transport, top row,
+  fades, seeking and double tap are the phone's at the tablet's B.
+- **Countdown and Skip**: s-1 above the bottom block; on a phone held upright the countdown spans the gutters, held sideways
+  and on a tablet it is content-width at the right gutter, clear of the centre transport.
+- **The skip feedback** sits on that side's skip button on every touch layout, as on the iPhone.
+- Upstream's own Rewind / Fast Forward give way to the skip pair everywhere on touch; the header (Back, SyncPlay, Cast) is
+  not drawn there (SyncPlay is not reachable from the touch player).
+
+## Computer
+
+The two glass pills stay (transport left, secondary right, existing order). Gutters s2, bottom inset s1. The title **s1** 600
+on one line with "…", its facts **sh** white 85.4 % s-3 under it; the timeline s-1 under them, its times **sh 600** white
+85.4 %; the pills s0 below. The bar is **s-3** with an **sh** thumb; seeking (the thumb dragged or moved by keys) it grows to
+**s-2** with an **s0** thumb. The bottom block's own box carries the fade: nothing → **61.8 % at the title's top** over s4
+(38.2 % and 14.6 % at the ramp's φ points) → 85.4 % at the edge, so the title never sits on the clear start (the desk lamp
+at 6:49 of Peep Show S1E1). No full-picture dim. The countdown keeps its height (bottom 9.618 em) with its right edge on the s2 gutter, as the pills'.
+
+## TV — option (b)
+
+No pills and no top row (the header is not drawn; Back is the remote's). From the bottom, s1 above the edge on s2 gutters:
+**four actions** s1 apart — **Play/Pause** (a white 85.4 % disc, `#101010` glyph), **Audio & Subtitles** (one button: one
+list opens it, two ask which), **Next Episode** (only when there is one), **More** (upstream's settings menu, Previous
+Episode first when the queue has one) — each a 60 px black 66 % disc with an s1 glyph and its **label** s0 600 white 85.4 %
+s-2 beneath; s0 above them **elapsed** and **−remaining** at sh 600, s-2 under the **rail**, which spans the gutters in an
+s0 band (s-3 bar, s0 white thumb); s-1 above the rail the **title**, s1 600 on one line with "…" (the touch cut). Focus: the
+primary s-3 ring round the disc (round the thumb on the rail, where the bar grows to s-2), no fill, no growth, at once; the
+label turns white. Left / Right walk the actions and stop at the ends; Up reaches the rail, where Left / Right seek by
+upstream's steps. The remote keeps upstream's semantics (gate 2): OK with the controls hidden shows them with focus on Pause
+and toggles playback; Left / Right / Up with them hidden show them with focus on the rail, without seeking; OK on the rail
+toggles playback; Back cancels a countdown first, then hides the controls, then leaves the player. (b)'s OK-only-reveals and
+seek-on-the-first-press rows are not built. The fade is the computer's (61.8 % at the title's top). The countdown and
+Ask to Skip sit **s-1 above the title**, right edge on the gutter (option (b)'s named placement departure). webOS 6: no
+`:has()`, flex `gap`, `inset`, `:focus-visible` or `min()`/`max()` in `playerTv.scss`.
+
 ## Code
 
-`integration/playerTouch.ts` (`paintTouchControls`: the injected Close, skip, Audio & Subtitles and double-tap elements, the
-gesture, seeking; `previousEpisodeItems` / `choosePreviousEpisode` for More), `integration/playerTouch.scss` (everything under
-`.page.jfds.jfmod-dsPlayer.plat-iphone.dev-phone` in `@media (orientation: portrait)`), called from
+`integration/playerTouch.ts` — `paintTouchControls`: the touch classes (`plat-touch`, `plat-ios` / `plat-android`), the
+injected skip pair, top row (Close / Back, the title block, Cast; upstream's PiP and AirPlay moved into it), Audio &
+Subtitles, the gestures, the seeking class and touch times on every layout, the TV's labels; `paintFittedTitle` for the
+title's cut; `previousEpisodeItems` / `choosePreviousEpisode` for a phone's More / Settings and the TV's More.
+`integration/playerTouch.scss` (everything under `.page.jfds.jfmod-dsPlayer.plat-touch`), `integration/playerTv.scss` (under
+`.layout-tv`), the computer's values in `design/_runtime.scss` (`.page.jfds.jfmod-dsPlayer`), called from
 `integration/playerDesign.ts`; the More adapter in `components/playback/playersettingsmenu.js` (PHASE7 §3.2). The screenshot
-script sets the insets through `--jfmod-pcSat` / `--jfmod-pcSab` (Playwright has none).
+scripts set the insets through `--jfmod-pcSat` / `--jfmod-pcSab` / `--jfmod-pcSal` / `--jfmod-pcSar` (Playwright has none).
