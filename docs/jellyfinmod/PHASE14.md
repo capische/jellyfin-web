@@ -69,7 +69,7 @@ stock option is kept, in plain words, under a closed **Advanced**. Defaults are 
 | Authorize Device | **Connect Trakt**: the code appears inline with *Open trakt.tv/activate*, Copy and Cancel; the page goes on by itself. | top | — |
 | De-authorize Device | Red round `link_off` **Disconnect** (revokes at Trakt, deletes the tokens and this person's Trakt settings). | top | — |
 | — (new master) | **Send my watches to Trakt**: master for every outgoing watch (scrobble, instant marks, sync of missing watches). | top | on |
-| — (new master) | **Bring my watches from Trakt**: master for the import (watched marks and resume points; never unwatched unless the Advanced switch says so). | top | on |
+| — (new master) | **Bring my watches from Trakt**: master for the import (watched marks and resume points; never unwatched, see below). | top | on |
 | Scheduled tasks (no triggers) | **Sync Now** and the last-sync line; sync runs by itself daily and 10 min after a watch Trakt missed (Phase 13's pacing). After connecting, older watches go only after the person presses Sync Now once *(D, keeps D18's intent without a switch)*. | top | — |
 | Enable Scrobbling (`Scrobble`) | Show what I am watching on Trakt | Advanced › While you watch | on |
 | Instantly mark as watched (`PostSetWatched`) | Mark watched on Trakt when I mark it watched here | Advanced › While you watch | on |
@@ -78,7 +78,7 @@ stock option is kept, in plain words, under a closed **Advanced**. Defaults are 
 | Sync 'unwatched' items during scheduled task (`PostUnwatchedHistory`) | Remove Trakt plays of titles unwatched here (*Careful*) | Advanced › Sync | off |
 | Keep Jellyfin's 'watched' (`SkipWatchedImportFromTrakt`) | Mark watched here what I watched on Trakt (inverted) | Advanced › Bring from Trakt | on |
 | Don't import playback progress (`SkipPlaybackProgressImportFromTrakt`) | Bring resume points from Trakt (inverted) | Advanced › Bring from Trakt | on |
-| Keep Jellyfin's 'unwatched' (`SkipUnwatchedImportFromTrakt`) | Mark unwatched here what Trakt has no play of (inverted, *Careful*) | Advanced › Bring from Trakt | off |
+| Keep Jellyfin's 'unwatched' (`SkipUnwatchedImportFromTrakt`) | Not ported (user, 2026-12-07: watched takes priority; an unwatched state never travels from Trakt). The switch was removed; its database column stays, never read. | — | — |
 | Sync library to Trakt Collection (`SynchronizeCollections`) | Add my library to my Trakt collection | Advanced › Collection | **off** *(D, stock is on)* |
 | Don't remove from Trakt when deleted (`DontRemoveItemFromTrakt`) | Keep titles in my collection after their files are deleted | Advanced › Collection | on |
 | Send media technical info (`ExportMediaInfo`) | Send file details to my collection (resolution, HDR, audio) | Advanced › Collection | on |
@@ -347,7 +347,8 @@ content if built). Stop and show.
 1. A movie and an episode played to the end each give start and stop on the stand-in and one play at the watch time; a pause
    and a skip send pause/start; stopping at 40 % sends pause, no play.
 2. Marking watched and unwatched by hand sends one history add or remove per title after 5 s (the stock bug case sends no
-   removal); a placeholder, an excluded library and a quiet re-save send nothing.
+   removal); an excluded library and a quiet re-save send nothing; a placeholder marked watched sends one history add and
+   unmarked sends no removal (user, 2026-12-07).
 3. Trakt down: three episodes finished, playback and watched state fine, Activity *waiting*; a restart keeps them waiting;
    Trakt back: the sync 10 min (test pace 1 min) later sends each once at its watch time; Sync Now twice and a restart add
    nothing (Phase 13's offline, catchup and no-duplicate steps on the new code).
@@ -355,10 +356,10 @@ content if built). Stop and show.
    history on page 2 is found before sending.
 5. Remove Trakt plays of unwatched titles (Careful) removes only the stand-in's plays of titles unwatched here, only when on.
 
-**T3 — bringing**. Import with the `last_activities` gate, rewatch reset, resume points, the Careful unwatched import, Q16.
-1. Watches seeded on the stand-in become watched here with Trakt's time (rules of the 10 minutes and the higher play count);
-   a paused title gets its resume point; nothing is marked unwatched unless the Careful switch is on, then exactly the titles
-   Trakt lacks.
+**T3 — bringing**. Import with the `last_activities` gate, rewatch reset, resume points, Q16; never an unwatched mark.
+1. Watches seeded on the stand-in become watched here with Trakt's time (rules of the 10 minutes and the higher play count),
+   a placeholder's too; a paused title gets its resume point (a placeholder never); nothing is ever marked unwatched here
+   (user, 2026-12-07: the Careful unwatched import was removed).
 2. An imported watch is not sent back (no history add); retention reads it as "watched on another device (Trakt)"; the detail
    page's Trakt indicator shows it (Q16).
 3. Unchanged `last_activities` and library: the second import makes no list reads.
@@ -370,7 +371,7 @@ content if built). Stop and show.
 3. The detail page's external links include Trakt with the stock URL shapes.
 4. Detailed logs on: request bodies at Debug, no token anywhere.
 
-**T5 — Advanced and the people surfaces**. All 13 settings saved per person and obeyed; the user-menu Trakt page for every
+**T5 — Advanced and the people surfaces**. All 12 settings (13 until 2026-12-07) saved per person and obeyed; the user-menu Trakt page for every
 user; the Home reconnect notice per person, never about anyone else (D193); TV (code large,
 no Open button, D-pad through Connect, Cancel, Copy-less code, switches, Advanced and Activity).
 
@@ -513,3 +514,17 @@ reviewed in the same Codex review.
   multi-episode file. Known limits: Trakt cannot clear an HDR value (resent at most once per start); the audio and channel lists come
   from Trakt's list as known, not confirmed from its docs. Web copy not made: an Activity line for "already on Trakt" and the waiting
   wording while "Send watches Trakt is missing" is off.
+- **Watched takes priority** (user, 2026-12-07, plugin and web `fix/prod-safety-2`): a watch recorded on either side goes to the
+  other and an unwatched state travels in neither direction. Removed: the import's "Mark unwatched here what Trakt has no play of"
+  (`importUnwatched`: the option, its code path and its Advanced switch; the `TraktAccounts.ImportUnwatched` column stays, never
+  read, because it is `NOT NULL` without a default). Placeholders: Trakt's watches mark them watched here, and one marked watched
+  here (a cinema visit) is added to Trakt's history by the instant mark and by the sync's missing watches; a placeholder still
+  sends no removal, scrobble, collection change or resume point. This is JellyfinMod's own client only: while the stock Trakt
+  plugin is loaded, placeholders stay excluded from it. "Mark unwatched on Trakt" and "Remove Trakt plays of titles unwatched
+  here" stay off by default. Runner: `t2marks` and `t3import` check the placeholder in both directions, `t3unwatched` that
+  nothing is unmarked here, `t1shots` counts 12 Advanced settings. Live on charlie (12.4, stand-in, steps `stockOff t2marks
+  t2offline t2waiting t3import t3unwatched t1restore`): 41 of 43. The two failures are the fixture, not the change: the fixture
+  show's second file runs 6 s, under the import's 30-second rule, so its resume point is never set; "a paused title gets its
+  resume point" passed only because 0 is within its tolerance, and the brought count and the Activity check could not pass.
+  Runner follow-up: pick a fixture episode longer than a minute. Not run: `t1shots` (no web build deployed), `t4collection`.
+  The first Sync Now sent the 22 placeholders already watched on charlie that the stand-in lacked.

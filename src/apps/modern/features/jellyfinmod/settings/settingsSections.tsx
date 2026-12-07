@@ -87,7 +87,6 @@ export interface TraktOptions {
     removeUnwatched: boolean;
     importWatched: boolean;
     importProgress: boolean;
-    importUnwatched: boolean;
     collection: boolean;
     collectionKeep: boolean;
     collectionDetails: boolean;

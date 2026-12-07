@@ -128,7 +128,8 @@ async function loadFixtures() {
         if (real.length < 2) continue;
         fx.series = candidate;
         [fx.e1, fx.e2] = real;
-        fx.placeholder = episodes.Items.find(item => item.LocationType !== 'FileSystem');
+        // One of JellyfinMod's own placeholders (not Jellyfin's virtual missing episode, which Trakt never sees).
+        fx.placeholder = episodes.Items.find(item => item.Path?.startsWith('jellyfinmod://'));
         break;
     }
     fx.libraries = (await me()).libraries;
@@ -141,6 +142,10 @@ const label = item => (item.Type === 'Movie' ? item.Name : `S${item.ParentIndexN
 const userData = async item => (await jf('oleksii', 'GET', `/Items?userId=${sessions.oleksii.id}&ids=${item.Id}&Fields=UserData`)).Items[0].UserData;
 const unplay = item => call('oleksii', 'DELETE', `/UserPlayedItems/${item.Id}?userId=${sessions.oleksii.id}`);
 const markPlayed = item => call('oleksii', 'POST', `/UserPlayedItems/${item.Id}?userId=${sessions.oleksii.id}`);
+// The placeholder checks (user, 2026-12-07) need a placeholder: its absence fails the step instead of skipping them.
+const needPlaceholder = step => {
+    if (!fx.placeholder) throw new Error(`${step} needs one of JellyfinMod's placeholder episodes (a jellyfinmod:// path) in the fixture show`);
+};
 let playSession = 0;
 async function play(item, { stopAt = 1, pause = false, skip = false } = {}) {
     const session = `p14-${item.Id}-${Date.now()}-${playSession++}`;
@@ -276,8 +281,8 @@ const steps = {
         text = await sectionText(page);
         verify('t1shots', 'c: the bar shows the Trakt username and avatar', /oleksii · kxalex on Trakt/.test(text)
             && await page.locator('.jfmod-traktAccount img.jfmod-traktAvatar').evaluate(img => img.complete && img.naturalWidth > 0));
-        verify('t1shots', 'c: the switches on, Advanced open with its 13 settings', await page.locator('[data-jfmod-trakt="sendWatches"] input').isChecked()
-            && await page.locator('.jfmod-traktAdvanced .MuiSwitch-root').count() === 12 + (await me()).libraries.length);
+        verify('t1shots', 'c: the switches on, Advanced open with its 12 settings', await page.locator('[data-jfmod-trakt="sendWatches"] input').isChecked()
+            && await page.locator('.jfmod-traktAdvanced .MuiSwitch-root').count() === 11 + (await me()).libraries.length);
         verify('t1shots', 'c: no other people while papa is connected: only oleksii\'s own account', (await me('papa')).account?.state === 'linked'
             && !/papa/i.test(text) && !/^Other people on this server$/m.test(text) && await page.locator('.jfmod-traktUser').count() === 1, text.split('\n').filter(line => /papa/i.test(line)).join(' | '));
         record('t1shots', 'c screenshot', 'INFO', await shot(page, 'c-connected-advanced'));
@@ -541,10 +546,11 @@ const steps = {
         await sleep(6000);
     },
 
-    // Instant marks: one history add or removal per title after 5 s; the stock bug case; placeholders, excluded libraries.
+    // Instant marks: one history add or removal per title after 5 s; the stock bug case; placeholders (a watch only), excluded libraries.
     async t2marks() {
         await control('/reset', {});
         await loadFixtures();
+        needPlaceholder('t2marks');
         await markPlayed(fx.e1);
         await sleep(2500);
         verify('t2marks', 'nothing is sent before the 5 s batch ends', ((await standin()).counters['/sync/history'] ?? 0) === 0);
@@ -570,15 +576,28 @@ const steps = {
         verify('t2marks', 'with "Mark watched on Trakt" off, marking watched sends nothing (no removal)', (await standin()).removals === removals && ((await standin()).counters['/sync/history'] ?? 0) === adds);
         await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { markWatched: true, markUnwatched: false });
         await unplay(fx.e2);
-        // A placeholder and an excluded library send nothing.
+        // An excluded library sends nothing.
         const moviesLibrary = fx.libraries.find(library => library.name === 'Movies');
         await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { excludedLibraries: [moviesLibrary.id] });
         const quiet = (await standin()).counters['/sync/history'] ?? 0;
-        if (fx.placeholder) await markPlayed(fx.placeholder);
         await markPlayed(fx.movie);
         await sleep(7000);
-        verify('t2marks', 'a placeholder and a title of a switched-off library send nothing', ((await standin()).counters['/sync/history'] ?? 0) === quiet && (await plays(fx.movie)).length === 0);
-        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { excludedLibraries: [] });
+        verify('t2marks', 'a title of a switched-off library sends nothing', ((await standin()).counters['/sync/history'] ?? 0) === quiet && (await plays(fx.movie)).length === 0);
+        // A placeholder marked watched here (a cinema visit) sends one history add; unmarked, no removal even with "Mark
+        // unwatched on Trakt" on (user, 2026-12-07: a watch goes to the other side, an unwatched state never does).
+        await markPlayed(fx.placeholder);
+        await until('the placeholder\'s history add', async () => (await plays(fx.placeholder)).length === 1, 15000, 500);
+        const placeholderData = await userData(fx.placeholder);
+        verify('t2marks', 'a placeholder marked watched sends one history add with the last-played time', (await plays(fx.placeholder)).length === 1
+            && minuteOf((await plays(fx.placeholder))[0]) === minuteOf(placeholderData.LastPlayedDate), `${(await plays(fx.placeholder))[0]} / ${placeholderData.LastPlayedDate}`);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { markUnwatched: true });
+        const removalsBefore = (await standin()).removals;
+        await unplay(fx.placeholder);
+        await sleep(7000);
+        verify('t2marks', 'a placeholder unmarked sends no removal, even with "Mark unwatched on Trakt" on', (await standin()).removals === removalsBefore
+            && (await plays(fx.placeholder)).length === 1, `${(await standin()).removals - removalsBefore} removal(s)`);
+        verify('t2marks', 'nothing was scrobbled or collected for the placeholder', !scrobblesOf(await standin(), fx.placeholder).length && (await standin()).collectionPosts === 0);
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { excludedLibraries: [], markUnwatched: false });
         for (const item of [fx.movie, fx.e1, fx.e2, fx.placeholder].filter(Boolean)) await unplay(item);
         await sleep(6000);
     },
@@ -708,15 +727,19 @@ const steps = {
 
     // Bringing: Trakt's watches become watched here with Trakt's time; the 10-minute rule and the higher play count; resume points.
     async t3import() {
-        for (const item of [fx.movie, fx.e1, fx.e2]) await unplay(item);
+        for (const item of [fx.movie, fx.e1, fx.e2, fx.placeholder].filter(Boolean)) await unplay(item);
         await sleep(6000);
         await control('/reset', {});
         await loadFixtures();
+        needPlaceholder('t3import');
         await control('/plays', { plays: [{ season: fx.e1.ParentIndexNumber, number: fx.e1.IndexNumber, watched_at: '2026-09-01T20:00:00Z' },
-            { season: fx.e1.ParentIndexNumber, number: fx.e1.IndexNumber, watched_at: '2026-09-01T20:00:00Z' }] });
+            { season: fx.e1.ParentIndexNumber, number: fx.e1.IndexNumber, watched_at: '2026-09-01T20:00:00Z' },
+            { season: fx.placeholder.ParentIndexNumber, number: fx.placeholder.IndexNumber, watched_at: '2026-09-03T19:00:00Z' }] });
         await control('/movies', { movies: [{ title: fx.movie.Name, year: fx.movie.ProductionYear, ids: { imdb: fx.movie.ProviderIds.Imdb, tmdb: Number(fx.movie.ProviderIds.Tmdb) }, watched_at: '2026-09-02T21:00:00Z' }] });
         const pausedAt = new Date(Date.now() - 60000).toISOString();
-        await control('/playback', { items: [{ type: 'episode', progress: 50, paused_at: pausedAt, show: (await standin()).show, episode: { season: fx.e2.ParentIndexNumber, number: fx.e2.IndexNumber } }] });
+        const show = (await standin()).show;
+        await control('/playback', { items: [{ type: 'episode', progress: 50, paused_at: pausedAt, show, episode: { season: fx.e2.ParentIndexNumber, number: fx.e2.IndexNumber } },
+            { type: 'episode', progress: 40, paused_at: pausedAt, show, episode: { season: fx.placeholder.ParentIndexNumber, number: fx.placeholder.IndexNumber } }] });
         // Only oleksii's own account's history posts count: another linked person's scheduled sync may post meanwhile.
         const own = (await me()).account?.traktUsername;
         const ownAdds = log => log.requests.filter(entry => entry.route === '/sync/history' && entry.username === own);
@@ -730,12 +753,16 @@ const steps = {
         const e2 = await userData(fx.e2);
         const half = Math.round((fx.e2.RunTimeTicks ?? 0) / 2);
         verify('t3import', 'a paused title gets its resume point', !e2.Played && Math.abs(e2.PlaybackPositionTicks - half) < 600000000, `${e2.PlaybackPositionTicks} / ${half}`);
-        verify('t3import', 'the sync line counts what it brought', account.lastSyncBrought === 3, String(account.lastSyncBrought));
+        const placeholder = await userData(fx.placeholder);
+        verify('t3import', 'a Trakt watch of a placeholder marks it watched here with Trakt\'s time', placeholder.Played && minuteOf(placeholder.LastPlayedDate) === '2026-09-03T19:00:00.000Z',
+            `${placeholder.Played} ${placeholder.LastPlayedDate}`);
+        verify('t3import', 'a placeholder gets no resume point from Trakt', placeholder.PlaybackPositionTicks === 0, String(placeholder.PlaybackPositionTicks));
+        verify('t3import', 'the sync line counts what it brought', account.lastSyncBrought === 4, String(account.lastSyncBrought));
         const after = await standin();
         // Only this step's fixture titles count (the two imported watches and the paused episode): a title watched here that Trakt
         // lacks is sent, as it should be, whatever this step does (a fresh environment's own watch, such as Peep Show S1E2, went at
         // this Sync Now and failed the old count, 2026-12-03). Labels as the stand-in writes them in `sent`.
-        const fixtures = [`movie ${fx.movie.ProviderIds.Imdb}`, ...[fx.e1, fx.e2].map(episode => `${fx.series.Name} S${episode.ParentIndexNumber}E${episode.IndexNumber}`)];
+        const fixtures = [`movie ${fx.movie.ProviderIds.Imdb}`, ...[fx.e1, fx.e2, fx.placeholder].map(episode => `${fx.series.Name} S${episode.ParentIndexNumber}E${episode.IndexNumber}`)];
         verify('t3import', 'an imported watch is not sent back (no history add)', !!own && !ownAdds(after).slice(adds).some(entry => (entry.sent ?? []).some(sent => fixtures.includes(sent))),
             `${own}: ${JSON.stringify(after.requests.filter(entry => entry.route === '/sync/history').map(entry => ({ account: entry.username, sent: entry.sent })))}`);
         verify('t3import', 'Activity says marked watched here and the playback position', (await activityOf(fx.e1, 'from')) === 'imported' && (await activityOf(fx.e2, 'from')) === 'position');
@@ -758,20 +785,28 @@ const steps = {
         verify('t3import', 'unchanged last_activities and library: the second import makes no list reads', reads.length === 0, `${reads.length} playback read(s)`);
     },
 
-    // Nothing is marked unwatched here unless the Careful switch is on; then exactly the titles Trakt lacks.
+    // Nothing is ever marked unwatched here (user, 2026-12-07: watched takes priority); the old Careful switch is gone. The
+    // sync's missing watches add a placeholder watched here that Trakt lacks to its history.
     async t3unwatched() {
+        needPlaceholder('t3unwatched');
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { markWatched: false, sendMissing: false });
         await markPlayed(fx.e2);
+        await markPlayed(fx.placeholder);
         await sleep(7000);
         await control('/forget', { season: fx.e2.ParentIndexNumber, number: fx.e2.IndexNumber });
-        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { sendMissing: false });
-        await syncNow();
-        verify('t3unwatched', 'off (the default): a title Trakt has no play of stays watched here', (await userData(fx.e2)).Played);
+        await control('/forget', { season: fx.placeholder.ParentIndexNumber, number: fx.placeholder.IndexNumber });
+        // An older web page or client still sending the removed option changes nothing.
         await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { importUnwatched: true });
+        verify('t3unwatched', 'the option is gone from the person\'s settings', !('importUnwatched' in (await me()).account.options), JSON.stringify((await me()).account.options));
         await syncNow();
-        verify('t3unwatched', 'on: exactly the title Trakt lacks is marked unwatched here', !(await userData(fx.e2)).Played && (await userData(fx.e1)).Played && (await userData(fx.movie)).Played);
-        verify('t3unwatched', 'Activity says marked unwatched here', (await activityOf(fx.e2, 'from')) === 'unwatched');
-        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { importUnwatched: false, sendMissing: true });
-        for (const item of [fx.movie, fx.e1, fx.e2]) await unplay(item);
+        verify('t3unwatched', 'titles Trakt has no play of stay watched here (a file and a placeholder)', (await userData(fx.e2)).Played && (await userData(fx.placeholder)).Played
+            && (await userData(fx.e1)).Played && (await userData(fx.movie)).Played);
+        verify('t3unwatched', 'Activity has no "marked unwatched here"', (await activityOf(fx.e2, 'from')) !== 'unwatched' && (await activityOf(fx.placeholder, 'from')) !== 'unwatched');
+        await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { sendMissing: true, markWatched: true });
+        await syncNow();
+        verify('t3unwatched', 'the sync adds a placeholder watched here that Trakt lacks to its history', (await plays(fx.placeholder)).length === 1, JSON.stringify(await plays(fx.placeholder)));
+        verify('t3unwatched', 'and no removal went to Trakt', (await standin()).removals === 0, String((await standin()).removals));
+        for (const item of [fx.movie, fx.e1, fx.e2, fx.placeholder]) await unplay(item);
     },
 
 

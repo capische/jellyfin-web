@@ -35,8 +35,7 @@ const ADVANCED: { band: string; options: { key: Key; label: string; help?: React
     ] },
     { band: 'Bring from Trakt', options: [
         { key: 'importWatched', label: 'Mark watched here what I watched on Trakt' },
-        { key: 'importProgress', label: 'Bring resume points from Trakt', help: 'Where you stopped in another app.' },
-        { key: 'importUnwatched', label: 'Mark unwatched here what Trakt has no play of', help: <>{CAREFUL} this clears watched marks here for everything Trakt has not seen.</> }
+        { key: 'importProgress', label: 'Bring resume points from Trakt', help: 'Where you stopped in another app.' }
     ] },
     { band: 'Collection', options: [
         { key: 'collection', label: 'Add my library to my Trakt collection', help: 'Your Trakt collection lists what you have. Watches do not need it.' },
@@ -48,7 +47,7 @@ const ADVANCED: { band: string; options: { key: Key; label: string; help?: React
 /** The defaults a new account starts with (D188), shown dimmed while nobody is connected. */
 const DEFAULTS: TraktOptions = {
     sendWatches: true, bringWatches: true, scrobble: true, markWatched: true, markUnwatched: false, sendMissing: true, removeUnwatched: false,
-    importWatched: true, importProgress: true, importUnwatched: false, collection: false, collectionKeep: true, collectionDetails: true,
+    importWatched: true, importProgress: true, collection: false, collectionKeep: true, collectionDetails: true,
     detailedLogs: false, excludedLibraries: []
 };
 
