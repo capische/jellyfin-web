@@ -20,6 +20,10 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
 .page.jfds.jfmod-dsPlayer .jfmod-pcTap,
 .page.jfds.jfmod-dsPlayer .btnVideoOsdSettings [data-ds-icon='moreH'] { display: none; }
 
+/* No system tap highlight: Safari's default grey on a plain <button> drew a dark circle under the skip feedback's white ripple
+   (the user 2026-12-07, "some whiter or darker circle"). It inherits, so the whole player. */
+#{$pc} { -webkit-tap-highlight-color: transparent; }
+
 /* The safe insets, through properties a screenshot can set, and the bottom block's height: the bar's and the tools row's
    44 pt targets with the times line between them (pulled up s-2 under the bar, s-2 above the tools), s-1 above the inset. */
 #{$pc-html} {

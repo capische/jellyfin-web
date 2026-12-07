@@ -40,7 +40,8 @@ touch target, the safe-area insets, the video's own aspect ratio, 1 px chapter m
   the taps keep coming on one side; the user 2026-12-06), a white 14.6 % ripple grows s3 → s4 in 0.146 s and fades by
   0.382 s, and per tap the arrow swings 60° the way it skips and back while the number grows by φ⁻² (1.236) and back, both
   0.382 s. 0.8 s after the last tap the button is back in the same frame and the total fades in 0.236 s. The controls stay as
-  they were. Reduced motion drops the ripple, the swing and the bump; the total's fade stays.
+  they were. Reduced motion drops the ripple, the swing and the bump; the total's fade stays. The player draws no system tap
+  highlight (`-webkit-tap-highlight-color: transparent`): Safari's grey on a plain button showed as a second, darker circle.
 - **Countdown and Skip** — the [auto-skip countdown](autoskip-countdown.md) and the [Skip button](skip-button.md) sit s-1
   above the bottom block, the countdown gutter to gutter, Skip's right edge on the gutter.
 
