@@ -42,6 +42,10 @@ touch target, the safe-area insets, the video's own aspect ratio, 1 px chapter m
   0.382 s. 0.8 s after the last tap the button is back in the same frame and the total fades in 0.236 s. The controls stay as
   they were. Reduced motion drops the ripple, the swing and the bump; the total's fade stays. The player draws no system tap
   highlight (`-webkit-tap-highlight-color: transparent`): Safari's grey on a plain button showed as a second, darker circle.
+- **Keys and the remote** (every layout but the iPhone's taps; approved 2026-12-07): when upstream seeks by the user's length
+  (← → J L on a computer or tablet, the remote's ⏪ ⏩ on a TV), the same feedback shows over the middle of the half it skips
+  towards (centred at 25 % and 75 % of the width, vertically centred, s4 at that layout's B), with the same running total and
+  timing. On a TV, ← → with the controls hidden move the seek bar, which shows its own time: no feedback there.
 - **Countdown and Skip** — the [auto-skip countdown](autoskip-countdown.md) and the [Skip button](skip-button.md) sit s-1
   above the bottom block, the countdown gutter to gutter, Skip's right edge on the gutter.
 

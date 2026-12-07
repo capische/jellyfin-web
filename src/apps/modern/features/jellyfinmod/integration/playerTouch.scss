@@ -13,11 +13,10 @@ $ease: cubic-bezier(0.236, 0, 0, 1);
 $pc: '.page.jfds.jfmod-dsPlayer.plat-iphone.dev-phone';
 $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
 
-// The mod's own buttons exist only on an iPhone, and show only held upright.
+// The mod's own buttons exist only on an iPhone, and show only held upright; the skip feedback shows on every layout.
 .page.jfds.jfmod-dsPlayer .jfmod-pcSkip,
 .page.jfds.jfmod-dsPlayer .jfmod-pcClose,
 .page.jfds.jfmod-dsPlayer .jfmod-pcTracks,
-.page.jfds.jfmod-dsPlayer .jfmod-pcTap,
 .page.jfds.jfmod-dsPlayer .btnVideoOsdSettings [data-ds-icon='moreH'] { display: none; }
 
 /* No system tap highlight: Safari's default grey on a plain <button> drew a dark circle under the skip feedback's white ripple
@@ -178,9 +177,6 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
         &[data-pc-tap='forward'] .jfmod-pcFwd { visibility: hidden; }
 
         .jfmod-pcSkip[disabled] { opacity: 0.382; }
-        // The player's Inter by name: a <button> takes the system font on iOS, so `inherit` drew the number in SF (the user 2026-12-06,
-        // "5 is not centered").
-        .jfmod-pcSkipGlyph text { font-family: jfmod-inter, system-ui, sans-serif; }
 
         // The bar at the top of the block, gutter to gutter: s-3 at rest with no thumb (AVPlayer), in a 44 pt hit area.
         .tline {
@@ -358,85 +354,96 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
             left: var(--pc-gl);
         }
 
-        // Double tap and skip button alike: on that side's skip button, the s2 skip glyph takes the button's place in the same frame
-        // and the length fades in under it at B·φ^-½ 600 (0.146 s); a white 14.6 % s4 circle fades in over 0.090 s and out by
-        // 0.382 s. No backing disc (Fable, 2026-12-07: the dark glass read as a grey circle before the lighter one, the user's
-        // "grey-ish then bigger lighter"). 0.8 s after the last tap the button is back in the same frame and the length fades 0.236 s.
-        .jfmod-pcTap {
-            position: fixed;
-            z-index: 3;
-            top: 50%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            width: var(--jfmod-s4);
-            height: var(--jfmod-s4);
-            margin-top: calc(var(--jfmod-s4) / -2);
-            overflow: hidden;
-            border-radius: 50%;
-            color: #fff;
-            pointer-events: none;
-        }
-
         // Centred on that side's skip button (s3 + s1 from the picture's centre), whatever the phone's width.
         .jfmod-pcTap[data-side='back'] { left: calc(50% - var(--jfmod-s3) - var(--jfmod-s1) - var(--jfmod-s4) / 2); }
         .jfmod-pcTap[data-side='forward'] { left: calc(50% + var(--jfmod-s3) + var(--jfmod-s1) - var(--jfmod-s4) / 2); }
+    }
+}
 
-        .jfmod-pcTap .jfmod-pcSkipGlyph {
-            position: relative;
-            visibility: hidden;
-            width: var(--jfmod-s2);
-            height: var(--jfmod-s2);
-        }
+.page.jfds.jfmod-dsPlayer {
+    // The player's Inter by name: a <button> takes the system font on iOS, so `inherit` drew the number in SF (the user 2026-12-06,
+    // "5 is not centered").
+    .jfmod-pcSkipGlyph text { font-family: jfmod-inter, system-ui, sans-serif; }
 
-        .jfmod-pcTap.on .jfmod-pcSkipGlyph { visibility: visible; }
+    // The skip feedback on every layout (the iPhone's skip buttons and double tap; the keys and the remote elsewhere). Double
+    // tap and skip button alike: on that side's skip button, the s2 skip glyph takes the button's place in the same frame
+    // and the length fades in under it at B·φ^-½ 600 (0.146 s); a white 14.6 % s4 circle fades in over 0.090 s and out by
+    // 0.382 s. No backing disc (Fable, 2026-12-07: the dark glass read as a grey circle before the lighter one, the user's
+    // "grey-ish then bigger lighter"). 0.8 s after the last tap the button is back in the same frame and the length fades 0.236 s.
+    .jfmod-pcTap {
+        position: fixed;
+        z-index: 3;
+        top: 50%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: var(--jfmod-s4);
+        height: var(--jfmod-s4);
+        margin-top: calc(var(--jfmod-s4) / -2);
+        overflow: hidden;
+        border-radius: 50%;
+        color: #fff;
+        pointer-events: none;
+    }
 
-        // Under the glyph, out of the flow: the glyph stays on the disc's centre, where the button's glyph was.
-        .jfmod-pcTapSays {
-            position: absolute;
-            top: calc(50% + var(--jfmod-s2) / 2 + var(--jfmod-s-3));
-            font-size: var(--pc-sh);
-            font-weight: 600;
-            color: rgba(255, 255, 255, 0.854);
-            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-            opacity: 0;
-            transition: opacity 0.236s $ease;
-        }
+    // Off the iPhone, over the middle of the half it skips towards (the user 2026-12-07, keyboard and remote).
+    .jfmod-pcTap[data-side='back'] { left: calc(25% - var(--jfmod-s4) / 2); }
+    .jfmod-pcTap[data-side='forward'] { left: calc(75% - var(--jfmod-s4) / 2); }
 
-        .jfmod-pcTap.on .jfmod-pcTapSays {
-            opacity: 1;
-            transition-duration: 0.146s;
-        }
+    .jfmod-pcTap .jfmod-pcSkipGlyph {
+        position: relative;
+        visibility: hidden;
+        width: var(--jfmod-s2);
+        height: var(--jfmod-s2);
+    }
 
-        .jfmod-pcRipple {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: var(--jfmod-s4);
-            height: var(--jfmod-s4);
-            margin: calc(var(--jfmod-s4) / -2) 0 0 calc(var(--jfmod-s4) / -2);
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.146);
-            opacity: 0;
-        }
+    .jfmod-pcTap.on .jfmod-pcSkipGlyph { visibility: visible; }
 
-        .jfmod-pcTap.go .jfmod-pcRipple { animation: jfmod-pcRipple 0.382s $ease both; }
+    // Under the glyph, out of the flow: the glyph stays on the disc's centre, where the button's glyph was.
+    .jfmod-pcTapSays {
+        position: absolute;
+        top: calc(50% + var(--jfmod-s2) / 2 + var(--jfmod-s-3));
+        font-size: calc(var(--jfmod-s0) * 0.7861513778);
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.854);
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+        opacity: 0;
+        transition: opacity 0.236s $ease;
+    }
 
-        // Each skip: the arrow swings 60° the way it skips and back, the number grows by φ⁻² and back, both in 0.382 s
-        // (the mirrored forward arrow turns clockwise from the same rule).
-        .jfmod-pcTap .jfmod-pcSkipGlyph g path {
-            transform-box: view-box;
-            transform-origin: 12px 12px;
-        }
+    .jfmod-pcTap.on .jfmod-pcTapSays {
+        opacity: 1;
+        transition-duration: 0.146s;
+    }
 
-        .jfmod-pcTap.go .jfmod-pcSkipGlyph g path { animation: jfmod-pcTurn 0.382s $ease; }
+    .jfmod-pcRipple {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: var(--jfmod-s4);
+        height: var(--jfmod-s4);
+        margin: calc(var(--jfmod-s4) / -2) 0 0 calc(var(--jfmod-s4) / -2);
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.146);
+        opacity: 0;
+    }
 
-        .jfmod-pcTap.go .jfmod-pcSkipGlyph text {
-            transform-box: fill-box;
-            transform-origin: center;
-            animation: jfmod-pcBump 0.382s $ease;
-        }
+    .jfmod-pcTap.go .jfmod-pcRipple { animation: jfmod-pcRipple 0.382s $ease both; }
+
+    // Each skip: the arrow swings 60° the way it skips and back, the number grows by φ⁻² and back, both in 0.382 s
+    // (the mirrored forward arrow turns clockwise from the same rule).
+    .jfmod-pcTap .jfmod-pcSkipGlyph g path {
+        transform-box: view-box;
+        transform-origin: 12px 12px;
+    }
+
+    .jfmod-pcTap.go .jfmod-pcSkipGlyph g path { animation: jfmod-pcTurn 0.382s $ease; }
+
+    .jfmod-pcTap.go .jfmod-pcSkipGlyph text {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: jfmod-pcBump 0.382s $ease;
     }
 }
 
@@ -457,8 +464,8 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #{$pc} .jfmod-pcTap.go .jfmod-pcRipple,
-    #{$pc} .jfmod-pcTap.go .jfmod-pcSkipGlyph g path,
-    #{$pc} .jfmod-pcTap.go .jfmod-pcSkipGlyph text { animation: none; }
+    .page.jfds.jfmod-dsPlayer .jfmod-pcTap.go .jfmod-pcRipple,
+    .page.jfds.jfmod-dsPlayer .jfmod-pcTap.go .jfmod-pcSkipGlyph g path,
+    .page.jfds.jfmod-dsPlayer .jfmod-pcTap.go .jfmod-pcSkipGlyph text { animation: none; }
     #{$pc} .dbtn:active { transform: none; }
 }

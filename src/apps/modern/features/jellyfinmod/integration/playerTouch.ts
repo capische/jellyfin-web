@@ -1,9 +1,11 @@
 import actionsheet from 'components/actionSheet/actionSheet';
 import { playbackManager } from 'components/playback/playbackmanager';
+import layoutManager from 'components/layoutManager';
 import { appRouter } from 'components/router/appRouter';
 import globalize from 'lib/globalize';
 import browser from 'scripts/browser';
 import { getDisplayRunningTime } from 'scripts/datetime';
+import { getKeyName } from 'scripts/keyboardNavigation';
 import * as userSettings from 'scripts/settings/userSettings';
 import { icons } from '../design/icons';
 import './playerTouch.scss';
@@ -36,6 +38,68 @@ const lengths = () => ({
 /** True on an iPhone's player held upright: the layout playerTouch.scss draws. */
 const upright = (view: Element) => view.classList.contains('plat-iphone') && view.classList.contains('dev-phone') && portrait.matches;
 
+/** The skip feedback (guide player-controls.md): one disc per side, the arrow turning, the ripple and the running total, which
+ * grows while the skips keep coming on the same side (YouTube's). The iPhone shows it over its skip buttons; every other
+ * layout over the middle of the half it skips towards. */
+const skipFeedback = (view: HTMLElement) => {
+    const discs = (['back', 'forward'] as const).map(side => {
+        const disc = document.createElement('div');
+        disc.className = 'jfmod-pcTap';
+        disc.dataset.side = side;
+        view.append(disc);
+        return disc;
+    });
+    const paint = () => {
+        const { back, forward } = lengths();
+        discs[0].innerHTML = `<span class="jfmod-pcRipple"></span>${skipGlyph(back, false)}<span class="jfmod-pcTapSays"></span>`;
+        discs[1].innerHTML = `<span class="jfmod-pcRipple"></span>${skipGlyph(forward, true)}<span class="jfmod-pcTapSays"></span>`;
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let side: 0 | 1 | undefined;
+    let total = 0;
+    const show = (to: 0 | 1) => {
+        const { back, forward } = lengths();
+        total = (side === to ? total : 0) + (to ? forward : back);
+        side = to;
+        discs.forEach(disc => {
+            disc.classList.remove('go');
+            if (disc !== discs[to]) disc.classList.remove('on');
+        });
+        const disc = discs[to];
+        const says = disc.querySelector('.jfmod-pcTapSays');
+        if (says) says.textContent = `${to ? '+' : '−'}${total} s`;
+        view.dataset.pcTap = to ? 'forward' : 'back';
+        clearTimeout(timer);
+        // A frame without `go` restarts the ripple and the turn for the next skip.
+        requestAnimationFrame(() => {
+            disc.classList.add('on', 'go');
+            timer = setTimeout(() => {
+                disc.classList.remove('on', 'go');
+                side = undefined;
+                delete view.dataset.pcTap;
+            }, FEEDBACK_MS);
+        });
+    };
+    paint();
+    return { paint, show, showing: () => side, stop: () => clearTimeout(timer) };
+};
+
+/** The keys upstream's player seeks with (its onKeyDown and keyboardNavigation): ← → J L on a computer or tablet, the
+ * remote's ⏪ ⏩ everywhere; on a TV ← → move the seek bar instead, which shows its own time (the user 2026-12-07). */
+const keySide = (e: KeyboardEvent): 0 | 1 | undefined => {
+    // Upstream prevents the default of the keys it seeks with, so a prevented key still counts.
+    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return undefined;
+    const key = getKeyName(e);
+    // keyboardNavigation leaves media keys to the Media Session outside a TV, where they arrive as no key press.
+    const mediaKeys = browser.tv || !('mediaSession' in navigator);
+    if (mediaKeys && key === 'MediaRewind') return 0;
+    if (mediaKeys && key === 'MediaFastForward') return 1;
+    if (layoutManager.tv || document.querySelector('.playerSubtitleSettings')) return undefined;
+    if (['ArrowLeft', 'Left', 'KeyJ'].includes(key)) return 0;
+    if (['ArrowRight', 'Right', 'KeyL'].includes(key)) return 1;
+    return undefined;
+};
+
 /** For the player's More menu: Previous Episode first, when the queue has an earlier item (upstream's Previous Track). */
 export const previousEpisodeItems = (player: unknown) => {
     const view = document.querySelector('.jfmod-dsPlayer');
@@ -50,7 +114,20 @@ export const choosePreviousEpisode = (id: string, player: unknown) => {
 };
 
 export const paintTouchControls = (view: HTMLElement) => {
-    if (!browser.iOS || browser.ipad) return () => undefined;
+    const feedback = skipFeedback(view);
+    view.addEventListener('viewshow', feedback.paint);
+    // Bubbling, after upstream's own handler has seeked; only while a video plays in this view.
+    const onKey = (e: KeyboardEvent) => {
+        const side = keySide(e);
+        if (side !== undefined && playbackManager.getCurrentPlayer() && !view.classList.contains('hide')) feedback.show(side);
+    };
+    window.addEventListener('keydown', onKey);
+    const stopKeys = () => {
+        feedback.stop();
+        window.removeEventListener('keydown', onKey);
+        view.removeEventListener('viewshow', feedback.paint);
+    };
+    if (!browser.iOS || browser.ipad) return stopKeys;
     view.classList.add('plat-iphone');
 
     // The transport: skip back and forward either side of upstream's Play/Pause (upstream hides its own Rewind and Fast
@@ -111,58 +188,23 @@ export const paintTouchControls = (view: HTMLElement) => {
     // More: upstream's settings menu under AVPlayer's dots.
     settings?.insertAdjacentHTML('beforeend', svg('moreH'));
 
-    // Double tap: the card-glass disc on that half, with the ripple.
-    const feedback = (['back', 'forward'] as const).map(side => {
-        const disc = document.createElement('div');
-        disc.className = 'jfmod-pcTap';
-        disc.dataset.side = side;
-        view.append(disc);
-        return disc;
-    });
-
     const paintLengths = () => {
         const { back: b, forward: f } = lengths();
         back.innerHTML = skipGlyph(b, false);
         forward.innerHTML = skipGlyph(f, true);
         back.setAttribute('aria-label', `${globalize.translate('Rewind')} ${b} s`);
         forward.setAttribute('aria-label', `${globalize.translate('FastForward')} ${f} s`);
-        feedback[0].innerHTML = `<span class="jfmod-pcRipple"></span>${skipGlyph(b, false)}<span class="jfmod-pcTapSays"></span>`;
-        feedback[1].innerHTML = `<span class="jfmod-pcRipple"></span>${skipGlyph(f, true)}<span class="jfmod-pcTapSays"></span>`;
     };
     paintLengths();
     view.addEventListener('viewshow', paintLengths);
 
-    // A skip button and a double tap show the same feedback: the disc over that side's button, the ripple, the arrow turning
-    // and the running total, which grows while the taps keep coming on the same side (YouTube's).
-    let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
-    let shownSide: 0 | 1 | undefined;
-    let total = 0;
+    // A skip button and a double tap seek and show the same feedback.
     const seekBy = (side: 0 | 1) => {
         const player = playbackManager.getCurrentPlayer();
         if (!player) return;
         if (side) playbackManager.fastForward(player);
         else playbackManager.rewind(player);
-        const { back: b, forward: f } = lengths();
-        total = (shownSide === side ? total : 0) + (side ? f : b);
-        shownSide = side;
-        feedback.forEach(disc => {
-            disc.classList.remove('go');
-            if (disc !== feedback[side]) disc.classList.remove('on');
-        });
-        const disc = feedback[side];
-        const says = disc.querySelector('.jfmod-pcTapSays');
-        if (says) says.textContent = `${side ? '+' : '−'}${total} s`;
-        view.dataset.pcTap = side ? 'forward' : 'back';
-        clearTimeout(feedbackTimer);
-        // A frame without `go` restarts the ripple and the turn for the next tap.
-        requestAnimationFrame(() => {
-            disc.classList.add('on', 'go');
-            feedbackTimer = setTimeout(() => {
-                disc.classList.remove('on', 'go');
-                shownSide = undefined;
-                delete view.dataset.pcTap;
-            }, FEEDBACK_MS);
-        });
+        feedback.show(side);
     };
     back.addEventListener('click', () => seekBy(0));
     forward.addEventListener('click', () => seekBy(1));
@@ -184,7 +226,7 @@ export const paintTouchControls = (view: HTMLElement) => {
         lastTouch = now;
         const side = e.clientX < window.innerWidth / 2 ? 0 : 1;
         // While the feedback shows, each further tap on that half seeks again.
-        if (shownSide === side) {
+        if (feedback.showing() === side) {
             clearTimeout(tapTimer);
             lastTap = 0;
             seekBy(side);
@@ -244,7 +286,7 @@ export const paintTouchControls = (view: HTMLElement) => {
         seekable.disconnect();
         times.disconnect();
         clearTimeout(tapTimer);
-        clearTimeout(feedbackTimer);
+        stopKeys();
         document.removeEventListener('pointerdown', onPointerDown, true);
         document.removeEventListener('dblclick', onDoubleClick, true);
         view.removeEventListener('viewshow', paintLengths);
