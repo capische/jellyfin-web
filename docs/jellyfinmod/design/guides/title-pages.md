@@ -225,6 +225,27 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
 
 **Status: approved 2026-11-06, D288–D295, built, not accepted.** Computer first look only; phone/TV specifics and full acceptance follow the user's first look. These values supersede the older presentation notes below.
 
+## Home hero on a phone held sideways (ds.t23)
+
+**Status: approved 2026-12-07 (the user: "approved, build the iPhone landscape hero"; workspace
+`reviews/phone-landscape-home/mockup`), built, not accepted.** The phone page (`.jfds.dev-phone`) under
+`@media (orientation: landscape)`; upright is unchanged. B is the phone's 17.4 px, every value Bφⁿ. `--jfmod-sal` / `--jfmod-sar`
+are `env(safe-area-inset-left/right)` (the page is `viewport-fit=cover`).
+
+- **Height:** the window's height (`heroHeight()`, `Hero.tsx`), so Continue Watching starts under the fold; it follows a rotation
+  (a width change), not Safari's toolbar.
+- **Column** (`.herotext`): left, at the left inset + B, Bφ¹ above the hero's foot, 61.8 % of (width − both insets − 2B) wide,
+  left-aligned. Title Bφ¹ 700; facts Bφ⁻² below, bullets Bφ⁻¹ either side; the description Bφ⁻¹ below; each one line with an
+  ellipsis. Under 290 px tall the description goes. The ratings pill is not drawn here (no room); the title page keeps it.
+- **Actions:** the phone's split row ([buttons-and-row-actions.md](buttons-and-row-actions.md)), B below the column's text, as
+  wide as its content: Play at least Bφ⁵ with its time inside, ♥ and ⋮ in their own glass B after it.
+- **Shade:** the foot scrim becomes a side shade, black 61.8 % at the left edge, 38.2 % at 38.2 % of the width, nothing at
+  61.8 %; the bar's fade (D225, Bφ⁴) stays and the foot fade is Bφ³.
+- **Edges:** the bar and Home's rows pad the insets + B either side ([top-bar.md](top-bar.md)), so the Dynamic Island covers
+  nothing.
+
+Code: the last block of `design/_golden.scss`, `heroHeight` in `design/Hero.tsx`.
+
 ## Drawing the page (smoothness, 2026-11-25)
 
 **Status: built, not accepted; first look on the production copy (computer, dark). The user, 2026-11-25: "the background blinks

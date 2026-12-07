@@ -1156,3 +1156,80 @@
 
 .jfmod-pin > span { grid-area: 1 / 1; }
 .jfmod-pin .jfmod-tg { visibility: hidden; }
+
+/* A phone held sideways (ds.t23, the user 2026-12-07: "approved, build the iPhone landscape hero"; workspace
+   reviews/phone-landscape-home, title-pages.md "Home hero on a phone held sideways"). The phone's B; Hero.tsx gives the hero the
+   window's height. The bar, the hero's column and Home's rows keep the safe-area insets (the page is viewport-fit=cover) plus B,
+   so the Dynamic Island covers nothing. The column sits left, 61.8 % of the safe width, over a side shade instead of the foot
+   scrim: title Bφ¹ 700, facts Bφ⁻² below, the description Bφ⁻¹ below, each one line; the split row Bφ⁰ below at its own width,
+   Play at least Bφ⁵. The ratings pill has no room here. Upright stays as it is. */
+@media (orientation: landscape) {
+    &.dev-phone {
+        --jfmod-sal: env(safe-area-inset-left);
+        --jfmod-sar: env(safe-area-inset-right);
+    }
+
+    &.dev-phone .bar,
+    .jfmod-homeRowRoot &.dev-phone .sect {
+        padding-right: calc(var(--jfmod-sar) + var(--jfmod-s0));
+        padding-left: calc(var(--jfmod-sal) + var(--jfmod-s0));
+    }
+
+    /* Black 61.8 % at the edge, 38.2 % at 38.2 % of the width, nothing at 61.8 %. */
+    &.dev-phone .hero2 .scrim {
+        top: 0;
+        height: auto;
+        background: linear-gradient(90deg, rgba(0, 0, 0, 0.618) 0, rgba(0, 0, 0, 0.382) 38.2%, rgba(0, 0, 0, 0) 61.8%);
+    }
+
+    &.dev-phone .hero2 .foot { height: var(--jfmod-s3); }
+
+    &.dev-phone .hero2 .herotext {
+        right: auto;
+        bottom: var(--jfmod-s1);
+        left: calc(var(--jfmod-sal) + var(--jfmod-s0));
+        width: calc((100% - var(--jfmod-sal) - var(--jfmod-sar) - 2 * var(--jfmod-s0)) * 0.618);
+        text-align: left;
+    }
+
+    &.dev-phone .herotext h1,
+    &.dev-phone .herotext .meta,
+    &.dev-phone .herotext p:not([role]) {
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    &.dev-phone .herotext .meta {
+        display: block;
+        margin-top: var(--jfmod-s-2);
+        line-height: 1.618;
+    }
+
+    &.dev-phone .herotext .meta > * {
+        display: inline;
+        margin: 0 var(--jfmod-s-1) 0 0;
+    }
+
+    &.dev-phone .herotext .meta > .jfmod-metaRatings { display: none; }
+
+    &.dev-phone .herotext p:not([role]) {
+        display: block;
+        margin-top: var(--jfmod-s-1);
+    }
+
+    &.dev-phone .herotext .actbar.jfmod-inside {
+        width: fit-content;
+        margin-top: var(--jfmod-s0);
+    }
+
+    &.dev-phone .herotext .actbar.jfmod-inside .jfmod-glP,
+    &.dev-phone .herotext .actbar.jfmod-inside .jfmod-glP .play { flex: none; }
+
+    &.dev-phone .herotext .actbar.jfmod-inside .jfmod-glP .play { min-width: var(--jfmod-s5); }
+}
+
+/* Too short for the description (under about 290 px, Safari with its tab bar on a Pro Max): title, facts and Play only. */
+@media (orientation: landscape) and (max-height: 289.98px) {
+    &.dev-phone .herotext p:not([role]) { display: none; }
+}

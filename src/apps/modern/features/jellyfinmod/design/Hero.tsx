@@ -36,7 +36,10 @@ interface Props {
 export const heroHeight = () => {
     const width = window.innerWidth;
     let frame = window.innerHeight;
-    if (readEnvironment().device === 'computer') {
+    const { device } = readEnvironment();
+    // A phone held sideways: the hero fills the screen, Continue Watching under the fold (the user, 2026-12-07; _golden.scss).
+    if (device === 'phone' && window.matchMedia('(orientation: landscape)').matches) return frame;
+    if (device === 'computer') {
         frame = 900;
         if (width <= 1280) frame = 720;
         else if (width >= 2560) frame = 1440;

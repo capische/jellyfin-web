@@ -3,6 +3,10 @@
 **The bell (nb.2, the user 2026-12-01, built, not accepted):** every layout has a Bφ² bell stop just before the avatar, with a
 primary count while anything is new; it opens the notifications panel ([notifications-panel.md](notifications-panel.md)).
 
+**A phone held sideways (ds.t23, the user 2026-12-07, built, not accepted):** on every phone page in landscape the bar pads
+`env(safe-area-inset-left/right)` + B either side instead of the plain B gutter, so the Dynamic Island never covers the menu or the
+avatar ([title-pages.md](title-pages.md), Home hero on a phone held sideways). Upright is unchanged.
+
 **The bar on B (ds.t13), approved by the user 2026-11-07 ("Keep the wordmark, fold the labels first", "Looks good for me"; workspace
 `reviews/golden-pages/`), built, not accepted.** Every layout draws the bar on the golden scale (`design/_golden.scss`), so
 `--jfmod-scale` zooms it: one row of Bφ² controls with Bφ⁻² above and below (`--jfmod-bar`, 60.9 px at the computer's and tablet's

@@ -2892,6 +2892,19 @@ first visit; a movie 271 → 225 ms with A1); A7 no stock `/Items` grid query wh
 (each page, sort or letter: 1 → 0, same rows; a first visit keeps both). A2 (the bar spacer's 61 px jump) was not reproduced
 on Home ↔ title, library, search or the `/video` redirect; the player path needs playback and was not run.
 
+## ds.t23 — the Home hero on a phone held sideways (2026-12-07)
+
+The user found the phone's Home hero squeezed when the iPhone is held sideways: the bar on the title, the text climbing under it,
+Play stretched across, the Dynamic Island over the menu. Approved design (the user, 2026-12-07: "approved, build the iPhone
+landscape hero"): workspace `reviews/phone-landscape-home/mockup`. Only the phone page in landscape changes: the hero fills the
+window's height, the title, facts, one line of description and the split row sit left in a column 61.8 % of the safe width over a
+side shade, and the bar and Home's rows keep the safe-area insets + B. Guide: [title pages](design/guides/title-pages.md) (Home
+hero on a phone held sideways), [top bar](design/guides/top-bar.md). Owner: this slice.
+
+**Status 2026-12-07: built (not accepted), gate 1** on beta in Playwright WebKit (iPhone, 844×390 and 932×300 with the insets
+stood in at 47 px; 390×844 upright unchanged). Not run: the user's iPhone, other layouts, the light theme, a movie or series in
+the hero, real Chrome, the Codex review.
+
 ## nr — New Releases on Home (2026-11-28)
 
 A Home row under Start Watching: the aired seasons and episodes not on disk of shows the user has watched, a season out in full as
