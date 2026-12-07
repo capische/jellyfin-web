@@ -1,4 +1,5 @@
 import actionsheet from 'components/actionSheet/actionSheet';
+import focusManager from 'components/focusManager';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { show as showCastMenu } from 'components/playback/playerSelectionMenu';
 import layoutManager from 'components/layoutManager';
@@ -232,7 +233,29 @@ const paintTv = (view: HTMLElement) => {
     label();
     const state = new MutationObserver(label);
     if (pause) state.observe(pause, { attributes: true, subtree: true, attributeFilter: ['class'] });
-    return () => state.disconnect();
+
+    // Option (b): OK with the controls hidden only shows them, focus on Pause, playback unchanged (upstream also toggles it).
+    // Caught before upstream's handler; the controls are shown through upstream's own path for a navigation key (Up), then
+    // Pause takes focus. A button outside the controls (the countdown's ×, Skip) keeps its OK. Left / Right already seek on
+    // the first press upstream (the rail steps by the skip lengths and commits after 1 s), so they are left alone.
+    const low = view.querySelector<HTMLElement>('.videoOsdBottom');
+    const onOk = (e: KeyboardEvent) => {
+        if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || getKeyName(e) !== 'Enter') return;
+        if (!low || !pause || view.classList.contains('hide') || !playbackManager.getCurrentPlayer()) return;
+        if (!low.classList.contains('videoOsdBottom-hidden') && !low.classList.contains('hide')) return;
+        const target = e.target as Element | null;
+        if (target?.closest?.('button') && !low.contains(target)) return;
+        if (document.querySelector('.dialogContainer .dialog')) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true, cancelable: true }));
+        focusManager.focus(pause);
+    };
+    window.addEventListener('keydown', onOk, true);
+    return () => {
+        state.disconnect();
+        window.removeEventListener('keydown', onOk, true);
+    };
 };
 
 export const paintTouchControls = (view: HTMLElement) => {

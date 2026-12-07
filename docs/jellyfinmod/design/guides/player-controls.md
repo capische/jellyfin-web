@@ -96,10 +96,11 @@ s-2 beneath; s0 above them **elapsed** and **−remaining** at sh 600, s-2 under
 s0 band (s-3 bar, s0 white thumb); s-1 above the rail the **title**, s1 600 on one line with "…" (the touch cut). Focus: the
 primary s-3 ring round the disc (round the thumb on the rail, where the bar grows to s-2), no fill, no growth, at once; the
 label turns white. Left / Right walk the actions and stop at the ends; Up reaches the rail, where Left / Right seek by
-upstream's steps. The remote keeps upstream's semantics (gate 2): OK with the controls hidden shows them with focus on Pause
-and toggles playback; Left / Right / Up with them hidden show them with focus on the rail, without seeking; OK on the rail
-toggles playback; Back cancels a countdown first, then hides the controls, then leaves the player. (b)'s OK-only-reveals and
-seek-on-the-first-press rows are not built. The fade is the computer's (61.8 % at the title's top). The countdown and
+upstream's steps. The remote with the controls hidden (option (b), the user 2026-12-07): **OK** only shows them, focus on
+Pause, playback unchanged (the mod catches it before upstream's play/pause); **Left / Right** show them with focus on the rail
+and seek by the skip length on that first press (upstream's rail step, committed after 1 s or at once by OK; no second seek);
+**Up** shows them on the rail without seeking. OK on the rail toggles playback; Back cancels a countdown first, then hides the
+controls, then leaves the player. OK while a countdown runs with the controls hidden cancels it (focus is on its ×). The fade is the computer's (61.8 % at the title's top). The countdown and
 Ask to Skip sit **s-1 above the title**, right edge on the gutter (option (b)'s named placement departure). webOS 6: no
 `:has()`, flex `gap`, `inset`, `:focus-visible` or `min()`/`max()` in `playerTv.scss`.
 
@@ -107,7 +108,7 @@ Ask to Skip sit **s-1 above the title**, right edge on the gutter (option (b)'s 
 
 `integration/playerTouch.ts` — `paintTouchControls`: the touch classes (`plat-touch`, `plat-ios` / `plat-android`), the
 injected skip pair, top row (Close / Back, the title block, Cast; upstream's PiP and AirPlay moved into it), Audio &
-Subtitles, the gestures, the seeking class and touch times on every layout, the TV's labels; `paintFittedTitle` for the
+Subtitles, the gestures, the seeking class and touch times on every layout, the TV's labels and its hidden-OK rule; `paintFittedTitle` for the
 title's cut; `previousEpisodeItems` / `choosePreviousEpisode` for a phone's More / Settings and the TV's More.
 `integration/playerTouch.scss` (everything under `.page.jfds.jfmod-dsPlayer.plat-touch`), `integration/playerTv.scss` (under
 `.layout-tv`), the computer's values in `design/_runtime.scss` (`.page.jfds.jfmod-dsPlayer`), called from

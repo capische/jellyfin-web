@@ -3011,8 +3011,7 @@ Audio / Subtitles / Quality sheet, the chapters strip. Not run: the matrix, real
 Android phone upright (Back, a one-line title cut at a whole word, Cast, PiP, elapsed / total, Previous Episode first in
 Settings), the phone sideways on iOS and Android, the touch tablet both ways (the iPad follows the iPhone, the Android tablet the
 Android skin, Previous · Next Episode at the bottom left), the computer refinements (fade to 61.8 % at the title, φ type and
-timeline, the bar grows while seeking) and the TV option (b) layout (`integration/playerTv.scss`; the remote's semantics stay
-upstream's: OK with the controls hidden toggles playback, Left / Right reveal without seeking). Deployed to beta and run as the
+timeline, the bar grows while seeking) and the TV option (b) (`integration/playerTv.scss`; with the controls hidden OK only shows
+them, Left / Right show them and seek). Gate 2 approved by the user 2026-12-07 (Android without a device). Deployed to beta and run as the
 layout matrix in Playwright Chromium / WebKit and Google Chrome (workspace `reviews/player-controls/gate2/`). Not built: the
-tabbed Audio / Subtitles / Quality sheet, the chapters strip, iOS chapters, the TV volume and chapters in More, (b)'s remote
-rows. Not run: webOS on the C1, physical phones and tablets, the Codex review.
+tabbed Audio / Subtitles / Quality sheet, the chapters strip, iOS chapters, the TV volume and chapters in More. Not run: webOS on the C1, physical phones and tablets, the Codex review.
