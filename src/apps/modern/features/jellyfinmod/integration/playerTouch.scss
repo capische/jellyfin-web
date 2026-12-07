@@ -354,8 +354,10 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
             left: var(--pc-gl);
         }
 
-        // Double tap: a card-glass disc s4, centred on that side's skip button, the s2 skip glyph and the length under it at
-        // B·φ^-½ 600; a white 14.6 % ripple from s3 to s4. In over 0.146 s, out after 0.8 s; the controls stay as they were.
+        // Double tap and skip button alike: on that side's skip button, the s2 skip glyph takes the button's place in the same frame
+        // and the length fades in under it at B·φ^-½ 600 (0.146 s); a white 14.6 % ripple grows s3 → s4 in 0.146 s and fades by
+        // 0.382 s. No backing disc (Fable, 2026-12-07: the dark glass read as a grey circle before the lighter one, the user's
+        // "grey-ish then bigger lighter"). 0.8 s after the last tap the button is back in the same frame and the length fades 0.236 s.
         .jfmod-pcTap {
             position: fixed;
             z-index: 3;
@@ -370,11 +372,6 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
             overflow: hidden;
             border-radius: 50%;
             color: #fff;
-            background: var(--player-glass-bg);
-            backdrop-filter: var(--player-glass-filter);
-            opacity: 0;
-            transform: scale(0.618);
-            transition: opacity 0.236s $ease, transform 0.146s $ease;
             pointer-events: none;
         }
 
@@ -382,16 +379,14 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
         .jfmod-pcTap[data-side='back'] { left: calc(50% - var(--jfmod-s3) - var(--jfmod-s1) - var(--jfmod-s4) / 2); }
         .jfmod-pcTap[data-side='forward'] { left: calc(50% + var(--jfmod-s3) + var(--jfmod-s1) - var(--jfmod-s4) / 2); }
 
-        .jfmod-pcTap.on {
-            opacity: 1;
-            transform: none;
-        }
-
         .jfmod-pcTap .jfmod-pcSkipGlyph {
             position: relative;
+            visibility: hidden;
             width: var(--jfmod-s2);
             height: var(--jfmod-s2);
         }
+
+        .jfmod-pcTap.on .jfmod-pcSkipGlyph { visibility: visible; }
 
         // Under the glyph, out of the flow: the glyph stays on the disc's centre, where the button's glyph was.
         .jfmod-pcTapSays {
@@ -400,6 +395,14 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
             font-size: var(--pc-sh);
             font-weight: 600;
             color: rgba(255, 255, 255, 0.854);
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+            opacity: 0;
+            transition: opacity 0.236s $ease;
+        }
+
+        .jfmod-pcTap.on .jfmod-pcTapSays {
+            opacity: 1;
+            transition-duration: 0.146s;
         }
 
         .jfmod-pcRipple {
@@ -460,7 +463,6 @@ $pc-html: 'html.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-iphone.dev-phone)';
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #{$pc} .jfmod-pcTap { transform: none; }
     #{$pc} .jfmod-pcTap.go .jfmod-pcRipple,
     #{$pc} .jfmod-pcTap.go .jfmod-pcSkipGlyph g path,
     #{$pc} .jfmod-pcTap.go .jfmod-pcSkipGlyph text { animation: none; }

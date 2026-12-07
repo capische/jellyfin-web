@@ -19,7 +19,7 @@ touch target, the safe-area insets, the video's own aspect ratio, 1 px chapter m
   SyncPlay and Cast are not drawn here. Close goes back, as upstream's Back.
 - **Transport** on the picture's centre: Play/Pause a white disc s3 (white 85.4 % playing, full white paused, the glyph nudged
   to the optical centre) with an s2 `#101010` glyph; **skip back** and **skip forward** s1 either side of it, s2 glyphs in
-  s3 targets (the user 2026-12-06, "bigger"; their centres s3 + s1 from the picture's centre, where the double-tap disc
+  s3 targets (the user 2026-12-06, "bigger"; their centres s3 + s1 from the picture's centre, where the double-tap feedback
   sits). A tap gives the double tap's feedback below. The glyphs carry the user's own lengths (*Settings › Playback*, `skipBackLength` / `skipForwardLength`).
   The length is Inter Bold, named (a button's `inherit` is the system font on iOS), its ink centred on the ring's centre.
 - **Bottom block**, s-1 above the bottom inset, gutter to gutter:
@@ -34,11 +34,13 @@ touch target, the safe-area insets, the video's own aspect ratio, 1 px chapter m
   ends, with the trickplay still above it (s-2 corners) when the server has one.
 - **Double tap** on the left or right half seeks back or forward by the user's length; a single tap still shows or hides the
   controls (it waits 0.3 s for a second tap). While the feedback shows, each further single tap on that half seeks again
-  (YouTube's). Feedback, the same for a skip button: a card-glass disc s4 centred on that side's skip button (which hides
-  meanwhile), the s2 skip glyph and the **running total** under it at sh 600 (`−10 s`, `−20 s`, … while
-  the taps keep coming on one side; the user 2026-12-06), a white 14.6 % ripple from s3 to s4, and per tap the arrow swings
-  60° the way it skips and back while the number grows by φ⁻² (1.236) and back, both 0.382 s; in over 0.146 s, out 0.8 s
-  after the last tap. The controls stay as they were. Reduced motion drops the ripple's growth, the swing and the bump.
+  (YouTube's). Feedback, the same for a skip button, centred on that side's skip button, with **no backing disc** (Fable's
+  decision, 2026-12-07, after the user saw "grey-ish then bigger lighter"): the s2 skip glyph takes the button's place in the
+  same frame, the **running total** fades in under it in 0.146 s at sh 600 with a dark text shadow (`−10 s`, `−20 s`, … while
+  the taps keep coming on one side; the user 2026-12-06), a white 14.6 % ripple grows s3 → s4 in 0.146 s and fades by
+  0.382 s, and per tap the arrow swings 60° the way it skips and back while the number grows by φ⁻² (1.236) and back, both
+  0.382 s. 0.8 s after the last tap the button is back in the same frame and the total fades in 0.236 s. The controls stay as
+  they were. Reduced motion drops the ripple, the swing and the bump; the total's fade stays.
 - **Countdown and Skip** — the [auto-skip countdown](autoskip-countdown.md) and the [Skip button](skip-button.md) sit s-1
   above the bottom block, the countdown gutter to gutter, Skip's right edge on the gutter.
 
