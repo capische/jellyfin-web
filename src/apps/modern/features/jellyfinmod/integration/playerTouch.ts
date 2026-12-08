@@ -245,6 +245,8 @@ const paintTv = (view: HTMLElement) => {
         if (!low.classList.contains('videoOsdBottom-hidden') && !low.classList.contains('hide')) return;
         const target = e.target as Element | null;
         if (target?.closest?.('button') && !low.contains(target)) return;
+        // A form field or the subtitle appearance panel keeps its own OK (a select opens its options).
+        if (target?.closest?.('select, input, textarea, .playerSubtitleSettings')) return;
         if (document.querySelector('.dialogContainer .dialog')) return;
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -394,6 +396,7 @@ export const paintTouchControls = (view: HTMLElement) => {
     // stay as they were. Upstream toggles on the first touch at once, so a touch on the picture is held here (capture, before
     // the view's own listener) and handed to upstream only when no second tap follows.
     let lastTap = 0;
+    let lastSide: 0 | 1 = 0;
     let lastTouch = 0;
     let tapTimer: ReturnType<typeof setTimeout> | undefined;
     let handingOver = false;
@@ -405,6 +408,12 @@ export const paintTouchControls = (view: HTMLElement) => {
         e.stopPropagation();
         const now = Date.now();
         lastTouch = now;
+        // A second finger is not a tap: it ends the sequence, so a pinch neither seeks nor toggles.
+        if (!e.isPrimary) {
+            clearTimeout(tapTimer);
+            lastTap = 0;
+            return;
+        }
         const side = e.clientX < window.innerWidth / 2 ? 0 : 1;
         // While the feedback shows, each further tap on that half seeks again.
         if (feedback.showing() === side) {
@@ -413,13 +422,16 @@ export const paintTouchControls = (view: HTMLElement) => {
             seekBy(side);
             return;
         }
-        if (now - lastTap < TAP_MS) {
+        // Two taps seek only on the same half; a tap on the other half starts over.
+        if (now - lastTap < TAP_MS && side === lastSide) {
             clearTimeout(tapTimer);
             lastTap = 0;
             seekBy(side);
             return;
         }
+        clearTimeout(tapTimer);
         lastTap = now;
+        lastSide = side;
         tapTimer = setTimeout(() => {
             // Upstream's own single-tap path (its toggle is private): the same touch, a moment later.
             handingOver = true;
