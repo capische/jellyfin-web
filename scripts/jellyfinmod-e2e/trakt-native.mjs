@@ -385,11 +385,13 @@ const steps = {
         // The host says Restart (disabled, waiting for a restart) until Jellyfin restarts.
         verify('t1stock', 'the host lists the plugin as turned off', ['Disabled', 'Restart'].includes((await stockPlugin())?.Status), (await stockPlugin())?.Status);
         record('t1stock', 'turned-off screenshot', 'INFO', await shot(page, 't1-stock-turned-off'));
-        // While its assembly is loaded JellyfinMod reads no profile and renews nothing.
+        // While its assembly is loaded JellyfinMod reads no profile and renews nothing; only the placeholders' sync may go out
+        // (option A, user 2026-12-08: the activity stamps, the watched lists, history adds).
         await me();
         await sleep(1500);
-        const sent = (await standin()).requests.slice(before).filter(entry => entry.client === 'jellyfinmod');
-        verify('t1stock', 'nothing reached the stand-in from JellyfinMod while the plugin is loaded', sent.length === 0, sent.map(entry => entry.route).join(','));
+        const sent = (await standin()).requests.slice(before)
+            .filter(entry => entry.client === 'jellyfinmod' && !/^\/sync\/(last_activities|watched\/|history$)/.test(entry.route));
+        verify('t1stock', 'nothing but the placeholders\' sync reached the stand-in from JellyfinMod while the plugin is loaded', sent.length === 0, sent.map(entry => entry.route).join(','));
         await page.locator('[data-jfmod-trakt-stock="restart"]').click();
         await page.waitForSelector('[data-jfmod-confirm=""]', { timeout: 5000 });
         verify('t1stock', 'Restart asks first', /Restart Jellyfin now\?/.test(await page.locator('[data-jfmod-confirm=""]').innerText()));
@@ -1098,6 +1100,97 @@ const steps = {
         verify('t5people', 'papa is still in reconnect for the administrator\'s look', (await me('papa')).account?.state === 'reconnect' && (await me()).account?.state === 'linked');
         verify('t5people', 'the administrator gets no row about papa', !(await traktRow('oleksii')) || !/papa/i.test((await traktRow('oleksii')).detail));
         await call('papa', 'DELETE', '/JellyfinMod/Trakt/Me');
+    },
+
+    // Option A (user, 2026-12-08): with the stock Trakt plugin LOADED, JellyfinMod syncs the placeholders only, on the stock
+    // plugin's sign-in borrowed read-only. A show added through JellyfinMod gets its placeholders marked from Trakt at once (no
+    // Sync Now), the daily task brings later plays, a placeholder marked watched here sends one history add, and a real title gets
+    // nothing from JellyfinMod (the stock plugin owns it). Named outside t2-t9 so the runner does not turn the stock plugin off.
+    async stockPlaceholders() {
+        const STEP = 'stockPlaceholders';
+        const uid = sessions.oleksii.id;
+        if ((await stockPlugin())?.Status !== 'Active' || (await me()).stockLoaded !== true) throw new Error('needs the stock Trakt plugin loaded');
+        verify(STEP, 'the stock Trakt plugin is loaded', true);
+        await modConfig(config => {
+            config.TraktExportTestMinutes = 1;
+        });
+        await control('/reset', {});
+        await control('/mode', { username: 'kxalex', tokenSeconds: 7776000 });
+        await disconnectEveryone();
+        // oleksii signs in to the stock plugin with its own device flow (the stand-in approves the code).
+        await jf('oleksii', 'POST', `/Trakt/Users/${uid}/Authorize`);
+        await control('/approve', { username: 'kxalex' });
+        await until('the stock plugin signed in', async () => (await jf('oleksii', 'GET', `/Trakt/Users/${uid}/PollAuthorizationStatus`))?.isAuthorized === true, 60000, 2000);
+        // JellyfinMod borrows a stock sign-in once per person at its start: forget the runner's own earlier Disconnect note.
+        rmSync(join(envsBin, '..', 'pool', envName, 'config', 'data', 'jellyfinmod', 'trakt-borrowed.txt'), { force: true });
+        await restartEnv();
+        await until('the borrowed sign-in', async () => (await me()).account?.state === 'linked', 90000, 2000);
+        verify(STEP, 'JellyfinMod borrowed the stock plugin\'s sign-in while it is loaded', (await me()).borrowed === true && (await me()).stockLoaded === true);
+        const tokenCalls = async () => (await standin()).requests.filter(entry => entry.route.startsWith('/oauth/token')).length;
+        const tokensAtStart = await tokenCalls();
+        await loadFixtures();
+        // A real movie Trakt has a play of: JellyfinMod must leave it to the stock plugin.
+        await unplay(fx.movie);
+        await control('/movies', { movies: [{ title: fx.movie.Name, year: fx.movie.ProductionYear, ids: { imdb: fx.movie.ProviderIds.Imdb, tmdb: Number(fx.movie.ProviderIds.Tmdb) }, watched_at: '2026-08-02T21:00:00Z' }] });
+        // The show to add: the stand-in's account has watched S1E1 and S1E2 long ago.
+        const shows = (await jf('oleksii', 'GET', '/Library/VirtualFolders')).find(folder => folder.CollectionType === 'tvshows');
+        await control('/mode', { show: { title: 'Fawlty Towers', year: 1975, ids: { tmdb: 2207 } } });
+        await control('/plays', { plays: [{ season: 1, number: 1, watched_at: '2026-08-01T20:00:00Z' }, { season: 1, number: 2, watched_at: '2026-08-01T20:40:00Z' }] });
+        let entryId = null;
+        try {
+            const added = await jf('oleksii', 'POST', '/JellyfinMod/Entries', { mediaType: 'series', tmdbId: 2207, targetLibraryId: shows.ItemId });
+            entryId = added.entry?.id ?? added.id;
+            const series = await until('the added show\'s placeholders', async () => {
+                const found = (await jf('oleksii', 'GET', `/Items?userId=${uid}&IncludeItemTypes=Series&Recursive=true&SearchTerm=Fawlty&Fields=Path`)).Items
+                    .find(item => item.Path?.startsWith('jellyfinmod://'));
+                if (!found) return null;
+                const list = (await jf('oleksii', 'GET', `/Shows/${found.Id}/Episodes?userId=${uid}&Fields=Path`)).Items;
+                return list.length >= 6 ? found : null;
+            }, 120000, 2000);
+            const episodes = async () => (await jf('oleksii', 'GET', `/Shows/${series.Id}/Episodes?userId=${uid}&Fields=Path,UserData`)).Items;
+            const episode = async (season, number) => (await episodes()).find(item => item.ParentIndexNumber === season && item.IndexNumber === number);
+            verify(STEP, 'adding the show made placeholder episodes', (await episodes()).every(item => item.Path?.startsWith('jellyfinmod://')), String((await episodes()).length));
+            // Marked from Trakt right after the placeholders were made: no Sync Now (it is refused while the stock plugin is loaded).
+            await until('S1E1 marked from Trakt', async () => (await episode(1, 1))?.UserData?.Played, 60000, 1000);
+            const e11 = (await episode(1, 1)).UserData;
+            verify(STEP, 'a placeholder of the new show is marked watched from Trakt at once, with Trakt\'s time', e11.Played && minuteOf(e11.LastPlayedDate) === '2026-08-01T20:00:00.000Z', `${e11.Played} ${e11.LastPlayedDate}`);
+            verify(STEP, 'the other watched one too; one Trakt has no play of stays unwatched', (await episode(1, 2)).UserData.Played && !(await episode(1, 3)).UserData.Played);
+            verify(STEP, 'a real title Trakt has a play of is left to the stock plugin (not marked here)', !(await userData(fx.movie)).Played);
+            // The schedule: a later Trakt play reaches the placeholder through JellyfinMod's "Sync with Trakt" task.
+            await control('/plays', { plays: [{ season: 1, number: 3, watched_at: '2026-08-03T20:00:00Z' }] });
+            const task = (await jf('oleksii', 'GET', '/ScheduledTasks')).find(entry => entry.Key === 'JellyfinModTraktSync');
+            await call('oleksii', 'POST', `/ScheduledTasks/Running/${task.Id}`);
+            await until('S1E3 marked by the task', async () => (await episode(1, 3))?.UserData?.Played, 60000, 1000);
+            verify(STEP, 'the scheduled task brings a later Trakt play to a placeholder', (await episode(1, 3)).UserData.Played);
+            // Here to Trakt: a placeholder marked watched (a cinema visit) sends one history add.
+            const s21 = await episode(2, 1);
+            const addsOf = async sentLabel => (await standin()).requests.filter(entry => entry.route === '/sync/history' && (entry.sent ?? []).includes(sentLabel)).length;
+            await markPlayed(s21);
+            await until('the placeholder\'s history add', async () => (await plays(s21)).length === 1, 20000, 500);
+            await sleep(6000);
+            verify(STEP, 'a placeholder marked watched here sends exactly one history add', (await plays(s21)).length === 1 && await addsOf('Fawlty Towers S2E1') === 1,
+                `${(await plays(s21)).length} play(s), ${await addsOf('Fawlty Towers S2E1')} add(s)`);
+            // A real title marked watched: JellyfinMod sends nothing (no Activity row of its own); the stock plugin may send it once.
+            const movieLabel = `movie ${fx.movie.ProviderIds.Imdb}`;
+            await markPlayed(fx.movie);
+            await sleep(8000);
+            verify(STEP, 'a real title marked watched gets nothing from JellyfinMod', !(await activityOf(fx.movie, 'to')) && await addsOf(movieLabel) <= 1,
+                `${await activityOf(fx.movie, 'to')} / ${await addsOf(movieLabel)} add(s)`);
+            // Never an unwatched state: with both removal options on, unmarking the placeholder and a sync send no removal.
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { markUnwatched: true, removeUnwatched: true });
+            await unplay(s21);
+            await sleep(7000);
+            await call('oleksii', 'POST', `/ScheduledTasks/Running/${task.Id}`);
+            await sleep(8000);
+            verify(STEP, 'no removal reaches Trakt, even with both removal options on', (await standin()).removals === 0 && (await plays(s21)).length === 1,
+                `${(await standin()).removals} removal(s)`);
+            verify(STEP, 'no sign-in was renewed (the stock plugin\'s pair stays its own)', await tokenCalls() === tokensAtStart, `${await tokenCalls() - tokensAtStart} token call(s)`);
+        } finally {
+            await jf('oleksii', 'PUT', '/JellyfinMod/Trakt/Me/Options', { markUnwatched: false, removeUnwatched: false }).catch(() => undefined);
+            await unplay(fx.movie);
+            if (entryId) await call('oleksii', 'DELETE', `/JellyfinMod/Entries/${entryId}`);
+            await disconnectEveryone();
+        }
     },
 
     // Back to the baseline: the stock plugin on again (as found), nobody connected.

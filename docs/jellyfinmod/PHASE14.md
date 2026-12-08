@@ -175,7 +175,8 @@ diff, the same rule as `SyncLibraryTask`), the import before the export on Sync 
 - JellyfinMod reads Jellyfin's own plugin list (`IPluginManager.Plugins`: id `4fe3201e-…`, status, whether its assembly is
   loaded) and the saved sign-ins (D298), and writes one thing in the plugin's settings: `jellyfinmod://` in each user's excluded
   locations (`TraktPlaceholderGuard`, plugin `29c4364`; its `ExcludePlaceholders` moved to `TraktStockPlugin` in the rebase).
-- **While its assembly is loaded, JellyfinMod sends nothing to Trakt for anyone** (connecting is allowed). Settings › Trakt
+- **While its assembly is loaded, JellyfinMod sends nothing to Trakt for anyone** (connecting is allowed; since 2026-12-08 the
+  placeholders are the one exception, see *Placeholders beside the stock plugin* in the build log). Settings › Trakt
   shows the amber row *The Trakt plugin is on* with a red **Turn Off the Trakt Plugin**; it asks first, then calls
   `IPluginManager.DisablePlugin` (what the Dashboard's Disable does) and the row says *Turned off. Restart Jellyfin to finish*
   with a grey **Restart Jellyfin Now** (asks first: a restart stops playback for everyone). After the restart the assembly is not
@@ -528,3 +529,25 @@ reviewed in the same Codex review.
   resume point" passed only because 0 is within its tolerance, and the brought count and the Activity check could not pass.
   Runner follow-up: pick a fixture episode longer than a minute. Not run: `t1shots` (no web build deployed), `t4collection`.
   The first Sync Now sent the 22 placeholders already watched on charlie that the stand-in lacked.
+- **Placeholders beside the stock plugin** (option A, user 2026-12-08, plugin and web `fix/prod-safety-2`): one sender per item.
+  While the stock Trakt plugin is loaded it keeps every real item, and JellyfinMod syncs only its own placeholders, which the
+  stock plugin never sees (`jellyfinmod://` in its excluded locations). On the person's sign-in borrowed from that plugin (D298,
+  read-only: the `Trakt.xml` pair is used as it is and never renewed or revoked here; nothing is written to that plugin's
+  settings except the exclusion): the import brings Trakt's watches to placeholders only (Trakt's time, never a resume point,
+  never an unwatched mark), right after a placeholder pass makes items (`PlaceholderItems.MadeAt`, so an added show is marked
+  at once) and on the "Sync with Trakt" task; the export adds placeholders watched here that Trakt lacks (only watches since the
+  borrow, because Sync Now stays refused while the stock plugin is loaded); a placeholder marked watched here is one history add.
+  No removal, scrobble or collection change goes out: `TraktClient` lets only the activity stamps, the watched lists and
+  history adds through beside the stock plugin. A placeholder that becomes a real file already has its watch on Trakt, so the
+  stock plugin's export finds it there. A person with no borrowed or own sign-in gets nothing. An access token that has run
+  out is never renewed here: Trakt's 401 fails that sync (the person's Trakt page shows the error; no state change, no
+  notification) and it is tried again after 15 minutes, doubling up to 6 hours, by which time the stock plugin has renewed the
+  pair at its next call; a placeholder marked meanwhile waits for that sync. A real title's waiting row from before the stock
+  plugin was on does not bring the placeholders' sync back (it is the stock plugin's).
+  Runner step `stockPlaceholders` (stock plugin loaded, stand-in only): 11 of 11 on charlie. It covers the borrow while the
+  stock plugin is loaded, adding Fawlty Towers through JellyfinMod (12 placeholders marked from the stand-in's plays with no Sync
+  Now), the task bringing a later play, one history add for a placeholder marked watched here, nothing from JellyfinMod for a real
+  movie (the stock plugin's own one add), 0 removals with both removal options on, and 0 token calls. `t2marks t2waiting t3import
+  t3unwatched t1restore` again: 32 of 34, the same two fixture failures. `t1stock` now allows the placeholders' sync calls
+  (not run).
+  The administrators' notice "Trakt is paused" is no longer exact (placeholders sync); its copy is left for the user.
