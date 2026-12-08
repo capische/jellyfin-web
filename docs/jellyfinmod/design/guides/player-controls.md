@@ -58,6 +58,12 @@ The iPhone held upright is gate 1's drawing below; the other touch layouts diffe
 
 - **Held sideways (iPhone, iPad)**: the title shows in the top row, one line s0 600, s-2 after Close, ending in "…"; held
   upright an iPhone or iPad has none (the user, 2026-12-05).
+- **A phone held sideways** (iOS and Android; approved 2026-12-07, built, not accepted; mockup
+  `reviews/phone-landscape-home/mockup/player.html`): the times and the tools share one line under the bar — on iOS elapsed at
+  the left, −remaining, then the tools s-1 after it (Next Episode when there is one, Audio & Subtitles, More), as the Android
+  phone already does. The transport (and the skip feedback on its skip buttons) is centred in the band between the top row's
+  foot and the top of the bar's 44 pt / 48 dp hit area, not on the picture's centre, so a short screen (Safari with tabs,
+  932 × 300) keeps Play clear of both; sizes as approved. Upright is unchanged.
 - **Android skin**: the top row is **Back**, the **title** (one line s0 600) over its **facts** (sh, white 85.4 %, s-4 under
   it), **Cast** (the cast picker, `playerSelectionMenu`) and **Picture in Picture**: bare sH glyphs in 48 dp targets, s-2
   apart. The bar shows an s-1 white thumb at rest (s0 seeking). The times read **elapsed / total** (`6:49 / 24:03`, the slash

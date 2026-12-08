@@ -30,7 +30,8 @@ $b2: $b * 2.6180339887;
 #{$t} { -webkit-tap-highlight-color: transparent; }
 
 /* The safe insets, through properties a screenshot can set, and the bottom block's height above the inset, per skin and size:
-   the bar's target, pulled up s-2 under it, then iOS's times line and tools row (Android's phone: one line of times and tools;
+   the bar's target, pulled up s-2 under it, then iOS's times line and tools row (a phone's one line of times and tools sits a
+   row-gap s-2 below the bar's target, which cancels the pull: Android's phone, and either phone held sideways;
    a tablet: the times line, then the episode pair and the tools, its row as high as the larger of the target and the s2 pair). */
 #{$t-html} {
     --jfmod-pcSat: env(safe-area-inset-top);
@@ -41,7 +42,7 @@ $b2: $b * 2.6180339887;
 }
 
 html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch.plat-android.dev-phone) {
-    --jfmod-pcBlock: calc(var(--jfmod-pcSab) + #{$p-1 + 2 * 48px - $p-2});
+    --jfmod-pcBlock: calc(var(--jfmod-pcSab) + #{$p-1 + 2 * 48px});
 }
 
 html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch.plat-ios:not(.dev-phone)) {
@@ -513,6 +514,41 @@ html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch:not(.dev-pho
 }
 
 @media (orientation: landscape) {
+    // A phone held sideways, iOS: one line of times and tools under the bar, as the Android phone (approved 2026-12-07).
+    html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch.plat-ios.dev-phone) {
+        --jfmod-pcBlock: calc(var(--jfmod-pcSab) + #{$p-1 + 2 * 44px});
+    }
+
+    #{$t}.plat-ios.dev-phone .osdControls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        row-gap: var(--jfmod-s-2);
+    }
+
+    #{$t}.plat-ios.dev-phone .tline { display: contents; }
+
+    // Elapsed at the left; the tools s-1 after −remaining.
+    #{$t}.plat-ios.dev-phone .ctrls.buttons {
+        flex: none;
+        margin: 0 0 0 var(--jfmod-s-1);
+    }
+
+    // The transport (and the skip feedback on it) centred between the top row's foot and the top of the bar's hit area, not on
+    // the picture's centre, so a short screen keeps it clear of both: the band's middle sits (top row's foot − block) / 2 from
+    // the window's middle.
+    #{$t}.dev-phone {
+        --pc-cy: calc((var(--jfmod-pcSat) + var(--jfmod-s-2) + var(--pc-t) - var(--jfmod-pcBlock)) / 2);
+    }
+
+    #{$t}.plat-ios.dev-phone {
+        --pc-cy: calc((var(--jfmod-pcSat) + var(--jfmod-s-2) + var(--jfmod-s2) - var(--jfmod-pcBlock)) / 2);
+    }
+
+    #{$t}.dev-phone .btnPause { margin-top: calc(var(--jfmod-s3) / -2 + var(--pc-cy)); }
+    #{$t}.dev-phone .jfmod-pcSkip { margin-top: calc(var(--jfmod-s3) / -2 + var(--pc-cy)); }
+    #{$t}.dev-phone .jfmod-pcTap { margin-top: calc(var(--jfmod-s4) / -2 + var(--pc-cy)); }
+
     #{$t}.dev-phone .jfmod-capSlot { left: auto; }
 
     #{$t}.dev-phone .jfmod-cap { flex: none; }
