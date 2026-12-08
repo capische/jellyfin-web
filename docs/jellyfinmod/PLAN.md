@@ -2905,6 +2905,11 @@ hero on a phone held sideways), [top bar](design/guides/top-bar.md). Owner: this
 stood in at 47 px; 390×844 upright unchanged). Not run: the user's iPhone, other layouts, the light theme, a movie or series in
 the hero, real Chrome, the Codex review.
 
+**Status 2026-12-07: accepted, merged to master.** The user approved the build ("Looks okay"); a movie and a series in the hero,
+dark and light, passed on beta. Codex gpt-6.1-sol high: approve after fixes (P2 the sideways query also caught a mobile-layout
+iPad and a narrow desktop window; P3 accents clipped on the one-line title), both fixed and the delta approved. Not run: the
+user's own iPhone.
+
 ## nr — New Releases on Home (2026-11-28)
 
 A Home row under Start Watching: the aired seasons and episodes not on disk of shows the user has watched, a season out in full as
@@ -3028,3 +3033,9 @@ timeline, the bar grows while seeking) and the TV option (b) (`integration/playe
 them, Left / Right show them and seek). Gate 2 approved by the user 2026-12-07 (Android without a device). Deployed to beta and run as the
 layout matrix in Playwright Chromium / WebKit and Google Chrome (workspace `reviews/player-controls/gate2/`). Not built: the
 tabbed Audio / Subtitles / Quality sheet, the chapters strip, iOS chapters, the TV volume and chapters in More. Not run: webOS on the C1, physical phones and tablets, the Codex review.
+
+**Status 2026-12-07: accepted on touch and the computer, merged to master; the TV built (not accepted).** The user approved the
+phone held sideways ("Approved") and asked for the review and merge. Android sideways passed in Google Chrome. Codex gpt-6.1-sol
+high: approve after fixes (P2 TV OK swallowed Enter on the subtitle appearance fields; P2 taps on different halves or a second
+finger seeked), both fixed and the delta approved. The TV option (b) waits for the user's test on the C1 once the other features
+are ready.
