@@ -10,13 +10,13 @@ const path = require('path');
  * construction" rests on that list being complete. It drifted once in both directions — three edited files unlisted,
  * two listed files long since restored — so the build now compares the two and fails, by name, when they differ:
  *
- * - every file changed since the fork point with `master` (outside the mod's own tree and the fork-only files below)
+ * - every file changed since the fork point with `upstream/master` (outside the mod's own tree and the fork-only files below)
  *   must be a non-struck row of the table;
  * - every non-struck row must actually be changed;
  * - every struck row (handed back) must have no change left.
  *
  * Runs as a webpack plugin before compilation, and standalone: `node scripts/jellyfinmod-build/patchSurface.js`
- * (exit 1 on a mismatch). The comparison base is `master`, or `JELLYFINMOD_PATCH_BASE` when set. Where there is no git
+ * (exit 1 on a mismatch). The comparison base is `upstream/master` (the fork point is its merge base with HEAD), or `JELLYFINMOD_PATCH_BASE` when set. Where there is no git
  * checkout or no such ref — a source archive, a shallow CI clone — it says so and does not fail, because there is
  * nothing to compare against.
  */
@@ -32,7 +32,9 @@ const FORK_OWNED = [
     /^scripts\/jellyfinmod-/,
     /^src\/jellyfinmod\.jsx$/,
     /^CLAUDE(\.local)?\.md$/,
-    /^jellyfin-sync(\.env\.example)?$/
+    /^jellyfin-sync(\.env\.example)?$/,
+    /^\.github\/workflows\/weekly-rebase\.yml$/,
+    /^scripts\/weekly-rebase\.sh$/
 ];
 
 // eslint-disable-next-line sonarjs/no-os-command-from-path -- a build-time developer tool; git from PATH is the point
@@ -48,7 +50,7 @@ function readTable() {
     for (const line of text.slice(start, end).split('\n')) {
         if (!line.startsWith('| ') || line.startsWith('| Upstream file') || line.startsWith('| ---')) continue;
         const cell = line.split('|')[1].trim();
-        const files = [...cell.matchAll(/`([^`\s]+)`/g)].map(match => match[1]).filter(file => /^[\w.-]+(\/[\w.-]+)*\.\w+$/.test(file));
+        const files = [...cell.matchAll(/`([^`\s]+)`/g)].map(match => match[1]).filter(file => /^[\w.-]*(\/[\w.-]+)*\.\w+$/.test(file));
         if (files.length) rows.push({ files, struck: cell.startsWith('~~') });
     }
     return rows;
@@ -69,7 +71,7 @@ function changedFiles(base) {
 }
 
 /** Returns the problems as sentences; empty when §3.2 matches the diff. */
-function check(base = process.env.JELLYFINMOD_PATCH_BASE || 'master') {
+function check(base = process.env.JELLYFINMOD_PATCH_BASE || 'upstream/master') {
     const changed = changedFiles(base);
     if (changed === null) return { skipped: `no git checkout with a '${base}' ref to compare against` };
     const rows = readTable();
