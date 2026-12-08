@@ -453,6 +453,15 @@ breakdown in [`PHASE4.md`](PHASE4.md) (plan-ops#8, low, single-source). Current 
   install, in-place upgrade from `f1f15d94…` with Jellyfin 12.0 → 12.4, Health OK and takeover `patched` in both) and an arm64
   start by digest passed; the image rehearsal on the production copy is recorded in the workspace's
   `reviews/prod-upgrade-12.4/PLAN.md`. Not run: a Codex review of the release itself.
+  **Republished 2026-12-08** from `master` with the production safety fixes (user: "go ahead: publish the image and refresh
+  28096 from production"; still 0.1.0.0, same 12.4 base): index
+  `sha256:9779324173b1f7b17509ec6f77070d424159d204a9639dbd76a8b49df71de313` (amd64 `28c282e37519…`, arm64 `a03fe025d938…`) on
+  `0.1.0.0` and `:latest`, from plugin `0c22504` and web `c0a7a31d77` (patch surface checked against `upstream/master`, bundle
+  `186c03ea5afe`), DLL sha256 `49031a2a4a9c…`, meta.json `2026-12-08T23:22:57Z`. Rollback target: the 2026-12-01 index
+  `sha256:7baa0d956628be315ca656d28d92d58113d86285b81bddcc5d0965154e9a10a8`. Smoke on the Mac (fresh install; in-place upgrade
+  from `7baa0d95…`, "replaced JellyfinMod 0.1.0.0 build 2026-12-01T08:22:40Z with build 2026-12-08T23:22:57Z", bundle
+  `612fc5d7812e` → `186c03ea5afe`; Health OK and takeover `patched` in both, no `[ERR]`) and an arm64 start by digest after the
+  push passed. Staging (28096) was refreshed from production and runs this digest. Not run: a Codex review of the release itself.
 - Phase 8 — release attributes and playback evidence: planned, not scheduled (see
   [`PHASE8.md`](PHASE8.md)).
 - Phase 9 — ratings: **accepted 2026-10-30** (the user accepted it; Codex approved the final fix delta; merged into main-stubs and main-items), started 2026-10-07 on the user's decision (see [`PHASE9.md`](PHASE9.md)). R1–R8
