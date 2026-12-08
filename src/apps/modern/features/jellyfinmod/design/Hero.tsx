@@ -33,12 +33,15 @@ interface Props {
 }
 
 /** ds.js P.home's H on page.html's frame: a computer's height comes from its window's width, whatever the window's own height. */
+/** A phone held sideways: a touch screen in landscape under 500 px tall (not a tablet, not a narrow desktop window); _golden.scss uses the same query. */
+const PHONE_SIDEWAYS = '(orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
+
 export const heroHeight = () => {
     const width = window.innerWidth;
     let frame = window.innerHeight;
     const { device } = readEnvironment();
     // A phone held sideways: the hero fills the screen, Continue Watching under the fold (the user, 2026-12-07; _golden.scss).
-    if (device === 'phone' && window.matchMedia('(orientation: landscape)').matches) return frame;
+    if (device === 'phone' && window.matchMedia(PHONE_SIDEWAYS).matches) return frame;
     if (device === 'computer') {
         frame = 900;
         if (width <= 1280) frame = 720;

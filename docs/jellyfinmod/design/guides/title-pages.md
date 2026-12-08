@@ -229,9 +229,12 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
 
 **Status: approved 2026-12-07 (the user: "approved, build the iPhone landscape hero"; workspace
 `reviews/phone-landscape-home/mockup`), built, not accepted.** The phone page (`.jfds.dev-phone`) under
-`@media (orientation: landscape)`; upright is unchanged. B is the phone's 17.4 px, every value Bφⁿ. `--jfmod-sal` / `--jfmod-sar`
+`@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse)` (`PHONE_SIDEWAYS` in `Hero.tsx`), so a
+tablet on the mobile layout and a narrow desktop window keep the upright hero; upright is unchanged. B is the phone's 17.4 px, every value Bφⁿ. `--jfmod-sal` / `--jfmod-sar`
 are `env(safe-area-inset-left/right)` (the page is `viewport-fit=cover`).
 
+- **Title:** one line with an ellipsis; 0.146em (Bφ⁻⁴ of its em) padding above and below, given back by negative margins, so
+  accents are not clipped.
 - **Height:** the window's height (`heroHeight()`, `Hero.tsx`), so Continue Watching starts under the fold; it follows a rotation
   (a width change), not Safari's toolbar.
 - **Column** (`.herotext`): left, at the left inset + B, Bφ¹ above the hero's foot, 61.8 % of (width − both insets − 2B) wide,

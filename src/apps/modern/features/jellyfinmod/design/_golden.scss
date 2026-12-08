@@ -1162,8 +1162,9 @@
    window's height. The bar, the hero's column and Home's rows keep the safe-area insets (the page is viewport-fit=cover) plus B,
    so the Dynamic Island covers nothing. The column sits left, 61.8 % of the safe width, over a side shade instead of the foot
    scrim: title Bφ¹ 700, facts Bφ⁻² below, the description Bφ⁻¹ below, each one line; the split row Bφ⁰ below at its own width,
-   Play at least Bφ⁵. The ratings pill has no room here. Upright stays as it is. */
-@media (orientation: landscape) {
+   Play at least Bφ⁵. The ratings pill has no room here. Upright stays as it is. Touch and under 500 px tall, as Hero.tsx's
+   PHONE_SIDEWAYS, so a tablet on the mobile layout and a narrow desktop window keep the upright hero. */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
     &.dev-phone {
         --jfmod-sal: env(safe-area-inset-left);
         --jfmod-sar: env(safe-area-inset-right);
@@ -1198,6 +1199,13 @@
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
+    }
+
+    /* One line with an ellipsis; Bφ⁻⁴ of room above and below, given back by the margins, so accents are not clipped. */
+    &.dev-phone .herotext h1 {
+        padding: 0.146em 0;
+        margin-top: -0.146em;
+        margin-bottom: -0.146em;
     }
 
     &.dev-phone .herotext .meta {
