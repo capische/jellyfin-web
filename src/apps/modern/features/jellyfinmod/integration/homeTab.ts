@@ -11,7 +11,7 @@ import HomeHero from '../components/HomeHero';
 import { heroHeight } from '../design/Hero';
 import { composeHomeSections, unmountHomeRows } from './homeSections';
 import { holdHome, homeHeld } from '../utils/homeHold';
-import { createFocusOwnership, type FocusOwnership } from '../utils/focusOwnership';
+import { createFocusOwnership, takeNavigationFocus, type FocusOwnership } from '../utils/focusOwnership';
 
 /** How long the TV's first focus waits for the hero before falling back to the first row. */
 const HERO_FOCUS_WAIT_MS = 3000;
@@ -37,20 +37,21 @@ let rememberedFocus: FocusMemory | null = null;
 
 const IDENTITY = /^[\w-]+$/;
 
-const rememberFocus = (view: HTMLElement, active: HTMLElement | null) => {
-    rememberedFocus = null;
-    if (!active || !view.contains(active)) return;
+const captureFocus = (view: HTMLElement, active: HTMLElement | null): FocusMemory | null => {
+    if (!active || !view.contains(active)) return null;
     // The slot itself, not a section a merged row draws inside it.
     const section = active.closest<HTMLElement>('.homeSectionsContainer > .verticalSection');
     const slot = section ? [...section.classList].find(name => /^section\d+$/.test(name)) : undefined;
-    if (!section || !slot) return;
+    if (!section || !slot) return null;
     const id = active.getAttribute('data-id') ?? '';
     const tmdbId = active.getAttribute('data-jfmod-tmdb-id') ?? '';
     let selector: string | null = null;
     if (IDENTITY.test(id)) selector = `[data-id="${id}"]`;
     else if (IDENTITY.test(tmdbId)) selector = `[data-jfmod-tmdb-id="${tmdbId}"]`;
-    const focusables: HTMLElement[] = focusManager.getFocusableElements(section);
-    rememberedFocus = { section: slot, selector, index: focusables.indexOf(active) };
+    // Posters have stable identity and sibling order; no visibility/layout scan belongs on held directional input.
+    const index = selector ? Array.prototype.indexOf.call(active.parentElement?.children ?? [], active) as number :
+        (focusManager.getFocusableElements(section) as HTMLElement[]).indexOf(active);
+    return { section: slot, selector, index };
 };
 
 /**
@@ -103,14 +104,19 @@ export default class ModHomeTab {
     private unmountHero: (() => void) | null = null;
     private generation = 0;
     private focusOwnership: FocusOwnership | null = null;
+    private topFocusOwnership: FocusOwnership | null = null;
     private stopHold: (() => void) | null = null;
     /**
      * The last element focused inside Home. Read at pause rather than `document.activeElement`, because by the time
      * the route unmounts the page the next screen may already have taken focus.
      */
     private lastFocused: HTMLElement | null = null;
+    private currentFocus: FocusMemory | null = null;
+    private resumed = false;
+    private focusObserver: MutationObserver | null = null;
     private readonly onFocusIn = (event: FocusEvent) => {
         this.lastFocused = event.target instanceof HTMLElement ? event.target : null;
+        this.currentFocus = captureFocus(this.view, this.lastFocused);
     };
     /** The page's and the rows' scroll as last seen while Home was on screen (`rememberedScroll`). */
     private place: ScrollMemory | null = null;
@@ -135,8 +141,10 @@ export default class ModHomeTab {
         window.scrollTo(0, 0);
         if (layoutManager.tv) {
             this.focusOwnership?.release();
-            this.focusOwnership = createFocusOwnership(document.activeElement);
-            this.autoFocusWhenReady(this.generation, null);
+            this.topFocusOwnership?.release();
+            const ownership = createFocusOwnership(document.activeElement);
+            this.topFocusOwnership = ownership;
+            this.autoFocusWhenReady(this.generation, null, 0, ownership);
         }
     };
 
@@ -146,6 +154,15 @@ export default class ModHomeTab {
         window.addEventListener(HOME_TOP_EVENT, this.onTop);
         if (layoutManager.tv) {
             view.addEventListener('focusin', this.onFocusIn);
+            // A stale row can be replaced after Back already restored its card. Keep that card's identity when its
+            // DOM node disappears, but never move off a control the viewer has chosen meanwhile.
+            this.focusObserver = new MutationObserver(() => {
+                if (!this.resumed || document.activeElement !== document.body || !this.lastFocused || this.lastFocused.isConnected
+                    || !this.currentFocus || !view.isConnected || !view.getClientRects().length) return;
+                const target = findRemembered(view, this.currentFocus);
+                if (target) focusManager.focus(target);
+            });
+            this.focusObserver.observe(view, { childList: true, subtree: true });
         } else {
             window.addEventListener('scroll', this.onScroll, { passive: true });
             // A row's own scroll: the native one, or the transform's `scrollanimate`; neither bubbles, so caught on the way down.
@@ -155,8 +172,9 @@ export default class ModHomeTab {
     }
 
     onResume(options: { autoFocus?: boolean; refresh?: boolean; restoreFocus?: boolean } = {}) {
+        this.resumed = true;
         this.focusOwnership?.release();
-        this.focusOwnership = layoutManager.tv && options.autoFocus ? createFocusOwnership() : null;
+        this.focusOwnership = layoutManager.tv && options.autoFocus ? takeNavigationFocus() : null;
         this.mountHero();
         // The TV layout's navigation is upstream's legacy header, not the shell's React toolbar, so Home's
         // transparent bar is applied to that header here. Desktop and mobile get it from the shell's toolbar.
@@ -206,8 +224,10 @@ export default class ModHomeTab {
     }
 
     onPause() {
+        this.resumed = false;
+        this.topFocusOwnership?.release();
         this.focusOwnership?.release();
-        if (layoutManager.tv) rememberFocus(this.view, this.lastFocused);
+        if (layoutManager.tv) rememberedFocus = this.currentFocus;
         else rememberedScroll = this.place;
         // Not homeSections.pause: the mod's React rows are .itemsContainer too and have no pause of their own.
         this.sections?.querySelectorAll<HTMLElement & { pause?: () => void }>('.itemsContainer').forEach(row => {
@@ -217,8 +237,10 @@ export default class ModHomeTab {
 
     /** @param keepBackdrop leaving Home for another page, whose own backdrop must not be cleared */
     destroy(keepBackdrop = false) {
+        this.topFocusOwnership?.release();
         this.focusOwnership?.release();
         this.generation++;
+        this.focusObserver?.disconnect();
         this.view.removeEventListener('focusin', this.onFocusIn);
         window.removeEventListener(HOME_TOP_EVENT, this.onTop);
         window.removeEventListener('scroll', this.onScroll);
@@ -249,9 +271,9 @@ export default class ModHomeTab {
      *
      * Coming back to Home, the target is instead the card the user left from, once its row has rendered.
      */
-    private autoFocusWhenReady(generation: number, memory: FocusMemory | null, waited = 0) {
+    private autoFocusWhenReady(generation: number, memory: FocusMemory | null, waited = 0, ownership = this.focusOwnership) {
         if (generation !== this.generation) return;
-        if (this.focusOwnership && !this.focusOwnership.owned()) return;
+        if (!ownership?.owned()) return;
         const active = document.activeElement;
         if (active && active !== document.body && this.view.contains(active)) return;
         // A remembered card given up for the logo or the bar's Home: the new visit's target instead.
@@ -264,7 +286,7 @@ export default class ModHomeTab {
             return;
         }
         if (waited < HERO_FOCUS_WAIT_MS) {
-            setTimeout(() => this.autoFocusWhenReady(generation, remembered, waited + HERO_FOCUS_POLL_MS), HERO_FOCUS_POLL_MS);
+            setTimeout(() => this.autoFocusWhenReady(generation, remembered, waited + HERO_FOCUS_POLL_MS, ownership), HERO_FOCUS_POLL_MS);
             return;
         }
         focusManager.autoFocus(this.view);

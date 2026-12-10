@@ -3,6 +3,8 @@
 **TV response review (2026-12-10, TVR1–TVR13): built (not accepted).** The user set a 50 ms target from a received remote press
 to the first visible focus response, including held directional repeats and reversals. Physical webOS latency and a large-library
 stress run remain acceptance gates; desktop TV emulation is supporting evidence only. No release or production deployment.
+Latest continuation: real 100/1000-poster TV stress passed 128/128 moves per browser (Chromium and Chrome), with non-first bar Back restoration. Home stale-row focus recovery passed the 119/0 Chromium matrix. Later Search Back remains a known BODY-focus failure, and the final covered-alternate source/recency repairs await live validation and focused review. Fable UX audit is partial; the requested design skill was blocked. Still built (not accepted).
+
 Repair tracking: TVR1 playback marker generation; TVR2 shared-file episode playback and indexed episode joins; TVR3 bounded
 poster-grid navigation; TVR4 release lookups only on TV action intent; TVR5 shared episode detail reads; TVR6 outgoing-card-only
 animation snapshots; TVR7 initial focus ownership on Home, grids and cold title pages; TVR8 non-cancelling fallback polling; TVR9 batched episode bindings;

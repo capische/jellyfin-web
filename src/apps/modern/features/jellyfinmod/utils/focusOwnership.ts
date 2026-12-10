@@ -45,3 +45,34 @@ export const createFocusOwnership = (opener?: Element | null): FocusOwnership =>
         }
     };
 };
+
+let navigation: { origin: string; destination?: string; ownership: FocusOwnership } | undefined;
+
+/** Record the actual bar command before routing; later input can cancel it while the destination loads. */
+export const beginNavigationFocus = (opener: HTMLElement) => {
+    navigation?.ownership.release();
+    navigation = { origin: window.location.hash, ownership: createFocusOwnership(opener) };
+};
+
+/** Give the destination the command's original ownership, rather than inferring intent from its current focus. */
+export const takeNavigationFocus = () => {
+    const pending = navigation;
+    if (pending && window.location.hash !== pending.origin) {
+        navigation = undefined;
+        if (!pending.destination || pending.destination === window.location.hash) return pending.ownership;
+        pending.ownership.release();
+    }
+    return createFocusOwnership();
+};
+
+// An unconsumed command must not authorize a later, unrelated route change.
+window.addEventListener('hashchange', event => {
+    if (!navigation) return;
+    const hash = new URL(event.newURL).hash;
+    if (!navigation.destination) {
+        navigation.destination = hash;
+    } else if (navigation.destination !== hash) {
+        navigation.ownership.release();
+        navigation = undefined;
+    }
+});

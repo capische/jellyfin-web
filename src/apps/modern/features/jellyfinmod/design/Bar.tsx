@@ -1,4 +1,5 @@
 import { DesignMenus } from './MenuPresentation';
+import { beginNavigationFocus } from '../utils/focusOwnership';
 import React, { type FC, type KeyboardEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getKeyName } from 'scripts/keyboardNavigation';
 import { useLocation } from 'react-router-dom';
@@ -50,7 +51,10 @@ const TvLibraries: FC = () => {
     const { data: views } = useUserViews();
     const primary = ['tvshows', 'movies'].map(type => views?.Items?.find(view => view.CollectionType === type)).filter(view => !!view);
     return <>{primary.map(view => <button className='focusable' key={view.Id} aria-label={view.Name ?? ''}
-        onClick={() => { window.location.href = appRouter.getRouteUrl(view, { context: view.CollectionType }); }}>
+        onClick={event => {
+            beginNavigationFocus(event.currentTarget);
+            window.location.href = appRouter.getRouteUrl(view, { context: view.CollectionType });
+        }}>
         <Icon name={view.CollectionType === 'tvshows' ? 'tv' : 'movie'} /></button>)}</>;
 };
 
@@ -195,10 +199,17 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
     let leading: ReactNode;
     if (tv) {
         leading = <>
-            <button className='focusable' aria-label='Back' onClick={() => { void appRouter.back(); }}><Icon name='back' /></button>
-            <button className='focusable' aria-label='Home' onClick={() => {
-                if (isHomeShown(pathname, search)) homeToTop();
-                else window.location.hash = '#/home';
+            <button className='focusable' aria-label='Back' onClick={event => {
+                beginNavigationFocus(event.currentTarget);
+                void appRouter.back();
+            }}><Icon name='back' /></button>
+            <button className='focusable' aria-label='Home' onClick={event => {
+                if (isHomeShown(pathname, search)) {
+                    homeToTop();
+                } else {
+                    beginNavigationFocus(event.currentTarget);
+                    window.location.hash = '#/home';
+                }
             }}><Icon name='home' /></button>
             <button className='focusable' aria-label='Favorites' onClick={() => { window.location.hash = '#/home?tab=1'; }}><Icon name='heart' /></button>
             <TvLibraries />

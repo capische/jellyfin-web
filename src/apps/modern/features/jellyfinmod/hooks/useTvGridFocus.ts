@@ -4,7 +4,7 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 import autoFocuser from 'components/autoFocuser';
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
-import { createFocusOwnership } from '../utils/focusOwnership';
+import { takeNavigationFocus } from '../utils/focusOwnership';
 
 /**
  * Where the remote is on a React library grid, kept the way upstream's legacy grid kept it (P7 TV shell).
@@ -23,6 +23,9 @@ import { createFocusOwnership } from '../utils/focusOwnership';
 
 /** Last focused card per library view (path and query), for the lifetime of the page load. */
 const lastFocusedCard = new Map<string, string>();
+
+/** The persistent Search field defers to a result remembered for this history visit. */
+export const hasRememberedTvGridFocus = (viewKey: string) => lastFocusedCard.has(viewKey);
 
 const cardIdentity = (card: Element) => {
     const key = card.getAttribute('data-jfmod-key');
@@ -63,7 +66,7 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
         const page = pageRef.current;
         if (!tv || !page) return;
 
-        const ownership = createFocusOwnership();
+        const ownership = takeNavigationFocus();
 
         const restoreIdentity = navigationType === 'POP' ? lastFocusedCard.get(viewKey) : undefined;
         let placed = false;

@@ -1,5 +1,5 @@
 import React, { type KeyboardEvent as ReactKeyboardEvent, useContext, useEffect, useRef, useState, type FC } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 
 import focusManager from 'components/focusManager';
 import globalize from 'lib/globalize';
@@ -9,6 +9,7 @@ import { Icon } from './Icon';
 import { DesignContext } from './Root';
 
 import { isBackKey } from '../shell/dpadModals';
+import { hasRememberedTvGridFocus } from '../hooks/useTvGridFocus';
 
 /** The TV's arrows in the field: the caret moves inside the words, and at their edge the D-pad goes on; Down goes to the results, or on to the page. */
 const tvFieldKey = (event: ReactKeyboardEvent<HTMLInputElement>, key: string) => {
@@ -34,10 +35,12 @@ const BarSearch: FC = () => {
     const tv = useContext(DesignContext) === 'tv';
     const location = useLocation();
     const navigate = useNavigate();
+    const navigationType = useNavigationType();
     const [params] = useSearchParams();
     const input = useRef<HTMLInputElement>(null);
     const keyboardVisible = useRef(false);
     const typing = useRef(false);
+    const wasSearch = useRef(false);
     const isSearch = location.pathname === '/search';
     const query = isSearch ? params.get('query') || '' : '';
     const [value, setValue] = useState(query);
@@ -52,8 +55,12 @@ const BarSearch: FC = () => {
         return () => window.removeEventListener('keyboardStateChange', keyboardState);
     }, []);
     useEffect(() => {
-        if (isSearch) input.current?.focus();
-    }, [isSearch]);
+        const entering = isSearch && !wasSearch.current;
+        wasSearch.current = isSearch;
+        if (entering && !(tv && navigationType === 'POP' && hasRememberedTvGridFocus(location.pathname + location.search))) {
+            input.current?.focus();
+        }
+    }, [isSearch, tv, navigationType, location.pathname, location.search]);
 
     const openSearch = (nextValue: string) => {
         const next = new URLSearchParams();

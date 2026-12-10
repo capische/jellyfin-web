@@ -413,6 +413,14 @@ async function checkPopoverBack(page, name, route, title, how, exercise) {
 
 const visibleCards = page => page.evaluate(() => document.querySelectorAll(".page:not(.hide) .itemsContainer :is(.card:not(.dm), .cell)").length);
 
+const gridCardIdentity = (page, first = false) => page.evaluate(firstCard => {
+    const card = firstCard ? document.querySelector('.page:not(.hide) .itemsContainer .cell, .page:not(.hide) .itemsContainer .card') :
+        document.activeElement?.closest('.card, .cell');
+    const attribute = ['data-jfmod-key', 'data-id', 'data-jfmod-entry-id', 'data-jfmod-tmdb-id', 'data-jfmod-tmdb']
+        .find(name => card?.getAttribute(name));
+    return attribute ? attribute + ':' + card.getAttribute(attribute) : null;
+}, first);
+
 async function exerciseFilter(page) {
     // Down to the File group, open it, and filter the grid by remote: Enter on "Not downloaded", then Enter again.
     const trail = [];
@@ -513,15 +521,17 @@ async function checkModernGrid(page, name, lib) {
     for (let i = 0; i < 6 && !await page.evaluate(() => !!document.activeElement?.closest('.card, .cell')); i++) {
         await press(page, 'ArrowDown');
     }
-    const firstCardId = await page.evaluate(() => document.querySelector('.page:not(.hide) .itemsContainer .cell')?.getAttribute('data-id'));
+    const firstCardId = await gridCardIdentity(page, true);
     const hasSecondCard = await page.evaluate(() => document.querySelectorAll('.page:not(.hide) .itemsContainer .cell').length > 1);
     if (hasSecondCard) {
         await press(page, 'ArrowRight');
-        const movedId = await page.evaluate(() => document.activeElement?.closest('.cell')?.getAttribute('data-id'));
+        const movedId = await gridCardIdentity(page);
         record(name, `${route} grid: restoration probe uses a non-first card`, !!movedId && movedId !== firstCardId, movedId);
+    } else {
+        record(name, `${route} grid: single-card restoration coverage only`, undefined, firstCardId);
     }
     const before = await describeFocus(page);
-    const cardId = await page.evaluate(() => document.activeElement?.closest(":is(.card:not(.dm), .cell)")?.getAttribute('data-id'));
+    const cardId = await gridCardIdentity(page);
     if (cardId) {
         await press(page, 'Enter');
         await waitHash(page, 'details', 15000);
@@ -529,7 +539,7 @@ async function checkModernGrid(page, name, lib) {
         await press(page, 'Escape');
         await waitHash(page, route, 15000);
         await page.waitForTimeout(2500);
-        const restored = await page.evaluate(() => document.activeElement?.closest(":is(.card:not(.dm), .cell)")?.getAttribute('data-id'));
+        const restored = await gridCardIdentity(page);
         record(name, `${route} grid: Enter opens a card, Back returns with focus on it`, restored === cardId, { before, after: await describeFocus(page) });
     } else {
         record(name, `${route} grid: card focused for Enter`, false, before);

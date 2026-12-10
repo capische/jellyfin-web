@@ -41,6 +41,10 @@ export interface SeriesEpisode {
     item?: BaseItemDto;
     /** A covered episode must play this combined source, rather than its owner's single-episode default. */
     sourceId?: string;
+    /** This item is only the file's playback owner; its episode identity and credits belong to another row. */
+    borrowedItem?: boolean;
+    /** The borrowed row has resolved its own source watch state. */
+    ownFileData?: boolean;
     entryEpisode?: EntryEpisode;
     played: boolean;
     progress?: number;
@@ -74,6 +78,13 @@ const nativeImage = (basePath: string, item: BaseItemDto) => (item.Id && item.Im
 const identityKey = (id: string) => 'id:' + id.replace(/-/g, '').toLowerCase();
 const positionKey = (season: number | null | undefined, episode: number | null | undefined) => `position:${season}:${episode}`;
 
+/** Use one file's duration and watch state together, while preserving its navigable playback owner. */
+const withEpisodeFile = (episode: SeriesEpisode | undefined, file: BaseItemDto | undefined): SeriesEpisode | undefined => {
+    if (!episode || !file || (episode.sourceId && !sameItemId(file.Id, episode.sourceId))) return episode;
+    return { ...episode, ownFileData: true, ticks: file.RunTimeTicks ?? episode.ticks, played: !!file.UserData?.Played,
+        progress: playPercent(file) || undefined, item: episode.item ? { ...episode.item, UserData: file.UserData } : undefined };
+};
+
 /** Jellyfin's episodes, joined to the plugin's list where the series has an entry: its file state, air dates and missing episodes. */
 const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: EntryEpisode[] | undefined, fallback?: string): SeriesEpisode[] => {
     const left = new Set(entryEpisodes ?? []);
@@ -106,12 +117,10 @@ const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: En
         if (entryEpisode) left.delete(entryEpisode);
         const nativeFile = item.LocationType !== 'Virtual' && !item.IsPlaceHolder;
         const hasFile = entryEpisode ? entryEpisode.availability === 'onDisk' : nativeFile;
-        const position = item.UserData?.PlaybackPositionTicks ?? 0;
-        return { key: item.Id ?? String(item.IndexNumber), season: item.ParentIndexNumber ?? 0, number: item.IndexNumber ?? null,
+        return withEpisodeFile({ key: item.Id ?? String(item.IndexNumber), season: item.ParentIndexNumber ?? 0, number: item.IndexNumber ?? null,
             title: item.Name ?? '', ticks: item.RunTimeTicks, rating: item.CommunityRating,
             image: nativeImage(basePath, item) ?? getTmdbImage(entryEpisode?.stillPath, 'w500') ?? fallback, item, entryEpisode,
-            played: !!item.UserData?.Played, progress: !item.UserData?.Played && position && item.RunTimeTicks ? 100 * position / item.RunTimeTicks : undefined,
-            hasFile, airs: hasFile ? undefined : airsLabel(entryEpisode?.airDate ?? item.PremiereDate) };
+            played: false, hasFile, airs: hasFile ? undefined : airsLabel(entryEpisode?.airDate ?? item.PremiereDate) }, item)!;
     });
     // TMDB's specials Jellyfin does not have stay out, as on the stock page (Peep Show lists 45 of them).
     for (const episode of Array.from(left).filter(candidate => candidate.seasonNumber > 0)) {
@@ -119,12 +128,13 @@ const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: En
             .filter((id): id is string => !!id).map(id => nativeById.get(identityKey(id))).find(native => !!native);
         const version = !direct && episode.jellyfinItemId ? versionsBySource.get(identityKey(episode.jellyfinItemId)) : undefined;
         const item = direct ?? (version ? nativeById.get(identityKey(version.jellyfinItemId)) : undefined);
-        const position = item?.UserData?.PlaybackPositionTicks ?? 0;
+        const data = version ? undefined : item?.UserData;
+        const position = data?.PlaybackPositionTicks ?? 0;
         const hasFile = episode.availability === 'onDisk';
         merged.push({ key: 'entry:' + episode.id, season: episode.seasonNumber, number: episode.episodeNumber, title: episode.title,
             ticks: item?.RunTimeTicks ?? (episode.runtimeMinutes ? episode.runtimeMinutes * 600000000 : null), image: getTmdbImage(episode.stillPath, 'w500') ?? fallback,
-            item, sourceId: version?.mediaSourceId, entryEpisode: episode, played: !!item?.UserData?.Played,
-            progress: !item?.UserData?.Played && position && item?.RunTimeTicks ? 100 * position / item.RunTimeTicks : undefined,
+            item, sourceId: version?.mediaSourceId, borrowedItem: !!item, entryEpisode: episode, played: !!data?.Played,
+            progress: !data?.Played && position && item?.RunTimeTicks ? 100 * position / item.RunTimeTicks : undefined,
             hasFile, airs: hasFile ? undefined : airsLabel(episode.airDate) });
     }
     return merged.sort(order);
@@ -139,14 +149,17 @@ const lastOpened = (episodes: SeriesEpisode[]) => {
     let index = -1;
     let latest = 0;
     episodes.forEach((episode, at) => {
+        if (episode.borrowedItem && !episode.ownFileData) return;
         const played = Date.parse(episode.item?.UserData?.LastPlayedDate ?? '');
-        if (played >= latest) {
+        if (played > latest || (index < 0 && played === latest)) {
             latest = played;
             index = at;
         }
     });
     if (index < 0) return 0;
     if (!episodes[index].played) return index;
+    while (episodes[index + 1]?.borrowedItem && episodes[index + 1].played
+        && sameItemId(episodes[index + 1].item?.Id, episodes[index].item?.Id)) index++;
     // The next regular episode that has aired. After the last one there is none to go on to (Specials and episodes not aired yet
     // do not count): a show watched to its end, or one the viewer is up to date on, opens on its first episode.
     const next = episodes.findIndex((episode, at) => at > index && episode.season !== 0 && !episode.airs);
@@ -183,8 +196,16 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     const backdropTag = series?.BackdropImageTags?.[0];
     const fallback = api && seriesId && backdropTag ?
         `${api.basePath}/Items/${encodeURIComponent(seriesId)}/Images/Backdrop/0?fillWidth=640&quality=90&tag=${encodeURIComponent(backdropTag)}` : undefined;
-    const episodes = useMemo(() => (natives.data && api ? mergeEpisodes(api.basePath, natives.data, detail.data?.episodes, fallback) : []),
+    const merged = useMemo(() => (natives.data && api ? mergeEpisodes(api.basePath, natives.data, detail.data?.episodes, fallback) : []),
         [api, natives.data, detail.data?.episodes, fallback]);
+    // Hidden combined versions are omitted from episode lists. Their own watch state is needed before choosing the
+    // recent episode; fetch each distinct covered source once for this visit, rather than on every focus move.
+    const sourceIds = useMemo(() => [...new Set(merged.map(episode => episode.sourceId).filter((id): id is string => !!id))], [merged]);
+    const sourceItems = useQuery(coveredEpisodeItemsQuery(api, userId, seriesId, sourceIds));
+    const episodes = useMemo(() => {
+        const files = new Map(sourceItems.data?.map(item => [item.Id, item]));
+        return merged.map(episode => withEpisodeFile(episode, files.get(episode.sourceId))!);
+    }, [merged, sourceItems.data]);
     // A series with no episode yet whose full list the plugin is still reading (`episodeListLoaded` false; the page's own load,
     // shared here): the row holds its place with loading cards instead of the page showing none (the user, 2026-11-26).
     const listEntry = episodes.length === 0 && detail.data?.episodeListLoaded === false ? entryId : '';
@@ -212,16 +233,25 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     let selectedIndex = episodes.findIndex(episode => episode.key === chosen);
     if (selectedIndex < 0 && inSeason !== undefined) selectedIndex = firstToWatchIn(episodes, inSeason);
     if (selectedIndex < 0) selectedIndex = lastOpened(episodes);
-    const selected = episodes[selectedIndex] as SeriesEpisode | undefined;
+    const baseSelected = episodes[selectedIndex] as SeriesEpisode | undefined;
+    const file = sourceItems.data?.find(item => sameItemId(item.Id, baseSelected?.sourceId));
+    const selected = useMemo(() => withEpisodeFile(baseSelected, file), [baseSelected, file]);
     // The file, audio and subtitles chosen for an episode on the computer's controls (ds.t19); Play sends them as a title page does.
     const [tracks, setTracks] = useState<EpisodeTracks>();
     const play = useCallback((episode: SeriesEpisode) => {
         if (!episode.item?.Id) return;
+        const itemId = episode.item.Id;
         const picked = tracks?.key === episode.key ? tracks : undefined;
-        playbackManager.play({ ids: [episode.item.Id], serverId: series?.ServerId,
-            startPositionTicks: episode.progress ? episode.item.UserData?.PlaybackPositionTicks ?? 0 : undefined,
-            mediaSourceId: episode.sourceId ?? picked?.source, audioStreamIndex: picked?.audio, subtitleStreamIndex: picked?.subtitle }).catch(console.error);
-    }, [series?.ServerId, tracks]);
+        const sourceId = episode.sourceId ?? picked?.source;
+        let source = Promise.resolve(episode.item);
+        if (sourceId && api) {
+            source = sameItemId(file?.Id, sourceId) ? Promise.resolve(file!) :
+                getLibraryApi(api).getItem({ itemId: sourceId, userId }).then(response => response.data);
+        }
+        void source.then(playing => playbackManager.play({ ids: [itemId], serverId: series?.ServerId,
+            startPositionTicks: partWay(playPercent(playing)) ? playing.UserData?.PlaybackPositionTicks ?? 0 : undefined,
+            mediaSourceId: sourceId, audioStreamIndex: picked?.audio, subtitleStreamIndex: picked?.subtitle })).catch(console.error);
+    }, [api, userId, series?.ServerId, tracks, file]);
     const refetch = detail.refetch;
     const download = useCallback((episode: SeriesEpisode, opener: HTMLElement) => {
         const data = detail.data;
@@ -340,13 +370,8 @@ export const resumeTicks = (item?: Progressed) => (partWay(playPercent(item)) ? 
 /** The selected episode's time beside the series page's main button; none with no file or before it airs. */
 export const SeriesPlayTime: FC<{ series: SeriesModel }> = ({ series }) => {
     const episode = series.selected;
-    const { api, user } = useApi();
-    const source = useQuery({ ...episodeItemQuery(api, user?.Id ?? '', episode?.item?.Id ?? ''),
-        enabled: !!api && !!user?.Id && !!episode?.sourceId && !!episode.item?.Id,
-        select: item => item.MediaSources?.find(candidate => sameItemId(candidate.Id, episode?.sourceId)) });
     if (!episode?.hasFile || episode.airs) return null;
-    return <PlayTime ticks={source.data?.RunTimeTicks ?? episode.ticks}
-        position={!episode.item?.UserData?.Played && (episode.sourceId || partWay(episode.progress)) ? episode.item?.UserData?.PlaybackPositionTicks ?? 0 : 0} />;
+    return <PlayTime ticks={episode.ticks} position={partWay(episode.progress) ? episode.item?.UserData?.PlaybackPositionTicks ?? 0 : 0} />;
 };
 
 /** Whether the series page's main button draws: Play, the air date, or Download for an administrator who can get it. */
@@ -432,7 +457,7 @@ const EpisodeCard: FC<{ episode: SeriesEpisode; selected: boolean; boundary: boo
     const name = <>{episode.number != null && episode.number + '. '}{episode.title}</>;
     const device = useContext(DesignContext);
     const tv = device === 'tv';
-    const link = device === 'computer' && episode.item?.Id ?
+    const link = device === 'computer' && !episode.borrowedItem && episode.item?.Id ?
         `#/details?id=${encodeURIComponent(episode.item.Id)}&serverId=${encodeURIComponent(episode.item.ServerId ?? '')}` : undefined;
     return <div role='button' tabIndex={0} aria-pressed={selected} data-season={episode.season} data-key={episode.key}
         aria-label={`S${episode.season}:E${episode.number ?? ''} ${episode.title}`}
@@ -824,7 +849,7 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         <div ref={row} className='erail' data-first={first} onTouchStart={event => { swipeFrom.current = event.touches[0].clientX; }} onTouchEnd={swipe}>
             {shown.map((episode, offset) => {
                 const index = first + offset;
-                return <EpisodeCard key={episode.key} episode={episode} selected={index === selectedIndex} boundary={false}
+                return <EpisodeCard key={episode.key} episode={index === selectedIndex ? series.selected ?? episode : episode} selected={index === selectedIndex} boundary={false}
                     onSelect={() => series.select(episode.key)}
                     onDownload={series.canAcquire && !episode.hasFile && !episode.airs && episode.entryEpisode && !inFlight(episode) ?
                         opener => series.download(episode, opener) : undefined} download={downloads.get(episode.key)} />;
@@ -1054,7 +1079,7 @@ const EpisodeStripRow: FC<{ series: SeriesModel }> = ({ series }) => {
         </Menu>}
         <div ref={frame} className='jfmod-epFrame'>
             <div ref={rail} className='erail focuscontainer-x'>
-                {episodes.map((episode, index) => <EpisodeCard key={episode.key} episode={episode} selected={index === selectedIndex} boundary={false}
+                {episodes.map((episode, index) => <EpisodeCard key={episode.key} episode={index === selectedIndex ? series.selected ?? episode : episode} selected={index === selectedIndex} boundary={false}
                     onSelect={() => choose(index)}
                     onDownload={series.canAcquire && !episode.hasFile && !episode.airs && episode.entryEpisode && !inFlight(episode) ?
                         opener => series.download(episode, opener) : undefined} download={downloads.get(episode.key)} />)}
@@ -1148,7 +1173,7 @@ const EpisodeSlider: FC<{ series: SeriesModel }> = ({ series }) => {
             }}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
         </Menu>}
         <div ref={strip} className='erail' onScroll={sync}>
-            {episodes.map((episode, index) => <EpisodeCard key={episode.key} episode={episode} selected={index === selectedIndex}
+            {episodes.map((episode, index) => <EpisodeCard key={episode.key} episode={index === selectedIndex ? series.selected ?? episode : episode} selected={index === selectedIndex}
                 boundary={index > 0 && episodes[index - 1].season !== episode.season} onSelect={() => choose(index)}
                 onDownload={series.canAcquire && !episode.hasFile && !episode.airs && episode.entryEpisode && !inFlight(episode) ?
                     opener => series.download(episode, opener) : undefined} download={downloads.get(episode.key)} />)}
@@ -1158,6 +1183,14 @@ const EpisodeSlider: FC<{ series: SeriesModel }> = ({ series }) => {
 
 const personImage = (basePath: string, person: BaseItemPerson) => (person.Id && person.PrimaryImageTag ?
     `${basePath}/Items/${encodeURIComponent(person.Id)}/Images/Primary?fillWidth=240&quality=90&tag=${encodeURIComponent(person.PrimaryImageTag)}` : undefined);
+
+/** Watch state for the hidden combined files needed to choose this series' most recent episode. */
+const coveredEpisodeItemsQuery = (api: Api | undefined, userId: string, seriesId: string, ids: string[]) => queryOptions({
+    queryKey: ['JellyfinMod', api?.basePath, userId, 'CoveredEpisodeFiles', seriesId, ids],
+    queryFn: ({ signal }) => Promise.all(ids.map(itemId => getLibraryApi(api!).getItem({ itemId, userId }, { signal })
+        .then(response => response.data))),
+    enabled: !!api && !!userId && !!seriesId && ids.length > 0, staleTime: 2000, retry: false
+});
 
 /** Sources and guest stars use the same episode response while the selection changes. */
 export const episodeItemQuery = (api: Api | undefined, userId: string, itemId: string) => queryOptions({
@@ -1170,7 +1203,7 @@ export const episodeItemQuery = (api: Api | undefined, userId: string, itemId: s
 export const GuestStars: FC<{ series: SeriesModel; serverId?: string | null }> = ({ series, serverId }) => {
     const { api, user } = useApi();
     const episode = series.selected;
-    const itemId = episode?.item?.Id ?? '';
+    const itemId = episode?.borrowedItem ? '' : episode?.item?.Id ?? '';
     const people = useQuery({
         ...episodeItemQuery(api, user?.Id ?? '', itemId),
         select: item => item.People ?? []

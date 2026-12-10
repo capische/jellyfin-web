@@ -414,6 +414,8 @@ const CardGetRelease: FC = () => {
         const unregister = registerCardMenuItem(({ itemId, type, element }) => {
             const known = settledTarget(itemId, type);
             if (!eligible(type, packs) || known?.target === null) return Promise.resolve(null);
+            // Opening More is explicit intent: warm the target without holding up this cold menu.
+            void lookup(itemId, type).catch(() => undefined);
             return Promise.resolve({
                 id: 'jfmod-more-getRelease',
                 name: known?.target?.label ?? 'Download',
