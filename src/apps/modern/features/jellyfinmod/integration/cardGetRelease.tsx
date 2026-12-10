@@ -438,6 +438,7 @@ const CardGetRelease: FC = () => {
             }).catch(() => undefined);
         };
         const reveal = (event: Event) => {
+            if (layoutManager.tv) return;
             const found = cardOf(event.target as Element | null);
             if (found) ask(found.card);
         };
@@ -503,7 +504,7 @@ export const useCardRelease = (itemId?: string | null, type?: string | null) => 
     const enabled = !!api && !!user?.Id && !!user?.Policy?.IsAdministrator && !!itemId && !!type
         && capabilities.includes(RELEASES_CAPABILITY) && eligible(type, packs);
     const prepare = () => {
-        if (!enabled) return;
+        if (!enabled || layoutManager.tv) return;
         void targetFor(api!, user!.Id!, itemId!, type!, packs).then(answer => {
             setResolved(previous => previous?.key === key && previous.target === answer ? previous : { key, target: answer });
         });

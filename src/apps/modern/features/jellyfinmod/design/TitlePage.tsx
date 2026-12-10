@@ -26,13 +26,14 @@ import { readTitle, runTitleCommand, type TitleCard, type TitleCommand, type Inl
 import { DesignMediaMarks, QuietTrack, videoQuiet } from './MediaMarks';
 import { findSource, linesOfSize, sameItemId, streamMarks } from '../constants/versions';
 import { DOWNLOAD_ANCHORS, type MoreMenuItem, registerMoreMenuItem } from '../integration/moreMenuItem';
-import { getLanguageNames, getMediaSources } from '../api/modApi';
+import { getLanguageNames } from '../api/modApi';
 import { TrackLanguage, TrackText } from '../components/TrackDropdown';
 import { formatBytes } from '../constants/queue';
 import { rememberCommandOpener } from '../integration/commandOpener';
 import { deviceMediaSource } from '../integration/deviceSource';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
-import { useSeriesEpisodes, useInsideFit, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, GuestStars, PlayFill, PlaySmall, PlayTime, playPercent, playWord, resumeTicks, type SeriesModel } from './SeriesEpisodes';
+import { createFocusOwnership, type FocusOwnership } from '../utils/focusOwnership';
+import { useSeriesEpisodes, useInsideFit, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, GuestStars, PlayFill, PlaySmall, PlayTime, playPercent, playWord, resumeTicks, episodeItemQuery, type SeriesModel } from './SeriesEpisodes';
 import { About, Credits, FactsLine, useFlowWindow, useNarrowComputer, useFitLines, type AboutFile } from './TitleAbout';
 
 const slots = new WeakMap<HTMLElement, Map<string, HTMLDivElement>>();
@@ -382,16 +383,15 @@ const useEpisodeSource = (series: SeriesModel) => {
     const itemId = episode?.hasFile ? episode.item?.Id ?? '' : '';
     const userId = user?.Id ?? '';
     const { data: sources, isPlaceholderData } = useQuery({
-        queryKey: ['JellyfinMod', api?.basePath, userId, 'MediaSources', itemId],
-        queryFn: ({ signal }) => getMediaSources(api!, userId, itemId, { signal }),
+        ...episodeItemQuery(api, userId, itemId),
+        select: item => (item.MediaSources ?? []).filter(source => !episode?.sourceId || sameItemId(source.Id, episode.sourceId)),
         // Keep the strip in place while another episode's sources load, within the same server and user only.
         placeholderData: (previous, previousQuery) => previousQuery?.queryKey[1] === api?.basePath
-            && previousQuery?.queryKey[2] === userId ? previous : undefined,
-        enabled: !!api && !!userId && !!itemId, staleTime: 2000, retry: false
+            && previousQuery?.queryKey[2] === userId ? previous : undefined
     });
     const names = useLanguageNames();
     if (!episode || !itemId || !sources?.length) return { episode, itemId, names };
-    const chosen = series.tracks?.key === episode.key ? series.tracks : { key: episode.key };
+    const chosen = series.tracks?.key === episode.key ? series.tracks : { key: episode.key, source: episode.sourceId };
     // A track choice names its file too, so Play starts the file whose streams were shown.
     const set = (next: Omit<typeof chosen, 'key'>) => {
         if (!isPlaceholderData) series.setTracks({ ...chosen, ...next, key: episode.key });
@@ -885,7 +885,14 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const [model, setModel] = useState(() => readTitle(view));
     const ref = useRef<HTMLDivElement>(null);
     const focused = useRef(false);
+    const focusOwnership = useRef<FocusOwnership>();
     const device = useContext(DesignContext);
+    useLayoutEffect(() => {
+        if (device !== 'tv') return;
+        const ownership = createFocusOwnership();
+        focusOwnership.current = ownership;
+        return () => ownership.release();
+    }, [view, device]);
     useLayoutEffect(() => {
         const read = () => setModel(readTitle(view));
         const observer = new MutationObserver(read);
@@ -929,7 +936,8 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     useEffect(() => setShown(drawn), [drawn]);
     useEffect(() => {
         // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
-        if (device !== 'tv' || !drawn || focused.current || !model.commands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;
+        if (device !== 'tv' || !drawn || focused.current || !focusOwnership.current?.owned()
+            || !model.commands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;
         if (document.activeElement && document.activeElement !== document.body && !view.contains(document.activeElement)) return;
         const first = ref.current.querySelector<HTMLElement>('.actbar .play, .actbar button');
         if (first) focusManager.focus(first);

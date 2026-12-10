@@ -4,6 +4,7 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 import autoFocuser from 'components/autoFocuser';
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
+import { createFocusOwnership } from '../utils/focusOwnership';
 
 /**
  * Where the remote is on a React library grid, kept the way upstream's legacy grid kept it (P7 TV shell).
@@ -62,6 +63,8 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
         const page = pageRef.current;
         if (!tv || !page) return;
 
+        const ownership = createFocusOwnership();
+
         const restoreIdentity = navigationType === 'POP' ? lastFocusedCard.get(viewKey) : undefined;
         let placed = false;
         /** A control that lost focus and should get it back, and when it was lost. */
@@ -82,6 +85,7 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
             const grid = container();
             if (placed || !grid?.querySelector('.card, .cell')) return;
             placed = true;
+            if (!ownership.owned()) return;
             // A Back that only closed a menu or dialog over the grid (its history entry) finds focus back on its opener: it stays there.
             const restore = restoreIdentity && !focusIsOnPage() ? findCard(grid, restoreIdentity) : null;
             if (restore) {
@@ -130,6 +134,9 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
 
         const startRescue = () => {
             if (rescue || !placed || !focusIsLost() || !page.isConnected) return;
+            // Closing a pop-up can hide its focused row before unmount restores its opener. Moving focus here would
+            // make React restore the rescued card over that opener during the close commit.
+            if (lastFocused?.closest('[role="menu"], [role="dialog"], .MuiModal-root, .dialogContainer')) return;
             rescue = { title: lastFocused?.getAttribute('title') ?? lastFocused?.getAttribute('data-tip') ?? null, since: Date.now() };
             tryRescue();
             clearTimeout(rescueTimer);
@@ -141,6 +148,33 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
             const card = lastFocused.closest?.('.card, .cell');
             const identity = card && page.contains(card) ? cardIdentity(card) : null;
             if (identity) lastFocusedCard.set(viewKey, identity);
+        };
+
+        // TV poster grids are six columns. Interior moves inspect only the adjacent card; irregular rows and edges
+        // keep upstream's spatial navigation, including the toolbar, alphabet rail and incomplete final row.
+        const onKeyDown = (event: KeyboardEvent) => {
+            const card = event.target;
+            if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                || !(card instanceof HTMLElement) || !card.matches('.libposters > .cell.p[data-jfmod-grid-index]')) return;
+            const grid = card.parentElement!;
+            if (getComputedStyle(grid).direction === 'rtl') return;
+            const index = Number(card.dataset.jfmodGridIndex);
+            const column = index % 6;
+            let nextIndex;
+            if (event.key === 'ArrowLeft' && column > 0) nextIndex = index - 1;
+            else if (event.key === 'ArrowRight' && column < 5) nextIndex = index + 1;
+            else if (event.key === 'ArrowUp') nextIndex = index - 6;
+            else if (event.key === 'ArrowDown') nextIndex = index + 6;
+            else return;
+            const next = grid.children.item(nextIndex);
+            if (!(next instanceof HTMLElement) || next.dataset.jfmodGridIndex !== String(nextIndex) || !isUsable(next)) return;
+            const from = card.getBoundingClientRect();
+            const to = next.getBoundingClientRect();
+            const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+            if (horizontal ? Math.abs(from.top - to.top) > 1 : Math.abs(from.left - to.left) > 1) return;
+            event.preventDefault();
+            event.stopPropagation();
+            focusManager.focus(next);
         };
 
         // Browsers differ on whether removing or disabling the focused element fires `focusout`, so a loss is
@@ -156,13 +190,16 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
         });
         observer.observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
         page.addEventListener('focusin', onFocusIn);
+        page.addEventListener('keydown', onKeyDown);
         page.addEventListener('focusout', onFocusOut);
         placeInitialFocus();
 
         return () => {
+            ownership.release();
             observer.disconnect();
             clearTimeout(rescueTimer);
             page.removeEventListener('focusin', onFocusIn);
+            page.removeEventListener('keydown', onKeyDown);
             page.removeEventListener('focusout', onFocusOut);
         };
     }, [viewKey, navigationType, pageRef, tv]);

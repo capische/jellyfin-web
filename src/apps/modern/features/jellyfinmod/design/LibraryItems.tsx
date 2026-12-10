@@ -54,7 +54,7 @@ export const LibraryItems: FC = () => {
     } else {
         body = <ItemsContainer isPlain className='grid libposters' parentId={id} queryKey={options.queryKey}
             reloadItems={combined ? browseResult?.refetch : itemsResult?.refetch}>
-            {rows.map(row => <Cell key={row.kind === 'native' ? row.nativeItem.Id : row.entry.id} row={row} options={options} alwaysShowCountdown={!!viewSettings?.Filters?.RetentionDueWithinDays} />)}
+            {rows.map((row, index) => <Cell key={row.kind === 'native' ? row.nativeItem.Id : row.entry.id} row={row} options={options} gridIndex={index} alwaysShowCountdown={!!viewSettings?.Filters?.RetentionDueWithinDays} />)}
             <LibraryCast rows={rows} />
         </ItemsContainer>;
     }

@@ -106,7 +106,7 @@ export const useEntryFallbackPoll = () => {
                 const due = waiting.filter(item => needsPoll(item.kind, firstSeen.get(item.query.queryHash) ?? now, now, down, lastPush));
                 if (due.length > 0) {
                     pollingSince ||= now;
-                    for (const item of due) void queryClient.invalidateQueries({ queryKey: item.query.queryKey, refetchType: 'active' });
+                    for (const item of due) void queryClient.invalidateQueries({ queryKey: item.query.queryKey, refetchType: 'active' }, { cancelRefetch: false });
                 } else {
                     pollingSince = 0;
                 }

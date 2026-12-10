@@ -11,6 +11,7 @@ import HomeHero from '../components/HomeHero';
 import { heroHeight } from '../design/Hero';
 import { composeHomeSections, unmountHomeRows } from './homeSections';
 import { holdHome, homeHeld } from '../utils/homeHold';
+import { createFocusOwnership, type FocusOwnership } from '../utils/focusOwnership';
 
 /** How long the TV's first focus waits for the hero before falling back to the first row. */
 const HERO_FOCUS_WAIT_MS = 3000;
@@ -101,6 +102,7 @@ export default class ModHomeTab {
     private heroMount: HTMLElement | null = null;
     private unmountHero: (() => void) | null = null;
     private generation = 0;
+    private focusOwnership: FocusOwnership | null = null;
     private stopHold: (() => void) | null = null;
     /**
      * The last element focused inside Home. Read at pause rather than `document.activeElement`, because by the time
@@ -131,7 +133,11 @@ export default class ModHomeTab {
         // Only when another tab is on: selecting the tab already on runs its resume again.
         if (!this.view.classList.contains('is-active')) selectedTabIndex(0);
         window.scrollTo(0, 0);
-        if (layoutManager.tv) this.autoFocusWhenReady(this.generation, null);
+        if (layoutManager.tv) {
+            this.focusOwnership?.release();
+            this.focusOwnership = createFocusOwnership(document.activeElement);
+            this.autoFocusWhenReady(this.generation, null);
+        }
     };
 
     constructor(view: HTMLElement) {
@@ -149,6 +155,8 @@ export default class ModHomeTab {
     }
 
     onResume(options: { autoFocus?: boolean; refresh?: boolean; restoreFocus?: boolean } = {}) {
+        this.focusOwnership?.release();
+        this.focusOwnership = layoutManager.tv && options.autoFocus ? createFocusOwnership() : null;
         this.mountHero();
         // The TV layout's navigation is upstream's legacy header, not the shell's React toolbar, so Home's
         // transparent bar is applied to that header here. Desktop and mobile get it from the shell's toolbar.
@@ -198,6 +206,7 @@ export default class ModHomeTab {
     }
 
     onPause() {
+        this.focusOwnership?.release();
         if (layoutManager.tv) rememberFocus(this.view, this.lastFocused);
         else rememberedScroll = this.place;
         // Not homeSections.pause: the mod's React rows are .itemsContainer too and have no pause of their own.
@@ -208,6 +217,7 @@ export default class ModHomeTab {
 
     /** @param keepBackdrop leaving Home for another page, whose own backdrop must not be cleared */
     destroy(keepBackdrop = false) {
+        this.focusOwnership?.release();
         this.generation++;
         this.view.removeEventListener('focusin', this.onFocusIn);
         window.removeEventListener(HOME_TOP_EVENT, this.onTop);
@@ -241,6 +251,7 @@ export default class ModHomeTab {
      */
     private autoFocusWhenReady(generation: number, memory: FocusMemory | null, waited = 0) {
         if (generation !== this.generation) return;
+        if (this.focusOwnership && !this.focusOwnership.owned()) return;
         const active = document.activeElement;
         if (active && active !== document.body && this.view.contains(active)) return;
         // A remembered card given up for the logo or the bar's Home: the new visit's target instead.

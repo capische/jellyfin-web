@@ -3,7 +3,7 @@ import type { BaseItemDto, BaseItemPerson } from '@jellyfin/sdk/lib/generated-cl
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
 import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import React, { type FC, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import ResizeObserver from 'resize-observer-polyfill';
 import { playbackManager } from 'components/playback/playbackmanager';
@@ -39,6 +39,8 @@ export interface SeriesEpisode {
     rating?: number | null;
     image?: string;
     item?: BaseItemDto;
+    /** A covered episode must play this combined source, rather than its owner's single-episode default. */
+    sourceId?: string;
     entryEpisode?: EntryEpisode;
     played: boolean;
     progress?: number;
@@ -69,14 +71,38 @@ const airsLabel = (date: string | null | undefined) => {
 const nativeImage = (basePath: string, item: BaseItemDto) => (item.Id && item.ImageTags?.Primary ?
     `${basePath}/Items/${encodeURIComponent(item.Id)}/Images/Primary?fillWidth=640&quality=90&tag=${encodeURIComponent(item.ImageTags.Primary)}` : undefined);
 
-const matches = (episode: EntryEpisode, item: BaseItemDto) => [episode.jellyfinItemId, episode.placeholderItemId, episode.playableItemId]
-    .some(id => sameItemId(id, item.Id)) || (episode.seasonNumber === item.ParentIndexNumber && episode.episodeNumber === item.IndexNumber);
+const identityKey = (id: string) => 'id:' + id.replace(/-/g, '').toLowerCase();
+const positionKey = (season: number | null | undefined, episode: number | null | undefined) => `position:${season}:${episode}`;
 
 /** Jellyfin's episodes, joined to the plugin's list where the series has an entry: its file state, air dates and missing episodes. */
 const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: EntryEpisode[] | undefined, fallback?: string): SeriesEpisode[] => {
     const left = new Set(entryEpisodes ?? []);
+    const indexed = new Map<string, EntryEpisode[]>();
+    const ranks = new Map((entryEpisodes ?? []).map((episode, index) => [episode, index]));
+    const nativeById = new Map(items.filter(item => item.Id).map(item => [identityKey(item.Id!), item]));
+    const reserved = new Set<EntryEpisode>();
+    const versionsBySource = new Map((entryEpisodes ?? []).flatMap(episode => episode.versions ?? [])
+        .map(version => [identityKey(version.mediaSourceId), version]));
+    left.forEach(episode => {
+        const keys = [positionKey(episode.seasonNumber, episode.episodeNumber),
+            ...[episode.jellyfinItemId, episode.placeholderItemId, episode.playableItemId,
+                ...(episode.versions ?? []).flatMap(version => [version.jellyfinItemId, version.mediaSourceId])]
+                .filter((id): id is string => !!id).map(identityKey)];
+        if (keys.some(key => nativeById.has(key))) reserved.add(episode);
+        for (const key of new Set(keys)) {
+            const group = indexed.get(key) ?? [];
+            group.push(episode);
+            indexed.set(key, group);
+        }
+    });
     const merged: SeriesEpisode[] = items.map(item => {
-        const entryEpisode = entryEpisodes?.find(candidate => left.has(candidate) && matches(candidate, item));
+        const positionId = positionKey(item.ParentIndexNumber, item.IndexNumber);
+        const exact = (item.Id ? indexed.get(identityKey(item.Id)) ?? [] : []).filter(candidate => left.has(candidate));
+        const candidates = exact.length ? exact : (indexed.get(positionId) ?? []).filter(candidate => left.has(candidate) && !reserved.has(candidate));
+        candidates.sort((a, b) =>
+            Number(positionKey(b.seasonNumber, b.episodeNumber) === positionId) - Number(positionKey(a.seasonNumber, a.episodeNumber) === positionId)
+            || ranks.get(a)! - ranks.get(b)!);
+        const entryEpisode = candidates[0];
         if (entryEpisode) left.delete(entryEpisode);
         const nativeFile = item.LocationType !== 'Virtual' && !item.IsPlaceHolder;
         const hasFile = entryEpisode ? entryEpisode.availability === 'onDisk' : nativeFile;
@@ -89,9 +115,17 @@ const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: En
     });
     // TMDB's specials Jellyfin does not have stay out, as on the stock page (Peep Show lists 45 of them).
     for (const episode of Array.from(left).filter(candidate => candidate.seasonNumber > 0)) {
+        const direct = [episode.playableItemId, episode.jellyfinItemId, episode.placeholderItemId]
+            .filter((id): id is string => !!id).map(id => nativeById.get(identityKey(id))).find(native => !!native);
+        const version = !direct && episode.jellyfinItemId ? versionsBySource.get(identityKey(episode.jellyfinItemId)) : undefined;
+        const item = direct ?? (version ? nativeById.get(identityKey(version.jellyfinItemId)) : undefined);
+        const position = item?.UserData?.PlaybackPositionTicks ?? 0;
+        const hasFile = episode.availability === 'onDisk';
         merged.push({ key: 'entry:' + episode.id, season: episode.seasonNumber, number: episode.episodeNumber, title: episode.title,
-            ticks: episode.runtimeMinutes ? episode.runtimeMinutes * 600000000 : null, image: getTmdbImage(episode.stillPath, 'w500') ?? fallback,
-            entryEpisode: episode, played: false, hasFile: episode.availability === 'onDisk', airs: airsLabel(episode.airDate) });
+            ticks: item?.RunTimeTicks ?? (episode.runtimeMinutes ? episode.runtimeMinutes * 600000000 : null), image: getTmdbImage(episode.stillPath, 'w500') ?? fallback,
+            item, sourceId: version?.mediaSourceId, entryEpisode: episode, played: !!item?.UserData?.Played,
+            progress: !item?.UserData?.Played && position && item?.RunTimeTicks ? 100 * position / item.RunTimeTicks : undefined,
+            hasFile, airs: hasFile ? undefined : airsLabel(episode.airDate) });
     }
     return merged.sort(order);
 };
@@ -186,7 +220,7 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
         const picked = tracks?.key === episode.key ? tracks : undefined;
         playbackManager.play({ ids: [episode.item.Id], serverId: series?.ServerId,
             startPositionTicks: episode.progress ? episode.item.UserData?.PlaybackPositionTicks ?? 0 : undefined,
-            mediaSourceId: picked?.source, audioStreamIndex: picked?.audio, subtitleStreamIndex: picked?.subtitle }).catch(console.error);
+            mediaSourceId: episode.sourceId ?? picked?.source, audioStreamIndex: picked?.audio, subtitleStreamIndex: picked?.subtitle }).catch(console.error);
     }, [series?.ServerId, tracks]);
     const refetch = detail.refetch;
     const download = useCallback((episode: SeriesEpisode, opener: HTMLElement) => {
@@ -306,8 +340,13 @@ export const resumeTicks = (item?: Progressed) => (partWay(playPercent(item)) ? 
 /** The selected episode's time beside the series page's main button; none with no file or before it airs. */
 export const SeriesPlayTime: FC<{ series: SeriesModel }> = ({ series }) => {
     const episode = series.selected;
+    const { api, user } = useApi();
+    const source = useQuery({ ...episodeItemQuery(api, user?.Id ?? '', episode?.item?.Id ?? ''),
+        enabled: !!api && !!user?.Id && !!episode?.sourceId && !!episode.item?.Id,
+        select: item => item.MediaSources?.find(candidate => sameItemId(candidate.Id, episode?.sourceId)) });
     if (!episode?.hasFile || episode.airs) return null;
-    return <PlayTime ticks={episode.ticks} position={partWay(episode.progress) ? episode.item?.UserData?.PlaybackPositionTicks ?? 0 : 0} />;
+    return <PlayTime ticks={source.data?.RunTimeTicks ?? episode.ticks}
+        position={!episode.item?.UserData?.Played && (episode.sourceId || partWay(episode.progress)) ? episode.item?.UserData?.PlaybackPositionTicks ?? 0 : 0} />;
 };
 
 /** Whether the series page's main button draws: Play, the air date, or Download for an administrator who can get it. */
@@ -632,18 +671,22 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
                 .onfinish = () => ghost.remove();
         });
     }, [row, first]);
-    return useCallback(() => {
+    return useCallback((start: number) => {
         const rail = row.current;
         if (!rail) return;
         const cards = Array.from(rail.querySelectorAll<HTMLElement>('.cell[data-key]'));
         const focused = cards.find(card => card.contains(document.activeElement));
+        const previousStart = Number(rail.dataset.first ?? 0);
+        const moved = start - previousStart;
+        const outgoing = moved > 0 ? cards.slice(0, moved) : cards.slice(cards.length + moved);
+        const rectangles = cards.map(card => [card.dataset.key ?? '', card.getBoundingClientRect()] as const);
         // The ring as CSS draws it, not part-way through its fade-in.
         running.current.ring?.cancel();
         running.current.ring = undefined;
-        before.current = { start: Number(rail.dataset.first ?? 0),
-            widths: new Map(cards.map(card => [card.dataset.key ?? '', card.getBoundingClientRect().width])),
-            lefts: new Map(cards.map(card => [card.dataset.key ?? '', card.getBoundingClientRect().left])),
-            nodes: new Map(cards.map(card => [card.dataset.key ?? '', card.cloneNode(true) as HTMLElement])),
+        before.current = { start: previousStart,
+            widths: new Map(rectangles.map(([key, rect]) => [key, rect.width])),
+            lefts: new Map(rectangles.map(([key, rect]) => [key, rect.left])),
+            nodes: new Map(outgoing.map(card => [card.dataset.key ?? '', card.cloneNode(true) as HTMLElement])),
             ghosts: Array.from(rail.querySelectorAll<HTMLElement>('.jfmod-ghost')).map(ghost => [ghost, ghost.getBoundingClientRect().left]),
             ring: focusRing(focused) };
     }, [row]);
@@ -654,7 +697,7 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
  * at once (resuming one started) or, with no file, does what the head's button does (Download); Up goes to the season pill
  * (round 7d), Down to Cast as the D-pad finds it.
  */
-interface RowWindow { series: SeriesModel; first: number; setStart: (start: number) => void; setFocusKey: (key: string) => void; snapshot: () => void }
+interface RowWindow { series: SeriesModel; first: number; setStart: (start: number) => void; setFocusKey: (key: string) => void; snapshot: (start: number) => void }
 const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: RowWindow) => {
     const latest = useRef(state);
     latest.current = state;
@@ -668,7 +711,7 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
             // The selection rests in the first slot, under the title, the season pill and Play, and the row slides under it; at the
             // series' end the row stays anchored with room to its right (the user, 2026-11-23, no arrow for earlier episodes).
             const start = next;
-            if (start !== first && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) snapshot();
+            if (start !== first && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) snapshot(start);
             setStart(start);
             series.select(episodes[next].key);
             setFocusKey(episodes[next].key);
@@ -1116,15 +1159,21 @@ const EpisodeSlider: FC<{ series: SeriesModel }> = ({ series }) => {
 const personImage = (basePath: string, person: BaseItemPerson) => (person.Id && person.PrimaryImageTag ?
     `${basePath}/Items/${encodeURIComponent(person.Id)}/Images/Primary?fillWidth=240&quality=90&tag=${encodeURIComponent(person.PrimaryImageTag)}` : undefined);
 
+/** Sources and guest stars use the same episode response while the selection changes. */
+export const episodeItemQuery = (api: Api | undefined, userId: string, itemId: string) => queryOptions({
+    queryKey: ['JellyfinMod', api?.basePath, userId, 'EpisodeItem', itemId],
+    queryFn: async ({ signal }) => (await getLibraryApi(api!).getItem({ itemId, userId }, { signal })).data,
+    enabled: !!api && !!userId && !!itemId, staleTime: 2000, retry: false
+});
+
 /** The selected episode's guest stars: Jellyfin's people when it has the episode, else the plugin's TMDB credits. */
 export const GuestStars: FC<{ series: SeriesModel; serverId?: string | null }> = ({ series, serverId }) => {
     const { api, user } = useApi();
     const episode = series.selected;
     const itemId = episode?.item?.Id ?? '';
     const people = useQuery({
-        queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'EpisodePeople', itemId],
-        queryFn: async ({ signal }) => (await getLibraryApi(api!).getItem({ itemId, userId: user?.Id }, { signal })).data.People ?? [],
-        enabled: !!api && !!user?.Id && !!itemId, staleTime: 60000, retry: false
+        ...episodeItemQuery(api, user?.Id ?? '', itemId),
+        select: item => item.People ?? []
     });
     if (!episode || !api) return null;
     const native = (people.data ?? []).filter(person => person.Type === 'GuestStar').map(person => ({ key: person.Id ?? person.Name ?? '',
