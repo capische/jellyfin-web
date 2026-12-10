@@ -157,10 +157,10 @@ const errorsFor = page => {
 async function checkHome(page, name, cfg) {
     try {
         await page.waitForSelector('.hero2', { timeout: 20000 });
-        await page.waitForSelector('#homeTab .sections .sect', { timeout: 20000 });
+        await page.waitForSelector('#homeTab .sect:visible', { timeout: 20000 });
         const home = await page.evaluate(() => ({
             hero: !!document.querySelector('.hero2'),
-            sections: [...document.querySelectorAll('#homeTab .sections :is(.verticalSection, .sect) :is(.sectionTitle, .rowt)')].map(e => e.textContent.trim()).slice(0, 8),
+            sections: [...document.querySelectorAll('.homePage:not(.hide) :is(.verticalSection, .sect) :is(.sectionTitle, .rowt)')].map(e => e.textContent.trim()).slice(0, 8),
             topbar: !!document.querySelector('.jfds .tvbar') || (document.querySelector('.skinHeader')?.className.includes('jfmod-topbar') ?? false)
         }));
         record(name, 'mod Home rendered (hero + sections)', home.hero && home.sections.length > 0, home);
@@ -205,7 +205,7 @@ async function checkHome(page, name, cfg) {
 async function freshHome(page) {
     await page.evaluate(() => { location.hash = '#/home'; });
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#homeTab .sections .sect', { timeout: 20000 });
+    await page.waitForSelector('#homeTab .sect:visible', { timeout: 20000 });
     await page.waitForTimeout(4000);
 }
 
@@ -510,8 +510,16 @@ async function checkModernGrid(page, name, lib) {
     }
     // Card by Enter, Back returns to the same card: down from the toolbar's left end, into the grid.
     await focusToolbarControl(page, viewLabel);
-    await press(page, 'ArrowDown', 2);
-    await press(page, 'ArrowRight', 2);
+    for (let i = 0; i < 6 && !await page.evaluate(() => !!document.activeElement?.closest('.card, .cell')); i++) {
+        await press(page, 'ArrowDown');
+    }
+    const firstCardId = await page.evaluate(() => document.querySelector('.page:not(.hide) .itemsContainer .cell')?.getAttribute('data-id'));
+    const hasSecondCard = await page.evaluate(() => document.querySelectorAll('.page:not(.hide) .itemsContainer .cell').length > 1);
+    if (hasSecondCard) {
+        await press(page, 'ArrowRight');
+        const movedId = await page.evaluate(() => document.activeElement?.closest('.cell')?.getAttribute('data-id'));
+        record(name, `${route} grid: restoration probe uses a non-first card`, !!movedId && movedId !== firstCardId, movedId);
+    }
     const before = await describeFocus(page);
     const cardId = await page.evaluate(() => document.activeElement?.closest(":is(.card:not(.dm), .cell)")?.getAttribute('data-id'));
     if (cardId) {
@@ -662,12 +670,17 @@ async function measurePerf(page, name, libs) {
                 window.jfmodPerf.focusLatencies.length = 0;
                 window.jfmodPerf.frameLatencies.length = 0;
             });
-            for (let i = 0; i < 10; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150); }
-            for (let i = 0; i < 10; i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(150); }
+            // Held directional repeats and immediate reversal at the user's 50 ms cadence; decorative motion may continue.
+            for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp']) {
+                for (let i = 0; i < 10; i++) { await page.keyboard.down(key); await page.waitForTimeout(50); }
+                await page.keyboard.up(key);
+            }
             await page.waitForTimeout(500);
             const lat = await page.evaluate(() => ({ focus: window.jfmodPerf.focusLatencies, frame: window.jfmodPerf.frameLatencies }));
-            record(name, `perf ${route} (${kind}): key -> focus / key -> painted frame, ms (median, p95, n)`, undefined, {
-                focus: [median(lat.focus), p95(lat.focus), lat.focus.length], frame: [median(lat.frame), p95(lat.frame), lat.frame.length]
+            record(name, `perf ${route} (${kind}): key -> focus / double-rAF paint proxy, ms (median, p95, n)`, undefined, {
+                focus: [median(lat.focus), p95(lat.focus), lat.focus.length], frame: [median(lat.frame), p95(lat.frame), lat.frame.length],
+                targetMs: 50, keys: 40, focusAboveTarget: lat.focus.filter(value => value > 50).length,
+                frameAboveTarget: lat.frame.filter(value => value > 50).length, maxFrameMs: lat.frame.length ? Math.max(...lat.frame) : null
             });
             const pageChange = await timePageChange(page, kind === 'modern' ? ".page:not(.hide) :is(.MuiToolbar-root, .libhead, .jfds .bar, .jfds .tvbar) button:is([title=\"Next\"],[data-tip=\"Next\"])" : '.page:not(.hide) .btnNextPage');
             record(name, `perf ${route} (${kind}): next page, ms to first new card / settled`, undefined, pageChange);

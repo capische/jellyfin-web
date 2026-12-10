@@ -1,5 +1,14 @@
 # JellyfinMod — implementation plan
 
+**TV response review (2026-12-10, TVR1–TVR13): built (not accepted).** The user set a 50 ms target from a received remote press
+to the first visible focus response, including held directional repeats and reversals. Physical webOS latency and a large-library
+stress run remain acceptance gates; desktop TV emulation is supporting evidence only. No release or production deployment.
+Repair tracking: TVR1 playback marker generation; TVR2 shared-file episode playback and indexed episode joins; TVR3 bounded
+poster-grid navigation; TVR4 release lookups only on TV action intent; TVR5 shared episode detail reads; TVR6 outgoing-card-only
+animation snapshots; TVR7 initial focus ownership on Home, grids and cold title pages; TVR8 non-cancelling fallback polling; TVR9 batched episode bindings;
+TVR10 grouped retention summaries; TVR11 batched series played dates; TVR12 interrupted quarantine purge recovery;
+TVR13 menu close focus ownership. Web and plugin repairs live on `tv-response-50ms`; TVR12 has a Linux integration regression.
+
 **Title top (2026-11-06, D288–D295): built (not accepted), computer first look.** Stacked φ⁸ reading/status, Download copy, missing-state pill/line/card and watched dates. No commit or deployment; server data untouched. Phone/TV specifics, full matrix and review remain after user approval. See [title pages](design/guides/title-pages.md).
 
 Task list for agents. Each task is self-contained: an agent that has read the **Briefing** below
