@@ -23,15 +23,16 @@ class MediaSegmentManager extends PlaybackSubscriber {
     private lastTime = -1;
     private mediaSegmentTypeActions: Record<Partial<MediaSegmentType>, MediaSegmentAction> | undefined;
     private mediaSegments: MediaSegmentDto[] = [];
+    private playbackGeneration = 0;
 
     private async fetchMediaSegments(api: Api, itemId: string, includeSegmentTypes: MediaSegmentType[]) {
         try {
             const { data: mediaSegments } = await getMediaSegmentApi(api)
                 .getItemSegments({ itemId, includeSegmentTypes });
-            this.mediaSegments = mediaSegments.Items || [];
+            return mediaSegments.Items || [];
         } catch (err) {
             console.error('[MediaSegmentManager] failed to fetch segments', err);
-            this.mediaSegments = [];
+            return [];
         }
     }
 
@@ -84,6 +85,8 @@ class MediaSegmentManager extends PlaybackSubscriber {
     }
 
     onPlayerPlaybackStart(_e: Event, state: PlayerState) {
+        const generation = ++this.playbackGeneration;
+        this.mediaSegments = [];
         const playback = resetAutoSkip();
         this.isLastSegmentIgnored = false;
         this.lastSegmentIndex = 0;
@@ -122,10 +125,17 @@ class MediaSegmentManager extends PlaybackSubscriber {
             api,
             itemId,
             Object.keys(this.mediaSegmentTypeActions).map(t => t as keyof typeof MediaSegmentType))
-            .then(() => noteSegments(playback, this.mediaSegments, type => this.mediaSegmentTypeActions?.[type] === MediaSegmentAction.Skip));
+            .then(segments => {
+                if (generation !== this.playbackGeneration) return;
+                this.mediaSegments = segments;
+                noteSegments(playback, segments, type => this.mediaSegmentTypeActions?.[type] === MediaSegmentAction.Skip);
+            });
     }
 
     onPlayerPlaybackStop() {
+        ++this.playbackGeneration;
+        this.hasSegments = false;
+        this.mediaSegments = [];
         resetAutoSkip();
     }
 
