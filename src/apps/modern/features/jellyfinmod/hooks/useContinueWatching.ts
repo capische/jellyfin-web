@@ -28,6 +28,13 @@ const IMAGE_TYPES = [ImageType.Primary, ImageType.Backdrop, ImageType.Thumb];
 const RECENT_EPISODES = 100;
 
 /**
+ * Continue Watching's cards: the 24 most recent of the user's watch activity (the user, 2026-12-10). Each feed is read this deep (Next
+ * Up twice, for the placeholders the row may leave out), so the cap drops the oldest activity rather than a whole feed's tail.
+ * Placeholders are not counted: the row leaves out the ones New Releases shows, so they take no card's place.
+ */
+const CONTINUE_CARDS = 24;
+
+/**
  * A date's instant, for ordering; a missing or unreadable date sorts last. Compared as instants, not strings: the
  * server writes six or seven fractional digits, and `.1Z` would sort after `.11Z` as text.
  */
@@ -79,14 +86,14 @@ export const useContinueWatching = ({ includeResume = true, includeNextUp = true
     });
     const local = server.isError;
     const nextUpParams = {
-        userId: user?.Id, limit: 24, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.Overview],
+        userId: user?.Id, limit: CONTINUE_CARDS * 2, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.Overview],
         imageTypeLimit: 1, enableImageTypes: IMAGE_TYPES, enableTotalRecordCount: false,
         nextUpDateCutoff: nextUpCutoff(), enableResumable: false, enableRewatching: userSettings.enableRewatchingInNextUp()
     };
     const queries = useQueries({ queries: [
         { ...getResumeItemsQuery(api, {
             // DateCreated is the sort's fallback for a resume point with no play date (one set by an import or the API).
-            userId: user?.Id, limit: 12, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.Overview], imageTypeLimit: 1,
+            userId: user?.Id, limit: CONTINUE_CARDS, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.Overview], imageTypeLimit: 1,
             enableImageTypes: IMAGE_TYPES, enableTotalRecordCount: false, mediaTypes: ['Video']
         }), enabled: !!api && !!user?.Id && includeResume && local },
         queryOptions({
@@ -157,7 +164,14 @@ export const useContinueWatching = ({ includeResume = true, includeNextUp = true
             const show = item.SeriesId ? played.get(item.SeriesId) : undefined;
             return latest(show, item.UserData?.LastPlayedDate) ?? item.DateCreated;
         };
-        return [...byId.values()].sort((left, right) => instant(sortKey(right)) - instant(sortKey(left)) || 0).slice(0, 24);
+        const kept: ItemDto[] = [];
+        let cards = 0;
+        for (const item of [...byId.values()].sort((left, right) => instant(sortKey(right)) - instant(sortKey(left)) || 0)) {
+            if (cards === CONTINUE_CARDS) break;
+            kept.push(item);
+            if (!item.IsPlaceHolder) cards++;
+        }
+        return kept;
     // unread and perShowDates are rebuilt on every render; what they hold is the dependency.
     }, [resume, next, showPlayed, unreadKey, datesKey]);
     // Settled once every enabled feed has answered or failed (a feed left out counts as settled and empty) and the show

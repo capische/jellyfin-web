@@ -396,6 +396,10 @@ republished* and *Top bar on every page with a fade, republished*.
 **Decision (user, 2026-10-08), same owner:** Next Up is ordered by when the user last watched the show (the newest play
 of any of its episodes, else when the episode was added), in the row and therefore in the hero; recorded in UX §7.3,
 evidence in [`PHASE7.md`](PHASE7.md) §S6. Released with the hero.
+**Decision (user, 2026-12-10), same owner:** the row is the 24 most recent of the user's watch activity: finish episode 5 and
+episode 6 is the first card. Resume is read 24 deep (was 12, which cut in-progress titles as a group) and Next Up 48, and the 24
+count only cards the row draws, so a placeholder New Releases shows takes no card's place (UX §7.3). **Built (not accepted)** on
+web and plugin `fix/continue-watching-recency`.
 **Decision (user, 2026-10-09), same owner:** the scrolled Home top bar is see-through frosted glass on computer and phone
 (values in `homeChrome.scss`, design notes in `design/topbar-glass-readability.md`), transparent on TV. **Released** with the hero.
 

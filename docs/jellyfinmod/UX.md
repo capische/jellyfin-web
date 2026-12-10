@@ -1213,6 +1213,10 @@ hero, tracked as W10 and W12 in `PHASE1.md` and T14 in `PHASE3.md`
   the user's *max days in Next Up* and *rewatching* settings as upstream does; the *episode images*
   setting is not applied to the merged row yet (web-home-rules-tv#5). Implementation and evidence:
   [`PHASE7.md`](PHASE7.md) §S6.
+- **Approved (user, 2026-12-10: "if the last thing i watched episode 5, I'd expect episode 6 to be first"):** the whole
+  Continue Watching row is the 24 most recent of the user's watch activity, newest first, by the keys above. The cap drops the
+  oldest activity, never in-progress titles as a group (Resume was read only 12 deep before), and a placeholder the row leaves
+  out (New Releases shows its show) takes no card's place; one it keeps is drawn beside the 24. Built, not accepted (`fix/continue-watching-recency`).
 - Recently added sorts grouped series by `DateLastMediaAdded`, falling back to `DateCreated`, so a
   batch of new episodes of an old show is not buried (web-home-rules-tv#6, medium, verified).
 - Reclaimed entries are excluded from Recently added; only file-less *wanted* entries appear there

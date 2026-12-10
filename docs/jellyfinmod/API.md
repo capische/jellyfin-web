@@ -293,12 +293,14 @@ kept per user and row, for the parameters it was last asked with. Both answer `{
 them first and builds the row itself, as before, only when the read fails (an older plugin answers 404).
 
 - `GET /JellyfinMod/Home/ContinueWatching?resume=true&nextUp=true&nextUpDateCutoff=YYYY-MM-DD&rewatching=false`: the web's former
-  merge moved as it was. Resume: 12 video items, newest played first, the libraries `LatestItemsExcludes` leaves out left out,
-  placeholders left out. Next Up: 24, with the cutoff day the browser computes from "Max days in Next Up" and its rewatching
+  merge moved as it was. Resume: 24 video items, newest played first, the libraries `LatestItemsExcludes` leaves out left out,
+  placeholders left out. Next Up: 48 (twice the row, for the placeholders the row may leave out), with the cutoff day the browser computes from "Max days in Next Up" and its rewatching
   setting, placeholders kept for display (as `jfmodPlaceholders=true`). A resumed item wins over the same Next Up episode; newest
   first, a resumed item by when it was last played, a Next Up episode by when the user last played any episode of its show (the
   user's last 100 played episodes, each show not among them read on its own when that batch is full), each falling back to when
-  the item was added; the first 24. A feed Home does not show is `false`. A bad cutoff is 400.
+  the item was added; the first 24 items that are not placeholders, with the placeholders that sort among them (the user,
+  2026-12-10: the cap drops the oldest activity, and a placeholder the row leaves out, when New Releases shows its show, takes no
+  card's place; a placeholder the row keeps is drawn beside the 24). A feed Home does not show is `false`. A bad cutoff is 400.
 - `GET /JellyfinMod/Home/StartWatching?libraryIds=<id>,<id>`: the movie and TV libraries Home shows; only those the user can read
   are read. Each one's Latest (16, grouped as `/Items/Latest` groups, played left out when the user hides them, placeholders left
   out), only what has a file (a series or season with no episode file but placeholders is left out), newest added first, one card
