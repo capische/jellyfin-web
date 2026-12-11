@@ -664,7 +664,7 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
     const before = useRef<{ start: number; ring: string; widths: Map<string, number>; lefts: Map<string, number>; nodes: Map<string, HTMLElement>;
         ghosts: Array<[HTMLElement, number]> } | null>(null);
     // The running slide and ring fade, kept here: getAnimations() is newer than the TV's Chromium 79.
-    const running = useRef<{ slide?: Animation; ring?: Animation }>({});
+    const running = useRef<{ slide?: Animation; ring?: Animation; arrivals: Animation[] }>({ arrivals: [] });
     useLayoutEffect(() => {
         const prev = before.current;
         before.current = null;
@@ -675,7 +675,13 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
         const moving = running.current.slide?.playState === 'running';
         const timing = { duration: 486, easing: moving ? 'cubic-bezier(0, 0, 0.618, 1)' : 'cubic-bezier(0.382, 0, 0.618, 1)' };
         const cards = Array.from(rail.querySelectorAll<HTMLElement>('.cell[data-key]'));
-        for (const card of cards.filter(candidate => !prev.widths.has(candidate.dataset.key ?? ''))) card.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+        for (const card of cards.filter(candidate => !prev.widths.has(candidate.dataset.key ?? ''))) {
+            const arrival = card.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+            running.current.arrivals.push(arrival);
+            arrival.onfinish = () => {
+                running.current.arrivals = running.current.arrivals.filter(animation => animation !== arrival);
+            };
+        }
         const moved = first - prev.start;
         const kept = cards.find(card => prev.lefts.has(card.dataset.key ?? ''));
         if (!moved || !kept) return;
@@ -714,9 +720,24 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
                 .onfinish = () => ghost.remove();
         });
     }, [row, first]);
-    return useCallback((start: number) => {
+    return useCallback((start: number, immediate = false) => {
         const rail = row.current;
         if (!rail) return;
+        if (immediate) {
+            // A held remote advances faster than the approved single-press glide. Finish that motion before retargeting,
+            // including incoming opacity, so the actual focused card cannot trail outside the viewport.
+            before.current = null;
+            running.current.slide?.cancel();
+            running.current.ring?.cancel();
+            running.current.arrivals.forEach(animation => {
+                animation.cancel();
+            });
+            running.current.arrivals = [];
+            rail.querySelectorAll('.jfmod-ghost').forEach(ghost => {
+                ghost.remove();
+            });
+            return;
+        }
         const cards = Array.from(rail.querySelectorAll<HTMLElement>('.cell[data-key]'));
         const focused = cards.find(card => card.contains(document.activeElement));
         const previousStart = Number(rail.dataset.first ?? 0);
@@ -740,21 +761,33 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
  * at once (resuming one started) or, with no file, does what the head's button does (Download); Up goes to the season pill
  * (round 7d), Down to Cast as the D-pad finds it.
  */
-interface RowWindow { series: SeriesModel; first: number; setStart: (start: number) => void; setFocusKey: (key: string) => void; snapshot: (start: number) => void }
+interface RowWindow { series: SeriesModel; first: number; setStart: (start: number) => void; setFocusKey: (key: string) => void; snapshot: (start: number, immediate?: boolean) => void }
 const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: RowWindow) => {
     const latest = useRef(state);
     latest.current = state;
     useEffect(() => {
         const node = row.current;
         if (!on || !node) return;
-        const move = (index: number, step: number) => {
+        let repeating = false;
+        let releaseFrame = 0;
+        const endRepeat = () => {
+            repeating = false;
+        };
+        const release = (event: KeyboardEvent) => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            // Keep a reversal in the held run until one complete released frame has passed.
+            releaseFrame = requestAnimationFrame(() => {
+                releaseFrame = requestAnimationFrame(endRepeat);
+            });
+        };
+        const move = (index: number, step: number, immediate: boolean) => {
             const { series, first, setStart, setFocusKey, snapshot } = latest.current;
             const { episodes } = series;
             const next = Math.max(0, Math.min(episodes.length - 1, index + step));
             // The selection rests in the first slot, under the title, the season pill and Play, and the row slides under it; at the
             // series' end the row stays anchored with room to its right (the user, 2026-11-23, no arrow for earlier episodes).
             const start = next;
-            if (start !== first && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) snapshot(start);
+            if ((immediate || start !== first) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) snapshot(start, immediate);
             setStart(start);
             series.select(episodes[next].key);
             setFocusKey(episodes[next].key);
@@ -770,7 +803,10 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
             const index = card ? episodes.findIndex(episode => episode.key === card.dataset.key) : -1;
             if (!card || index < 0) return;
             if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-                move(index, event.key === 'ArrowRight' ? 1 : -1);
+                cancelAnimationFrame(releaseFrame);
+                const immediate = event.repeat || repeating;
+                repeating = event.repeat;
+                move(index, event.key === 'ArrowRight' ? 1 : -1, immediate);
             } else if (event.key === 'Enter') {
                 // Only the card itself plays; its title link and Download button keep their own Enter.
                 if (event.target !== card) return;
@@ -785,7 +821,12 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
             event.stopPropagation();
         };
         node.addEventListener('keydown', key);
-        return () => node.removeEventListener('keydown', key);
+        document.addEventListener('keyup', release);
+        return () => {
+            cancelAnimationFrame(releaseFrame);
+            node.removeEventListener('keydown', key);
+            document.removeEventListener('keyup', release);
+        };
     }, [row, on]);
 };
 
@@ -829,8 +870,8 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
     const snapshot = useRowSlide(row, first);
     // The keyboard is the remote on every layout (the user, 2026-11-17); the mouse keeps its clicks.
     useTvKeys(row, total > 0, { series, first, setStart, setFocusKey, snapshot });
-    // The TV moves the focus itself, a card at a time; the card it lands on is drawn first, then focused.
-    useEffect(() => {
+    // Place focus before paint once the chosen card is rendered; held repeats must never paint an unfocused frame.
+    useLayoutEffect(() => {
         const card = focusKey ? cardOf(row.current, focusKey) : null;
         if (card && document.activeElement !== card) focusManager.focus(card);
     }, [focusKey, first]);
