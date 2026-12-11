@@ -51,6 +51,13 @@ const OTHER_PAGING_BUTTON: Record<string, string | undefined> = { Next: 'Previou
 /** How long a paging button may stay disabled while its page loads before focus settles on the grid instead. */
 const RESCUE_WAIT_MS = 4000;
 
+/** A cast section may follow the posters; only the final poster's index defines the last row. */
+const isFinalPosterRow = (grid: Element, index: number) => {
+    let last = grid.lastElementChild;
+    while (last && !last.matches('.cell.p[data-jfmod-grid-index]')) last = last.previousElementSibling;
+    return Math.floor(index / 6) === Math.floor(Number(last?.getAttribute('data-jfmod-grid-index')) / 6);
+};
+
 export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
     const [tv, setTv] = useState(layoutManager.tv);
     useEffect(() => {
@@ -66,9 +73,12 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
         const page = pageRef.current;
         if (!tv || !page) return;
 
-        const ownership = takeNavigationFocus();
-
         const restoreIdentity = navigationType === 'POP' ? lastFocusedCard.get(viewKey) : undefined;
+        // A history return may mount before the outgoing page hides. It is not a new header choice.
+        const initialActive = document.activeElement;
+        const outgoingPage = initialActive?.closest('.page');
+        const opener = restoreIdentity && outgoingPage && outgoingPage !== page.closest('.page') ? initialActive : null;
+        const ownership = takeNavigationFocus(opener);
         let placed = false;
         /** A control that lost focus and should get it back, and when it was lost. */
         let rescue: { title: string | null, since: number } | null = null;
@@ -86,18 +96,17 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
 
         const placeInitialFocus = () => {
             const grid = container();
-            if (placed || !grid?.querySelector('.card, .cell')) return;
+            if (placed || !grid || !ownership.owned()) return;
+            const first = focusManager.getFocusableElements(grid, 1)[0] as HTMLElement | undefined;
+            if (!first) return;
             placed = true;
-            if (!ownership.owned()) return;
             // A Back that only closed a menu or dialog over the grid (its history entry) finds focus back on its opener: it stays there.
             const restore = restoreIdentity && !focusIsOnPage() ? findCard(grid, restoreIdentity) : null;
             if (restore) {
                 focusManager.focus(restore);
                 restore.scrollIntoView?.({ block: 'center' });
             } else if (!focusIsOnPage()) {
-                const first = focusManager.getFocusableElements(grid, 1)[0];
-                if (first) focusManager.focus(first);
-                else autoFocuser.autoFocus(page);
+                focusManager.focus(first);
             }
         };
 
@@ -126,7 +135,10 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
             const waited = Date.now() - rescue.since;
             if (waited < RESCUE_WAIT_MS && same?.isConnected) return;
             const grid = container();
-            const target = grid ? focusManager.getFocusableElements(grid, 1)[0] as HTMLElement | undefined : undefined;
+            const memory = lastFocusedCard.get(viewKey);
+            const remembered = grid && memory ? findCard(grid, memory) : null;
+            const first = grid ? focusManager.getFocusableElements(grid, 1)[0] as HTMLElement | undefined : undefined;
+            const target = isUsable(remembered) ? remembered : first;
             rescue = null;
             if (target) focusManager.focus(target);
             else autoFocuser.autoFocus(page);
@@ -164,11 +176,23 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
             const index = Number(card.dataset.jfmodGridIndex);
             const column = index % 6;
             let nextIndex;
-            if (event.key === 'ArrowLeft' && column > 0) nextIndex = index - 1;
-            else if (event.key === 'ArrowRight' && column < 5) nextIndex = index + 1;
-            else if (event.key === 'ArrowUp') nextIndex = index - 6;
-            else if (event.key === 'ArrowDown') nextIndex = index + 6;
-            else return;
+            if (event.key === 'ArrowLeft' && column > 0) {
+                nextIndex = index - 1;
+            } else if (event.key === 'ArrowRight' && column < 5) {
+                nextIndex = index + 1;
+            } else if (event.key === 'ArrowUp') {
+                nextIndex = index - 6;
+            } else if (event.key === 'ArrowDown') {
+                nextIndex = index + 6;
+                // At the final poster row there is no downward neighbour, even if a cast section follows its cells.
+                if (isFinalPosterRow(grid, index)) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    return;
+                }
+            } else {
+                return;
+            }
             const next = grid.children.item(nextIndex);
             if (!(next instanceof HTMLElement) || next.dataset.jfmodGridIndex !== String(nextIndex) || !isUsable(next)) return;
             const from = card.getBoundingClientRect();

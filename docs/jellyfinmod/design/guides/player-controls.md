@@ -120,3 +120,5 @@ title's cut; `previousEpisodeItems` / `choosePreviousEpisode` for a phone's More
 `.layout-tv`), the computer's values in `design/_runtime.scss` (`.page.jfds.jfmod-dsPlayer`), called from
 `integration/playerDesign.ts`; the More adapter in `components/playback/playersettingsmenu.js` (PHASE7 §3.2). The screenshot
 scripts set the insets through `--jfmod-pcSat` / `--jfmod-pcSab` / `--jfmod-pcSal` / `--jfmod-pcSar` (Playwright has none).
+
+**TVR13 behavior repair (built, not accepted):** while an options menu is open, Back closes only that menu level, leaving the player controls visible. Back from the Audio or Subtitles list returns to the Audio & Subtitles choice; choosing a track closes the list and keeps the controls. The current track receives initial focus even when Subtitle Appearance is above it.

@@ -209,7 +209,10 @@ const tracksButton = (view: HTMLElement) => {
         actionsheet.show({
             items: [{ name: globalize.translate('Audio'), id: 'audio' }, { name: globalize.translate('Subtitles'), id: 'subtitles' }],
             positionTo: tracks
-        }).then(id => (id === 'audio' ? audio : subtitles)?.click(), () => undefined);
+        }).then(id => {
+            if (id === 'audio') audio?.click();
+            else if (id === 'subtitles') subtitles?.click();
+        }, () => undefined);
     });
     return tracks;
 };

@@ -20,7 +20,7 @@ const TvSettingsLink: FC = () => {
     const trakt = useTraktPageVisible();
     if (!(visible || ratings || trakt) || !layoutManager.tv) return null;
     return (
-        <Root><div className='sect plain'><div className='btncol'><div className='btnstack'>
+        <Root><div className='sect plain'><div className='btncol'><div className='btnstack focuscontainer-x'>
             {ratings && <a className='btn focusable' href='#/catalog/preferences' data-jfmod-tv-ratings=''>
                 <span>Ratings Display</span>
             </a>}

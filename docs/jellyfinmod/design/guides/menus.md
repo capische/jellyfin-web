@@ -78,3 +78,5 @@ upstream `components/actionSheet/actionSheet.ts` is a thin presentation adapter.
 
 Exceptions: the approved 40px phone row, 20em/400px TV height cap, 80vh phone cap, 1.4em icon, caption/trailing type,
 1px dividers, opacity/shadow recipes, .135em keyboard ring, .964 menu scale, and half-sized handle geometry.
+
+**TV response repairs (TVR7/TVR13, built, not accepted):** the top design dialog consumes Back before the player key handler. A player track submenu stays anchored to the visible Audio & Subtitles control and initially focuses its selected row; Back returns to the Audio/Subtitles choice, while a selection returns to the player. Cancellation preserves the current track and does not reject the native player menu chain. Non-player action sheets retain their cancellation contract.

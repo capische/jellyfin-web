@@ -55,14 +55,14 @@ export const beginNavigationFocus = (opener: HTMLElement) => {
 };
 
 /** Give the destination the command's original ownership, rather than inferring intent from its current focus. */
-export const takeNavigationFocus = () => {
+export const takeNavigationFocus = (outgoing?: Element | null) => {
     const pending = navigation;
     if (pending && window.location.hash !== pending.origin) {
         navigation = undefined;
         if (!pending.destination || pending.destination === window.location.hash) return pending.ownership;
         pending.ownership.release();
     }
-    return createFocusOwnership();
+    return createFocusOwnership(outgoing);
 };
 
 // An unconsumed command must not authorize a later, unrelated route change.

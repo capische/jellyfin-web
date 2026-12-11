@@ -42,7 +42,9 @@ const Sheet: FC<{ options: Options;
         {phone && <span className='sgrab' />}
         {options.title && <span className='cap0'>{options.title}</span>}
         {options.titleButton && <><div className='mi focusable' role='menuitem' tabIndex={0} aria-label={options.titleButton.title}
-            ref={node => node?.setAttribute('autofocus', '')}
+            ref={node => {
+                if (!options.items.some(item => item.selected)) node?.setAttribute('autofocus', '');
+            }}
             onClick={() => choose(options.titleButton?.id || null)} onKeyDown={event => {
                 if (event.key === 'Enter') event.currentTarget.click();
             }}>
@@ -53,7 +55,7 @@ const Sheet: FC<{ options: Options;
                 <span className='jfmod-menuContext'><span className='jfmod-menuLead'>{item.section.lead}</span>{item.section.rest && <small>{item.section.rest}</small>}</span></div>}
             <div className={`mi focusable${item.selected ? ' sel' : ''}${item.disabled ? ' dim' : ''}${item.id === 'delete' || item.danger ? ' redrow' : ''}`}
                 role='menuitem' tabIndex={0} data-id={item.id == null || item.id === '' ? item.value : item.id} ref={node => {
-                    if (item.selected && !options.titleButton) node?.setAttribute('autofocus', '');
+                    if (item.selected) node?.setAttribute('autofocus', '');
                 }}
                 aria-disabled={item.disabled} title={item.title} onClick={() => {
                     const id = item.id == null || item.id === '' ? item.value : item.id;
@@ -74,12 +76,17 @@ const Sheet: FC<{ options: Options;
     </div>;
 };
 
-/** Same actionSheet contract, including resolveOnClick, timeout, cancellation and callback timing. */
+/** The actionSheet contract, with player cancellation resolved as an unchanged selection rather than an unhandled rejection. */
 export const showDesignSheet = (options: Options) => {
     const dlg = dialogHelper.createDialog({ removeOnClose: true, scrollY: false, enableHistory: options.enableHistory });
-    const anchor = options.positionTo || document.activeElement;
+    const requestedAnchor = options.positionTo || document.activeElement;
+    // Upstream's track lists still open from its hidden buttons; the combined player control is the visible opener.
+    const playerTracks = requestedAnchor?.matches('.btnAudio, .btnSubtitles') && !requestedAnchor.getClientRects().length ?
+        requestedAnchor.closest('.jfmod-dsPlayer')?.querySelector<HTMLElement>('.jfmod-pcTracks') : null;
+    const anchor = playerTracks || requestedAnchor;
     let selected: string | null = null;
     let closing = false;
+    let backedOut = false;
     let resolved = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     return new Promise<string | null>((resolve, reject) => {
@@ -92,7 +99,10 @@ export const showDesignSheet = (options: Options) => {
             }
             dialogHelper.close(dlg);
         };
-        mountDialog(dlg, <Sheet options={options} choose={choose} />, () => dialogHelper.close(dlg), true);
+        mountDialog(dlg, <Sheet options={options} choose={choose} />, () => {
+            backedOut = true;
+            dialogHelper.close(dlg);
+        }, true);
         dlg.addEventListener('closing', () => {
             closing = true;
         });
@@ -100,7 +110,19 @@ export const showDesignSheet = (options: Options) => {
             clearTimeout(timer);
             if (resolved) return;
             if (selected === null) {
-                reject(new Error('ActionSheet closed without resolving'));
+                if (anchor?.closest('.jfmod-dsPlayer')) {
+                    if (playerTracks?.isConnected) {
+                        // The native list resolves to its unchanged track on cancellation; its caller must not change it.
+                        if (backedOut) setTimeout(() => playerTracks.click(), 0);
+                        const current = options.items.find(item => item.selected);
+                        resolve(current?.id ?? current?.value ?? null);
+                    } else {
+                        // Player menus have no cancellation action; let their native promise chains finish normally.
+                        resolve(null);
+                    }
+                } else {
+                    reject(new Error('ActionSheet closed without resolving'));
+                }
             } else {
                 options.callback?.(selected);
                 resolve(selected);

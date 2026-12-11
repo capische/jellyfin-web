@@ -45,6 +45,8 @@ export interface SeriesEpisode {
     borrowedItem?: boolean;
     /** The borrowed row has resolved its own source watch state. */
     ownFileData?: boolean;
+    /** Raw per-file history; undefined falls back for older plugins, null means this source was never played. */
+    lastPlayedDate?: string | null;
     entryEpisode?: EntryEpisode;
     played: boolean;
     progress?: number;
@@ -60,6 +62,10 @@ export interface EpisodeTracks {
     audio?: number;
     subtitle?: number;
 }
+
+/** Only an explicit Video choice on this native row starts a source read; covered rows already have a mandatory file. */
+const pickedSourceFor = (episode: SeriesEpisode | undefined, tracks: EpisodeTracks | undefined) =>
+    !episode?.sourceId && tracks?.key === episode?.key ? tracks?.source : undefined;
 
 const seasonRank = (season: number) => (season > 0 ? season : 100000);
 const order = (a: SeriesEpisode, b: SeriesEpisode) => seasonRank(a.season) - seasonRank(b.season) || (a.number ?? 0) - (b.number ?? 0);
@@ -117,23 +123,31 @@ const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: En
         if (entryEpisode) left.delete(entryEpisode);
         const nativeFile = item.LocationType !== 'Virtual' && !item.IsPlaceHolder;
         const hasFile = entryEpisode ? entryEpisode.availability === 'onDisk' : nativeFile;
+        // A native missing-episode placeholder may still occupy this number after a combined file arrives. Keep its
+        // card identity, but play the combined version through its visible owner and read the source's own watch state.
+        const covered = !nativeFile && hasFile && entryEpisode?.jellyfinItemId ? versionsBySource.get(identityKey(entryEpisode.jellyfinItemId)) : undefined;
+        const owner = covered ? nativeById.get(identityKey(covered.jellyfinItemId)) : undefined;
+        const sourceId = owner ? covered?.mediaSourceId : undefined;
         return withEpisodeFile({ key: item.Id ?? String(item.IndexNumber), season: item.ParentIndexNumber ?? 0, number: item.IndexNumber ?? null,
-            title: item.Name ?? '', ticks: item.RunTimeTicks, rating: item.CommunityRating,
-            image: nativeImage(basePath, item) ?? getTmdbImage(entryEpisode?.stillPath, 'w500') ?? fallback, item, entryEpisode,
-            played: false, hasFile, airs: hasFile ? undefined : airsLabel(entryEpisode?.airDate ?? item.PremiereDate) }, item)!;
+            title: item.Name ?? '', ticks: sourceId ? undefined : item.RunTimeTicks, rating: item.CommunityRating,
+            image: nativeImage(basePath, item) ?? getTmdbImage(entryEpisode?.stillPath, 'w500') ?? fallback,
+            item: owner ?? item, sourceId, borrowedItem: !!owner, entryEpisode,
+            lastPlayedDate: (covered ?? versionsBySource.get(identityKey(item.Id ?? '')))?.lastPlayedDate,
+            played: false, hasFile, airs: hasFile ? undefined : airsLabel(entryEpisode?.airDate ?? item.PremiereDate) }, sourceId ? undefined : item)!;
     });
     // TMDB's specials Jellyfin does not have stay out, as on the stock page (Peep Show lists 45 of them).
     for (const episode of Array.from(left).filter(candidate => candidate.seasonNumber > 0)) {
         const direct = [episode.playableItemId, episode.jellyfinItemId, episode.placeholderItemId]
             .filter((id): id is string => !!id).map(id => nativeById.get(identityKey(id))).find(native => !!native);
-        const version = !direct && episode.jellyfinItemId ? versionsBySource.get(identityKey(episode.jellyfinItemId)) : undefined;
-        const item = direct ?? (version ? nativeById.get(identityKey(version.jellyfinItemId)) : undefined);
-        const data = version ? undefined : item?.UserData;
+        const version = episode.jellyfinItemId ? versionsBySource.get(identityKey(episode.jellyfinItemId)) : undefined;
+        const owner = version ? nativeById.get(identityKey(version.jellyfinItemId)) : undefined;
+        const item = owner ?? direct;
+        const data = owner ? undefined : item?.UserData;
         const position = data?.PlaybackPositionTicks ?? 0;
         const hasFile = episode.availability === 'onDisk';
         merged.push({ key: 'entry:' + episode.id, season: episode.seasonNumber, number: episode.episodeNumber, title: episode.title,
             ticks: item?.RunTimeTicks ?? (episode.runtimeMinutes ? episode.runtimeMinutes * 600000000 : null), image: getTmdbImage(episode.stillPath, 'w500') ?? fallback,
-            item, sourceId: version?.mediaSourceId, borrowedItem: !!item, entryEpisode: episode, played: !!data?.Played,
+            item, sourceId: owner?.Id && version?.mediaSourceId, borrowedItem: !!item, entryEpisode: episode, played: !!data?.Played,
             progress: !data?.Played && position && item?.RunTimeTicks ? 100 * position / item.RunTimeTicks : undefined,
             hasFile, airs: hasFile ? undefined : airsLabel(episode.airDate) });
     }
@@ -149,8 +163,9 @@ const lastOpened = (episodes: SeriesEpisode[]) => {
     let index = -1;
     let latest = 0;
     episodes.forEach((episode, at) => {
-        if (episode.borrowedItem && !episode.ownFileData) return;
-        const played = Date.parse(episode.item?.UserData?.LastPlayedDate ?? '');
+        if (episode.borrowedItem && !episode.ownFileData && episode.lastPlayedDate === undefined) return;
+        const date = episode.lastPlayedDate === undefined ? episode.item?.UserData?.LastPlayedDate : episode.lastPlayedDate;
+        const played = Date.parse(date ?? '');
         if (played > latest || (index < 0 && played === latest)) {
             latest = played;
             index = at;
@@ -233,11 +248,14 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     let selectedIndex = episodes.findIndex(episode => episode.key === chosen);
     if (selectedIndex < 0 && inSeason !== undefined) selectedIndex = firstToWatchIn(episodes, inSeason);
     if (selectedIndex < 0) selectedIndex = lastOpened(episodes);
-    const baseSelected = episodes[selectedIndex] as SeriesEpisode | undefined;
-    const file = sourceItems.data?.find(item => sameItemId(item.Id, baseSelected?.sourceId));
-    const selected = useMemo(() => withEpisodeFile(baseSelected, file), [baseSelected, file]);
     // The file, audio and subtitles chosen for an episode on the computer's controls (ds.t19); Play sends them as a title page does.
     const [tracks, setTracks] = useState<EpisodeTracks>();
+    const baseSelected = episodes[selectedIndex] as SeriesEpisode | undefined;
+    const pickedSource = pickedSourceFor(baseSelected, tracks);
+    const effectiveSource = baseSelected?.sourceId ?? pickedSource;
+    const pickedItem = useQuery(episodeItemQuery(api, userId, pickedSource ?? ''));
+    const file = sourceItems.data?.find(item => sameItemId(item.Id, effectiveSource)) ?? pickedItem.data;
+    const selected = useMemo(() => withEpisodeFile(baseSelected, file), [baseSelected, file]);
     const play = useCallback((episode: SeriesEpisode) => {
         if (!episode.item?.Id) return;
         const itemId = episode.item.Id;

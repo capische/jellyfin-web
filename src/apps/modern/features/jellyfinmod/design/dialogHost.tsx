@@ -46,7 +46,7 @@ export const mountDialog = (host: HTMLElement, children: ReactNode, close: () =>
         const name = getKeyName(event);
         if (closing) {
             // A second Back during the close animation must not also go back in history.
-            if (isBackKey(name)) {
+            if (isBackKey(name) && (isTopDialog(host) || !document.querySelector('.dialogContainer > .opened'))) {
                 event.preventDefault();
                 event.stopPropagation();
                 event.stopImmediatePropagation();
@@ -75,7 +75,7 @@ export const mountDialog = (host: HTMLElement, children: ReactNode, close: () =>
     };
     flushSync(() => root.render(<Root className={'dialogportal' + (menu ? ' sheetportal' : '')}>{children}</Root>));
     host.addEventListener('open', () => {
-        document.addEventListener('keydown', key);
+        document.addEventListener('keydown', key, true);
     }, { once: true });
     host.addEventListener('closing', () => {
         closing = true;
@@ -83,7 +83,7 @@ export const mountDialog = (host: HTMLElement, children: ReactNode, close: () =>
     host.addEventListener('close', () => {
         closing = true;
         // These dialogs close at once: a double press of Back still means one Back.
-        setTimeout(() => document.removeEventListener('keydown', key), 200);
+        setTimeout(() => document.removeEventListener('keydown', key, true), 200);
         root.unmount();
         returnFocus(previous);
     }, { once: true });

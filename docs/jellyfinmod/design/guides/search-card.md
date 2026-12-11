@@ -109,3 +109,5 @@ keeps its place.
   opening it.
 - No flex gap, `min()`, `max()` or `:has` (older webOS).
 - Departing from these values is a design decision for the user.
+
+**TVR7 history repair (built, not accepted):** Back restores the remembered result identity after the outgoing title is removed. Loading skeletons do not consume initial placement. A persistent header choice or later input keeps its own focus; automatic rescue prefers the remembered result to the first card.

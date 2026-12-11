@@ -40,6 +40,8 @@ export interface VersionDto {
     isLast?: boolean;
     /** The viewer is part-way through this version; no device default replaces it (V1 decision 4). */
     inProgress?: boolean;
+    /** This file's own last play, before the host projects alternate history onto its primary; null means never played. */
+    lastPlayedDate?: string | null;
     /** `S01E01-E02` for a file holding several episodes. */
     episodeRange?: string | null;
     /** The file phones play, on a title with two or more files (Phase 12 M31); absent before `copies`. */

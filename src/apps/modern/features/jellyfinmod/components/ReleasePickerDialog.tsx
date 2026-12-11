@@ -1536,6 +1536,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     const sourcesNow = useRef(sources);
     sourcesNow.current = sources;
     const container = useRef<HTMLDivElement>(null);
+    const choseFocus = useRef(false);
     const grab = useGrab(api, onChanged);
     // Pack scopes only where the plugin serves them; an older plugin keeps the episode list (season packs, 2026-10-08).
     const packs = usePluginCapabilities(api).includes(PACKS_CAPABILITY);
@@ -1590,11 +1591,14 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
         if (!resultKey) return;
         window.requestAnimationFrame(() => {
             const root = container.current;
+            // A control chosen while the indexers load keeps focus when a response arrives.
+            if (choseFocus.current && root?.contains(document.activeElement)) return;
             // The D-pad already on a row or its action (rows of an indexer ticked in) stays where it is.
             if (root?.querySelector('.releaseScroll')?.contains(document.activeElement)) return;
             const target = root?.querySelector<HTMLElement>('.rel:not([aria-disabled="true"])')
                 ?? root?.querySelector<HTMLElement>('.rel, .rejt')
-                ?? root?.querySelector<HTMLElement>('.pstatus');
+                ?? root?.querySelector<HTMLElement>('.pmchoices .focusable:not([aria-disabled="true"])')
+                ?? root?.closest('.dialog')?.querySelector<HTMLElement>('.dlghead button');
             // Only the TV's D-pad needs a row focused for it: on a desktop the script focus left the first row highlighted as if
             // it were selected after a mouse click (user, 2026-10-11).
             if (target && layoutManager.tv) focusManager.focus(target);
@@ -1701,7 +1705,9 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
         return operationState === 'accepted' ? 'done' : 'idle';
     }, [flash, grabbedId, operationState, pressed, starting]);
 
-    return <div className={'picker'} ref={container}>
+    return <div className={'picker'} ref={container}
+        onKeyDownCapture={() => { choseFocus.current = true; }}
+        onPointerDownCapture={() => { choseFocus.current = true; }}>
         {sourcesSlot && <ReleaseSources slot={sourcesSlot} lines={sourceLines} onToggle={toggleSource}
             searching={sourcesSearching} train={train} showing={!!data} />}
         {/* The choices share one line where the screen allows (user, 2026-10-08). The scope switch keeps the episode

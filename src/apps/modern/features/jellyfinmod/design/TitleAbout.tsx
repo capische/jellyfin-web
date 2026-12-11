@@ -158,7 +158,7 @@ export const versionLine = (source: MediaSourceInfo) => {
 
 const Check = () => <svg className='jfmod-aboutCheck' viewBox='0 0 24 24' aria-hidden='true'><path d='M5 12.5l4.5 4.5L19 7.5' /></svg>;
 
-const Row: FC<{ label: string; children: ReactNode; hang?: boolean }> = ({ label, children, hang }) => <><dt>{label}</dt><dd className={hang ? 'hang' : undefined}>{children}</dd></>;
+const Row: FC<{ label: string; children: ReactNode; hang?: boolean }> = ({ label, children, hang }) => <><dt>{label}</dt><dd className={'focuscontainer-x' + (hang ? ' hang' : '')}>{children}</dd></>;
 
 /** The selected file's lines (right column): Episode, Versions or Version, File, Video, Audio (six, then N more), Subtitles. */
 const FileFacts: FC<{ episode?: string; sources: MediaSourceInfo[]; source?: MediaSourceInfo; names?: Record<string, string>; onSelect: (source: MediaSourceInfo) => void }> = ({ episode, sources, source, names, onSelect }) => {
