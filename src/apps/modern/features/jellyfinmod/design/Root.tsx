@@ -5,6 +5,7 @@ import './cardRatings.scss';
 import './titleTop.scss';
 import './ratingLinks.scss';
 import './progressRatings.scss';
+import './tvResponse.scss';
 
 export type Device = 'computer' | 'tablet' | 'phone' | 'tv';
 
@@ -122,6 +123,6 @@ export const Root: FC<PropsWithChildren<{ className?: string; tabletAsComputer?:
     useLayoutEffect(() => {
         if (ref.current?.contains(document.activeElement)) buttonFocus(document.activeElement, env.device);
     }, [env.device]);
-    return <DesignContext.Provider value={env.device}><div ref={ref} className={`jfds dev-${env.device} layout-${env.layout}${env.noBlur ? ' no-bf' : ''} ${className}`} data-theme={env.theme}
+    return <DesignContext.Provider value={env.device}><div ref={ref} className={`jfds jfmod-tvResponse dev-${env.device} layout-${env.layout}${env.noBlur ? ' no-bf' : ''} ${className}`} data-theme={env.theme}
         onFocusCapture={event => buttonFocus(event.target, env.device)} onBlurCapture={event => buttonFocus(event.target)}>{children}</div></DesignContext.Provider>;
 };

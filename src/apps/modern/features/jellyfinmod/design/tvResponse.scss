@@ -1,0 +1,36 @@
+// TV review repairs approved 2026-12-11. Existing primary ring; narrow layouts retain every control.
+.jfmod-tvResponse.dev-tv .jfmod-about a.focusable:focus {
+    outline: 0.236em solid var(--primary);
+    outline-offset: 0.146em;
+    border-radius: 0.236em;
+}
+
+@media (max-width: 1439.98px) {
+    .jfmod-tvResponse.dev-tv .tvbar {
+        .barsearch {
+            position: static;
+            transform: none;
+            flex: 1 1 auto;
+            width: auto;
+            max-width: none;
+            min-width: 0;
+            margin: 0 0.618em;
+        }
+
+        .spacer { display: none; }
+
+        .clock {
+            flex-shrink: 0;
+            white-space: nowrap;
+        }
+    }
+}
+
+@media (max-height: 800px) {
+    .jfmod-tvResponse.dev-tv .libgrid > .rail {
+        // The approved TV menu height cap, retaining the existing letter size and focus targets.
+        max-height: 20em;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}

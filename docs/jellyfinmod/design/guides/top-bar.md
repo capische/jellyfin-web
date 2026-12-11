@@ -66,3 +66,5 @@ half-height pill radius, .135em ring, 40px touch targets, existing search deboun
 C1 performance require device verification; rd2 did not contact a server or device.
 
 **Over art (ds.t4, 2026-11-05, built, not accepted):** the bar draws no layer of its own under the pill: the top gradient belongs to Home's hero (`.hero2 .pic::after`), and a title page has none. On Home the bar and search pill take the mockup's hero colours in both themes (white bar, pill `rgba(255,255,255,0.09)` with 85.4 % white text) until the bar turns to glass.
+
+**TV narrow-field repair (TVR7, approved by the user 2026-12-11 from the live proposal):** Below 1440px, the TV Search field fills the gap between the existing controls rather than overlapping Movies. Existing field height, shape and ink remain; its horizontal gap is Bφ⁻¹ (0.618em at the surface base), the clock stays on one line, and the wide TV bar is unchanged. Code: feature-local `tvResponse.scss`, scoped by `jfmod-tvResponse`. Built, final acceptance pending.

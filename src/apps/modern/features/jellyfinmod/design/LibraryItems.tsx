@@ -63,6 +63,10 @@ export const LibraryItems: FC = () => {
         {content?.isAlphabetPickerEnabled && !viewSettings?.SortBy.includes(ItemSortBy.Random) && <div className='rail' aria-label='Alphabet'>
             {'#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(letter => <button key={letter} className='focusable'
                 aria-label={letter} aria-pressed={viewSettings?.Alphabet === letter}
+                onFocus={event => {
+                    const rail = event.currentTarget.parentElement;
+                    if (rail && rail.scrollHeight > rail.clientHeight) event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                }}
                 onClick={() => setViewSettings?.(previous => ({ ...previous, StartIndex: 0, Alphabet: previous.Alphabet === letter ? undefined : letter }))}><span className={viewSettings?.Alphabet === letter ? 'on' : undefined}>{letter}</span></button>)}
         </div>}
     </div>;
