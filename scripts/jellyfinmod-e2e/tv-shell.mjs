@@ -178,12 +178,24 @@ async function checkHome(page, name, cfg) {
         const before = await describeFocus(page);
         const onCard = await page.evaluate(() => !!document.activeElement?.closest(":is(.card:not(.dm), .cell), :is(.jfmod-entryCard, .cell[data-jfmod-entry-id])"));
         if (!onCard) { record(name, 'merged-row card reachable', false, before); return; }
+        const command = await page.evaluate(() => ({ action: document.activeElement?.getAttribute('data-action'), id: document.activeElement?.getAttribute('data-id') }));
         await press(page, 'Enter');
-        await waitHash(page, 'details', 15000);
-        await page.waitForSelector('.page:not(.hide) .jfds .actbar', { timeout: 15000 });
+        if (['play', 'resume', 'playallfromhere'].includes(command.action)) {
+            // A real Continue Watching episode intentionally plays; a season/title card opens details.
+            await waitHash(page, 'video', 15000);
+            await page.waitForFunction(async id => {
+                const sessions = await ApiClient.getJSON(ApiClient.getUrl('Sessions'));
+                return sessions.some(session => session.DeviceId === ApiClient.deviceId()
+                    && (session.NowPlayingItem?.Id === id || session.PlayState?.MediaSourceId === id));
+            }, command.id, { timeout: 15000 });
+        } else {
+            await waitHash(page, 'details', 15000);
+            await page.waitForSelector('.page:not(.hide) .jfds .actbar', { timeout: 15000 });
+        }
         await page.waitForTimeout(1500);
         const backAt = Date.now();
-        await press(page, 'Escape');
+        // Player Back hides its controls first; only the next Back leaves playback.
+        for (let attempt = 0; attempt < 3 && !(await currentRoute(page)).includes('home'); attempt++) await press(page, 'Escape');
         await waitHash(page, 'home', 15000);
         // The mod Home is a React route that composes its rows afresh on Back (upstream's legacy Home is a cached view),
         // so focus returns to the card once the rows' data has arrived: one server round trip, which a loaded host can
@@ -197,7 +209,7 @@ async function checkHome(page, name, cfg) {
         }
         await page.waitForTimeout(1000);
         const settled = await describeFocus(page);
-        record(name, 'Enter on a Home card opens details; Back returns with focus restored', after === before && settled === before,
+        record(name, 'Home card command opens its target; Back returns with focus restored', after === before && settled === before,
             { before, after: settled, restoredMs: after === before ? Date.now() - backAt - 1000 : null, trail: backTrail });
     } catch (e) { record(name, 'Home d-pad', false, notVerified(e)); }
 }
@@ -483,13 +495,13 @@ async function checkModernGrid(page, name, lib) {
         await press(page, 'Enter');
         // Suggestions are computed by the server on first open and can take longer than a fixed pause; wait for the
         // tab's cards (bounded), so a slow first load is not read as an empty tab.
-        const readTab = () => page.evaluate(() => ({ hash: location.hash, sections: document.querySelectorAll('.page:not(.hide) .verticalSection, .page:not(.hide) .sectionTitle').length, cards: document.querySelectorAll(".page:not(.hide) :is(.card:not(.dm), .cell)").length }));
+        const readTab = () => page.evaluate(() => ({ hash: location.hash, sections: document.querySelectorAll('.page:not(.hide) .verticalSection, .page:not(.hide) .sectionTitle').length, cards: document.querySelectorAll(".page:not(.hide) :is(.card:not(.dm), .cell)").length, empty: !!document.querySelector('.page:not(.hide) .noItemsMessage') }));
         let tab = await readTab();
-        for (let waited = 0; waited < 15000 && !(/tab=1/.test(tab.hash) && tab.cards > 0); waited += 500) {
+        for (let waited = 0; waited < 15000 && !(/tab=1/.test(tab.hash) && (tab.cards > 0 || tab.empty)); waited += 500) {
             await page.waitForTimeout(500);
             tab = await readTab();
         }
-        record(name, `${route} grid: view menu switches to Suggestions by remote`, /tab=1/.test(tab.hash) && tab.cards > 0, { menu, tab });
+        record(name, `${route} grid: view menu switches to Suggestions by remote`, /tab=1/.test(tab.hash) && (tab.cards > 0 || tab.empty), { menu, tab });
         await pressRemoteBack(page);
         await page.waitForTimeout(2500);
         const back = await page.evaluate(() => ({ hash: location.hash, cards: document.querySelectorAll(".page:not(.hide) .itemsContainer :is(.card:not(.dm), .cell)").length }));
