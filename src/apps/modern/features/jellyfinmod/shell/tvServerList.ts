@@ -373,8 +373,8 @@ async function choose(list: List, id: string, focus: string, user: string | null
     return await pick(list, server, user) ? null : server.address;
 }
 
-/** Opens the server list. At launch it opens only when two or more servers are known, and only while `wanted()`. */
-export async function showServerList(mode: ListMode, wanted: () => boolean = () => true) {
+/** Opens the server list. At launch it opens only when two or more servers are known; `showing()` runs right before each sheet and keeps the list shut when it returns false. */
+export async function showServerList(mode: ListMode, showing: () => boolean = () => true) {
     if (open) return;
     open = true;
     try {
@@ -386,7 +386,7 @@ export async function showServerList(mode: ListMode, wanted: () => boolean = () 
         let focus: string | null = mode === 'launch' && list.last ? list.last : self;
         while (focus) {
             const user = await signedInAs();
-            if (!wanted()) return;
+            if (!showing()) return;
             const id = await sheet({
                 title: 'Select Server',
                 text: mode === 'signout' ? `Signed out of ${hereLabel}.` : undefined,

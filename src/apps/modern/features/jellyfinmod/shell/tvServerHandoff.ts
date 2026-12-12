@@ -15,6 +15,8 @@
  * and is cleared as soon as it is read.
  */
 
+import { assetUrl } from 'utils/assetUrl';
+
 import { tvServerList } from './tvServerSeam';
 
 interface ShellData {
@@ -180,8 +182,8 @@ export function handOff(address: string, list: unknown) {
     window.location.replace(address + '/web/');
 }
 
-const openList = (mode: 'launch' | 'select' | 'signout', wanted?: () => boolean) => import('./tvServerList')
-    .then(module => module.showServerList(mode, wanted))
+const openList = (mode: 'launch' | 'select' | 'signout', showing?: () => boolean) => import('./tvServerList')
+    .then(module => module.showServerList(mode, showing))
     .catch(err => console.warn('[tvServerList] the list could not open', err));
 
 // Select Server, Change Server and Sign Out (`Dashboard.selectServer`) open the list inside the TV app.
@@ -195,11 +197,12 @@ tvServerList.open = mode => {
 const OPEN_MS = 15000;
 const START_MS = 60000;
 
-/** How many servers `config.json`'s `tvServers` and this one make: the list a fresh install is seeded with. */
-function seededCount(): Promise<number> {
+/** How many servers `config.json`'s `tvServers` and this one make: the list a fresh install is seeded with.
+ * Null when `config.json` did not answer in time. */
+function seededCount(): Promise<number | null> {
     return new Promise(resolve => {
-        setTimeout(() => resolve(0), 3000);
-        fetch('config.json', { cache: 'no-store' })
+        setTimeout(() => resolve(null), 3000);
+        fetch(assetUrl('config.json'), { cache: 'no-store' })
             .then(response => response.json())
             .then((config: { tvServers?: { address?: string }[] }) => {
                 const origins = new Set([window.location.origin]);
@@ -214,7 +217,7 @@ function seededCount(): Promise<number> {
                 });
                 resolve(origins.size);
             })
-            .catch(() => resolve(0));
+            .catch(() => resolve(null));
     });
 }
 
@@ -260,7 +263,9 @@ if (!switched && window !== window.top) {
     }
     if (fresh) {
         void seededCount().then(count => {
-            if (count < 2) uncover();
+            // Unknown: this start goes on without the list rather than show it late over the page.
+            if (count === null) giveUp();
+            else if (count < 2) uncover();
         });
     }
     setTimeout(giveUp, START_MS);
@@ -280,13 +285,17 @@ if (!switched && window !== window.top) {
             // The remote works again once the list is up; the cover goes when the list closes, or when it does not open in time.
             setTimeout(giveUp, OPEN_MS);
             const opened = setInterval(() => {
-                if (document.querySelector('.dialogContainer .opened')) {
+                // Only the list's own sheet counts: it says so (listUp) right before it shows.
+                if (listUp && document.querySelector('.dialogContainer .opened')) {
                     clearInterval(opened);
-                    listUp = true;
                     window.removeEventListener('keydown', swallow, true);
                 }
             }, 50);
-            void openList('launch', () => !gaveUp).finally(() => {
+            void openList('launch', () => {
+                if (gaveUp) return false;
+                listUp = true;
+                return true;
+            }).finally(() => {
                 clearInterval(opened);
                 uncover();
             });

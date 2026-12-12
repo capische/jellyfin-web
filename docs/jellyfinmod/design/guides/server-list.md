@@ -19,7 +19,8 @@ calls), `design/serverList.scss`; the sheet's options `centered`, `focusId`, `cl
 - At a real start of the app, when two or more servers are known: the list is the first thing seen. The page stays under a
   dark cover (#101010, the remote inert) while it loads and while the list is open; the cover goes when the list closes
   (user, 2026-12-12: "It needs to show server selection first"). A fresh install (no list saved yet) is covered too and
-  uncovers at once when the seeds in `config.json` and this server make fewer than two. The cover never outlasts 15 s once
+  uncovers at once when the seeds in `config.json` (the bundle's own) and this server make fewer than two, or, when
+  `config.json` does not answer within 3 s, uncovers and goes on without the list for that start. The cover never outlasts 15 s once
   the list begins to open, 60 s in all, or 3 s after the page loaded outside the TV app; a list that would come later stays
   shut. Not after a switch, nor on a reload after one. Focus on the server picked last; the check on the server you are on.
 - Always from Select Server (user menu), Change Server (sign-in page) and Sign Out, also with one server known; focus on this
