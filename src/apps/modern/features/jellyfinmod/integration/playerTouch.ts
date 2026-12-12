@@ -203,15 +203,22 @@ const tracksButton = (view: HTMLElement) => {
     tracks.addEventListener('click', () => {
         const shown = [audio, subtitles].filter((elem): elem is HTMLElement => !!elem && !elem.classList.contains('hide'));
         if (shown.length < 2) {
-            shown[0]?.click();
+            if (shown[0]) {
+                shown[0].dataset.jfmodTrackParent = 'player';
+                shown[0].click();
+            }
             return;
         }
         actionsheet.show({
             items: [{ name: globalize.translate('Audio'), id: 'audio' }, { name: globalize.translate('Subtitles'), id: 'subtitles' }],
             positionTo: tracks
         }).then(id => {
-            if (id === 'audio') audio?.click();
-            else if (id === 'subtitles') subtitles?.click();
+            if (id !== 'audio' && id !== 'subtitles') return;
+            const target = id === 'audio' ? audio : subtitles;
+            if (target) {
+                target.dataset.jfmodTrackParent = 'combined';
+                target.click();
+            }
         }, () => undefined);
     });
     return tracks;

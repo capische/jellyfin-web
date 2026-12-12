@@ -68,6 +68,8 @@ export interface ReleasePickerProps {
     /** The title row's place for the Sources icon (P4.FU25); without it the picker has no Sources. */
     sourcesSlot?: HTMLElement;
     showNames?: boolean;
+    /** Shared with the whole picker, including header controls and its portalled menus. */
+    focusIntent?: { current: boolean };
     title?: string;
 }
 
@@ -1523,7 +1525,7 @@ const SearchScopeField: FC<{ series: boolean; title?: string; label: string; val
     props.series ? <Select key={props.label} id='jfmod-releaseEpisode' label='Search For' value={props.value} options={props.options} onChange={props.choose} /> : null;
 
 const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, episodes: givenEpisodes, initialEpisodeId, episodePage,
-    seasonPage, intent, loadEpisodes, onChanged, sourcesSlot, showNames, title }) => {
+    seasonPage, intent, loadEpisodes, onChanged, sourcesSlot, showNames, focusIntent, title }) => {
     const { episodes, loading, listError } = useEpisodeList(givenEpisodes, loadEpisodes, onChanged);
     const [choice, setChoice] = useState(initialEpisodeId ?? (seasonPage === undefined ? '' : SEASON_PREFIX + seasonPage));
     const [profileId, setProfileId] = useState('');
@@ -1536,7 +1538,8 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     const sourcesNow = useRef(sources);
     sourcesNow.current = sources;
     const container = useRef<HTMLDivElement>(null);
-    const choseFocus = useRef(false);
+    const localFocus = useRef(false);
+    const choseFocus = focusIntent ?? localFocus;
     const grab = useGrab(api, onChanged);
     // Pack scopes only where the plugin serves them; an older plugin keeps the episode list (season packs, 2026-10-08).
     const packs = usePluginCapabilities(api).includes(PACKS_CAPABILITY);
@@ -1592,7 +1595,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
         window.requestAnimationFrame(() => {
             const root = container.current;
             // A control chosen while the indexers load keeps focus when a response arrives.
-            if (choseFocus.current && root?.contains(document.activeElement)) return;
+            if (choseFocus.current) return;
             // The D-pad already on a row or its action (rows of an indexer ticked in) stays where it is.
             if (root?.querySelector('.releaseScroll')?.contains(document.activeElement)) return;
             const target = root?.querySelector<HTMLElement>('.rel:not([aria-disabled="true"])')
@@ -1603,7 +1606,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
             // it were selected after a mouse click (user, 2026-10-11).
             if (target && layoutManager.tv) focusManager.focus(target);
         });
-    }, [resultKey]);
+    }, [resultKey, choseFocus]);
 
     const { busy, operation, start } = grab;
     // A grab in the client holds the rows; a finished one a refusal named does not (user report, 2026-10-28).

@@ -805,7 +805,7 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
             if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                 cancelAnimationFrame(releaseFrame);
                 const immediate = event.repeat || repeating;
-                repeating = event.repeat;
+                repeating = repeating || event.repeat;
                 move(index, event.key === 'ArrowRight' ? 1 : -1, immediate);
             } else if (event.key === 'Enter') {
                 // Only the card itself plays; its title link and Download button keep their own Enter.

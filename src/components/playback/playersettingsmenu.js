@@ -51,6 +51,7 @@ function showQualityMenu(player, btn, boxed, parent) {
         positionTo: btn,
         boxed
     }, globalize.translate('Quality'), parent).then(function (id) {
+        if (id === null || id === undefined) return;
         const bitrate = parseInt(id, 10);
         if (bitrate !== selectedBitrate) {
             playbackManager.setMaxStreamingBitrate({
@@ -153,6 +154,7 @@ function showAspectRatioMenu(player, btn, boxed, parent) {
         positionTo: btn,
         boxed
     }, globalize.translate('AspectRatio'), parent).then(function (id) {
+        if (id === null || id === undefined) return;
         if (id) {
             playbackManager.setAspectRatio(id, player);
             return Promise.resolve();
@@ -176,6 +178,7 @@ function showPlaybackRateMenu(player, btn, boxed, parent) {
         positionTo: btn,
         boxed
     }, globalize.translate('PlaybackRate'), parent).then(function (id) {
+        if (id === null || id === undefined) return;
         if (id) {
             playbackManager.setPlaybackRate(id, player);
             return Promise.resolve();
@@ -292,6 +295,7 @@ export function show(options) {
 }
 
 function handleSelectedOption(id, options, player) {
+    if (id == null) return Promise.resolve();
     const parent = () => show(options);
     if (choosePreviousEpisode(id, player)) return Promise.resolve();
     switch (id) {

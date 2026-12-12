@@ -195,7 +195,10 @@ async function checkHome(page, name, cfg) {
         await page.waitForTimeout(1500);
         const backAt = Date.now();
         // Player Back hides its controls first; only the next Back leaves playback.
-        for (let attempt = 0; attempt < 3 && !(await currentRoute(page)).includes('home'); attempt++) await press(page, 'Escape');
+        await press(page, 'Escape');
+        if (['play', 'resume', 'playallfromhere'].includes(command.action)) {
+            for (let attempt = 0; attempt < 2 && !(await currentRoute(page)).includes('home'); attempt++) await press(page, 'Escape');
+        }
         await waitHash(page, 'home', 15000);
         // The mod Home is a React route that composes its rows afresh on Back (upstream's legacy Home is a cached view),
         // so focus returns to the card once the rows' data has arrived: one server round trip, which a loaded host can

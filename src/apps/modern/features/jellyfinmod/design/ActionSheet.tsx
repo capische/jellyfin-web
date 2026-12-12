@@ -81,18 +81,31 @@ export const showDesignSheet = (options: Options) => {
     const dlg = dialogHelper.createDialog({ removeOnClose: true, scrollY: false, enableHistory: options.enableHistory });
     const requestedAnchor = options.positionTo || document.activeElement;
     // Upstream's track lists still open from its hidden buttons; the combined player control is the visible opener.
-    const playerTracks = requestedAnchor?.matches('.btnAudio, .btnSubtitles') && !requestedAnchor.getClientRects().length ?
-        requestedAnchor.closest('.jfmod-dsPlayer')?.querySelector<HTMLElement>('.jfmod-pcTracks') : null;
-    const anchor = playerTracks || requestedAnchor;
+    const trackButton = requestedAnchor?.matches('.btnAudio, .btnSubtitles') ? requestedAnchor as HTMLElement : null;
+    const playerTracks = trackButton?.closest('.jfmod-dsPlayer')?.querySelector<HTMLElement>('.jfmod-pcTracks');
+    const trackParent = trackButton?.dataset.jfmodTrackParent;
+    if (trackButton) delete trackButton.dataset.jfmodTrackParent;
+    const secondary = !!trackButton && options.title === globalize.translate('SecondarySubtitles');
+    const anchor = trackButton && !trackButton.getClientRects().length ? playerTracks ?? requestedAnchor : requestedAnchor;
     let selected: string | null = null;
     let closing = false;
     let backedOut = false;
     let resolved = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const returnToTrackParent = () => {
+        if (!backedOut || !trackButton) return;
+        if (secondary) {
+            trackButton.dataset.jfmodTrackParent = trackParent ?? 'player';
+            setTimeout(() => trackButton.click(), 0);
+        } else if (trackParent === 'combined' && playerTracks?.isConnected) {
+            setTimeout(() => playerTracks.click(), 0);
+        }
+    };
     return new Promise<string | null>((resolve, reject) => {
         const choose = (id: string | null) => {
             if (closing) return;
             selected = id;
+            if (id === 'secondarysubtitle' && trackButton) trackButton.dataset.jfmodTrackParent = trackParent ?? 'player';
             if (id !== null && options.resolveOnClick && (!Array.isArray(options.resolveOnClick) || options.resolveOnClick.includes(id))) {
                 resolved = true;
                 resolve(id);
@@ -111,9 +124,9 @@ export const showDesignSheet = (options: Options) => {
             if (resolved) return;
             if (selected === null) {
                 if (anchor?.closest('.jfmod-dsPlayer')) {
-                    if (playerTracks?.isConnected) {
-                        // The native list resolves to its unchanged track on cancellation; its caller must not change it.
-                        if (backedOut) setTimeout(() => playerTracks.click(), 0);
+                    if (trackButton) {
+                        // A direct one-list opener has no intermediate parent. Secondary Subtitles returns to the primary list.
+                        returnToTrackParent();
                         const current = options.items.find(item => item.selected);
                         resolve(current?.id ?? current?.value ?? null);
                     } else {

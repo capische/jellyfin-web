@@ -135,3 +135,5 @@ Code: `components/ReleaseSources.tsx` (`ReleaseSources`, `useTrain`), `component
   (`.ttl`), the whole line ending in an ellipsis when it does not fit. No second line under it.
 - A **movie** draws no Search For (it had one fixed option, the movie's own name, which the head now says). Quality Profile then stands
   alone at the half it has beside Search For on a series (`.pmchoices .fld:only-child`). A series keeps Search For.
+
+**TVR7 focus ownership delta (built; targeted Chromium/Chrome retest passed 2026-12-11; physical-TV acceptance pending):** interaction anywhere in the picker, including Show Names, the header Sources control, its menu and information portal, ends automatic result-focus placement. Late indexer results preserve the control the viewer selected.
