@@ -188,8 +188,8 @@ const firstToWatchIn = (episodes: SeriesEpisode[], season: number) => {
     return unwatched >= 0 ? unwatched : episodes.findIndex(episode => episode.season === season);
 };
 
-/** One glide of the row (titleTop.scss): the page's details follow a single press when its card has arrived. */
-const MOVE_REST_MS = 500;
+/** The remote is at rest this long after a single press (φ⁻³ s; the user, 2026-12-12): the page's details follow then. */
+const MOVE_REST_MS = 236;
 /** After a held run is released: long enough to tell a release from the gap between two presses. */
 const KEY_REST_MS = 150;
 /** A key reported down that has moved nothing for this long is taken as released (a key-up that never came). */
@@ -204,7 +204,7 @@ const KEY_LOST_MS = 2000;
  * presses. The row now moves this key instead. Only what must agree with the ring at once reads it (`useLiveEpisode`): the row
  * itself and the head's main button with its time, so the episode's identity, its progress and what OK does are never behind.
  * The page's selection, and with it the tracks, About, the guest stars and the item read, follows when the remote rests:
- * `MOVE_REST_MS` after a single press, `KEY_REST_MS` after a held run is released, never while Left or Right is still down
+ * `MOVE_REST_MS` (φ⁻³ s) after a single press, `KEY_REST_MS` after a held run is released, never while Left or Right is still down
  * (a remote whose repeat starts late must not have the page drawn under its first repeat), and at once when the focus leaves
  * the row or OK is pressed. A click, the computer's strip and the phone's slider select for good straight away (`set`).
  */
@@ -772,15 +772,102 @@ const focusRing = (card?: HTMLElement) => {
     return shadow === 'none' ? '' : shadow;
 };
 
+/**
+ * A held key's slide (the user, 2026-12-12, on the approved TV mockup: "looks okay"): the row moves one card in φ⁻⁴ s on its
+ * transform only, easing out, while the cards take their sizes, the ring its card and the captions their places on the same
+ * frame (tvResponse.scss). A single press keeps the 0.486 s glide.
+ */
+const HELD_SLIDE_MS = 146;
+const HELD_EASE = [0.2, 0.6, 0.3, 1] as const;
+/** How far along its way a cubic-bezier(x1, y1, x2, y2) movement is at `time` (0 to 1) of its length. */
+const easedAt = ([x1, y1, x2, y2]: readonly number[], time: number) => {
+    const curve = (a: number, b: number, t: number) => 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t;
+    let low = 0;
+    let high = 1;
+    for (let step = 0; step < 16; step++) {
+        const middle = (low + high) / 2;
+        if (curve(x1, x2, middle) < time) low = middle;
+        else high = middle;
+    }
+    return curve(y1, y2, (low + high) / 2);
+};
+/** One card's step along the row: two small cards' distance, read once (the row needs three cards for it; fewer do not slide). */
+const railPitch = (rail: HTMLElement) => {
+    const card = rail.querySelector<HTMLElement>('.cell[data-key]:not(.sel) + .cell[data-key]:not(.sel)');
+    return card ? card.offsetLeft - (card.previousElementSibling as HTMLElement).offsetLeft : 0;
+};
+
+interface RowMotion { slide?: Animation; ring?: Animation; arrivals: Animation[]; held?: { from: number } }
+/** A held key's move, before React draws it: the motion under way ends, and the held slide's own remaining distance is kept. */
+const takeHeldMove = (rail: HTMLElement, moved: number, motion: RowMotion) => {
+    const last = motion.held;
+    // Under way or about to start (an older engine calls the second "pending").
+    const state = motion.slide?.playState;
+    const sliding = !!last && !!state && state !== 'finished' && state !== 'idle';
+    // At the row's end a repeat moves nothing: the slide under way finishes.
+    if (!moved && sliding) return null;
+    const rest = last && sliding ? last.from * (1 - easedAt(HELD_EASE, Math.min(1, Number(motion.slide?.currentTime ?? 0) / HELD_SLIDE_MS))) : 0;
+    motion.held = undefined;
+    motion.slide?.cancel();
+    motion.ring?.cancel();
+    motion.arrivals.forEach(arrival => {
+        arrival.cancel();
+    });
+    motion.arrivals = [];
+    // The glide's leaving cards go; a held run's own stay until they have faded.
+    if (!sliding) {
+        rail.querySelectorAll('.jfmod-ghost').forEach(ghost => {
+            ghost.remove();
+        });
+    }
+    if (!moved) return null;
+    const leaving = moved > 0 ? rail.querySelector<HTMLElement>('.cell[data-key]')?.cloneNode(true) as HTMLElement | undefined : undefined;
+    return { moved, rest, leaving };
+};
+
 const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
     const before = useRef<{ start: number; ring: string; widths: Map<string, number>; lefts: Map<string, number>; nodes: Map<string, HTMLElement>;
         ghosts: Array<[HTMLElement, number]> } | null>(null);
     // The running slide and ring fade, kept here: getAnimations() is newer than the TV's Chromium 79.
-    const running = useRef<{ slide?: Animation; ring?: Animation; arrivals: Animation[] }>({ arrivals: [] });
+    const running = useRef<RowMotion>({ arrivals: [] });
+    // A held key's move, taken before React draws it: how many cards, how far the slide under way still had to go, and the card
+    // that leaves the first slot.
+    const heldMove = useRef<{ moved: number; rest: number; leaving?: HTMLElement } | null>(null);
+    const pitch = useRef(0);
     useLayoutEffect(() => {
         const prev = before.current;
         before.current = null;
         const rail = row.current;
+        const held = heldMove.current;
+        heldMove.current = null;
+        if (held && rail) {
+            pitch.current = pitch.current || railPitch(rail);
+            const step = pitch.current;
+            if (!step) return;
+            // From where the row is: a repeat during a slide carries on from there instead of starting again. Never further than
+            // two cards to the right of its place, nor one to the left, where the card with the ring comes in over the screen's
+            // edge: about half of it shows on a step's first frame, however fast the keys come.
+            const from = Math.max(-step, Math.min(2 * step, held.moved * step + held.rest));
+            running.current.held = { from };
+            const timing = { duration: HELD_SLIDE_MS, easing: `cubic-bezier(${HELD_EASE.join(', ')})` };
+            running.current.slide = rail.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], timing);
+            // The cards that left earlier in this run move on with the row; the one leaving now goes out from the first slot, small.
+            rail.querySelectorAll<HTMLElement>('.jfmod-ghost').forEach(ghost => {
+                ghost.style.left = (parseFloat(ghost.style.left) - held.moved * step) + 'px';
+            });
+            const ghost = held.leaving;
+            if (ghost) {
+                ghost.classList.add('jfmod-ghost');
+                ghost.classList.remove('focusable', 'sel', 'focus');
+                ghost.removeAttribute('data-key');
+                ghost.removeAttribute('tabindex');
+                ghost.setAttribute('aria-hidden', 'true');
+                ghost.style.left = -step + 'px';
+                rail.appendChild(ghost);
+                ghost.animate([{ opacity: 1 }, { opacity: 1, offset: 0.618 }, { opacity: 0 }], { ...timing, fill: 'forwards' }).onfinish = () => ghost.remove();
+            }
+            return;
+        }
         if (!prev || !rail || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         // An even ease in and out (φ⁻², φ⁻¹), not --ease's quick pull at the start (the user, 2026-11-24).
         // A press during a slide carries on at speed (ease out only), so a held key glides instead of stopping at every card.
@@ -800,6 +887,7 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
         // Positions are taken as drawn, so a press during a slide carries on from where the row is instead of jumping (a held or
         // quickly repeated key): the running slide stops, and the row and every card leaving it go on from where they are.
         running.current.slide?.cancel();
+        running.current.held = undefined;
         const origin = rail.getBoundingClientRect().left;
         const shift = (prev.lefts.get(kept.dataset.key ?? '') ?? 0) - kept.getBoundingClientRect().left;
         running.current.slide = rail.animate([{ transform: `translateX(${shift}px)` }, { transform: 'none' }], timing);
@@ -836,18 +924,10 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
         const rail = row.current;
         if (!rail) return;
         if (immediate) {
-            // A held remote advances faster than the approved single-press glide. Finish that motion before retargeting,
-            // including incoming opacity, so the actual focused card cannot trail outside the viewport.
+            // A held remote advances faster than the approved single-press glide: that motion ends here, including incoming
+            // opacity, and the held slide (the layout effect above) carries the row on from where its own last slide had got to.
             before.current = null;
-            running.current.slide?.cancel();
-            running.current.ring?.cancel();
-            running.current.arrivals.forEach(animation => {
-                animation.cancel();
-            });
-            running.current.arrivals = [];
-            rail.querySelectorAll('.jfmod-ghost').forEach(ghost => {
-                ghost.remove();
-            });
+            heldMove.current = takeHeldMove(rail, start - Number(rail.dataset.first ?? 0), running.current);
             return;
         }
         const cards = Array.from(rail.querySelectorAll<HTMLElement>('.cell[data-key]'));
@@ -884,8 +964,9 @@ interface RowWindow {
 }
 /**
  * On the row while Left or Right is held, and for `HELD_COOL_MS` after: the ring moves at once, so the cards take their sizes
- * and the captions their places with no glide (tvResponse.scss; review 2026-12-12, performance 3). It stays one glide's length
- * past the run, so no caption's fade is still under way when the glide comes back; a press inside that moment moves at once too.
+ * and the captions their places with no glide (tvResponse.scss; review 2026-12-12, performance 3), and the row slides under them
+ * in φ⁻⁴ s on its transform (`useRowSlide`). It stays one glide's length past the run, so no caption's fade is still under way
+ * when the glide comes back; a press inside that moment moves the same way.
  */
 const HELD = 'data-jfmod-held';
 const HELD_COOL_MS = 500;
