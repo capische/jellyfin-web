@@ -133,9 +133,34 @@ export function handOff(address: string, list: unknown) {
     window.location.replace(address + '/web/');
 }
 
-/* At a real start of the app the list opens once the first page is up and focused. A page that
- * arrived by a switch (or a reload of one) is not a start. */
+/* At a real start of the app the list opens before anything else is seen: when the list already
+ * knows two or more servers, the page stays covered (and the remote does nothing under it) until
+ * the list is up, so the app shows Select Server first, not Home. A page that arrived by a switch
+ * (or a reload of one) is not a start. */
 if (!switched && window !== window.top) {
+    let known = 0;
+    try {
+        known = (JSON.parse(localStorage.getItem(LIST_KEY) || 'null') as { servers?: unknown[] } | null)?.servers?.length || 0;
+    } catch {
+        known = 0;
+    }
+    let cover: HTMLElement | null = null;
+    const swallow = (event: KeyboardEvent) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    };
+    const uncover = () => {
+        if (!cover) return;
+        cover.remove();
+        cover = null;
+        window.removeEventListener('keydown', swallow, true);
+    };
+    if (known >= 2) {
+        cover = document.createElement('div');
+        cover.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:999997;background:#101010';
+        document.documentElement.appendChild(cover);
+        window.addEventListener('keydown', swallow, true);
+    }
     const started = Date.now();
     let since = 0;
     const tick = () => {
@@ -144,11 +169,24 @@ if (!switched && window !== window.top) {
             && !document.querySelector('.dialogContainer .dialog.opened');
         since = ready ? (since || Date.now()) : 0;
         if (since && Date.now() - since >= 600) {
+            // The list opens over the cover; the cover goes once the list is up, or when it does not open.
+            const opened = setInterval(() => {
+                if (document.querySelector('.dialogContainer .dialog.opened')) {
+                    clearInterval(opened);
+                    uncover();
+                }
+            }, 50);
             import('../components/tvServerList/tvServerList')
                 .then(module => module.showServerList('launch'))
-                .catch(err => console.warn('[tvServerList] the list could not open', err));
+                .catch(err => console.warn('[tvServerList] the list could not open', err))
+                .finally(() => {
+                    clearInterval(opened);
+                    uncover();
+                });
         } else if (Date.now() - started < 60000) {
             setTimeout(tick, 300);
+        } else {
+            uncover();
         }
     };
     setTimeout(tick, 300);
