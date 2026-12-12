@@ -4,8 +4,32 @@ import './playbackStart.scss';
 
 let dismiss: (() => void) | undefined;
 
+export const PLAYBACK_FAILED = 'jfmod-playbackfailed';
+export interface PlaybackFailure { reason: string }
+/**
+ * A start that failed without a word (TVR23; the user 2026-12-12, mockup reviews/tv-response/ux-mockup, idea 7): the read or the
+ * start was refused or never answered (the server out of reach). Upstream rejects with nothing when it has shown its own
+ * message or the viewer cancelled, so only a rejection that carries its reason is told to the page, whose pressed control says
+ * so (`TitlePage.tsx`, `SeriesEpisodes.tsx`).
+ */
+export const reportPlaybackFailure = (error: unknown) => {
+    if (error === undefined || error === null) return;
+    const failed = error as { status?: number; response?: { status?: number } };
+    const reason = failed.status ?? failed.response?.status ? 'Server error' : 'No connection';
+    document.dispatchEvent(new CustomEvent<PlaybackFailure>(PLAYBACK_FAILED, { detail: { reason } }));
+};
+
 /** Keep the upstream start promise/result, including its rejection. No playback or routing decisions live here. */
 export const withPlaybackStart = async <T>(manager: object, local: boolean, start: () => Promise<T>): Promise<T> => {
+    try {
+        return await withStartScreen(manager, local, start);
+    } catch (error) {
+        reportPlaybackFailure(error);
+        throw error;
+    }
+};
+
+const withStartScreen = async <T>(manager: object, local: boolean, start: () => Promise<T>): Promise<T> => {
     const root = document.documentElement;
     if (!local || !root.classList.contains('jfmod-chrome') || root.classList.contains('jfmod-chromePlayer')) return start();
     dismiss?.();

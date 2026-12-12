@@ -14,6 +14,7 @@ import { entryDetailQuery, entryIdQuery } from '../hooks/useEntries';
 import { RELEASES_CAPABILITY, usePluginCapabilities } from '../hooks/useAcquisition';
 import { loadEpisodeList, openReleasePicker } from '../integration/releasePicker';
 import { restoreFocusTo } from '../integration/stockHeaderButton';
+import { PLAYBACK_FAILED, reportPlaybackFailure, type PlaybackFailure } from '../integration/playbackStart';
 import { sameItemId } from '../constants/versions';
 import { getTmdbImage, selectedEpisodeParam, selectedSeasonParam } from '../utils/entryLinks';
 import { type EntryEpisode, FileState } from '../types/entry';
@@ -366,9 +367,13 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
             source = sameItemId(file?.Id, sourceId) ? Promise.resolve(file!) :
                 getLibraryApi(api).getItem({ itemId: sourceId, userId }).then(response => response.data);
         }
+        // The file's own read failing is a failed start too (the start itself reports its own, `withPlaybackStart`).
         void source.then(playing => playbackManager.play({ ids: [itemId], serverId: series?.ServerId,
             startPositionTicks: partWay(playPercent(playing)) ? playing.UserData?.PlaybackPositionTicks ?? 0 : undefined,
-            mediaSourceId: sourceId, audioStreamIndex: picked?.audio, subtitleStreamIndex: picked?.subtitle })).catch(console.error);
+            mediaSourceId: sourceId, audioStreamIndex: picked?.audio, subtitleStreamIndex: picked?.subtitle }), error => {
+            reportPlaybackFailure(error);
+            throw error;
+        }).catch(console.error);
     }, [api, userId, series?.ServerId, tracks, file]);
     const refetch = detail.refetch;
     const download = useCallback((episode: SeriesEpisode, opener: HTMLElement) => {
@@ -984,6 +989,7 @@ interface RowWindow {
  * when the glide comes back; a press inside that moment moves the same way.
  */
 const HELD = 'data-jfmod-held';
+const FAILED = 'data-jfmod-failed';
 const HELD_COOL_MS = 500;
 const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: RowWindow) => {
     const latest = useRef(state);
@@ -1030,8 +1036,14 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
             series.live.move(episodes[next].key);
             setFocusKey(episodes[next].key);
         };
+        // A play that failed on a card says so on the card's last line, until the ring leaves it or OK tries again (TVR23).
+        const failed = (event: Event) => {
+            const card = document.activeElement;
+            if (card instanceof HTMLElement && node.contains(card) && card.matches('.cell[data-key]')) card.setAttribute(FAILED, (event as CustomEvent<PlaybackFailure>).detail.reason);
+        };
         const press = (episode: SeriesEpisode, card: HTMLElement) => {
             const { series } = latest.current;
+            card.removeAttribute(FAILED);
             if (episode.hasFile) series.play(episode);
             else if (!episode.airs && series.canAcquire && episode.entryEpisode) series.download(episode, card);
         };
@@ -1067,11 +1079,13 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
         };
         // The focus has left the row for something else on the page (Up to the season, Down to Cast): the page follows at once.
         const left = (event: FocusEvent) => {
+            if (event.target instanceof HTMLElement) event.target.removeAttribute(FAILED);
             if (event.relatedTarget instanceof Node && !node.contains(event.relatedTarget)) latest.current.series.live.settle();
         };
         node.addEventListener('keydown', key);
         node.addEventListener('focusout', left);
         document.addEventListener('keyup', release);
+        document.addEventListener(PLAYBACK_FAILED, failed);
         return () => {
             cancelAnimationFrame(releaseFrame);
             clearTimeout(cooling);
@@ -1079,6 +1093,7 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
             node.removeEventListener('keydown', key);
             node.removeEventListener('focusout', left);
             document.removeEventListener('keyup', release);
+            document.removeEventListener(PLAYBACK_FAILED, failed);
         };
     }, [row, on]);
 };

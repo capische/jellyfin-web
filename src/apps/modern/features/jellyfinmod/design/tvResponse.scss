@@ -108,3 +108,30 @@
 }
 
 html:not(.jfmod-startingPlayback) .jfds.jfmod-tvResponse.layout-tv.loadingportal { animation: jfmod-spinnerWait 0.382s linear; }
+
+// A play that failed is said at the control that was pressed (TVR23; the user 2026-12-12, mockup idea 7; title-pages.md): the
+// main button's two lines in the theme's failure ink (`--err`, #ff7b72), the first at 600; an episode card's last line.
+.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .actbar.jfmod-pillT .jfmod-playTime.jfmod-bad .t1,
+.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .actbar.jfmod-pillT .jfmod-playTime.jfmod-bad .t2 {
+    color: var(--err);
+    opacity: 1;
+}
+
+.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .actbar.jfmod-pillT .jfmod-playTime .jfmod-tgBad,
+.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .actbar.jfmod-pillT .jfmod-playTime.jfmod-bad .t1 { font-weight: 600; }
+
+.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .jfmod-epRow .erail .cell[data-jfmod-failed] .capt .ln.d {
+    position: relative;
+    visibility: hidden;
+}
+
+.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .jfmod-epRow .erail .cell[data-jfmod-failed] .capt .ln.d::after {
+    content: 'Couldn\2019t play \00b7  OK to retry';
+    position: absolute;
+    top: 0;
+    left: 0;
+    color: var(--err);
+    font-weight: 600;
+    white-space: nowrap;
+    visibility: visible;
+}

@@ -31,6 +31,7 @@ import { TrackLanguage, TrackText } from '../components/TrackDropdown';
 import { formatBytes } from '../constants/queue';
 import { rememberCommandOpener } from '../integration/commandOpener';
 import { deviceMediaSource } from '../integration/deviceSource';
+import { PLAYBACK_FAILED, type PlaybackFailure } from '../integration/playbackStart';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
 import { createFocusOwnership, type FocusOwnership } from '../utils/focusOwnership';
 import { useSeriesEpisodes, useLiveEpisode, useInsideFit, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, GuestStars, PlayFill, PlaySmall, PlayTime, PillLines, usePlayTime, runtimeText, partWay, episodeWords, episodeLabel, playPercent, playWord, resumeTicks, episodeItemQuery, type SeriesModel } from './SeriesEpisodes';
@@ -411,9 +412,40 @@ const TvPill: FC<TitlePillProps & { item: BaseItemDto }> = ({ view, item, comman
     const taken = pill?.main.kind === 'button' ? pill.main.command : undefined;
     const rest = commands.filter(command => !moved.has(command) && (!taken || command.node.className !== taken));
     const button = (command: TitleCommand) => <Command key={command.key} view={view} command={command} item={item} />;
+    const bar = useRef<HTMLDivElement>(null);
+    const split = !!pill;
+    // A play that failed at this button (TVR23, the mockup's idea 7): the button is Retry in the same box, the reason in its two
+    // lines, until OK tries again, the ring leaves it, or the button is another episode's.
+    const playing = (seriesMain ? episode?.key : item.Id) ?? '';
+    const [failure, setFailure] = useState<{ of: string; reason: string }>();
+    const current = useRef(playing);
+    current.current = playing;
+    useEffect(() => {
+        const failed = (event: Event) => {
+            // The ring has not moved: only the button that was pressed says so.
+            const active = document.activeElement;
+            if (active && bar.current?.contains(active) && active.matches('button.play:not(.mainb)')) setFailure({ of: current.current, reason: (event as CustomEvent<PlaybackFailure>).detail.reason });
+        };
+        const left = (event: FocusEvent) => {
+            if (event.target instanceof HTMLElement && event.target.matches('button.play')) setFailure(undefined);
+        };
+        const node = bar.current;
+        document.addEventListener(PLAYBACK_FAILED, failed);
+        node?.addEventListener('focusout', left);
+        return () => {
+            document.removeEventListener(PLAYBACK_FAILED, failed);
+            node?.removeEventListener('focusout', left);
+        };
+    }, [split]);
     if (!pill) return <div className='actbar glassy focuscontainer-x short'>{rest.map(button)}</div>;
-    return <div className='actbar focuscontainer-x jfmod-split jfmod-pillT'>
-        <div className='jfmod-glP glassy'><TvMainPlace main={pill.main} ghosts={pill.ghosts} /><PillLines first={pill.lines[0]} second={pill.lines[1]} /></div>
+    const retry = failure?.of === playing && pill.main.kind === 'button' && !pill.main.primary ? pill.main : undefined;
+    const main: TvMain = retry ? { ...retry, icon: 'refresh', label: 'Retry', aria: 'Retry', percent: undefined, press: opener => {
+        setFailure(undefined);
+        retry.press(opener);
+    } } : pill.main;
+    const lines = retry && failure ? ['Couldn’t play', failure.reason] : pill.lines;
+    return <div ref={bar} className='actbar focuscontainer-x jfmod-split jfmod-pillT'>
+        <div className='jfmod-glP glassy'><TvMainPlace main={main} ghosts={pill.ghosts} /><PillLines first={lines[0]} second={lines[1]} bad={!!retry} /></div>
         {rest.length > 0 && <div className='jfmod-glA glassy'>{rest.map(button)}</div>}
     </div>;
 };
