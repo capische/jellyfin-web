@@ -33,7 +33,7 @@ interface List {
     startup?: string;
     /** The server picked last, the list's starting focus at launch. */
     last?: string;
-    /** When the list last changed; the newer copy wins when two meet at a switch. A seed is 0. */
+    /** When the list was last edited (add, rename, remove; not a pick); the newer copy wins when two meet at a switch. A seed is 0. */
     changed: number;
 }
 
@@ -79,9 +79,17 @@ function save(list: List) {
     localStorage.setItem(LIST_KEY, JSON.stringify(list));
 }
 
-async function seeds(): Promise<Server[]> {
+/** Resolves `fallback` when `promise` takes longer than CHECK_MS, so opening the list never hangs. */
+const bounded = <T>(promise: Promise<T>, fallback: T) => Promise.race([
+    promise,
+    new Promise<T>(resolve => setTimeout(() => resolve(fallback), CHECK_MS))
+]);
+
+/** The servers in `config.json`'s `tvServers`; null when it did not answer in time. */
+async function seeds(): Promise<Server[] | null> {
     try {
-        const config = await (await fetchLocal('config.json', { cache: 'no-store' })).json() as { tvServers?: { name?: string; address?: string }[] };
+        const config = await bounded(fetchLocal('config.json', { cache: 'no-store' }).then(response => response.json()), null) as { tvServers?: { name?: string; address?: string }[] } | null;
+        if (!config) return null;
         return (config.tvServers || []).flatMap(seed => {
             const address = norm(seed.address || '');
             return address ? [{ address, label: seed.name || shown(address) }] : [];
@@ -121,16 +129,22 @@ function check(address: string, spinner: boolean): Promise<PublicInfo | null | '
     });
 }
 
-async function signedInAs(): Promise<string | null> {
+/** The user signed in here; null when signed out; undefined when the server did not say in time. */
+async function signedInAs(): Promise<string | null | undefined> {
     const apiClient = ServerConnections.currentApiClient();
     if (!apiClient?.getCurrentUserId()) return null;
-    const user = await apiClient.getCurrentUser().catch(() => null);
-    return user?.Name || null;
+    const user = await bounded(apiClient.getCurrentUser().catch(() => null), undefined);
+    return user === undefined ? undefined : user?.Name || null;
 }
 
 async function prepare(mode: ListMode): Promise<List> {
     let list = load();
-    if (!list?.servers.length) list = { servers: await seeds(), changed: 0 };
+    let unseeded = false;
+    if (!list?.servers.length) {
+        const seeded = await seeds();
+        unseeded = !seeded;
+        list = { servers: seeded || [], changed: 0 };
+    }
     const self = here();
     let entry = list.servers.find(server => server.address === self);
     if (!entry) {
@@ -140,7 +154,8 @@ async function prepare(mode: ListMode): Promise<List> {
         list.servers.push(entry);
     }
     if (mode === 'launch') list.startup = self;
-    save(list);
+    // A list made while config.json did not answer is not kept, so the next start seeds it.
+    if (!unseeded) save(list);
     return list;
 }
 
@@ -158,17 +173,17 @@ async function notAnswering(server: Server, hereLabel: string) {
 }
 
 /** Picks another server: checks it, then hands the app over. Returns true when the list is done. */
-async function pick(list: List, server: Server, user: string | null): Promise<boolean> {
+async function pick(list: List, server: Server, user: string | null | undefined): Promise<boolean> {
     const hereLabel = list.servers.find(entry => entry.address === here())?.label || shown(here());
     for (;;) {
         const info = await check(server.address, true);
         if (info === 'cancel') return false;
         if (info) {
             const self = list.servers.find(entry => entry.address === here());
-            if (self) self.user = user;
+            if (self && user !== undefined) self.user = user;
             server.own = info.ServerName;
+            // A pick is no edit: it leaves `changed` alone, so this copy cannot overwrite newer edits there.
             list.last = server.address;
-            list.changed = Date.now();
             save(list);
             loading.show();
             handOff(server.address, list);
@@ -302,7 +317,7 @@ function signInLine(known: string | null | undefined) {
     return known === null ? 'Not signed in' : '';
 }
 
-function listItems(list: List, focus: string, user: string | null) {
+function listItems(list: List, focus: string, user: string | null | undefined) {
     const self = here();
     const items: object[] = list.servers.map((server, index) => {
         const isHere = server.address === self;
@@ -320,7 +335,7 @@ function listItems(list: List, focus: string, user: string | null) {
 }
 
 /** Acts on a row of the list. Returns the next focus, or null when the list is done. */
-async function choose(list: List, id: string, focus: string, user: string | null): Promise<string | null> {
+async function choose(list: List, id: string, focus: string, user: string | null | undefined): Promise<string | null> {
     const self = here();
     if (id === 'add') return await add(list) || focus;
     if (id === 'edit') {
@@ -332,8 +347,8 @@ async function choose(list: List, id: string, focus: string, user: string | null
     return await pick(list, server, user) ? null : server.address;
 }
 
-/** Opens the server list. At launch it opens only when two or more servers are known. */
-export async function showServerList(mode: ListMode) {
+/** Opens the server list. At launch it opens only when two or more servers are known; `showing()` runs right before each sheet and keeps the list shut when it returns false. */
+export async function showServerList(mode: ListMode, showing: () => boolean = () => true) {
     if (open) return;
     open = true;
     try {
@@ -345,6 +360,7 @@ export async function showServerList(mode: ListMode) {
         let focus: string | null = mode === 'launch' && list.last ? list.last : self;
         while (focus) {
             const user = await signedInAs();
+            if (!showing()) return;
             const id = await actionsheet.show({
                 title: 'Select Server',
                 text: mode === 'signout' ? `Signed out of ${hereLabel}.` : undefined,
