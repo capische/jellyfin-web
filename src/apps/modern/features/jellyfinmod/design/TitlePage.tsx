@@ -936,9 +936,14 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     useEffect(() => setShown(drawn), [drawn]);
     useEffect(() => {
         // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
-        if (device !== 'tv' || !drawn || focused.current || !focusOwnership.current?.owned()
+        if (device !== 'tv' || !drawn || !focusOwnership.current?.owned()
             || !model.commands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;
-        if (document.activeElement && document.activeElement !== document.body && !view.contains(document.activeElement)) return;
+        const active = document.activeElement;
+        const lost = !active || active === document.body;
+        // Once placed, the focus is placed again only when the control that held it is gone: a movie with no file gets Download
+        // after the first placement, which draws the action bar anew and removed the focused "Mark Played" (review P2-3). The
+        // viewer's own input ends the ownership, so a focus they moved is never taken.
+        if (focused.current ? !lost : !lost && !view.contains(active)) return;
         const first = ref.current.querySelector<HTMLElement>('.actbar .play, .actbar button');
         if (first) focusManager.focus(first);
         focused.current = true;
