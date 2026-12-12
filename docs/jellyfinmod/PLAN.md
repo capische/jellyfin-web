@@ -10,6 +10,18 @@ animation snapshots; TVR7 initial focus ownership on Home, grids and cold title 
 TVR10 grouped retention summaries; TVR11 batched series played dates; TVR12 interrupted quarantine purge recovery;
 TVR13 menu close focus ownership. Web and plugin repairs live on `tv-response-50ms`; TVR12 has a Linux integration regression.
 
+**Fix round after the Fable review (2026-12-12, TVR14–TVR15): built (not accepted).** On `tv-response-fable` in both repositories, cut
+from `tv-response-50ms`, not pushed. TVR7: Back with the focus in the top bar returns to the card on grids and Home again; the bar's
+Favorites moves the focus into the page; a movie without a file keeps its first focus when Download replaces Mark Played; Home's
+restore waits for the slot's rows before it falls back to a position. TVR13: a dismissed track list with no selected row rejects
+again. TVR14: the query cache is written to IndexedDB when the remote is quiet (at most every 2 s, never within 1 s of a key) and,
+with an explicitly committed write, when the page is hidden or left; the mod's shell only, upstream's persister is wrapped, not
+changed. TVR15 (plugin): the browse grid's native rows come from one batch DTO call; 13 Browse answers byte-identical, a 32-series
+page 171 ms to 24 ms. Measured on local alpha in bundled Chromium only, at 1920x1080 and 1280x720: single episode rail presses at
+4x slowdown 42–66 ms to 20–22 ms p50, at 6x 64–116 ms to 30–34 ms; Home, grids and the movie page unchanged. Not run: real Chrome,
+the physical TV, the Linux suites, the Codex review. Open from the review: gain 3 (less work per rail move; the rail still passes
+33 ms on 5 to 20 of 42 held presses at 6x) and P3 items 2–12.
+
 **Title top (2026-11-06, D288–D295): built (not accepted), computer first look.** Stacked φ⁸ reading/status, Download copy, missing-state pill/line/card and watched dates. No commit or deployment; server data untouched. Phone/TV specifics, full matrix and review remain after user approval. See [title pages](design/guides/title-pages.md).
 
 Task list for agents. Each task is self-contained: an agent that has read the **Briefing** below
