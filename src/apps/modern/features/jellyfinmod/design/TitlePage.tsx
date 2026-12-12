@@ -33,7 +33,7 @@ import { rememberCommandOpener } from '../integration/commandOpener';
 import { deviceMediaSource } from '../integration/deviceSource';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
 import { createFocusOwnership, type FocusOwnership } from '../utils/focusOwnership';
-import { useSeriesEpisodes, useInsideFit, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, GuestStars, PlayFill, PlaySmall, PlayTime, playPercent, playWord, resumeTicks, episodeItemQuery, type SeriesModel } from './SeriesEpisodes';
+import { useSeriesEpisodes, useLiveEpisode, useInsideFit, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, GuestStars, PlayFill, PlaySmall, PlayTime, playPercent, playWord, resumeTicks, episodeItemQuery, type SeriesModel } from './SeriesEpisodes';
 import { About, Credits, FactsLine, useFlowWindow, useNarrowComputer, useFitLines, type AboutFile } from './TitleAbout';
 
 const slots = new WeakMap<HTMLElement, Map<string, HTMLDivElement>>();
@@ -318,16 +318,19 @@ const useMovedActions = (view: HTMLElement, item: BaseItemDto | undefined, comma
 };
 
 /** The time beside Play (not on a phone, whose time is inside Play): a series' selected episode's, or the title's own. */
-const pillTime = (series: SeriesModel, item: BaseItemDto, timed: boolean) => {
-    if (series.active) return <SeriesPlayTime series={series} />;
+const pillTime = (series: SeriesModel, episode: SeriesModel['selected'], item: BaseItemDto, timed: boolean) => {
+    if (series.active) return <SeriesPlayTime episode={episode} />;
     return timed ? <PlayTime ticks={item.RunTimeTicks} position={resumeTicks(item)} /> : null;
 };
 
 const TitlePill: FC<TitlePillProps> = ({ view, item, commands, series, split, redesign, download }) => {
     const seriesMain = series.active;
     const ref = useRef<HTMLDivElement>(null);
+    // A series' main button and its time are the episode's under the remote: on the TV's row that is ahead of the page's own
+    // selection while the remote moves, and the pill is drawn again on its own, without the page (fix round 2, TVR17).
+    const episode = useLiveEpisode(series);
     const main = seriesMain ? undefined : commands.find(command => command.play || (download && command.icon === 'cloud'));
-    const hasMain = seriesMain ? seriesHasMain(series) : !!main;
+    const hasMain = seriesMain ? seriesHasMain(series, episode) : !!main;
     const kind = item && hasMain ? split : undefined;
     const inside = kind === 'inside';
     const moved = useMovedActions(view, item, commands, kind);
@@ -336,12 +339,12 @@ const TitlePill: FC<TitlePillProps> = ({ view, item, commands, series, split, re
         <Command key={command.key} view={view} command={command} item={item} download={download && command.icon === 'cloud'} />);
     if (!kind || !item) {
         return <div className={'actbar glassy focuscontainer-x' + (download || seriesMain || commands.some(command => command.play) ? '' : ' short')}>
-            {seriesMain && <SeriesMainButton series={series} />}{commands.map(button)}</div>;
+            {seriesMain && <SeriesMainButton series={series} episode={episode} />}{commands.map(button)}</div>;
     }
-    const timed = seriesMain ? !!series.selected?.hasFile && !series.selected.airs : !!main?.play;
+    const timed = seriesMain ? !!episode?.hasFile && !episode.airs : !!main?.play;
     const rest = commands.filter(command => command !== main && !moved.has(command));
     return <div ref={ref} className={'actbar focuscontainer-x jfmod-split' + (inside ? ' jfmod-inside' : '')}>
-        <div className={'jfmod-glP glassy' + (timed ? '' : ' nf')}>{seriesMain ? <SeriesMainButton series={series} inside={inside} /> : main && button(main)}{!inside && pillTime(series, item, timed)}</div>
+        <div className={'jfmod-glP glassy' + (timed ? '' : ' nf')}>{seriesMain ? <SeriesMainButton series={series} episode={episode} inside={inside} /> : main && button(main)}{!inside && pillTime(series, episode, item, timed)}</div>
         {rest.length > 0 && <div className='jfmod-glA glassy'>{rest.map(button)}</div>}
     </div>;
 };

@@ -4,7 +4,7 @@ import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-field
 import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import React, { type FC, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { type FC, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import ResizeObserver from 'resize-observer-polyfill';
 import { playbackManager } from 'components/playback/playbackmanager';
 import datetime from 'scripts/datetime';
@@ -188,6 +188,96 @@ const firstToWatchIn = (episodes: SeriesEpisode[], season: number) => {
     return unwatched >= 0 ? unwatched : episodes.findIndex(episode => episode.season === season);
 };
 
+/** One glide of the row (titleTop.scss): the page's details follow a single press when its card has arrived. */
+const MOVE_REST_MS = 500;
+/** After a held run is released: long enough to tell a release from the gap between two presses. */
+const KEY_REST_MS = 150;
+/** A key reported down that has moved nothing for this long is taken as released (a key-up that never came). */
+const KEY_LOST_MS = 2000;
+
+/**
+ * The episode under the remote on the TV's row, ahead of the page's own selection (fix round 2, TVR17; review 2026-12-12,
+ * performance 1 and 2).
+ *
+ * A Left or Right on the row used to set the page's selection, so the whole title page (head, tracks, About, Cast) was drawn
+ * again on every press and the episode's details were read for every card a held key passed: about 35 item reads for 42
+ * presses. The row now moves this key instead. Only what must agree with the ring at once reads it (`useLiveEpisode`): the row
+ * itself and the head's main button with its time, so the episode's identity, its progress and what OK does are never behind.
+ * The page's selection, and with it the tracks, About, the guest stars and the item read, follows when the remote rests:
+ * `MOVE_REST_MS` after a single press, `KEY_REST_MS` after a held run is released, never while Left or Right is still down
+ * (a remote whose repeat starts late must not have the page drawn under its first repeat), and at once when the focus leaves
+ * the row or OK is pressed. A click, the computer's strip and the phone's slider select for good straight away (`set`).
+ */
+const createLiveSelection = () => {
+    let key: string | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let down = false;
+    let movedAt = 0;
+    let settleTo: ((key: string) => void) | undefined;
+    const listeners = new Set<() => void>();
+    const show = (next: string | undefined) => {
+        if (key === next) return;
+        key = next;
+        listeners.forEach(listener => {
+            listener();
+        });
+    };
+    const stop = () => {
+        clearTimeout(timer);
+        timer = undefined;
+    };
+    const live = {
+        get: () => key,
+        subscribe: (listener: () => void) => {
+            listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+            };
+        },
+        bind: (settle: (key: string) => void) => {
+            settleTo = settle;
+        },
+        /** Selected for good (or, with no key, whatever the page selects). */
+        set: (next: string | undefined) => {
+            stop();
+            show(next);
+        },
+        /** The remote moved onto it: shown at once, the page follows when the remote rests. */
+        move: (next: string) => {
+            show(next);
+            movedAt = Date.now();
+            stop();
+            timer = setTimeout(live.rested, MOVE_REST_MS);
+        },
+        /** Left or Right went down on the row, or came up. */
+        press: (isDown: boolean) => {
+            down = isDown;
+        },
+        /** The page follows in `ms` instead, unless the remote moves again first. Nothing to do when it already has. */
+        rest: (ms: number) => {
+            if (timer === undefined) return;
+            stop();
+            timer = setTimeout(live.rested, ms);
+        },
+        /** The wait is over: the page follows, unless the key is still down, which waits for its release. */
+        rested: () => {
+            if (down && Date.now() - movedAt < KEY_LOST_MS) {
+                timer = setTimeout(live.rested, MOVE_REST_MS);
+                return;
+            }
+            live.settle();
+        },
+        /** The page follows now. */
+        settle: () => {
+            if (timer === undefined) return;
+            stop();
+            if (key !== undefined) settleTo?.(key);
+        }
+    };
+    return live;
+};
+type LiveSelection = ReturnType<typeof createLiveSelection>;
+
 /** The series page's episodes, the selected one, and what its main button does (title-pages.md, ds.t14). */
 export const useSeriesEpisodes = (series?: BaseItemDto) => {
     const { api, user } = useApi();
@@ -241,10 +331,20 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     const [chosen, setChosen] = useState<string | undefined>(selectedEpisodeParam);
     // Opened from a season's card on Home, that season's episode to watch starts selected (`seriesSeasonPath`).
     const [inSeason, setInSeason] = useState<number | undefined>(selectedSeasonParam);
+    const liveRef = useRef<LiveSelection>();
+    liveRef.current ??= createLiveSelection();
+    const live = liveRef.current;
+    live.bind(setChosen);
+    const select = useCallback((key: string) => {
+        live.set(key);
+        setChosen(key);
+    }, [live]);
     useEffect(() => {
+        live.set(undefined);
         setChosen(selectedEpisodeParam());
         setInSeason(selectedSeasonParam());
-    }, [seriesId]);
+        return () => live.set(undefined);
+    }, [seriesId, live]);
     let selectedIndex = episodes.findIndex(episode => episode.key === chosen);
     if (selectedIndex < 0 && inSeason !== undefined) selectedIndex = firstToWatchIn(episodes, inSeason);
     if (selectedIndex < 0) selectedIndex = lastOpened(episodes);
@@ -285,10 +385,20 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     // The episodes are still on their way (the page is shown after a second at most): the row keeps its room with loading cards,
     // and the page is laid out as a series' (the user, 2026-11-26: Peaky Blinders showed no episodes for a couple of seconds).
     const loading = episodes.length === 0 && (pending || (!!listEntry && listDone !== listEntry));
-    return { episodes, selected, selectedIndex, select: setChosen, play, download, canAcquire, active: episodes.length > 0, loading,
+    return { episodes, selected, selectedIndex, select, live, play, download, canAcquire, active: episodes.length > 0, loading,
         showsPlay: !!selected?.hasFile, tracks, setTracks, pending };
 };
 export type SeriesModel = ReturnType<typeof useSeriesEpisodes>;
+
+/**
+ * The episode under the remote: the page's selected one, or on the TV's row the card the remote has moved onto and the page
+ * has not followed yet (`createLiveSelection`). That card is the list's own episode: its name, number, file and progress.
+ */
+export const useLiveEpisode = (series: SeriesModel) => {
+    const key = useSyncExternalStore(series.live.subscribe, series.live.get);
+    if (key === undefined || key === series.selected?.key) return series.selected;
+    return series.episodes.find(episode => episode.key === key) ?? series.selected;
+};
 
 /**
  * Play's watch progress (ds.t20, REVIEW.md round 5e/5f): the button filled from the left to position ÷ runtime in the primary,
@@ -385,21 +495,19 @@ export const useInsideFit = (ref: React.RefObject<HTMLElement>, on: boolean) => 
 /** Where Play resumes an item: its position while part-way, else from the start. */
 export const resumeTicks = (item?: Progressed) => (partWay(playPercent(item)) ? item?.UserData?.PlaybackPositionTicks ?? 0 : 0);
 
-/** The selected episode's time beside the series page's main button; none with no file or before it airs. */
-export const SeriesPlayTime: FC<{ series: SeriesModel }> = ({ series }) => {
-    const episode = series.selected;
+/** The episode's time beside the series page's main button (the one under the remote); none with no file or before it airs. */
+export const SeriesPlayTime: FC<{ episode?: SeriesEpisode }> = ({ episode }) => {
     if (!episode?.hasFile || episode.airs) return null;
     return <PlayTime ticks={episode.ticks} position={partWay(episode.progress) ? episode.item?.UserData?.PlaybackPositionTicks ?? 0 : 0} />;
 };
 
 /** Whether the series page's main button draws: Play, the air date, or Download for an administrator who can get it. */
-export const seriesHasMain = (series: SeriesModel) => !!series.selected && (!!series.selected.airs || series.selected.hasFile || series.canAcquire);
+export const seriesHasMain = (series: SeriesModel, episode?: SeriesEpisode) => !!episode && (!!episode.airs || episode.hasFile || series.canAcquire);
 
-/** The series page's main button, first in the pill: Play, Download for an episode with no file, or the air date. */
-export const SeriesMainButton: FC<{ series: SeriesModel; inside?: boolean }> = ({ series, inside }) => {
+/** The series page's main button, first in the pill, for the episode under the remote: Play, Download with no file, or the air date. */
+export const SeriesMainButton: FC<{ series: SeriesModel; episode?: SeriesEpisode; inside?: boolean }> = ({ series, episode, inside }) => {
     const device = useContext(DesignContext);
     const computer = device === 'computer' || device === 'tv';
-    const episode = series.selected;
     if (!episode) return null;
     if (episode.airs) {
         return <button type='button' className='play off focusable' aria-disabled='true' aria-label={'Airs ' + episode.airs}><Icon name='clock' />Airs {episode.airs}</button>;
@@ -761,7 +869,13 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
  * at once (resuming one started) or, with no file, does what the head's button does (Download); Up goes to the season pill
  * (round 7d), Down to Cast as the D-pad finds it.
  */
-interface RowWindow { series: SeriesModel; first: number; setStart: (start: number) => void; setFocusKey: (key: string) => void; snapshot: (start: number, immediate?: boolean) => void }
+interface RowWindow {
+    series: SeriesModel;
+    first: number;
+    setStart: (start: number) => void;
+    setFocusKey: (key: string) => void;
+    snapshot: (start: number, immediate?: boolean) => void;
+}
 const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: RowWindow) => {
     const latest = useRef(state);
     latest.current = state;
@@ -775,6 +889,9 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
         };
         const release = (event: KeyboardEvent) => {
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+            latest.current.series.live.press(false);
+            // A held run has ended: the page follows the episode it stopped on (a single press waits for its glide).
+            if (repeating) latest.current.series.live.rest(KEY_REST_MS);
             // Keep a reversal in the held run until one complete released frame has passed.
             releaseFrame = requestAnimationFrame(() => {
                 releaseFrame = requestAnimationFrame(endRepeat);
@@ -789,7 +906,8 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
             const start = next;
             if ((immediate || start !== first) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) snapshot(start, immediate);
             setStart(start);
-            series.select(episodes[next].key);
+            // The row and the head's main button follow at once; the page's selection when the remote rests (`createLiveSelection`).
+            series.live.move(episodes[next].key);
             setFocusKey(episodes[next].key);
         };
         const press = (episode: SeriesEpisode, card: HTMLElement) => {
@@ -806,10 +924,12 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
                 cancelAnimationFrame(releaseFrame);
                 const immediate = event.repeat || repeating;
                 repeating = repeating || event.repeat;
+                latest.current.series.live.press(true);
                 move(index, event.key === 'ArrowRight' ? 1 : -1, immediate);
             } else if (event.key === 'Enter') {
                 // Only the card itself plays; its title link and Download button keep their own Enter.
                 if (event.target !== card) return;
+                latest.current.series.live.settle();
                 press(episodes[index], card);
             } else if (event.key === 'ArrowUp') {
                 const pill = node.parentElement?.querySelector<HTMLElement>('.spill');
@@ -820,11 +940,17 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
             event.preventDefault();
             event.stopPropagation();
         };
+        // The focus has left the row for something else on the page (Up to the season, Down to Cast): the page follows at once.
+        const left = (event: FocusEvent) => {
+            if (event.relatedTarget instanceof Node && !node.contains(event.relatedTarget)) latest.current.series.live.settle();
+        };
         node.addEventListener('keydown', key);
+        node.addEventListener('focusout', left);
         document.addEventListener('keyup', release);
         return () => {
             cancelAnimationFrame(releaseFrame);
             node.removeEventListener('keydown', key);
+            node.removeEventListener('focusout', left);
             document.removeEventListener('keyup', release);
         };
     }, [row, on]);
@@ -843,7 +969,11 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
     const row = useRef<HTMLDivElement>(null);
     const pill = useRef<HTMLButtonElement>(null);
     const [open, setOpen] = useState(false);
-    const { episodes, selectedIndex } = series;
+    const { episodes } = series;
+    // The row draws the episode under the remote, which the page's selection follows when the remote rests (`createLiveSelection`).
+    const selected = useLiveEpisode(series);
+    const liveIndex = selected && selected !== series.selected ? episodes.findIndex(episode => episode.key === selected.key) : -1;
+    const selectedIndex = liveIndex >= 0 ? liveIndex : series.selectedIndex;
     const downloads = useEpisodeDownloads(episodes);
     const total = episodes.length;
     const count = useRowCount(row, total > 0);
@@ -866,7 +996,7 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         const current = document.querySelector<HTMLElement>('[role="menu"][aria-label="Seasons"] .mi.sel');
         if (current) focusManager.focus(current);
     }, [open]);
-    useTvScreen(row, total > 0, series.selected?.key, tv, series.select);
+    useTvScreen(row, total > 0, selected?.key, tv, series.select);
     const snapshot = useRowSlide(row, first);
     // The keyboard is the remote on every layout (the user, 2026-11-17); the mouse keeps its clicks.
     useTvKeys(row, total > 0, { series, first, setStart, setFocusKey, snapshot });
@@ -908,7 +1038,7 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         <div ref={row} className='erail' data-first={first} onTouchStart={event => { swipeFrom.current = event.touches[0].clientX; }} onTouchEnd={swipe}>
             {shown.map((episode, offset) => {
                 const index = first + offset;
-                return <EpisodeCard key={episode.key} episode={index === selectedIndex ? series.selected ?? episode : episode} selected={index === selectedIndex} boundary={false}
+                return <EpisodeCard key={episode.key} episode={index === selectedIndex ? selected ?? episode : episode} selected={index === selectedIndex} boundary={false}
                     onSelect={() => series.select(episode.key)}
                     onDownload={series.canAcquire && !episode.hasFile && !episode.airs && episode.entryEpisode && !inFlight(episode) ?
                         opener => series.download(episode, opener) : undefined} download={downloads.get(episode.key)} />;
