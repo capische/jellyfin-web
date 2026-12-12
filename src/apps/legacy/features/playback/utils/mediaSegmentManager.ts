@@ -89,8 +89,12 @@ class MediaSegmentManager extends PlaybackSubscriber {
     }
 
     onPlayerPlaybackStart(_e: Event, state: PlayerState) {
+        this.mediaSegments = [];
         const playback = resetAutoSkip();
         this.playbackId++;
+        this.isLastSegmentIgnored = false;
+        this.lastSegmentIndex = 0;
+        this.lastTime = -1;
         this.hasSegments = !!state.MediaSource?.HasSegments;
 
         const itemId = state.MediaSource?.Id;
@@ -130,6 +134,10 @@ class MediaSegmentManager extends PlaybackSubscriber {
     }
 
     onPlayerPlaybackStop() {
+        // A segment response still on its way must not reach the next item.
+        this.playbackId++;
+        this.hasSegments = false;
+        this.mediaSegments = [];
         resetAutoSkip();
     }
 
