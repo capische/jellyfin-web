@@ -13,7 +13,7 @@ import { ItemAction } from 'constants/itemAction';
 import { CardShape } from 'components/cardbuilder/utils/shape';
 import type { ItemDto } from 'types/base/models/item-dto';
 import type { CardOptions } from 'types/cardOptions';
-import { useTvGridFocus } from '../hooks/useTvGridFocus';
+import { TV_GRID_LOADING, useTvGridFocus } from '../hooks/useTvGridFocus';
 import { Cell, CellSkeleton } from './Cell';
 import { Root } from './Root';
 import LibraryCast from '../components/LibraryCast';
@@ -63,7 +63,7 @@ export const FavoritesPage: FC = () => {
         });
     }
     return <Page id='favoritesPage' title='Favorites' className='mainAnimatedPage libraryPage jfmod-libraryGridPage'>
-        <Root><div ref={ref} className='plain' style={{ paddingBottom: '2.618em' }}>
+        <Root><div ref={ref} className='plain' style={{ paddingBottom: '2.618em' }} {...{ [TV_GRID_LOADING]: pending ? '' : undefined }}>
             {body}
         </div></Root>
     </Page>;

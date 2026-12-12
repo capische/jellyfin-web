@@ -40,6 +40,9 @@ const findCard = (container: Element, identity: string) => (
     Array.from(container.querySelectorAll<HTMLElement>('.card, .cell')).find(card => cardIdentity(card) === identity) ?? null
 );
 
+/** Set on the page's root while a row of it is still being read (Favorites reads one row per kind): a remembered card may yet arrive. */
+export const TV_GRID_LOADING = 'data-jfmod-grid-loading';
+
 const isUsable = (element: HTMLElement | null) => (
     !!element && element.isConnected && focusManager.isCurrentlyFocusable(element)
     && element.getAttribute('aria-disabled') !== 'true'
@@ -85,7 +88,14 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
         let rescue: { title: string | null, since: number } | null = null;
         let rescueTimer: ReturnType<typeof setTimeout> | undefined;
 
-        const container = () => page.querySelector('.itemsContainer');
+        // A page can hold several rows (Favorites: movies, shows, episodes, people), each its own container.
+        const firstCard = () => {
+            for (const grid of page.querySelectorAll('.itemsContainer')) {
+                const first = focusManager.getFocusableElements(grid, 1)[0] as HTMLElement | undefined;
+                if (first) return first;
+            }
+            return undefined;
+        };
         const focusIsOnPage = () => {
             const active = document.activeElement;
             return !!active && active !== document.body && page.contains(active);
@@ -96,13 +106,15 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
         };
 
         const placeInitialFocus = () => {
-            const grid = container();
-            if (placed || !grid || !ownership.owned()) return;
-            const first = focusManager.getFocusableElements(grid, 1)[0] as HTMLElement | undefined;
+            if (placed || !ownership.owned()) return;
+            const first = firstCard();
             if (!first) return;
-            placed = true;
             // A Back that only closed a menu or dialog over the grid (its history entry) finds focus back on its opener: it stays there.
-            const restore = restoreIdentity && !focusIsOnPage() ? findCard(grid, restoreIdentity) : null;
+            const restore = restoreIdentity && !focusIsOnPage() ? findCard(page, restoreIdentity) : null;
+            // The remembered card can be in a row that has not arrived yet: the first row to draw does not take its focus
+            // (review 2026-12-12, P2-2). Once every row has answered, the first card is the fallback.
+            if (restoreIdentity && !restore && !focusIsOnPage() && page.hasAttribute(TV_GRID_LOADING)) return;
+            placed = true;
             if (restore) {
                 focusManager.focus(restore);
                 restore.scrollIntoView?.({ block: 'center' });
@@ -135,11 +147,9 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
             }
             const waited = Date.now() - rescue.since;
             if (waited < RESCUE_WAIT_MS && same?.isConnected) return;
-            const grid = container();
             const memory = lastFocusedCard.get(viewKey);
-            const remembered = grid && memory ? findCard(grid, memory) : null;
-            const first = grid ? focusManager.getFocusableElements(grid, 1)[0] as HTMLElement | undefined : undefined;
-            const target = isUsable(remembered) ? remembered : first;
+            const remembered = memory ? findCard(page, memory) : null;
+            const target = isUsable(remembered) ? remembered : firstCard();
             rescue = null;
             if (target) focusManager.focus(target);
             else autoFocuser.autoFocus(page);
@@ -216,7 +226,7 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
             if (rescue) tryRescue();
             else startRescue();
         });
-        observer.observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+        observer.observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', TV_GRID_LOADING] });
         page.addEventListener('focusin', onFocusIn);
         page.addEventListener('keydown', onKeyDown);
         page.addEventListener('focusout', onFocusOut);
