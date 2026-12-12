@@ -128,7 +128,11 @@ export const showDesignSheet = (options: Options) => {
                         // A direct one-list opener has no intermediate parent. Secondary Subtitles returns to the primary list.
                         returnToTrackParent();
                         const current = options.items.find(item => item.selected);
-                        resolve(current?.id ?? current?.value ?? null);
+                        const unchanged = current?.id ?? current?.value;
+                        // With no selected row there is no unchanged selection to report: upstream's audio handler would send
+                        // NaN to the player, so the dismissal stays a rejection, as it was before TVR13.
+                        if (unchanged == null) reject(new Error('ActionSheet closed without resolving'));
+                        else resolve(unchanged);
                     } else {
                         // Player menus have no cancellation action; let their native promise chains finish normally.
                         resolve(null);
