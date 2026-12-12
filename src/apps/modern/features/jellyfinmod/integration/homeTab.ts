@@ -36,6 +36,8 @@ interface FocusMemory {
 let rememberedFocus: FocusMemory | null = null;
 
 const IDENTITY = /^[\w-]+$/;
+/** Any card that `captureFocus` can name. */
+const CARD_IDENTITY = '[data-id], [data-jfmod-tmdb-id]';
 
 const captureFocus = (view: HTMLElement, active: HTMLElement | null): FocusMemory | null => {
     if (!active || !view.contains(active)) return null;
@@ -280,9 +282,17 @@ export default class ModHomeTab {
         if (active && active !== document.body && this.view.contains(active)) return;
         // A remembered card given up for the logo or the bar's Home: the new visit's target instead.
         const remembered = this.topped ? null : memory;
-        const target = remembered ?
+        let target = remembered ?
             findRemembered(this.view, remembered) :
             this.heroMount?.querySelector<HTMLElement>('.hero2 .actbar .play');
+        // "The same position" is for a card that has left a row that is drawn. While the slot is still drawing (the card is in
+        // but cannot take the focus yet, or one of the slot's rows has no card yet) the position names something else, so the
+        // remembered card waits (TVR7: at 4x slowdown Back landed on New Releases' Calendar button, 3 of 3).
+        if (target && remembered?.selector && !target.matches(remembered.selector) && waited < HERO_FOCUS_WAIT_MS) {
+            const slot = target.closest('.homeSectionsContainer > .verticalSection');
+            const rows = Array.from(slot?.querySelectorAll('.emby-scroller') ?? []);
+            if (slot?.querySelector(remembered.selector) || !rows.length || rows.some(row => !row.querySelector(CARD_IDENTITY))) target = null;
+        }
         if (target) {
             focusManager.focus(target);
             return;
