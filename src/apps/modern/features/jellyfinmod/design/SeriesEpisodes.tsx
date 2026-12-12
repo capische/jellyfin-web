@@ -4,7 +4,7 @@ import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-field
 import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import React, { type FC, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { type FC, type MutableRefObject, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import ResizeObserver from 'resize-observer-polyfill';
 import { playbackManager } from 'components/playback/playbackmanager';
 import datetime from 'scripts/datetime';
@@ -683,7 +683,8 @@ const ease = (t: number) => {
  * 0.618 s (--d3, --d2 × φ) on --ease, instant with reduced motion. Focus entering the row from outside lands on the selected
  * episode; the rest of the D-pad's path is `useDpad` (TitlePage.tsx).
  */
-const useTvScreen = (row: React.RefObject<HTMLDivElement>, on: boolean, selectedKey: string | undefined, tv: boolean, select: (key: string) => void) => {
+const useTvScreen = (row: React.RefObject<HTMLDivElement>, on: boolean, selectedKey: string | undefined, tv: boolean, select: (key: string) => void,
+    moving?: MutableRefObject<boolean>) => {
     const selected = useRef(selectedKey);
     selected.current = selectedKey;
     const choose = useRef(select);
@@ -731,6 +732,9 @@ const useTvScreen = (row: React.RefObject<HTMLDivElement>, on: boolean, selected
         const focus = (event: FocusEvent) => {
             if (!keyboard) return;
             const element = event.target as HTMLElement;
+            // The row's own Left or Right (`useTvKeys`): the focus was on a card and is on the next one, so the page is where
+            // it was and there is nothing to measure (review 2026-12-12, performance 3: a layout read on every held press).
+            if (moving?.current && node.contains(element)) return;
             const from = event.relatedTarget as Node | null;
             if (node.contains(element) && (!from || !node.contains(from)) && cardOf(node, selected.current) !== element && element.matches('.cell')) {
                 // A slice without the selected episode (a season jump): the card the focus enters is selected, so Play and the
@@ -753,7 +757,7 @@ const useTvScreen = (row: React.RefObject<HTMLDivElement>, on: boolean, selected
             screen.removeAttribute('data-scroll-mode-x');
             screen.removeAttribute('data-scroll-mode-y');
         };
-    }, [row, on, tv]);
+    }, [row, on, tv, moving]);
 };
 
 /**
@@ -875,7 +879,16 @@ interface RowWindow {
     setStart: (start: number) => void;
     setFocusKey: (key: string) => void;
     snapshot: (start: number, immediate?: boolean) => void;
+    /** Set while the row's own Left or Right moves the focus from one card to the next (`useTvScreen` then measures nothing). */
+    moving: MutableRefObject<boolean>;
 }
+/**
+ * On the row while Left or Right is held, and for `HELD_COOL_MS` after: the ring moves at once, so the cards take their sizes
+ * and the captions their places with no glide (tvResponse.scss; review 2026-12-12, performance 3). It stays one glide's length
+ * past the run, so no caption's fade is still under way when the glide comes back; a press inside that moment moves at once too.
+ */
+const HELD = 'data-jfmod-held';
+const HELD_COOL_MS = 500;
 const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: RowWindow) => {
     const latest = useRef(state);
     latest.current = state;
@@ -884,12 +897,15 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
         if (!on || !node) return;
         let repeating = false;
         let releaseFrame = 0;
+        let cooling: ReturnType<typeof setTimeout> | undefined;
         const endRepeat = () => {
             repeating = false;
+            if (node.hasAttribute(HELD)) cooling = setTimeout(() => node.removeAttribute(HELD), HELD_COOL_MS);
         };
         const release = (event: KeyboardEvent) => {
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
             latest.current.series.live.press(false);
+            latest.current.moving.current = false;
             // A held run has ended: the page follows the episode it stopped on (a single press waits for its glide).
             if (repeating) latest.current.series.live.rest(KEY_REST_MS);
             // Keep a reversal in the held run until one complete released frame has passed.
@@ -898,13 +914,14 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
             });
         };
         const move = (index: number, step: number, immediate: boolean) => {
-            const { series, first, setStart, setFocusKey, snapshot } = latest.current;
+            const { series, first, setStart, setFocusKey, snapshot, moving } = latest.current;
             const { episodes } = series;
             const next = Math.max(0, Math.min(episodes.length - 1, index + step));
             // The selection rests in the first slot, under the title, the season pill and Play, and the row slides under it; at the
             // series' end the row stays anchored with room to its right (the user, 2026-11-23, no arrow for earlier episodes).
             const start = next;
             if ((immediate || start !== first) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) snapshot(start, immediate);
+            moving.current = next !== index;
             setStart(start);
             // The row and the head's main button follow at once; the page's selection when the remote rests (`createLiveSelection`).
             series.live.move(episodes[next].key);
@@ -922,8 +939,11 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
             if (!card || index < 0) return;
             if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                 cancelAnimationFrame(releaseFrame);
-                const immediate = event.repeat || repeating;
+                clearTimeout(cooling);
+                const immediate = event.repeat || repeating || node.hasAttribute(HELD);
                 repeating = repeating || event.repeat;
+                // Before React draws the move, so the cards it changes take their sizes with no transition to lay out.
+                if (immediate) node.setAttribute(HELD, '');
                 latest.current.series.live.press(true);
                 move(index, event.key === 'ArrowRight' ? 1 : -1, immediate);
             } else if (event.key === 'Enter') {
@@ -949,6 +969,8 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
         document.addEventListener('keyup', release);
         return () => {
             cancelAnimationFrame(releaseFrame);
+            clearTimeout(cooling);
+            node.removeAttribute(HELD);
             node.removeEventListener('keydown', key);
             node.removeEventListener('focusout', left);
             document.removeEventListener('keyup', release);
@@ -974,6 +996,7 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
     const selected = useLiveEpisode(series);
     const liveIndex = selected && selected !== series.selected ? episodes.findIndex(episode => episode.key === selected.key) : -1;
     const selectedIndex = liveIndex >= 0 ? liveIndex : series.selectedIndex;
+    const moving = useRef(false);
     const downloads = useEpisodeDownloads(episodes);
     const total = episodes.length;
     const count = useRowCount(row, total > 0);
@@ -996,14 +1019,15 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         const current = document.querySelector<HTMLElement>('[role="menu"][aria-label="Seasons"] .mi.sel');
         if (current) focusManager.focus(current);
     }, [open]);
-    useTvScreen(row, total > 0, selected?.key, tv, series.select);
+    useTvScreen(row, total > 0, selected?.key, tv, series.select, moving);
     const snapshot = useRowSlide(row, first);
     // The keyboard is the remote on every layout (the user, 2026-11-17); the mouse keeps its clicks.
-    useTvKeys(row, total > 0, { series, first, setStart, setFocusKey, snapshot });
+    useTvKeys(row, total > 0, { series, first, setStart, setFocusKey, snapshot, moving });
     // Place focus before paint once the chosen card is rendered; held repeats must never paint an unfocused frame.
     useLayoutEffect(() => {
         const card = focusKey ? cardOf(row.current, focusKey) : null;
         if (card && document.activeElement !== card) focusManager.focus(card);
+        moving.current = false;
     }, [focusKey, first]);
     if (!total) return null;
     // One card more than fit whole, cut off at the window's edge, so the row shows more follow (Group B, the user 2026-11-26).

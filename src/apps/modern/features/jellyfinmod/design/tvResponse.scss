@@ -34,3 +34,10 @@
         overscroll-behavior: contain;
     }
 }
+
+// Left or Right held on the TV's episode row (fix round 2, TVR18; `useTvKeys` sets the attribute for the run and one glide's
+// length after it): the ring moves at once, so a card takes its size and a caption its place with no 0.486 s glide to lay out on
+// every repeat. A single press keeps the glide (titleTop.scss). The fade keeps its name and loses only its length, so nothing
+// fades again when the attribute goes.
+.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .jfmod-epRow .erail[data-jfmod-held] .cell { transition: none; }
+.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .jfmod-epRow .erail[data-jfmod-held] .cell .capt { animation-duration: 0s; }
