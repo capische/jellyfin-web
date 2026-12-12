@@ -1607,6 +1607,13 @@ breakdown in [`PHASE4.md`](PHASE4.md) (plan-ops#8, low, single-source). Current 
   on local environment charlie (Jellyfin 12.4) `retarget-smoke.mjs`, `detail-design.mjs` (desktop) and `home-hero.mjs` give the
   same results as the pre-rebase build on 12.2 (their failures are stale checks and missing fixtures, identical on both).
   **Not done:** the user's first look, light theme, phone and TV layouts, real Chrome, the Pi instances, Codex review, push.
+  **Upstream sync 2026-12-12** (user: "rebase from the fork server and web including new version and push"; done as a merge, so
+  published `master` is not rewritten). No Jellyfin release is newer than 12.4, and both forks follow trunk: the server fork
+  fast-forwards 20 commits to `645b8138e9`, the web merges 40 to `30886459be` (these include the web fixes made on
+  `release-12.z` after 12.4). Two conflicts: `mediaSegmentManager.ts` (upstream's playback id and reset on stop, with the
+  auto-skip calls kept) and `userprofile.tsx` (imports). The §3.2 patch surface is unchanged. The plugin stays on 12.4.0.
+  Checks: typecheck, eslint on `src`, stylelint, the production build, the server build and the plugin build pass; on local
+  environment charlie (12.4) Home, a movie, an episode and the credits countdown across two episodes pass on Chromium and Chrome.
   **P1.FU30, built (not accepted) 2026-10-18: placeholders as Jellyfin items with no file, with no stub code** (user 2026-10-18:
   "try virtual non-file placeholder items"; then "beta (12.2) must run virtual items only with no stub code"). Owner: Phase 1's
   placeholders (P1.FU24–29), with Phase 5's import swap and Phase 3/10's reclaim. Design and what is where:
