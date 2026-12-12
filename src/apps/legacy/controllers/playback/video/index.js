@@ -1119,6 +1119,8 @@ export default function (view) {
                 positionTo: positionTo,
                 boxed: true
             }).then(function (id) {
+                // JellyfinMod: the list dismissed with no track selected answers null (design/ActionSheet.tsx); nothing to set.
+                if (id == null) return;
                 const index = parseInt(id, 10);
 
                 if (index !== currentIndex) {
@@ -1249,6 +1251,8 @@ export default function (view) {
                 positionTo: positionTo,
                 boxed: true
             }).then(function (id) {
+                // JellyfinMod: the list dismissed with no track selected answers null (design/ActionSheet.tsx); nothing to set.
+                if (id == null) return;
                 if (id === 'subtitleappearance') {
                     showSubtitleAppearanceSettings();
                 } else if (id === 'secondarysubtitle') {

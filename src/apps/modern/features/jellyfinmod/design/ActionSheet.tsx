@@ -129,10 +129,11 @@ export const showDesignSheet = (options: Options) => {
                         returnToTrackParent();
                         const current = options.items.find(item => item.selected);
                         const unchanged = current?.id ?? current?.value;
-                        // With no selected row there is no unchanged selection to report: upstream's audio handler would send
-                        // NaN to the player, so the dismissal stays a rejection, as it was before TVR13.
-                        if (unchanged == null) reject(new Error('ActionSheet closed without resolving'));
-                        else resolve(unchanged);
+                        // With no selected row there is no unchanged selection to report. The dismissal is then the explicit
+                        // "nothing chosen" answer, null, as for the player's other menus: the player's track handlers return on
+                        // it before they read an index (playback/video/index.js), where a rejection had no handler in their
+                        // chain and a made-up id reached the player as NaN (review 2026-12-12, P3-6).
+                        resolve(unchanged ?? null);
                     } else {
                         // Player menus have no cancellation action; let their native promise chains finish normally.
                         resolve(null);

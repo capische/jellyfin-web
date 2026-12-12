@@ -83,4 +83,6 @@ Exceptions: the approved 40px phone row, 20em/400px TV height cap, 80vh phone ca
 
 **Short TV alphabet (TVR7, approved by the user 2026-12-11 from the live proposal):** At viewport heights up to800px, the library alphabet scrolls inside its own20em cap, reusing this guide's TV menu height exception. Letter sizes and targets remain; keyboard focus scrolls the strip without moving the page. Code: `tvResponse.scss` under `jfmod-tvResponse`. Built, final acceptance pending.
 
+**TVR13 empty selection (fix round 2, 2026-12-12, built, not accepted):** a player track list dismissed while none of its rows is selected (an Audio list whose current track is not listed) answers `null`, the same "nothing chosen" answer as the player's other menus, and the player's Audio and Subtitles handlers return on it without touching the track. It no longer rejects: the player's chain has no rejection handler.
+
 **TVR13 dismissal delta (built; targeted Chromium/Chrome retest passed 2026-12-11; physical-TV acceptance pending):** More submenus return to More on Back and do not apply a native selection on dismissal. Audio/Subtitles returns to its chooser only when that chooser actually opened it; a direct single-list opener returns to the player. Secondary Subtitles returns to the primary Subtitles list.
