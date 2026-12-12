@@ -1,5 +1,7 @@
 # JellyfinMod — implementation plan
 
+**TV server list (2026-12-12, srvlist): built (not accepted).** In the LG TV app a list of servers opens at a real start and from Select Server, Change Server and Sign Out, and switches servers keeping the app's shell (hand-off through `window.name`, no token). Approved design in the workspace's `reviews/tv-server-picker/`; guide [server-list.md](design/guides/server-list.md). Emulated E2E passed; acceptance is the user's check on the C1. The production branch carries the same list in the stock look.
+
 **Title top (2026-11-06, D288–D295): built (not accepted), computer first look.** Stacked φ⁸ reading/status, Download copy, missing-state pill/line/card and watched dates. No commit or deployment; server data untouched. Phone/TV specifics, full matrix and review remain after user approval. See [title pages](design/guides/title-pages.md).
 
 Task list for agents. Each task is self-contained: an agent that has read the **Briefing** below

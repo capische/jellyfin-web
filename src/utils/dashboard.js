@@ -16,6 +16,7 @@ import DirectoryBrowser from '../components/directorybrowser/directorybrowser';
 import dialogHelper from '../components/dialogHelper/dialogHelper';
 import itemIdentifier from '../components/itemidentifier/itemidentifier';
 import { getLocationSearch } from './url.ts';
+import { tvServerList } from '../apps/modern/features/jellyfinmod/shell/tvServerSeam';
 import { queryClient } from './query/queryClient';
 
 export function getCurrentUser() {
@@ -109,7 +110,7 @@ export function logout() {
         viewContainer.reset();
 
         if (appHost.supports(AppFeature.MultiServer)) {
-            selectServer();
+            selectServer('signout');
         } else {
             navigate('login');
         }
@@ -191,7 +192,8 @@ export function capabilities(host) {
     }, host.getPushTokenInfo());
 }
 
-export function selectServer() {
+export function selectServer(mode) {
+    if (tvServerList.open?.(mode)) return;
     if (window.NativeShell && typeof window.NativeShell.selectServer === 'function') {
         window.NativeShell.selectServer();
     } else {

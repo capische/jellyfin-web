@@ -43,6 +43,7 @@ The design rulebook, how the components fit together: [GUIDELINES.md](../GUIDELI
 | [new-releases-list-row.md](new-releases-list-row.md) | the New Releases page's List row: a sticky date column, a still, the series, the season or episode with its aired date, two lines of overview, Download, Mark Played, More (approved 2026-11-28, built, not accepted) | the New Releases page (List, its default view) |
 | [notifications-panel.md](notifications-panel.md) | the top bar's bell with its count, and the paper panel that slides in from the right: New / Earlier rows of New Release, Available, Ready to Watch and System with one round action each (approved 2026-12-01, built, not accepted) | the top bar on every layout |
 | [sign-in.md](sign-in.md) | native glass sign-in form, wrong-password state and public users | the mod login route |
+| [server-list.md](server-list.md) | the LG TV app's server list: the paper menu centred over the scrim, server rows with address and sign-in line, Add Server and Edit Servers, the hand-off between servers (approved 2026-12-12, built, not accepted) | the TV app at start, Select Server, Change Server and Sign Out |
 
 ## How to use a guide
 
