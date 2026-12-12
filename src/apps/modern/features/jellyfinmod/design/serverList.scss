@@ -1,0 +1,47 @@
+/* The LG TV app's server list (guide server-list.md; design workspace reviews/tv-server-picker/, approved by the user 2026-12-12).
+   The paper menu of menus.md, centred over the 61.8 % scrim (the backdrop, ActionSheet.tsx) on the golden scale of _golden.scss:
+   B = 24.2 px on the TV, 18 px on a computer; s<n> = B·φⁿ. A server row is Bφ³ high (two lines), other rows Bφ². Named exceptions,
+   kept from menus.md: the 1.4em icon, the .72em caption, the .854em second line and aside, the 1 px divider. webOS-safe: no min()/max(). */
+
+.jfds .pmenu.jfmod-serverList {
+    width: var(--jfmod-s7);
+    min-width: 0;
+    max-width: 100%;
+    padding: var(--jfmod-s-2);
+    margin: 0;
+    border-radius: var(--jfmod-s0);
+    font-size: var(--jfmod-base);
+}
+
+.jfds .pmenu.jfmod-serverList .mi {
+    min-height: var(--jfmod-s2);
+    padding: 0 var(--jfmod-s0);
+    border-radius: var(--jfmod-s-1);
+}
+
+.jfds .pmenu.jfmod-serverList .mi.jfmod-serverRow {
+    min-height: var(--jfmod-s3);
+}
+
+.jfds .pmenu.jfmod-serverList .mi svg {
+    margin-right: var(--jfmod-s-1);
+}
+
+.jfds .pmenu.jfmod-serverList .mi .tx0 small {
+    font-size: 0.854em;
+}
+
+.jfds .pmenu.jfmod-serverList .mi .sub {
+    padding-left: var(--jfmod-s0);
+}
+
+.jfds .pmenu.jfmod-serverList .mhr {
+    margin: var(--jfmod-s-2) var(--jfmod-s-1);
+}
+
+.jfds .pmenu.jfmod-serverList .mnote {
+    padding: 0 var(--jfmod-s0) var(--jfmod-s-2);
+    margin: 0;
+    font-size: 0.854em;
+    opacity: 0.7;
+}

@@ -19,6 +19,8 @@ import 'apps/modern/features/jellyfinmod/integration/bundleMarker';
 // React 18 calls `Symbol.for` as soon as it loads, which throws in browsers without a native Symbol (Chrome < 38)
 // when core-js has not run yet.
 import '@/lib/legacy';
+// The LG TV app's server list: restore the app's shell after a switch, before anything reads it.
+import 'apps/modern/features/jellyfinmod/shell/tvServerHandoff';
 
 import React from 'react';
 import { createRoot } from 'react-dom/client';

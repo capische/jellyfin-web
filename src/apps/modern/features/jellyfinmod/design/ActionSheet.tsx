@@ -28,7 +28,16 @@ const playerIcons: Record<string, string> = { aspectratio: 'ratio', playbackrate
 
 export const MenuIcon: FC<{ name: string }> = ({ name }) => <svg viewBox='0 0 24 24' aria-hidden='true'><path d={paths[aliases[name] || name] || menuIcons.info} /></svg>;
 
-const Sheet: FC<{ options: Options;
+/** The mod's own additions to upstream's options: the TV server list (server-list.md) is centred over the scrim, focuses an item
+ * other than the selected one, keeps its labels' case and sizes its rows. */
+export type DesignSheetOptions = Omit<Options, 'items'> & {
+    items: (Options['items'][number] & { keepCase?: boolean; className?: string; danger?: boolean })[];
+    centered?: boolean;
+    className?: string;
+    focusId?: string;
+};
+
+const Sheet: FC<{ options: DesignSheetOptions;
     choose: (id: string | null) => void }> = ({ options, choose }) => {
     const phone = useContext(DesignContext) === 'phone';
     const ref = useRef<HTMLDivElement>(null);
@@ -36,9 +45,9 @@ const Sheet: FC<{ options: Options;
         if (ref.current?.closest('.opened')) ref.current.classList.add('open');
     }, [phone]);
     // A mod item may carry a group heading and error ink (`integration/moreMenuItem.ts`, the title's selected-version group).
-    const items: (Options['items'][number] & { danger?: boolean; section?: MoreMenuSection; first?: boolean })[] = Array.from(options.items);
+    const items: (DesignSheetOptions['items'][number] & { danger?: boolean; section?: MoreMenuSection; first?: boolean })[] = Array.from(options.items);
     const ordered = [...items.filter(item => item.id !== 'delete'), ...items.filter(item => item.id === 'delete')];
-    return <div ref={ref} className={'pmenu focuscontainer-y ' + (phone ? 'sheet bottom msheet' : 'mn from-top')} role='menu' aria-label={options.title || 'Menu'} data-ds-actionsheet=''>
+    return <div ref={ref} className={'pmenu focuscontainer-y ' + (phone ? 'sheet bottom msheet' : 'mn from-top') + (options.className ? ' ' + options.className : '')} role='menu' aria-label={options.title || 'Menu'} data-ds-actionsheet=''>
         {phone && <span className='sgrab' />}
         {options.title && <span className='cap0'>{options.title}</span>}
         {options.titleButton && <><div className='mi focusable' role='menuitem' tabIndex={0} aria-label={options.titleButton.title}
@@ -53,9 +62,9 @@ const Sheet: FC<{ options: Options;
         {ordered.map((item, index) => item.divider ? <div className='mhr' key={index} /> : <React.Fragment key={index}>
             {item.section && <div className='jfmod-menuSection'><span className='cap0'>{item.section.caption}</span>
                 <span className='jfmod-menuContext'><span className='jfmod-menuLead'>{item.section.lead}</span>{item.section.rest && <small>{item.section.rest}</small>}</span></div>}
-            <div className={`mi focusable${item.selected ? ' sel' : ''}${item.disabled ? ' dim' : ''}${item.id === 'delete' || item.danger ? ' redrow' : ''}`}
+            <div className={`mi focusable${item.selected ? ' sel' : ''}${item.disabled ? ' dim' : ''}${item.id === 'delete' || item.danger ? ' redrow' : ''}${item.className ? ' ' + item.className : ''}`}
                 role='menuitem' tabIndex={0} data-id={item.id == null || item.id === '' ? item.value : item.id} ref={node => {
-                    if (item.selected || item.first) node?.setAttribute('autofocus', '');
+                    if (options.focusId ? item.id === options.focusId : (item.selected && !options.titleButton) || item.first) node?.setAttribute('autofocus', '');
                 }}
                 aria-disabled={item.disabled} title={item.title} onClick={() => {
                     const id = item.id == null || item.id === '' ? item.value : item.id;
@@ -68,7 +77,7 @@ const Sheet: FC<{ options: Options;
                     }
                 }}>
                 {(item.icon || playerIcons[item.id || '']) && !(item.icon === 'check' && item.selected) && <MenuIcon name={item.icon || playerIcons[item.id || '']} />}
-                <span className='tx0'>{titleCase(item.name || item.textContent || item.innerText || '')}{item.secondaryText && <small>{item.secondaryText}</small>}</span>
+                <span className='tx0'>{item.keepCase ? item.name : titleCase(item.name || item.textContent || item.innerText || '')}{item.secondaryText && <small>{item.secondaryText}</small>}</span>
                 {item.asideText && <span className='sub'>{item.asideText}</span>}
                 {['aspectratio', 'playbackrate', 'quality', 'repeatmode'].includes(item.id || '') && <Icon name='right' className='nx' />}
             </div></React.Fragment>)}
@@ -77,7 +86,7 @@ const Sheet: FC<{ options: Options;
 };
 
 /** The actionSheet contract, with player cancellation resolved as an unchanged selection rather than an unhandled rejection. */
-export const showDesignSheet = (options: Options) => {
+export const showDesignSheet = (options: DesignSheetOptions) => {
     const dlg = dialogHelper.createDialog({ removeOnClose: true, scrollY: false, enableHistory: options.enableHistory });
     const requestedAnchor = options.positionTo || document.activeElement;
     // Upstream's track lists still open from its hidden buttons; the combined player control is the visible opener.
@@ -156,13 +165,17 @@ export const showDesignSheet = (options: Options) => {
                 if (root.classList.contains('dev-phone')) {
                     sheet.style.removeProperty('top');
                     sheet.style.removeProperty('left');
+                } else if (options.centered) {
+                    // The same place every time, over the scrim: the list may open with no opener (server-list.md).
+                    sheet.style.top = Math.round((window.innerHeight - sheet.offsetHeight) / 2) + 'px';
+                    sheet.style.left = Math.round((window.innerWidth - sheet.offsetWidth) / 2) + 'px';
                 } else if (anchor) {
                     const pos = menuPosition(anchor, sheet);
                     sheet.style.top = pos.top + 'px';
                     sheet.style.left = pos.left + 'px';
                 }
                 const backdrop = (dlg as HTMLElement & { backdrop?: HTMLElement }).backdrop;
-                if (backdrop) backdrop.style.opacity = root.classList.contains('dev-phone') ? '0.618' : '0';
+                if (backdrop) backdrop.style.opacity = root.classList.contains('dev-phone') || options.centered ? '0.618' : '0';
             };
             position();
             window.addEventListener('resize', position);

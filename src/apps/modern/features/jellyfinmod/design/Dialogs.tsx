@@ -9,11 +9,15 @@ interface DialogOptions {
     title?: string;
     text?: string;
     html?: string;
+    /** The prompt's column instead of the full width (the server list's dialogs). */
+    narrow?: boolean;
     dialogOptions?: Record<string, unknown>;
     buttons?: { id: string;
         name: string;
         description?: string;
-        type?: string }[];
+        type?: string;
+        /** Takes the first focus instead of the first button (the server list's main button sits last). */
+        focus?: boolean }[];
 }
 
 export const showDesignDialog = (options: DialogOptions) => {
@@ -23,10 +27,10 @@ export const showDesignDialog = (options: DialogOptions) => {
     const close = () => {
         if (!closing) dialogHelper.close(host);
     };
-    mountDialog(host, <DialogContent title={options.title} close={close}>
+    mountDialog(host, <DialogContent title={options.title} close={close} narrow={options.narrow}>
         <div data-ds-text='' dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(options.html || options.text || '') }} />
         <div className='dlgfoot'>{options.buttons?.map((button, index) => <React.Fragment key={button.id}>
-            <Button initialFocus={index === 0} data-id={button.id} kind={button.type === 'delete' ? 'destroy' : undefined} className={button.type === 'submit' ? 'main' : undefined}
+            <Button initialFocus={options.buttons?.some(item => item.focus) ? !!button.focus : index === 0} data-id={button.id} kind={button.type === 'delete' ? 'destroy' : undefined} className={button.type === 'submit' ? 'main' : undefined}
                 onClick={() => {
                     if (!closing) result = button.id;
                     close();
