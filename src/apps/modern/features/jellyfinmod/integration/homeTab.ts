@@ -19,10 +19,18 @@ const HERO_FOCUS_POLL_MS = 100;
 /** Sent by the bar's logo and Home while Home is on screen (design/Bar.tsx). */
 const HOME_TOP_EVENT = 'jfmod-home-top';
 
-/** Where the D-pad was when the user left Home: the section slot, the card's identity, and its position. */
+/**
+ * Where the D-pad was when the user left Home: the section slot, the row inside it, the card's identity, and its place in
+ * that row. A slot can hold several rows (Start Watching and New Releases share one), so the place is counted in the row, never
+ * in the slot (review 2026-12-12, P2-1: a New Releases card's place among its siblings was read back among every control of
+ * the slot, heading buttons and the row above included).
+ */
 interface FocusMemory {
     section: string;
+    /** The row: which of the slot's own children holds the control. */
+    row: number;
     selector: string | null;
+    /** A card: its place among its siblings. Another control (a heading button): its place among the row's controls. */
     index: number;
 }
 
@@ -38,13 +46,16 @@ let rememberedFocus: FocusMemory | null = null;
 const IDENTITY = /^[\w-]+$/;
 /** Any card that `captureFocus` can name. */
 const CARD_IDENTITY = '[data-id], [data-jfmod-tmdb-id]';
+const SLOT = '.homeSectionsContainer > .verticalSection';
 
 const captureFocus = (view: HTMLElement, active: HTMLElement | null): FocusMemory | null => {
     if (!active || !view.contains(active)) return null;
     // The slot itself, not a section a merged row draws inside it.
-    const section = active.closest<HTMLElement>('.homeSectionsContainer > .verticalSection');
+    const section = active.closest<HTMLElement>(SLOT);
     const slot = section ? [...section.classList].find(name => /^section\d+$/.test(name)) : undefined;
-    if (!section || !slot) return null;
+    if (!section || !slot || active === section) return null;
+    let row: HTMLElement = active;
+    while (row.parentElement && row.parentElement !== section) row = row.parentElement;
     const id = active.getAttribute('data-id') ?? '';
     const tmdbId = active.getAttribute('data-jfmod-tmdb-id') ?? '';
     let selector: string | null = null;
@@ -52,8 +63,8 @@ const captureFocus = (view: HTMLElement, active: HTMLElement | null): FocusMemor
     else if (IDENTITY.test(tmdbId)) selector = `[data-jfmod-tmdb-id="${tmdbId}"]`;
     // Posters have stable identity and sibling order; no visibility/layout scan belongs on held directional input.
     const index = selector ? Array.prototype.indexOf.call(active.parentElement?.children ?? [], active) as number :
-        (focusManager.getFocusableElements(section) as HTMLElement[]).indexOf(active);
-    return { section: slot, selector, index };
+        (focusManager.getFocusableElements(row) as HTMLElement[]).indexOf(active);
+    return { section: slot, row: Array.prototype.indexOf.call(section.children, row) as number, selector, index };
 };
 
 /**
@@ -70,21 +81,51 @@ let rememberedScroll: ScrollMemory | null = null;
 /** A row's frame: upstream's `emby-scroller` element, or the React scroller's frame, which carries the same two methods. */
 type RowFrame = HTMLElement & { getScrollPosition?: () => number | undefined; scrollToPosition?: (pos: number, immediate?: boolean) => void };
 
-const rowFrames = (view: HTMLElement) => Array.from(view.querySelectorAll<HTMLElement>('.homeSectionsContainer > .verticalSection')).flatMap(section => {
+const rowFrames = (view: HTMLElement) => Array.from(view.querySelectorAll<HTMLElement>(SLOT)).flatMap(section => {
     const slot = [...section.classList].find(name => /^section\d+$/.test(name)) ?? '';
     return Array.from(section.querySelectorAll<RowFrame>('.emby-scroller')).map((frame, index) => ({ section: slot, index, frame }));
 });
 
-/** The remembered element, once its row has rendered; the same position in that row if the card itself is gone. */
-const findRemembered = (view: HTMLElement, memory: FocusMemory): HTMLElement | null => {
-    const section = view.querySelector<HTMLElement>('.homeSectionsContainer > .verticalSection.' + memory.section);
-    if (!section) return null;
-    const focusables: HTMLElement[] = focusManager.getFocusableElements(section);
-    if (!focusables.length) return null;
-    const exact = memory.selector ? section.querySelector<HTMLElement>(memory.selector) : null;
-    if (exact && focusables.includes(exact)) return exact;
-    return memory.index >= 0 ? focusables[Math.min(memory.index, focusables.length - 1)] : null;
+/** A card the remote can land on: drawn, and not on its way out of its row (`useRowMotion` keeps a leaving card for a moment). */
+const isLiveCard = (element: Element | null | undefined): element is HTMLElement => element instanceof HTMLElement
+    && (element.hasAttribute('data-id') || element.hasAttribute('data-jfmod-tmdb-id'))
+    && !element.classList.contains('jfmod-rowLeave') && focusManager.isCurrentlyFocusable(element);
+
+/** The remembered place in a row that is drawn: a control at its place among the row's controls, a card among the row's cards. */
+const placeInRow = (row: Element, memory: FocusMemory): HTMLElement | null => {
+    if (!memory.selector) {
+        const controls: HTMLElement[] = focusManager.getFocusableElements(row);
+        return memory.index >= 0 && controls.length ? controls[Math.min(memory.index, controls.length - 1)] : null;
+    }
+    // The card has left: the card now in its place, or the nearest one before it, else the next one after.
+    const cards = Array.from(row.querySelector(CARD_IDENTITY)?.parentElement?.children ?? []);
+    const from = Math.min(Math.max(memory.index, 0), cards.length - 1);
+    for (let index = from; index >= 0; index--) if (isLiveCard(cards[index])) return cards[index] as HTMLElement;
+    return cards.slice(from + 1).find(isLiveCard) ?? null;
 };
+
+/**
+ * The one answer to "where is the remembered place now", for Back's first focus and for a row redrawn under the focus alike.
+ *
+ * The card itself, wherever its slot now draws it. Without it, the same place among the cards of the same row. `settled` says
+ * whether that answer is final: a row whose cards are still on their way (not composed yet, loading cards, being read again,
+ * a card in but not yet able to take the focus, a card leaving) has none yet, which is not the same as a row that has finished
+ * without the card, or has finished empty. Rows draw as they are composed, so a composed row with no card has finished.
+ * Out of patience (the first focus has waited its limit), the row is taken as it is drawn: its own cards before another row's.
+ */
+const resolveRemembered = (view: HTMLElement, memory: FocusMemory, patient = true): { target: HTMLElement | null; settled: boolean } => {
+    const waiting = { target: null, settled: false };
+    const section = view.querySelector<HTMLElement>(SLOT + '.' + memory.section);
+    const row = section?.children.item(memory.row);
+    const exact = memory.selector ? row?.querySelector<HTMLElement>(memory.selector) ?? section?.querySelector<HTMLElement>(memory.selector) : null;
+    if (isLiveCard(exact)) return { target: exact, settled: true };
+    if (!row || (patient && (exact || row.querySelector('.jfmod-loadingCell, .jfmod-rowLeave, [data-jfmod-row-pending]')))) return waiting;
+    return { target: placeInRow(row, memory), settled: true };
+};
+
+/** The remembered row is gone, or never drew: the slot's first card, so the focus stays near where it was. */
+const nearestCard = (view: HTMLElement, memory: FocusMemory) => Array.from(
+    view.querySelectorAll<HTMLElement>(`${SLOT}.${memory.section} [data-id], ${SLOT}.${memory.section} [data-jfmod-tmdb-id]`)).find(isLiveCard) ?? null;
 
 /**
  * The JellyfinMod Home tab (P7.S6).
@@ -161,10 +202,12 @@ export default class ModHomeTab {
             this.focusObserver = new MutationObserver(() => {
                 if (!this.resumed || document.activeElement !== document.body || !this.lastFocused || this.lastFocused.isConnected
                     || !this.currentFocus || !view.isConnected || !view.getClientRects().length) return;
-                const target = findRemembered(view, this.currentFocus);
-                if (target) focusManager.focus(target);
+                // The same answer as Back's: while the row is still drawing this waits for its next change.
+                const { target, settled } = resolveRemembered(view, this.currentFocus);
+                const next = target ?? (settled ? nearestCard(view, this.currentFocus) : null);
+                if (next) focusManager.focus(next);
             });
-            this.focusObserver.observe(view, { childList: true, subtree: true });
+            this.focusObserver.observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-jfmod-row-pending'] });
         } else {
             window.addEventListener('scroll', this.onScroll, { passive: true });
             // A row's own scroll: the native one, or the transform's `scrollanimate`; neither bubbles, so caught on the way down.
@@ -282,16 +325,20 @@ export default class ModHomeTab {
         if (active && active !== document.body && this.view.contains(active)) return;
         // A remembered card given up for the logo or the bar's Home: the new visit's target instead.
         const remembered = this.topped ? null : memory;
-        let target = remembered ?
-            findRemembered(this.view, remembered) :
-            this.heroMount?.querySelector<HTMLElement>('.hero2 .actbar .play');
-        // "The same position" is for a card that has left a row that is drawn. While the slot is still drawing (the card is in
-        // but cannot take the focus yet, or one of the slot's rows has no card yet) the position names something else, so the
-        // remembered card waits (TVR7: at 4x slowdown Back landed on New Releases' Calendar button, 3 of 3).
-        if (target && remembered?.selector && !target.matches(remembered.selector) && waited < HERO_FOCUS_WAIT_MS) {
-            const slot = target.closest('.homeSectionsContainer > .verticalSection');
-            const rows = Array.from(slot?.querySelectorAll('.emby-scroller') ?? []);
-            if (slot?.querySelector(remembered.selector) || !rows.length || rows.some(row => !row.querySelector(CARD_IDENTITY))) target = null;
+        let target: HTMLElement | null | undefined;
+        if (remembered) {
+            // While the remembered row is still drawing, its place names something else, so the focus waits for it (TVR7: at
+            // 4x slowdown Back landed on New Releases' Calendar button, 3 of 3).
+            const found = resolveRemembered(this.view, remembered, waited < HERO_FOCUS_WAIT_MS);
+            target = found.target;
+            if (!target && (found.settled || waited >= HERO_FOCUS_WAIT_MS)) target = nearestCard(this.view, remembered);
+            // Its whole slot has emptied: the visit starts as a new one does.
+            if (!target && found.settled) {
+                this.autoFocusWhenReady(generation, null, waited, ownership);
+                return;
+            }
+        } else {
+            target = this.heroMount?.querySelector<HTMLElement>('.hero2 .actbar .play');
         }
         if (target) {
             focusManager.focus(target);
