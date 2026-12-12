@@ -41,6 +41,28 @@ The under-10 ms focus target at 6x is not quite met, and with server events arri
 Real Google Chrome agrees on the P2 checks and the 6x rail. Not run: the physical TV, phone and computer layouts, the Linux
 suites, the Codex review. Record: `reviews/tv-response/fable-review.md`, "Fix round 2".
 
+**TV UX mockup build (2026-12-12, TVR19–TVR24): built (not accepted), gate 1 (first look).** The seven ideas of the TV mockup the
+user approved on 2026-12-12 ("approve", workspace `reviews/tv-response/ux-mockup`, with its seven departures from the guides, and
+"looks okay" on the held slide), on `tv-response-fable` (web only, on top of fix round 2). TVR19: while Left or Right is held the
+episode row slides one card in 0.146 s on its transform (sizes, ring and captions still change on the key's frame), and the page
+follows a 0.236 s rest after a single press; a held run costs one item read, at its end. TVR20: the TV's action pill keeps one
+footprint: the main action's place holds Play, Resume, Download, a quiet label (Airs, Not Downloaded, Downloading and the
+other download states) or an empty slot while a movie's state loads, the two small lines stay, and the other actions never
+move; the ring goes to Download when it arrives only if the viewer has not moved it. TVR21: the track row keeps its place, its
+values at 38.2 % ink while the remote is ahead of the page, and a waiting control does not open. TVR22: OK dips the focused
+control to 0.96 for 0.146 s, the library grid's loading cards are as tall as the cards, the spinner waits 0.382 s and leaves
+with Back; menus are placed by their anchor at rest. TVR23: a play that fails without a word turns Play into Retry in the same
+box with the reason in its two lines, and an episode card says so on its last line (a start the server refuses with a 500 still
+gets upstream's own Playback Error dialog, as before). TVR24: Back from the player's Audio or
+Subtitles list returns the ring to the entry the viewer went into. Already right before this build and only verified: Back to
+the same card and place, one layer per Back, the episode kept selected while the ring is elsewhere. Checked on local alpha,
+bundled Chromium, TV layout at 1920x1080: the 41-check walk of the mockup's states passes at 1x and at 6x slowdown; the round-2
+P2 checks pass again. Cost, at 6x on the held row: key to focus 9 ms to 10–11 ms p50 (p95 10–11 to 12–14), key to painted
+16–17 ms to 26–28 ms p50 with 4–8 of 42 presses over 33 ms (0–4 before): the slide keeps the frame clock running, so the
+second frame after a key now waits for it. Not run: real Chrome, the physical TV, 1280x720, phone and computer layouts, the
+Linux suites, the Codex review. Guides updated with each commit: title-pages, buttons-and-row-actions, track-dropdown,
+poster-card, spinner, menus, player-controls.
+
 **Title top (2026-11-06, D288–D295): built (not accepted), computer first look.** Stacked φ⁸ reading/status, Download copy, missing-state pill/line/card and watched dates. No commit or deployment; server data untouched. Phone/TV specifics, full matrix and review remain after user approval. See [title pages](design/guides/title-pages.md).
 
 Task list for agents. Each task is self-contained: an agent that has read the **Briefing** below
