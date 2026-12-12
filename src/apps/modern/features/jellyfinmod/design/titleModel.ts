@@ -206,7 +206,7 @@ export const readTitle = (view: HTMLElement) => {
     const detailNodes = Array.from(host?.querySelectorAll('.detailsGroupItem') ?? []);
     const byWords: Record<string, string> = Object.fromEntries([['Director', 'Directed by'], ['Directors', 'Directed by'], ['Creator', 'Created by'], ['Creators', 'Created by']].map(([key, words]) => [globalize.translate(key), words]));
     const by = detailNodes.find(node => byWords[text(node.querySelector('.label'))]);
-    return { downloadKind: view.dataset.jfmodDownloadState, title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by: inlineOf(by).slice(1), byWords: by ? byWords[text(by.querySelector('.label'))] : '', tracks: readTracks(view, host ?? null), image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
+    return { downloadKind: view.dataset.jfmodDownloadState, noDownload: view.hasAttribute('data-jfmod-no-download'), title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by: inlineOf(by).slice(1), byWords: by ? byWords[text(by.querySelector('.label'))] : '', tracks: readTracks(view, host ?? null), image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
         overview: inlineOf(host?.querySelector('.overview')), genres: inlineOf(host?.querySelector('.itemGenres')),
         tagline: text(host?.querySelector('.tagline')),
         tags: inlineOf(host?.querySelector('.itemTags')),

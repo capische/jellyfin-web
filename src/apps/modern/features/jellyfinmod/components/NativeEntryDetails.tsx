@@ -805,6 +805,14 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
         versions, busy, history: capabilities.includes(HISTORY_FILES_CAPABILITY), pin, onPin, canRemove, onRemove: remove, onHistory: showHistory
     });
     const pendingFinished = usePendingFinished(view, refetch, serverId, itemId, episode?.id);
+    // The page's read is in and no download block will come (no entry, or a title with its file): the title page's reserved
+    // place for its main button stops waiting for one (TVR20, `TitlePage.tsx`).
+    const noDownload = noEntry || (!!detail.data && !placeholderTarget(detail.data, episode, itemId));
+    useEffect(() => {
+        if (!noDownload) return;
+        view.setAttribute('data-jfmod-no-download', '');
+        return () => view.removeAttribute('data-jfmod-no-download');
+    }, [noDownload, view]);
 
     if (!detail.data) return null;
     // A season page shows only the header icon and, beside upstream's rows, the episodes Jellyfin has no item for (P1.FU11).

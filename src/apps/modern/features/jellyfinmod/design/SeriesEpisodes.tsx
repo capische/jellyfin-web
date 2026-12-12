@@ -440,7 +440,7 @@ const useMinute = () => {
  * no runtime the lines are empty and the width is still held. Plain text, never a focus stop.
  */
 /** What Play will play and when it ends: the length (`24m left` part-way, else the runtime) and `Ends 11:21 PM`, on the minute. */
-const usePlayTime = (ticks?: number | null, position?: number | null) => {
+export const usePlayTime = (ticks?: number | null, position?: number | null) => {
     const now = useMinute();
     if (!ticks) return { length: '', ends: '' };
     const left = Math.max(0, ticks - (position ?? 0));
@@ -457,6 +457,20 @@ export const PlayTime: FC<{ ticks?: number | null; position?: number | null }> =
         <span className='t2'><span className='jfmod-tg' aria-hidden='true'>Ends 88:88 PM</span><span>{ends}</span></span>
     </span>;
 };
+
+/** A length as the time lines write it (`40m`, `1h 40m`); none without one. */
+export const runtimeText = (ticks?: number | null) => (ticks ? datetime.getDisplayDuration(ticks) : '');
+
+/**
+ * The TV's two small lines beside the main button, in every state of it (TVR20, the user 2026-12-12; mockup
+ * reviews/tv-response/ux-mockup, idea 2): the time while there is something to play, the runtime over `Not Downloaded` or
+ * `Unaired` when there is not, nothing while the button is on its way, and why a play failed (`bad`, idea 7). The hidden widest
+ * forms hold the width in all of them, so the glass, and the actions' glass after it, never move.
+ */
+export const PillLines: FC<{ first: string; second: string; bad?: boolean }> = ({ first, second, bad }) => <span className={'jfmod-playTime' + (bad ? ' jfmod-bad' : '')} role={bad ? 'alert' : undefined}>
+    <span className='t1'><span className='jfmod-tg' aria-hidden='true'>8h 88m left</span><span className='jfmod-tg jfmod-tgBad' aria-hidden='true'>Couldn’t play</span><span>{first}</span></span>
+    <span className='t2'><span className='jfmod-tg' aria-hidden='true'>Ends 88:88 PM</span><span className='jfmod-tg' aria-hidden='true'>Not Downloaded</span><span>{second}</span></span>
+</span>;
 
 /**
  * The phone's time inside Play (the user, 2026-11-28, "looks good"; mockup p=s&layout=phone&pt=inside&pa=2): one small line under
@@ -537,8 +551,8 @@ export const episodeCode = (season: number | null | undefined, number: number | 
     if (number == null) return '';
     return season && season > 0 ? `S${season}:E${number}` : `Special ${number}`;
 };
-const episodeWords = (word: string, episode: SeriesEpisode) => [word, episodeCode(episode.season, episode.number)].filter(Boolean).join(' ');
-const episodeLabel = (word: string, episode: SeriesEpisode) => [episodeWords(word, episode), ownTitle(episode)].filter(Boolean).join(', ');
+export const episodeWords = (word: string, episode: Pick<SeriesEpisode, 'season' | 'number'>) => [word, episodeCode(episode.season, episode.number)].filter(Boolean).join(' ');
+export const episodeLabel = (word: string, episode: SeriesEpisode) => [episodeWords(word, episode), ownTitle(episode)].filter(Boolean).join(', ');
 
 /**
  * The main button's words, one line (the user, 2026-11-26: "The length in buttons - remove it"; the runtime and the time left
@@ -850,6 +864,7 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
             const from = Math.max(-step, Math.min(2 * step, held.moved * step + held.rest));
             running.current.held = { from };
             const timing = { duration: HELD_SLIDE_MS, easing: `cubic-bezier(${HELD_EASE.join(', ')})` };
+            // It starts with the frame that first shows it, so that frame draws the row where it was.
             running.current.slide = rail.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], timing);
             // The cards that left earlier in this run move on with the row; the one leaving now goes out from the first slot, small.
             rail.querySelectorAll<HTMLElement>('.jfmod-ghost').forEach(ghost => {

@@ -42,3 +42,45 @@
 // (`useRowSlide`; TVR19, the user 2026-12-12), so nothing here is laid out for it.
 .jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .jfmod-epRow .erail[data-jfmod-held] .cell { transition: none; }
 .jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .jfmod-epRow .erail[data-jfmod-held] .cell .capt { animation-duration: 0s; }
+
+// The TV's action pill keeps one footprint (TVR20; the user 2026-12-12, mockup reviews/tv-response/ux-mockup, idea 2;
+// buttons-and-row-actions.md). The button's hidden widest labels and the lines' hidden widest forms hold every width, the glass
+// keeps its Bφ⁰ end in every state (no `.nf`), and the icon's box is the widest icon's (Download's cloud, Bφ¹), so the actions'
+// glass never moves. New values: the slot's fill, white at φ⁻⁴ (14.6 %); a label that is not a button, a Bφ⁻⁶ line of white
+// at φ⁻² (38.2 %) with its ink at φ⁻¹ (61.8 %).
+.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .actbar.jfmod-pillT {
+    // The hidden labels take no height on any engine: the column's gap needs Chromium 84, and the TV has 79.
+    .play.epb .epc { gap: 0; }
+    .play.epb .ghost { margin-top: 0; }
+
+    .jfmod-mi {
+        display: inline-grid;
+        flex: none;
+        align-items: center;
+        justify-items: start;
+    }
+
+    .jfmod-mi > svg { grid-area: 1 / 1; }
+
+    .jfmod-mi > .jfmod-tg {
+        width: var(--jfmod-s1);
+        height: var(--jfmod-s1);
+        visibility: hidden;
+    }
+
+    // On its way: the button's place, held; no words, no spinner, not a focus stop.
+    .play.jfmod-slot {
+        background: rgba(255, 255, 255, 0.146);
+        cursor: default;
+    }
+
+    .play.jfmod-slot .jfmod-mi { visibility: hidden; }
+
+    // A label in the button's place (`Airs 19 Dec`, a file on its way): outlined, not a focus stop.
+    .play.jfmod-quiet {
+        background: none;
+        box-shadow: inset 0 0 0 var(--jfmod-s-6) rgba(255, 255, 255, 0.382);
+        color: rgba(255, 255, 255, 0.618);
+        cursor: default;
+    }
+}

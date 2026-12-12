@@ -17,7 +17,7 @@ import { Head } from './Head';
 import { watchedLabel, watchedDate } from '../utils/watched';
 import RatingIcon from '../components/RatingIcon';
 import { Root, DesignContext, quietLook } from './Root';
-import { Icon, Cloud, Clock } from './Icon';
+import { Icon, Cloud, Clock, type IconName } from './Icon';
 import { Poster } from './Poster';
 import { DownloadMark } from './StateMark';
 import { TitleRow as Section } from './TitleRow';
@@ -33,7 +33,7 @@ import { rememberCommandOpener } from '../integration/commandOpener';
 import { deviceMediaSource } from '../integration/deviceSource';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
 import { createFocusOwnership, type FocusOwnership } from '../utils/focusOwnership';
-import { useSeriesEpisodes, useLiveEpisode, useInsideFit, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, GuestStars, PlayFill, PlaySmall, PlayTime, playPercent, playWord, resumeTicks, episodeItemQuery, type SeriesModel } from './SeriesEpisodes';
+import { useSeriesEpisodes, useLiveEpisode, useInsideFit, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, GuestStars, PlayFill, PlaySmall, PlayTime, PillLines, usePlayTime, runtimeText, partWay, episodeWords, episodeLabel, playPercent, playWord, resumeTicks, episodeItemQuery, type SeriesModel } from './SeriesEpisodes';
 import { About, Credits, FactsLine, useFlowWindow, useNarrowComputer, useFitLines, type AboutFile } from './TitleAbout';
 
 const slots = new WeakMap<HTMLElement, Map<string, HTMLDivElement>>();
@@ -294,6 +294,8 @@ interface TitlePillProps {
     split?: 'stack' | 'inside';
     redesign: boolean;
     download: boolean;
+    /** A title with no file: its download's state once known, and whether none will come (the TV's main button place). */
+    state?: { downloadKind?: string; noDownload: boolean };
 }
 
 /** The phone keeps ♥ and ⋮ in its actions glass; Play from Start, the trailer and Mark Played go to the top of More (pa=2). */
@@ -323,7 +325,105 @@ const pillTime = (series: SeriesModel, episode: SeriesModel['selected'], item: B
     return timed ? <PlayTime ticks={item.RunTimeTicks} position={resumeTicks(item)} /> : null;
 };
 
-const TitlePill: FC<TitlePillProps> = ({ view, item, commands, series, split, redesign, download }) => {
+/** What stands in the TV's main button place: a button, a label that is not one, or the quiet slot while it is on its way. */
+type TvMain = { kind: 'slot' }
+    | { kind: 'quiet'; icon: IconName | 'cloud'; label: string }
+    | { kind: 'button'; icon: IconName | 'cloud'; label: string; aria: string; primary?: boolean; percent?: number; command?: string; press: (opener: HTMLElement) => void };
+interface TvPillState { main: TvMain; lines: [string, string]; ghosts: string[] }
+
+/** The words a file on its way, or none, puts in the main button's place (the download block's own words). */
+const QUIET_WORDS: Record<string, string> = { downloading: 'Downloading', stalled: 'Stalled', queued: 'Queued', importing: 'Importing', failed: 'Failed',
+    none: 'Not Downloaded', unaired: 'Unaired' };
+
+/** A series page's main place, for the episode under the remote. */
+const seriesPillState = (series: SeriesModel, episode: SeriesModel['selected'], time: { length: string; ends: string }): TvPillState => {
+    // The page's widest label holds the button's width: Download with the series' widest code, and its longest air date.
+    const digits = (value: number) => Number('8'.repeat(String(Math.max(1, value)).length));
+    const seasons = digits(Math.max(...series.episodes.map(candidate => candidate.season)));
+    const numbers = digits(Math.max(...series.episodes.map(candidate => candidate.number ?? 0)));
+    const airs = series.episodes.reduce((longest, candidate) => (candidate.airs && candidate.airs.length > longest.length ? candidate.airs : longest), '');
+    const ghosts = [episodeWords('Download', { season: seasons, number: numbers }),
+        ...(series.episodes.some(candidate => candidate.season <= 0) ? [episodeWords('Download', { season: 0, number: numbers })] : []),
+        ...(airs ? ['Airs ' + airs] : []), ...(series.canAcquire ? [] : [QUIET_WORDS.none])];
+    const runtime = runtimeText(episode?.ticks);
+    if (!episode) return { main: { kind: 'slot' }, lines: ['', ''], ghosts };
+    if (episode.airs) return { main: { kind: 'quiet', icon: 'clock', label: 'Airs ' + episode.airs }, lines: [runtime, QUIET_WORDS.unaired], ghosts };
+    if (episode.hasFile) {
+        const word = partWay(episode.progress) ? 'Resume' : 'Play';
+        return { main: { kind: 'button', icon: 'play', label: episodeWords(word, episode), aria: episodeLabel(word, episode), percent: episode.progress,
+            press: () => series.play(episode) }, lines: [time.length, time.ends], ghosts };
+    }
+    if (!series.canAcquire) return { main: { kind: 'quiet', icon: 'cloud', label: QUIET_WORDS.none }, lines: [runtime, ''], ghosts };
+    return { main: { kind: 'button', icon: 'cloud', label: episodeWords('Download', episode), aria: episodeLabel('Download', episode), primary: true,
+        press: opener => series.download(episode, opener) }, lines: [runtime, QUIET_WORDS.none], ghosts };
+};
+
+/** A movie page's main place (and a series' whose episodes are not known): Play, Download, the file's state, or the slot. */
+const moviePillState = (item: BaseItemDto, commands: TitleCommand[], download: boolean, state: TitlePillProps['state'],
+    time: { length: string; ends: string }, run: (command: TitleCommand, opener: HTMLElement) => void): TvPillState | undefined => {
+    const play = commands.find(command => command.play);
+    const cloud = commands.find(command => command.icon === 'cloud');
+    const runtime = runtimeText(item.RunTimeTicks);
+    if (play) {
+        return { main: { kind: 'button', icon: 'play', label: playWord(item), aria: playWord(item), percent: playPercent(item), command: play.node.className,
+            press: opener => run(play, opener) }, lines: [time.length, time.ends], ghosts: ['Download'] };
+    }
+    // With no file the widest word is the download's own state; a viewer who cannot download reads `Not Downloaded` there.
+    const ghosts = [QUIET_WORDS.downloading, ...(cloud ? [] : [QUIET_WORDS.none])];
+    if (download && cloud) {
+        return { main: { kind: 'button', icon: 'cloud', label: 'Download', aria: 'Download', primary: true, command: cloud.node.className,
+            press: opener => run(cloud, opener) }, lines: [runtime, QUIET_WORDS.none], ghosts };
+    }
+    const word = state?.downloadKind ? QUIET_WORDS[state.downloadKind] : undefined;
+    if (word) return { main: { kind: 'quiet', icon: state?.downloadKind === 'unaired' ? 'clock' : 'cloud', label: word }, lines: [runtime, ''], ghosts };
+    // Not known yet: the place is held. Known, and nothing will come: no main button (the one pill, as on every layout).
+    return state?.noDownload ? undefined : { main: { kind: 'slot' }, lines: ['', ''], ghosts };
+};
+
+const TvMainPlace: FC<{ main: TvMain; ghosts: string[] }> = ({ main, ghosts }) => {
+    // The icon's box is the widest icon's (Download's cloud), so the words start at one place in every state.
+    const icon = (name: IconName | 'cloud') => <span className='jfmod-mi'><Cloud className='jfmod-tg' />{name === 'cloud' ? <Cloud /> : <Icon name={name} />}</span>;
+    const copy = (label: string) => <span className='epc'><b>{label || '\u00a0'}</b>{ghosts.map(ghost => <span key={ghost} className='ghost' aria-hidden='true'>{ghost}</span>)}</span>;
+    if (main.kind === 'slot') return <span className='play epb jfmod-slot' aria-busy='true' aria-label='Loading'>{icon('cloud')}{copy('')}</span>;
+    if (main.kind === 'quiet') return <span className='play epb jfmod-quiet'>{icon(main.icon)}{copy(main.label)}</span>;
+    const label = <>{icon(main.icon)}{copy(main.label)}</>;
+    return <button type='button' className={'play epb focusable' + (main.primary ? ' mainb' : '')} aria-label={main.aria} data-ds-command={main.command}
+        onClick={event => main.press(event.currentTarget)}
+        onFocus={event => event.currentTarget.classList.add('focus')} onBlur={event => event.currentTarget.classList.remove('focus')}>
+        {label}<PlayFill percent={main.percent}>{label}</PlayFill></button>;
+};
+
+/**
+ * The TV's action pill (TVR20; approved by the user 2026-12-12 on the mockup reviews/tv-response/ux-mockup, idea 2): Play's glass
+ * has one footprint per page in every state (on its way, Play, Resume, Download, not aired, a file on its way), so the actions'
+ * glass after it never moves. The button is as wide as the page's widest label, the two small lines keep their held width, and
+ * the glass keeps its Bφ⁰ end. On its way, the button's place is a quiet slot and not a focus stop; a label that is not a
+ * button (`Airs 19 Dec`) is not one either.
+ */
+const TvPill: FC<TitlePillProps & { item: BaseItemDto }> = ({ view, item, commands, series, download, state }) => {
+    const seriesMain = series.active;
+    const episode = useLiveEpisode(series);
+    const moved = useMovedActions(view, item, commands, 'stack');
+    const run = useTitleCommand(view, item);
+    const resumes = seriesMain ? partWay(episode?.progress) : false;
+    const time = usePlayTime(seriesMain ? episode?.ticks : item.RunTimeTicks, seriesMain ? (resumes && episode?.item?.UserData?.PlaybackPositionTicks) || 0 : resumeTicks(item));
+    const pill = seriesMain ? seriesPillState(series, episode, time) : moviePillState(item, commands, download, state, time, run);
+    const taken = pill?.main.kind === 'button' ? pill.main.command : undefined;
+    const rest = commands.filter(command => !moved.has(command) && (!taken || command.node.className !== taken));
+    const button = (command: TitleCommand) => <Command key={command.key} view={view} command={command} item={item} />;
+    if (!pill) return <div className='actbar glassy focuscontainer-x short'>{rest.map(button)}</div>;
+    return <div className='actbar focuscontainer-x jfmod-split jfmod-pillT'>
+        <div className='jfmod-glP glassy'><TvMainPlace main={pill.main} ghosts={pill.ghosts} /><PillLines first={pill.lines[0]} second={pill.lines[1]} /></div>
+        {rest.length > 0 && <div className='jfmod-glA glassy'>{rest.map(button)}</div>}
+    </div>;
+};
+
+const TitlePill: FC<TitlePillProps> = props => {
+    const tv = useContext(DesignContext) === 'tv';
+    return tv && props.split === 'stack' && props.item ? <TvPill {...props} item={props.item} /> : <SplitPill {...props} />;
+};
+
+const SplitPill: FC<TitlePillProps> = ({ view, item, commands, series, split, redesign, download }) => {
     const seriesMain = series.active;
     const ref = useRef<HTMLDivElement>(null);
     // A series' main button and its time are the episode's under the remote: on the TV's row that is ahead of the page's own
@@ -747,7 +847,7 @@ const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: boolean
         const first = (selector: string) => Array.from(node.querySelectorAll<HTMLElement>(selector)).find(element => element.offsetParent !== null) ?? null;
         const selected = () => first('.jfmod-epRow .cell.sel') ?? first('.jfmod-epRow .cell[data-key]');
         const tracks = () => (track?.isConnected ? track : first('.gpk .seg.focusable'));
-        const play = () => (action?.isConnected ? action : first('.actbar .play') ?? first('.actbar button'));
+        const play = () => (action?.isConnected ? action : first('.actbar button.play') ?? first('.actbar button'));
         const routes: Record<string, (element: HTMLElement) => HTMLElement | null> = {
             ArrowDown: element => {
                 // Down from a control whose list is open goes back into that list (Codex review of ds.t20, P2).
@@ -891,6 +991,7 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const [model, setModel] = useState(() => readTitle(view));
     const ref = useRef<HTMLDivElement>(null);
     const focused = useRef(false);
+    const hadMain = useRef(false);
     const focusOwnership = useRef<FocusOwnership>();
     const device = useContext(DesignContext);
     useLayoutEffect(() => {
@@ -904,7 +1005,7 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
         const observer = new MutationObserver(read);
         const source = view.querySelector('.detailPageWrapperContainer');
         if (source) observer.observe(source, { childList: true, subtree: true, attributes: true, characterData: true });
-        observer.observe(view, { attributes: true, attributeFilter: ['class', 'data-jfmod-placeholder', 'data-ds-tracks-mounted', 'data-jfmod-download-state'] });
+        observer.observe(view, { attributes: true, attributeFilter: ['class', 'data-jfmod-placeholder', 'data-ds-tracks-mounted', 'data-jfmod-download-state', 'data-jfmod-no-download'] });
         const update = (event: Event) => {
             setEnvironment((event as CustomEvent<{ type: string; art: string; item?: BaseItemDto }>).detail);
             read();
@@ -946,14 +1047,20 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
             || !model.commands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;
         const active = document.activeElement;
         const lost = !active || active === document.body;
-        // Once placed, the focus is placed again only when the control that held it is gone: a movie with no file gets Download
-        // after the first placement, which draws the action bar anew and removed the focused "Mark Played" (review P2-3). The
-        // viewer's own input ends the ownership, so a focus they moved is never taken.
-        if (focused.current ? !lost : !lost && !view.contains(active)) return;
-        const first = ref.current.querySelector<HTMLElement>('.actbar .play, .actbar button');
+        // The main button, when it is a button: its place may hold a slot or a label, which are not stops (TVR20).
+        const main = ref.current.querySelector<HTMLElement>('.actbar button.play');
+        const arrived = !!main && !hadMain.current;
+        hadMain.current = !!main;
+        // Once placed, the focus is placed again only when the control that held it is gone (review P2-3), or when the main
+        // button arrives in its reserved place: a movie with no file gets Download after the first placement, and the ring the
+        // page itself put on "Mark Played" goes to it. The viewer's own input ends the ownership, so a focus they moved is
+        // never taken.
+        const onAction = focused.current && arrived && !!active && ref.current.contains(active) && active.matches(HEAD_ACTION);
+        if (!onAction && (focused.current ? !lost : !lost && !view.contains(active))) return;
+        const first = main ?? ref.current.querySelector<HTMLElement>('.actbar button');
         if (first) focusManager.focus(first);
         focused.current = true;
-    }, [device, drawn, model.commands, view]);
+    }, [device, drawn, model.commands, model.downloadKind, view]);
     // The head's action the viewer is on, by the controller's own command, kept so it can be found again: the pill is drawn anew
     // when its primary action arrives (Download on a movie with no file), which removes the focused button. The page's own first
     // placement moves forward only while nobody has pressed anything (above); after a press the viewer's own choice is kept, on
@@ -986,7 +1093,7 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     useEffect(() => {
         if (device !== 'tv' || !seriesMain || !focused.current || !ref.current) return;
         if (document.activeElement && document.activeElement !== document.body) return;
-        const main = ref.current.querySelector<HTMLElement>('.actbar .play');
+        const main = ref.current.querySelector<HTMLElement>('.actbar button.play');
         if (main) focusManager.focus(main);
     }, [device, seriesMain]);
     const lines = redesign && item ? <FactsLine item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings' /></FactsLine> :
@@ -999,7 +1106,7 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     // With something to play, Download gets another quality: the rarer action goes last, before More (the user, 2026-11-07).
     else commands.sort((a, b) => rankLast(a) - rankLast(b));
     const pill = commands.length > 0 && <TitlePill view={view} item={item} commands={commands} series={series} split={splitKind(device, environment.type)}
-        redesign={redesign} download={download} />;
+        redesign={redesign} download={download} state={model} />;
     // A series' seasons are the slider's now: no season row (ds.t14).
     const sections = footSections(model.sections, seriesPage, environment.type);
     const reading = <TitleReading view={view} type={environment.type} model={model} item={item} redesign={redesign} />;
