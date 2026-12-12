@@ -65,6 +65,12 @@ export const beginNavigationFocus = (opener: HTMLElement) => {
     navigation = { origin: window.location.hash, ownership: createFocusOwnership(opener) };
 };
 
+/** The command navigated nowhere (its page is already the one on screen): nothing is left pending for a later page change. */
+export const cancelNavigationFocus = () => {
+    navigation?.ownership.release();
+    navigation = undefined;
+};
+
 /** Give the destination the command's original ownership, rather than inferring intent from its current focus. */
 export const takeNavigationFocus = (outgoing?: Element | null) => {
     const pending = navigation;

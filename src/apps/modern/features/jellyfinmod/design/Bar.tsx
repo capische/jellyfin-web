@@ -1,5 +1,5 @@
 import { DesignMenus } from './MenuPresentation';
-import { beginNavigationFocus } from '../utils/focusOwnership';
+import { beginNavigationFocus, cancelNavigationFocus } from '../utils/focusOwnership';
 import React, { type FC, type KeyboardEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getKeyName } from 'scripts/keyboardNavigation';
 import { useLocation } from 'react-router-dom';
@@ -52,8 +52,12 @@ const TvLibraries: FC = () => {
     const primary = ['tvshows', 'movies'].map(type => views?.Items?.find(view => view.CollectionType === type)).filter(view => !!view);
     return <>{primary.map(view => <button className='focusable' key={view.Id} aria-label={view.Name ?? ''}
         onClick={event => {
+            const from = window.location.hash;
             beginNavigationFocus(event.currentTarget);
             window.location.href = appRouter.getRouteUrl(view, { context: view.CollectionType });
+            // Pressed on the library's own page nothing navigates, and a command left pending would own a later, unrelated page
+            // change (review 2026-12-12, P3-7); the address itself says whether it moved, whatever its parameters.
+            if (window.location.hash === from) cancelNavigationFocus();
         }}>
         <Icon name={view.CollectionType === 'tvshows' ? 'tv' : 'movie'} /></button>)}</>;
 };
