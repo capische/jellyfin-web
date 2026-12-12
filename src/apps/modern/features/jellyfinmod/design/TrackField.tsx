@@ -4,6 +4,7 @@ import inputManager from 'scripts/inputManager';
 import { getKeyName } from 'scripts/keyboardNavigation';
 import { isBackKey } from '../shell/dpadModals';
 import { Icon, type IconName } from './Icon';
+import { restBox } from './menuPosition';
 import { DesignContext, quietLook, quietTracks } from './Root';
 
 type TrackKind = 'v' | 'a' | 's';
@@ -265,7 +266,7 @@ export const TrackField: FC<{ kind: TrackKind; name: string; value: ReactNode; e
             const strip = panel.parentElement?.getBoundingClientRect();
             const column = (panel.closest('.col') ?? panel.parentElement)?.getBoundingClientRect();
             if (!strip || !column) return;
-            const box = control.getBoundingClientRect();
+            const box = restBox(control);
             const left = Math.max(column.left, Math.min(box.left, column.right - panel.offsetWidth));
             panel.style.left = left - strip.left + 'px';
             // Under its own control when the controls wrap onto a second line.

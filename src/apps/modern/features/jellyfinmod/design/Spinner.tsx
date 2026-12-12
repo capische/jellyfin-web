@@ -15,11 +15,16 @@ export const Spinner: FC = () => <div dir='ltr' className='docspinner mdl-spinne
 let mount: { host: HTMLElement; root: ReactRoot; observer: MutationObserver } | undefined;
 export const hideDesignLoading = () => {
     if (!mount) return;
+    window.removeEventListener('popstate', leaveWait);
     mount.observer.disconnect();
     mount.root.unmount();
     mount.host.remove();
     mount = undefined;
 };
+/** Back on the TV leaves the wait: the spinner of a page that is still loading goes with it (TVR22), not when its answer comes. */
+function leaveWait() {
+    if (document.documentElement.classList.contains('layout-tv')) hideDesignLoading();
+}
 export const showDesignLoading = (onLeave: () => void) => {
     if (!hasDesignPage()) return false;
     if (!mount) {
@@ -31,6 +36,7 @@ export const showDesignLoading = (onLeave: () => void) => {
         });
         observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
         mount = { host, root, observer };
+        window.addEventListener('popstate', leaveWait);
         flushSync(() => root.render(<Root className='loadingportal'><Spinner /></Root>));
     }
     return true;

@@ -4,6 +4,8 @@ import browser from 'scripts/browser';
 import inputManager from 'scripts/inputManager';
 import { getKeyName, isInteractiveElement } from 'scripts/keyboardNavigation';
 
+import { PRESS_SCALE } from '../design/menuPosition';
+
 import './dpadModals.scss';
 
 /**
@@ -261,6 +263,27 @@ const NOT_TYPED = ['button', 'checkbox', 'color', 'file', 'image', 'radio', 'ran
 const isTextEntry = (target: EventTarget | null) => target instanceof HTMLElement
     && (target instanceof HTMLInputElement ? !NOT_TYPED.includes(target.type) : target.matches('textarea') || target.isContentEditable);
 
+/**
+ * OK dips the focused control to 0.96 at once, for φ⁻⁴ s (TVR22; the user 2026-12-12, mockup reviews/tv-response/ux-mockup,
+ * idea 6): the press is acknowledged on the next frame, whatever the control then has to wait for. The browser shows `:active`
+ * for a pointer and for Space, never for Enter, so a remote got no answer. Inline, so no rule of the control's own outranks it;
+ * a control placed or sized by a transform of its own is left alone (it would jump).
+ */
+const PRESS_MS = 146;
+const showPress = (target: EventTarget | null) => {
+    if (!(target instanceof HTMLElement) || target === document.body || isTextEntry(target) || target.classList.contains('jfmod-pressed')) return;
+    if (getComputedStyle(target).transform !== 'none' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const { transform, transition } = target.style;
+    target.classList.add('jfmod-pressed');
+    target.style.transition = 'none';
+    target.style.transform = `scale(${PRESS_SCALE})`;
+    window.setTimeout(() => {
+        target.classList.remove('jfmod-pressed');
+        target.style.transform = transform;
+        target.style.transition = transition;
+    }, PRESS_MS);
+};
+
 const onKeyDown = (e: KeyboardEvent) => {
     if (closing || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
 
@@ -274,6 +297,7 @@ const onKeyDown = (e: KeyboardEvent) => {
         e.stopPropagation();
         return;
     }
+    if (layoutManager.tv && key === 'Enter') showPress(e.target);
     const modal = getTopModal();
     if (!modal) {
         if (layoutManager.tv) passOverSelect(e, key);

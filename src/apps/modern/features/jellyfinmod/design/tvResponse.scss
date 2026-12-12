@@ -90,3 +90,21 @@
 // TV's own φ⁻⁴ s (0.146 s). The row's place and height do not change.
 .jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .gpk .seg .val { transition: opacity 0.146s linear; }
 .jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .gpk[data-jfmod-wait] .seg .val { opacity: 0.382; }
+
+// A page of cards stands at once with loading cards as tall as the cards to come (TVR22; the user 2026-12-12, mockup idea 6;
+// poster-card.md): the library grid's loading card takes the 2em Home's already has (`_golden.scss`), the caption's 3 lines
+// less the three loading lines.
+.jfds.jfmod-tvResponse.layout-tv .libposters .jfmod-loadingCell .tile::after {
+    content: '';
+    display: block;
+    height: 2em;
+}
+
+// The TV's spinner waits φ⁻² s (0.382 s) before it shows (TVR22, mockup idea 6; spinner.md): a wait shorter than that is
+// answered by the press alone. Not the playback start's, which stands on its black screen at once.
+@keyframes jfmod-spinnerWait {
+    from { opacity: 0; }
+    to { opacity: 0; }
+}
+
+html:not(.jfmod-startingPlayback) .jfds.jfmod-tvResponse.layout-tv.loadingportal { animation: jfmod-spinnerWait 0.382s linear; }

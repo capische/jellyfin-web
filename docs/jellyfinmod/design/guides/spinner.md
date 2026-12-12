@@ -1,5 +1,13 @@
 # Loading spinner
 
+**The TV's spinner waits 0.382 s, and Back takes it away (TVR22; approved by the user 2026-12-12, "approve", on the mockup
+`reviews/tv-response/ux-mockup`, idea 6; built, not accepted, gate 1, TV only):** a press is answered by the pressed control
+itself (the .96 dip, `buttons-and-row-actions.md`), so the spinner of a page that loads shows only after **φ⁻² s (0.382 s)**: a
+wait shorter than that never flashes it. It is the same spinner in the same place, held at opacity 0 for that long by
+`jfmod-spinnerWait` on the portal root (`tvResponse.scss`). The playback start is not delayed: its spinner stands on the black
+screen at once (`html.jfmod-startingPlayback`). Back on the TV leaves the wait, so the spinner goes with that press (`leaveWait`
+in `Spinner.tsx`), not when the abandoned page's answer arrives. The computer, phone and tablet are unchanged.
+
 **The start screen outlasts the top bar (ds.t20, the user 2026-11-25: "a gray bar in the middle" while the player loads; built,
 not accepted):** when the video starts, `integration/playbackStart.ts` keeps the black screen until the player's route has
 rendered (`jfmod-chromePlayer` on the root, 618 ms at most), because the top bar leaves a few frames after `playbackstart` and

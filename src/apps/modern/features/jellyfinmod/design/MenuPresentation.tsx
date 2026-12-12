@@ -10,6 +10,7 @@ import MuiDivider, { type DividerProps } from '@mui/material/Divider';
 import { Link } from 'react-router-dom';
 import { Root } from './Root';
 import { Menu as PaperMenu } from './Menu';
+import { restBox } from './menuPosition';
 import { Icon, type IconName } from './Icon';
 
 /** Presentation seam for existing toolbar menu controllers. Their permissions and handlers stay upstream. */
@@ -22,7 +23,7 @@ const Popup: FC<MenuProps> = props => {
     useLayoutEffect(() => {
         if (!open) return;
         const anchor = typeof anchorEl === 'function' ? anchorEl() : anchorEl;
-        const rect = anchor?.getBoundingClientRect();
+        const rect = anchor instanceof Element ? restBox(anchor) : anchor?.getBoundingClientRect();
         const menu = host.current?.querySelector('.pmenu');
         if (!rect || !menu) return;
         const box = menu.getBoundingClientRect();
