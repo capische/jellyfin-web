@@ -146,9 +146,34 @@ tvServerList.open = mode => {
     return true;
 };
 
-/* At a real start of the app the list opens once the first page is up and focused. A page that
+/* At a real start of the app the list is the first thing seen: when the list already knows two or
+ * more servers, the page stays covered (and the remote does nothing under it) until the list has
+ * closed, since the list is a centred menu over the dimmed page, not a full screen. A page that
  * arrived by a switch (or a reload of one) is not a start. */
 if (!switched && window !== window.top) {
+    let known = 0;
+    try {
+        known = (JSON.parse(localStorage.getItem(LIST_KEY) || 'null') as { servers?: unknown[] } | null)?.servers?.length || 0;
+    } catch {
+        known = 0;
+    }
+    let cover: HTMLElement | null = null;
+    const swallow = (event: KeyboardEvent) => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    };
+    const uncover = () => {
+        if (!cover) return;
+        cover.remove();
+        cover = null;
+        window.removeEventListener('keydown', swallow, true);
+    };
+    if (known >= 2) {
+        cover = document.createElement('div');
+        cover.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:999997;background:#101010';
+        document.documentElement.appendChild(cover);
+        window.addEventListener('keydown', swallow, true);
+    }
     const started = Date.now();
     let since = 0;
     const tick = () => {
@@ -157,9 +182,21 @@ if (!switched && window !== window.top) {
             && !document.querySelector('.dialogContainer .opened');
         since = ready ? (since || Date.now()) : 0;
         if (since && Date.now() - since >= 600) {
-            void openList('launch');
+            // The remote works again once the list is up; the cover goes when the list closes.
+            const opened = setInterval(() => {
+                if (document.querySelector('.dialogContainer .opened')) {
+                    clearInterval(opened);
+                    window.removeEventListener('keydown', swallow, true);
+                }
+            }, 50);
+            void openList('launch').finally(() => {
+                clearInterval(opened);
+                uncover();
+            });
         } else if (Date.now() - started < 60000) {
             setTimeout(tick, 300);
+        } else {
+            uncover();
         }
     };
     setTimeout(tick, 300);

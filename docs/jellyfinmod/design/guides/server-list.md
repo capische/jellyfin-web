@@ -1,6 +1,6 @@
 # Server list (LG TV app)
 
-**Status:** approved by the user 2026-12-12 ("approve, implement and deploy to prod and add staging to the list"), with the
+**Status:** approved by the user 2026-12-12 ("approve, implement and deploy to prod and add staging to the list"; launch-first approved 2026-12-12), with the
 proposal's defaults: the list opens at a real start of the app only (not on resume), and Add Server uses the two stock prompts.
 Built, not accepted: the C1 check is the acceptance step. Design: workspace `reviews/tv-server-picker/` (proposal, mockup,
 options and the hand-off emulation). The production branch carries the same list in the stock look
@@ -16,8 +16,10 @@ calls), `design/serverList.scss`; the sheet's options `centered`, `focusId`, `cl
 
 - Only inside the LG TV app (the app's shell is present and names itself *Jellyfin for WebOS*). Browsers, phones and other
   clients keep upstream's Select Server.
-- At a real start of the app, once the first page is up and focused, when two or more servers are known. Not after a switch,
-  nor on a reload after one. Focus on the server picked last; the check on the server you are on.
+- At a real start of the app, when two or more servers are known: the list is the first thing seen. The page stays under a
+  dark cover (#101010, the remote inert) while it loads and while the list is open; the cover goes when the list closes
+  (user, 2026-12-12: "It needs to show server selection first"). Not after a switch, nor on a reload after one. Focus on
+  the server picked last; the check on the server you are on.
 - Always from Select Server (user menu), Change Server (sign-in page) and Sign Out, also with one server known; focus on this
   server. After Sign Out the sign-in page is underneath and the line *Signed out of <name>.* sits under the caption.
 
