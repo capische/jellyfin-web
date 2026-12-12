@@ -22,6 +22,25 @@ page 171 ms to 24 ms. Measured on local alpha in bundled Chromium only, at 1920x
 the physical TV, the Linux suites, the Codex review. Open from the review: gain 3 (less work per rail move; the rail still passes
 33 ms on 5 to 20 of 42 held presses at 6x) and P3 items 2–12.
 
+**Fix round 2 after the Codex review (2026-12-12, TVR7, TVR13–TVR18): built (not accepted).** On `tv-response-fable` in both
+repositories, with `tv-response-50ms` (the 2026-12-11 upstream sync) merged in first; not pushed. TVR7: Home remembers the row,
+the card and its place, and one resolver serves Back and a row redrawn under the focus (a card that left its row gives the focus to
+that row's nearest card); Favorites restores a card in any of its rows; a title page keeps the action the viewer moved to when
+Download arrives and the pill is drawn again; Movies or Shows pressed on its own page leaves no pending focus command. TVR16: a held
+OK is one activation (its repeats stop at the shell, except in a text field). TVR14: the cache snapshot is kept until its own write
+has succeeded, and the boot guard also pins upstream's `queryClient.ts` and idb-keyval 6.3.0. TVR13: a dismissed track list with no
+selected row resolves with nothing and the player ignores it. TVR15 (plugin): `scripts/browse-parity.py` compares the batch grid
+with the per-row one through a real host; the one difference, a series row's `UserData.Key` after a save (while the host's cache
+keeps the row), is recorded as known. TVR17: the TV's episode row and the head's main button follow the remote at once, and the page's selection (and its item
+read) follows when the remote rests: 0.5 s after a single press, 0.15 s after a held run, never while Left or Right is down.
+TVR18, its own commit so it can be dropped: while Left or Right is held, and for 0.5 s after, the row moves with no glide and
+measures nothing; a single press keeps the 0.486 s glide. This last one changes what a held key looks like and has not been shown
+to the user. Measured on local alpha, bundled Chromium, quiet server: held episode row presses at 6x slowdown 28–33 ms to 15–17 ms
+p50, 3–15 of 42 over 33 ms to 0; item reads in a 42-press held run 33–35 to 0–2; key to focus p95 at 6x 17–19 ms to 10–12 ms.
+The under-10 ms focus target at 6x is not quite met, and with server events arriving the 6x p95 (43–45 ms) did not improve.
+Real Google Chrome agrees on the P2 checks and the 6x rail. Not run: the physical TV, phone and computer layouts, the Linux
+suites, the Codex review. Record: `reviews/tv-response/fable-review.md`, "Fix round 2".
+
 **Title top (2026-11-06, D288–D295): built (not accepted), computer first look.** Stacked φ⁸ reading/status, Download copy, missing-state pill/line/card and watched dates. No commit or deployment; server data untouched. Phone/TV specifics, full matrix and review remain after user approval. See [title pages](design/guides/title-pages.md).
 
 Task list for agents. Each task is self-contained: an agent that has read the **Briefing** below
