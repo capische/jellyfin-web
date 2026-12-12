@@ -11,7 +11,7 @@ import HomeHero from '../components/HomeHero';
 import { heroHeight } from '../design/Hero';
 import { composeHomeSections, unmountHomeRows } from './homeSections';
 import { holdHome, homeHeld } from '../utils/homeHold';
-import { createFocusOwnership, takeNavigationFocus, type FocusOwnership } from '../utils/focusOwnership';
+import { createFocusOwnership, takeNavigationFocus, topBarFocus, type FocusOwnership } from '../utils/focusOwnership';
 
 /** How long the TV's first focus waits for the hero before falling back to the first row. */
 const HERO_FOCUS_WAIT_MS = 3000;
@@ -174,7 +174,9 @@ export default class ModHomeTab {
     onResume(options: { autoFocus?: boolean; refresh?: boolean; restoreFocus?: boolean } = {}) {
         this.resumed = true;
         this.focusOwnership?.release();
-        this.focusOwnership = layoutManager.tv && options.autoFocus ? takeNavigationFocus() : null;
+        // Back pressed with the focus in the top bar: the card Home remembers takes it, as from any control of the page left.
+        const outgoing = options.restoreFocus && rememberedFocus ? topBarFocus() : null;
+        this.focusOwnership = layoutManager.tv && options.autoFocus ? takeNavigationFocus(outgoing) : null;
         this.mountHero();
         // The TV layout's navigation is upstream's legacy header, not the shell's React toolbar, so Home's
         // transparent bar is applied to that header here. Desktop and mobile get it from the shell's toolbar.

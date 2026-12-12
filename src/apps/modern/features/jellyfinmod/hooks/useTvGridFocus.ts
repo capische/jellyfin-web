@@ -4,7 +4,7 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 import autoFocuser from 'components/autoFocuser';
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
-import { takeNavigationFocus } from '../utils/focusOwnership';
+import { takeNavigationFocus, topBarFocus } from '../utils/focusOwnership';
 
 /**
  * Where the remote is on a React library grid, kept the way upstream's legacy grid kept it (P7 TV shell).
@@ -74,10 +74,11 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
         if (!tv || !page) return;
 
         const restoreIdentity = navigationType === 'POP' ? lastFocusedCard.get(viewKey) : undefined;
-        // A history return may mount before the outgoing page hides. It is not a new header choice.
+        // A history return may mount before the outgoing page hides, or with the focus left in the top bar, which is
+        // outside every page. Neither is a new header choice: the remembered card takes the focus back.
         const initialActive = document.activeElement;
         const outgoingPage = initialActive?.closest('.page');
-        const opener = restoreIdentity && outgoingPage && outgoingPage !== page.closest('.page') ? initialActive : null;
+        const opener = restoreIdentity && ((outgoingPage && outgoingPage !== page.closest('.page')) || topBarFocus()) ? initialActive : null;
         const ownership = takeNavigationFocus(opener);
         let placed = false;
         /** A control that lost focus and should get it back, and when it was lost. */

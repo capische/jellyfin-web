@@ -4,6 +4,11 @@
  * until the user acts. Ownership starts at `viewshow`, before anything loads, so any key, click or touch during loading
  * ends it, and a focus target that is already valid when the page opens (a header control the user selected, or the
  * target Back restored) is kept.
+ *
+ * One case is not a choice made on the new page: a history return (the remote's Back) pressed while the focus was in the
+ * top bar. The bar belongs to no page, so its control is still focused and valid when the page comes back, but it was the
+ * page left behind that the user was on. A grid or Home that remembers its card then takes the focus back to that card,
+ * as it did before ownership (`topBarFocus`, passed as the opener); the next key still ends ownership.
  */
 export interface FocusOwnership {
     /** True while no user input has happened since the visit began. */
@@ -44,6 +49,12 @@ export const createFocusOwnership = (opener?: Element | null): FocusOwnership =>
             for (const name of EVENTS) document.removeEventListener(name, end, true);
         }
     };
+};
+
+/** The focused control of the persistent top bar, which no page owns: on a history return it stands for the page left behind. */
+export const topBarFocus = () => {
+    const active = document.activeElement;
+    return active?.closest('.tvbar') ? active : null;
 };
 
 let navigation: { origin: string; destination?: string; ownership: FocusOwnership } | undefined;
