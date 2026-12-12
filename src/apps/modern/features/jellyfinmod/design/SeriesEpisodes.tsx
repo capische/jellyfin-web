@@ -896,11 +896,18 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
         const node = row.current;
         if (!on || !node) return;
         let repeating = false;
+        let keyAt = 0;
         let releaseFrame = 0;
         let cooling: ReturnType<typeof setTimeout> | undefined;
         const endRepeat = () => {
             repeating = false;
             if (node.hasAttribute(HELD)) cooling = setTimeout(() => node.removeAttribute(HELD), HELD_COOL_MS);
+        };
+        // The run's keyup never came (the app was left with the key down): the next press is a new one.
+        const forgetLostRun = (repeat: boolean) => {
+            if (repeat || Date.now() - keyAt <= KEY_LOST_MS) return;
+            repeating = false;
+            node.removeAttribute(HELD);
         };
         const release = (event: KeyboardEvent) => {
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -940,6 +947,8 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
             if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                 cancelAnimationFrame(releaseFrame);
                 clearTimeout(cooling);
+                forgetLostRun(event.repeat);
+                keyAt = Date.now();
                 const immediate = event.repeat || repeating || node.hasAttribute(HELD);
                 repeating = repeating || event.repeat;
                 // Before React draws the move, so the cards it changes take their sizes with no transition to lay out.

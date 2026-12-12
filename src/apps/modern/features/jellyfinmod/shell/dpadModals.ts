@@ -256,9 +256,10 @@ export const closeTopModal = (): boolean => {
     return true;
 };
 
-/** Where a held Enter is the user's own repetition: typing. */
+/** Where a held Enter is the user's own repetition: typing. A checkbox is an `input` too, and each repeat would toggle it. */
+const NOT_TYPED = ['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit'];
 const isTextEntry = (target: EventTarget | null) => target instanceof HTMLElement
-    && (target.matches('input, textarea, select') || target.isContentEditable);
+    && (target instanceof HTMLInputElement ? !NOT_TYPED.includes(target.type) : target.matches('textarea') || target.isContentEditable);
 
 const onKeyDown = (e: KeyboardEvent) => {
     if (closing || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
