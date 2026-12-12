@@ -879,6 +879,9 @@ const useRatingsSettled = (view: HTMLElement, shown: boolean) => {
     return settled;
 };
 
+/** A button of the head's action pill (the episode row's pager is an `.actbar.static`). */
+const HEAD_ACTION = '.actbar:not(.static) button';
+
 /** ds.js head/actbar/sect/season and ds2.js title pages. No controller-owned element is painted here. */
 const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseItemDto }> = ({ view, type: initialType, art: initialArt, item: initialItem }) => {
     const [environment, setEnvironment] = useState<{ type: string; art: string; item?: BaseItemDto }>({ type: initialType, art: initialArt, item: initialItem });
@@ -948,6 +951,33 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
         if (first) focusManager.focus(first);
         focused.current = true;
     }, [device, drawn, model.commands, view]);
+    // The head's action the viewer is on, by the controller's own command, kept so it can be found again: the pill is drawn anew
+    // when its primary action arrives (Download on a movie with no file), which removes the focused button. The page's own first
+    // placement moves forward only while nobody has pressed anything (above); after a press the viewer's own choice is kept, on
+    // the same command, before the next frame (review 2026-12-12, P2-3: Right to Favorite before Download left no focus).
+    const lastAction = useRef<{ node: HTMLElement; command?: string; index: number }>();
+    useEffect(() => {
+        if (device !== 'tv') return;
+        const remember = (event: FocusEvent) => {
+            const button = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(HEAD_ACTION) : null;
+            const bar = button && ref.current?.contains(button) ? button.closest('.actbar') : null;
+            lastAction.current = button && bar ? { node: button, command: button.dataset.dsCommand,
+                index: Array.from(bar.querySelectorAll(HEAD_ACTION)).indexOf(button) } : undefined;
+        };
+        document.addEventListener('focusin', remember, true);
+        return () => document.removeEventListener('focusin', remember, true);
+    }, [device]);
+    useLayoutEffect(() => {
+        const last = lastAction.current;
+        if (!last || last.node.isConnected || !ref.current) return;
+        lastAction.current = undefined;
+        const active = document.activeElement;
+        if ((active && active !== document.body) || focusOwnership.current?.owned()) return;
+        const buttons = Array.from(ref.current.querySelectorAll<HTMLElement>(HEAD_ACTION));
+        const target = buttons.find(button => !!last.command && button.dataset.dsCommand === last.command)
+            ?? buttons[Math.min(last.index, buttons.length - 1)];
+        if (target) focusManager.focus(target);
+    });
     // Shown while its episodes were on their way, a series' page had upstream's Play focused; the episodes replace it with the
     // main button, which takes the focus it leaves behind.
     useEffect(() => {
