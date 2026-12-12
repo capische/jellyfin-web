@@ -18,8 +18,10 @@ calls), `design/serverList.scss`; the sheet's options `centered`, `focusId`, `cl
   clients keep upstream's Select Server.
 - At a real start of the app, when two or more servers are known: the list is the first thing seen. The page stays under a
   dark cover (#101010, the remote inert) while it loads and while the list is open; the cover goes when the list closes
-  (user, 2026-12-12: "It needs to show server selection first"). Not after a switch, nor on a reload after one. Focus on
-  the server picked last; the check on the server you are on.
+  (user, 2026-12-12: "It needs to show server selection first"). A fresh install (no list saved yet) is covered too and
+  uncovers at once when the seeds in `config.json` and this server make fewer than two. The cover never outlasts 15 s once
+  the list begins to open, 60 s in all, or 3 s after the page loaded outside the TV app; a list that would come later stays
+  shut. Not after a switch, nor on a reload after one. Focus on the server picked last; the check on the server you are on.
 - Always from Select Server (user menu), Change Server (sign-in page) and Sign Out, also with one server known; focus on this
   server. After Sign Out the sign-in page is underneath and the line *Signed out of <name>.* sits under the caption.
 
@@ -57,10 +59,13 @@ is taken off this list. Its sign-in stays on the TV, so adding it again finds it
 ## Behaviour and storage
 
 - A pick of another server checks `System/Info/Public` for 3 s (the spinner; Back cancels), then puts the app's shell
-  (`AppInfo`, `DeviceInfo`) and the list in `window.name` and replaces the page with that server's `/web/`. The arriving page
-  rebuilds `NativeShell`, keeps the shell in `sessionStorage` for a reload, clears `window.name` and keeps the newer list. No
-  token or password is ever in `window.name`; each server keeps its own sign-in.
+  (`AppInfo`, `DeviceInfo`), the list and the origin it left in `window.name` and replaces the page with that server's `/web/`.
+  The arriving page clears `window.name`, rebuilds `NativeShell` first, then keeps the shell in `sessionStorage` for a reload
+  and keeps the newer list (full or broken storage costs only the list, never the shell). No token or password is ever in
+  `window.name`; each server keeps its own sign-in.
 - The list is in each server's own `localStorage` (`tvServerList`), seeded once, while empty, from `tvServers` in
-  `config.json`, which the build writes from `JELLYFIN_WEB_TV_SERVERS` (deploy-time, never in the source). A seed has change
-  time 0, so an edit always wins over it.
+  `config.json`, which the build writes from `JELLYFIN_WEB_TV_SERVERS` (deploy-time, never in the source). Its change time
+  moves only on an edit (add, rename, remove), never on a pick; a seed has 0, so an edit always wins over it. When the arriving
+  copy is older, the arriving page keeps its own and takes from the arriving one only the last pick, the server the app
+  started on and the sign-in seen on the server it left.
 - The TV app's stored server is never written; *Change Startup Server* opens the app's own form.
