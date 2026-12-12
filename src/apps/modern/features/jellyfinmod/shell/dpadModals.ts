@@ -256,10 +256,23 @@ export const closeTopModal = (): boolean => {
     return true;
 };
 
+/** Where a held Enter is the user's own repetition: typing. */
+const isTextEntry = (target: EventTarget | null) => target instanceof HTMLElement
+    && (target.matches('input, textarea, select') || target.isContentEditable);
+
 const onKeyDown = (e: KeyboardEvent) => {
     if (closing || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
 
     const key = getKeyName(e) || e.key;
+    // One press of OK is one activation (review 2026-12-12, P2-4): held a moment too long, the remote repeats it, and the
+    // repeat reached whatever the first one had just opened and focused (Movies, then the grid's first title; an episode
+    // played again). The repeats end here, before React, upstream's handlers and the browser's own button click. The
+    // arrows still repeat, and so does Enter where text is typed.
+    if (layoutManager.tv && key === 'Enter' && e.repeat && !isTextEntry(e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+    }
     const modal = getTopModal();
     if (!modal) {
         if (layoutManager.tv) passOverSelect(e, key);
