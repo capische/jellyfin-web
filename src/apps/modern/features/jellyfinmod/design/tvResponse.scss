@@ -84,3 +84,9 @@
         cursor: default;
     }
 }
+
+// The track row while the remote is ahead of the page (TVR21; the user 2026-12-12, mockup idea 3; track-dropdown.md): the
+// values stay where they are at φ⁻² ink (38.2 %) until the episode's own are read, and are replaced in place; the fade is the
+// TV's own φ⁻⁴ s (0.146 s). The row's place and height do not change.
+.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .gpk .seg .val { transition: opacity 0.146s linear; }
+.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .gpk[data-jfmod-wait] .seg .val { opacity: 0.382; }

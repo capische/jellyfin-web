@@ -180,9 +180,11 @@ const placeSheet = (sheet: ReactNode, quiet: boolean, inCard: boolean): [ReactNo
 
 export const TrackField: FC<{ kind: TrackKind; name: string; value: ReactNode; enabled?: boolean; stacked: boolean;
     children?: ReactNode; onOpen?: () => void; onClose?: () => void; closeOnChoose?: boolean; title?: string; extra?: string;
+    /** The value shown is not confirmed for what is selected yet (the TV's episode row, TVR21): it keeps the focus and does not open. */
+    waiting?: boolean;
     /** The closed quiet value, where no caption names the field (`Subtitles Off`); `value` (`Off`, the icon naming it) while the
      * controls would not fit one row with it (`useTightRow`). */
-    quietValue?: ReactNode }> = ({ kind, name, value, enabled = true, stacked, children, onOpen, onClose, closeOnChoose = true, title, extra, quietValue }) => {
+    quietValue?: ReactNode }> = ({ kind, name, value, enabled = true, stacked, children, onOpen, onClose, closeOnChoose = true, title, extra, waiting, quietValue }) => {
     const device = useContext(DesignContext);
     // The list: the computer's one chooser, or the TV's own list; the trigger: the quiet control on every layout.
     const quiet = quietTracks(device);
@@ -313,7 +315,7 @@ export const TrackField: FC<{ kind: TrackKind; name: string; value: ReactNode; e
         }}
         onKeyDown={event => walkList(event, quiet ? { kind, tabs, switchTo } : null, trigger.current)}>{look ? <ScrollRail name={name}>{children}</ScrollRail> : children}</div>;
     const toggle = () => {
-        if (!enabled) return;
+        if (!enabled || (waiting && !open)) return;
         if (open) {
             close();
             return;

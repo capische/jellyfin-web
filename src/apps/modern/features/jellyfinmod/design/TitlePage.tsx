@@ -1,7 +1,7 @@
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 import { useQuery } from '@tanstack/react-query';
 import { useApi } from 'hooks/useApi';
-import React, { type FC, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { type FC, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { appHost } from 'components/apphost';
 import globalize from 'lib/globalize';
 import layoutManager from 'components/layoutManager';
@@ -521,6 +521,14 @@ const useLanguageNames = () => {
 const EpisodeTrackFields: FC<{ series: SeriesModel }> = ({ series }) => {
     const device = useContext(DesignContext);
     const { itemId, names, sources, source, chosen, set, isPlaceholderData } = useEpisodeSource(series);
+    // On the TV's row the remote runs ahead of the page (`createLiveSelection`): until it rests and the episode's details are
+    // read, the values here are another episode's. They stay in place, dimmed, keep the focus and do not open (TVR21).
+    const page = series.selected?.key;
+    const ahead = useSyncExternalStore(series.live.subscribe, () => {
+        const key = series.live.get();
+        return key !== undefined && key !== page;
+    });
+    const waiting = device === 'tv' && (ahead || !!isPlaceholderData);
     // The quiet controls never stack, on any layout (2026-11-18).
     const stacked = false;
     // An episode with no file keeps the controls' room on a series with files, so a selection never moves the row or Cast (7d).
@@ -542,20 +550,21 @@ const EpisodeTrackFields: FC<{ series: SeriesModel }> = ({ series }) => {
     const current = audios.find(stream => stream.Index === audio);
     const subtitleNow = subtitles.find(stream => stream.Index === subtitle);
     // A new episode closes the old chooser; its retained controls cannot change the new episode while loading.
-    return <div key={itemId} className='gpk' aria-busy={isPlaceholderData} ref={node => node?.toggleAttribute('inert', isPlaceholderData)}>
-        <TrackField kind='v' name='Video' value={<TrackValue closed option={option(source, sources.indexOf(source))} />}
+    return <div key={itemId} className='gpk' aria-busy={waiting || isPlaceholderData} data-jfmod-wait={waiting ? '' : undefined}
+        ref={node => node?.toggleAttribute('inert', !!isPlaceholderData && device !== 'tv')}>
+        <TrackField kind='v' name='Video' waiting={waiting} value={<TrackValue closed option={option(source, sources.indexOf(source))} />}
             enabled={sources.length > 1}
             stacked={stacked}>
             {sources.map((candidate, index) => <ChooseRow key={candidate.Id} sourceId={candidate.Id ?? undefined} selected={candidate === source}
                 onChoose={() => set({ source: candidate.Id ?? undefined, audio: undefined, subtitle: undefined })}><TrackValue option={option(candidate, index)} /></ChooseRow>)}
         </TrackField>
-        <TrackField kind='a' name='Audio' enabled={audios.length > 1} stacked={stacked} title={current?.DisplayTitle ?? undefined}
+        <TrackField kind='a' name='Audio' waiting={waiting} enabled={audios.length > 1} stacked={stacked} title={current?.DisplayTitle ?? undefined}
             value={current ? <TrackText stream={current} names={names} closed /> : <TrackLanguage language='None' />}
             quietValue={current ? undefined : <TrackLanguage language='No Audio' />}>
             {audios.map(stream => <ChooseRow key={stream.Index} trackValue={String(stream.Index)} selected={stream === current} title={stream.DisplayTitle ?? undefined}
                 onChoose={() => set({ source: source.Id ?? undefined, audio: stream.Index })}><TrackText stream={stream} names={names} /></ChooseRow>)}
         </TrackField>
-        <TrackField kind='s' name='Subtitles' enabled={subtitles.length > 0} stacked={stacked} title={subtitleNow?.DisplayTitle ?? undefined}
+        <TrackField kind='s' name='Subtitles' waiting={waiting} enabled={subtitles.length > 0} stacked={stacked} title={subtitleNow?.DisplayTitle ?? undefined}
             value={subtitleNow ? <TrackText stream={subtitleNow} names={names} closed /> : <TrackLanguage language={subtitles.length ? 'Off' : 'None'} />}
             quietValue={subtitleNow ? undefined : <TrackLanguage language={subtitles.length ? 'Subtitles Off' : 'No Subtitles'} />}>
             <ChooseRow trackValue='-1' selected={!subtitleNow} onChoose={() => set({ source: source.Id ?? undefined, subtitle: -1 })}><TrackLanguage language='Off' /></ChooseRow>
