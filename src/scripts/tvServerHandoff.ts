@@ -182,10 +182,11 @@ export function handOff(address: string, list: unknown) {
 const OPEN_MS = 15000;
 const START_MS = 60000;
 
-/** How many servers `config.json`'s `tvServers` and this one make: the list a fresh install is seeded with. */
-function seededCount(): Promise<number> {
+/** How many servers `config.json`'s `tvServers` and this one make: the list a fresh install is seeded with.
+ * Null when `config.json` did not answer in time. */
+function seededCount(): Promise<number | null> {
     return new Promise(resolve => {
-        setTimeout(() => resolve(0), 3000);
+        setTimeout(() => resolve(null), 3000);
         fetch('config.json', { cache: 'no-store' })
             .then(response => response.json())
             .then((config: { tvServers?: { address?: string }[] }) => {
@@ -201,7 +202,7 @@ function seededCount(): Promise<number> {
                 });
                 resolve(origins.size);
             })
-            .catch(() => resolve(0));
+            .catch(() => resolve(null));
     });
 }
 
@@ -246,7 +247,9 @@ if (!switched && window !== window.top) {
     }
     if (fresh) {
         void seededCount().then(count => {
-            if (count < 2) uncover();
+            // Unknown: this start goes on without the list rather than show it late over the page.
+            if (count === null) giveUp();
+            else if (count < 2) uncover();
         });
     }
     setTimeout(giveUp, START_MS);
@@ -266,14 +269,18 @@ if (!switched && window !== window.top) {
             // The list opens over the cover; the cover goes once the list is up, or when it does not open in time.
             setTimeout(giveUp, OPEN_MS);
             const opened = setInterval(() => {
-                if (document.querySelector('.dialogContainer .dialog.opened')) {
+                // Only the list's own sheet counts: it says so (listUp) right before it shows.
+                if (listUp && document.querySelector('.dialogContainer .dialog.opened')) {
                     clearInterval(opened);
-                    listUp = true;
                     uncover();
                 }
             }, 50);
             import('../components/tvServerList/tvServerList')
-                .then(module => module.showServerList('launch', () => !gaveUp))
+                .then(module => module.showServerList('launch', () => {
+                    if (gaveUp) return false;
+                    listUp = true;
+                    return true;
+                }))
                 .catch(err => console.warn('[tvServerList] the list could not open', err))
                 .finally(() => {
                     clearInterval(opened);
