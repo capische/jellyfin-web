@@ -46,38 +46,47 @@ installDpadModals();
  */
 const WRITE_EVERY_MS = 2000;
 const KEY_REST_MS = 1000;
+/** The newest snapshot not yet known to be in the store. */
 let unwritten: PersistedClient | undefined;
 let writeTimer: ReturnType<typeof setTimeout> | undefined;
 let lastKey = 0;
 
-const takeUnwritten = () => {
+const stopTimer = () => {
     clearTimeout(writeTimer);
     writeTimer = undefined;
-    const client = unwritten;
-    unwritten = undefined;
-    return client;
+};
+
+/**
+ * A snapshot leaves `unwritten` only when its own write has succeeded (review 2026-12-12, P3-5). Until then a page left during
+ * the write still has it to commit (`writeOnLeave`), and a write that fails leaves it for the next one. A write of an older
+ * snapshot finishing late does not clear a newer one.
+ */
+const stored = (client: PersistedClient) => {
+    if (unwritten === client) unwritten = undefined;
 };
 
 const write = (client: PersistedClient) => {
-    persister.persistClient(client).catch((error: unknown) => {
+    persister.persistClient(client).then(() => stored(client), (error: unknown) => {
         console.warn('[JellyfinMod] the query cache was not stored', error);
     });
 };
 
 const writeWhenQuiet = () => {
+    writeTimer = undefined;
     const rest = KEY_REST_MS - (performance.now() - lastKey);
     if (rest > 0) {
         writeTimer = setTimeout(writeWhenQuiet, rest);
         return;
     }
-    const client = takeUnwritten();
-    if (client) write(client);
+    if (unwritten) write(unwritten);
 };
 
 /**
  * Where upstream's persister keeps the cache (`utils/query/queryClient.ts`): idb-keyval's default database and store, under
  * upstream's own key. Named here only for the write below; should upstream move its cache, that write lands beside it and
- * a page left inside the quiet window loses those last seconds of cache again, nothing else.
+ * a page left inside the quiet window loses those last seconds of cache again, nothing else. The build's boot guard
+ * (`scripts/jellyfinmod-build/bootGuard.js`) fails when `queryClient.ts` or the installed idb-keyval changes, so the three
+ * names are looked at again then.
  */
 const CACHE_DATABASE = 'keyval-store';
 const CACHE_STORE = 'keyval';
@@ -98,11 +107,16 @@ try {
  * (before Chromium 76) gets upstream's write, the best it can do.
  */
 const writeOnLeave = () => {
-    const client = takeUnwritten();
+    const client = unwritten;
     if (!client) return;
+    stopTimer();
     try {
         if (!cacheDatabase || typeof IDBTransaction.prototype.commit !== 'function') throw new Error('no explicit commit');
         const transaction = cacheDatabase.transaction(CACHE_STORE, 'readwrite');
+        transaction.oncomplete = () => stored(client);
+        // Refused after this handler has returned (the store is full, the database is closing). A page that was only hidden is
+        // still here, so upstream's write tries again; the snapshot is kept either way.
+        transaction.onabort = () => write(client);
         transaction.objectStore(CACHE_STORE).put(client, CACHE_KEY);
         transaction.commit();
     } catch {
@@ -119,7 +133,8 @@ const quietPersister: Persister = {
     restoreClient: persister.restoreClient,
     // A cleared store must not get an older snapshot written back over it.
     removeClient: () => {
-        takeUnwritten();
+        stopTimer();
+        unwritten = undefined;
         return persister.removeClient();
     }
 };

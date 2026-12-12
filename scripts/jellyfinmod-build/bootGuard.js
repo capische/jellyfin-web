@@ -39,6 +39,27 @@ const MIRRORED = [
         mirroredBy: 'src/apps/modern/features/jellyfinmod/routes/DetailsPage.tsx',
         what: 'the legacy view load/restore sequence',
         sha256: '9d6855d56f8ef66ecdd4f39680514c921522e405effc2067448130d5805ee98b'
+    },
+    {
+        // Not a mirror: ModApp.tsx wraps this file's persister and, when the page is left, writes the cache itself under the
+        // same key (TVR14). A change to the key, or to how the cache is written or read back, has to be followed there.
+        file: 'src/utils/query/queryClient.ts',
+        mirroredBy: 'src/apps/modern/features/jellyfinmod/shell/ModApp.tsx',
+        what: 'the stored query cache: its key and its persister (CACHE_KEY and the leave write)',
+        sha256: '71a062c5a66151d083908b7c7718f78abaeacc332c26883899998331443c7705'
+    }
+];
+
+/**
+ * Installed packages whose internals the mod names. The leave write (ModApp.tsx, TVR14) opens idb-keyval's default database
+ * and store by name ('keyval-store', 'keyval'); another version may keep the cache elsewhere.
+ */
+const PINNED = [
+    {
+        name: 'idb-keyval',
+        version: '6.3.0',
+        usedBy: 'src/apps/modern/features/jellyfinmod/shell/ModApp.tsx',
+        what: 'the default database and store names (CACHE_DATABASE, CACHE_STORE)'
     }
 ];
 
@@ -57,10 +78,14 @@ class JellyfinModBootGuardPlugin {
             .map(entry => ({ ...entry, actual: hash(read(path.resolve(this.root, entry.file))) }))
             .filter(entry => entry.actual !== entry.sha256);
 
-        if (drifted.length === 0) return null;
+        const moved = PINNED
+            .map(entry => ({ ...entry, actual: JSON.parse(read(path.resolve(this.root, 'node_modules', entry.name, 'package.json'))).version }))
+            .filter(entry => entry.actual !== entry.version);
+
+        if (drifted.length === 0 && moved.length === 0) return null;
 
         return [
-            'JellyfinMod: an upstream file the mod entry mirrors has changed.',
+            'JellyfinMod: an upstream file the mod entry mirrors, or a package it names the internals of, has changed.',
             '',
             ...drifted.flatMap(entry => [
                 `  ${entry.file} (${entry.what})`,
@@ -68,9 +93,15 @@ class JellyfinModBootGuardPlugin {
                 `    recorded:    ${entry.sha256}`,
                 `    now:         ${entry.actual}`
             ]),
+            ...moved.flatMap(entry => [
+                `  ${entry.name} (${entry.what})`,
+                `    used by:  ${entry.usedBy}`,
+                `    recorded: ${entry.version}`,
+                `    now:      ${entry.actual}`
+            ]),
             '',
-            'Mirror the change into the file listed above, then record the new hash in',
-            'scripts/jellyfinmod-build/bootGuard.js in the same commit. Do not update the hash on its own:',
+            'Mirror the change into the file listed above, then record the new hash or version in',
+            'scripts/jellyfinmod-build/bootGuard.js in the same commit. Do not update the record on its own:',
             'that turns this check off without fixing anything. See PHASE7 §3.1 and §3.4 step 3.'
         ].join('\n');
     }
@@ -85,3 +116,4 @@ class JellyfinModBootGuardPlugin {
 
 module.exports = JellyfinModBootGuardPlugin;
 module.exports.MIRRORED = MIRRORED;
+module.exports.PINNED = PINNED;
