@@ -1,5 +1,7 @@
 // Import legacy browser polyfills
 import '@/lib/legacy';
+// The LG TV app's server list: restore the app's shell after a switch, before anything reads it.
+import '@/scripts/tvServerHandoff';
 
 import React from 'react';
 import { createRoot } from 'react-dom/client';

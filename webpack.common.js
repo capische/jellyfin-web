@@ -85,7 +85,19 @@ const config = {
                     from: 'assets',
                     to: 'assets'
                 },
-                'config.json',
+                {
+                    from: 'config.json',
+                    // The LG TV app's server list starts from JELLYFIN_WEB_TV_SERVERS
+                    // ("Name=http://host:port,…"), set at deploy time so no address is in the source.
+                    transform: content => {
+                        const servers = (process.env.JELLYFIN_WEB_TV_SERVERS || '').split(',').filter(Boolean).map(entry => {
+                            const at = entry.indexOf('=');
+                            return { name: entry.slice(0, at).trim(), address: entry.slice(at + 1).trim() };
+                        }).filter(server => server.name && server.address);
+                        if (!servers.length) return content;
+                        return JSON.stringify({ ...JSON.parse(content.toString()), tvServers: servers }, null, 2) + '\n';
+                    }
+                },
                 'robots.txt',
                 {
                     from: 'touchicon*.png',

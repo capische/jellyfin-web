@@ -16,6 +16,7 @@ import DirectoryBrowser from '../components/directorybrowser/directorybrowser';
 import dialogHelper from '../components/dialogHelper/dialogHelper';
 import itemIdentifier from '../components/itemidentifier/itemidentifier';
 import { getLocationSearch } from './url.ts';
+import { isTvApp } from '../scripts/tvServerHandoff';
 import { queryClient } from './query/queryClient';
 
 export function getCurrentUser() {
@@ -109,7 +110,7 @@ export function logout() {
         viewContainer.reset();
 
         if (appHost.supports(AppFeature.MultiServer)) {
-            selectServer();
+            selectServer('signout');
         } else {
             navigate('login');
         }
@@ -191,8 +192,10 @@ export function capabilities(host) {
     }, host.getPushTokenInfo());
 }
 
-export function selectServer() {
-    if (window.NativeShell && typeof window.NativeShell.selectServer === 'function') {
+export function selectServer(mode) {
+    if (isTvApp()) {
+        import('../components/tvServerList/tvServerList').then(list => list.showServerList(mode === 'signout' ? 'signout' : 'select')).catch(console.error);
+    } else if (window.NativeShell && typeof window.NativeShell.selectServer === 'function') {
         window.NativeShell.selectServer();
     } else {
         navigate('selectserver');
