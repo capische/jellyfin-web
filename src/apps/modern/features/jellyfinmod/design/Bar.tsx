@@ -211,7 +211,11 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
                     window.location.hash = '#/home';
                 }
             }}><Icon name='home' /></button>
-            <button className='focusable' aria-label='Favorites' onClick={() => { window.location.hash = '#/home?tab=1'; }}><Icon name='heart' /></button>
+            <button className='focusable' aria-label='Favorites' onClick={event => {
+                // Pressed on Favorites itself nothing navigates, and a command left pending would own a later, unrelated page change.
+                if (window.location.hash !== '#/home?tab=1') beginNavigationFocus(event.currentTarget);
+                window.location.hash = '#/home?tab=1';
+            }}><Icon name='heart' /></button>
             <TvLibraries />
             {title && <span className='ttl'>{title}</span>}
         </>;
