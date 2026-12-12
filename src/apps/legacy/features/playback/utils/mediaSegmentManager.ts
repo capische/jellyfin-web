@@ -23,16 +23,20 @@ class MediaSegmentManager extends PlaybackSubscriber {
     private lastTime = -1;
     private mediaSegmentTypeActions: Record<Partial<MediaSegmentType>, MediaSegmentAction> | undefined;
     private mediaSegments: MediaSegmentDto[] = [];
-    private playbackGeneration = 0;
+    private playbackId = 0;
 
-    private async fetchMediaSegments(api: Api, itemId: string, includeSegmentTypes: MediaSegmentType[]) {
+    private async fetchMediaSegments(api: Api, itemId: string, includeSegmentTypes: MediaSegmentType[], playbackId: number) {
         try {
             const { data: mediaSegments } = await getMediaSegmentApi(api)
                 .getItemSegments({ itemId, includeSegmentTypes });
-            return mediaSegments.Items || [];
+            if (playbackId === this.playbackId) {
+                this.mediaSegments = mediaSegments.Items || [];
+            }
         } catch (err) {
             console.error('[MediaSegmentManager] failed to fetch segments', err);
-            return [];
+            if (playbackId === this.playbackId) {
+                this.mediaSegments = [];
+            }
         }
     }
 
@@ -85,9 +89,9 @@ class MediaSegmentManager extends PlaybackSubscriber {
     }
 
     onPlayerPlaybackStart(_e: Event, state: PlayerState) {
-        const generation = ++this.playbackGeneration;
         this.mediaSegments = [];
         const playback = resetAutoSkip();
+        this.playbackId++;
         this.isLastSegmentIgnored = false;
         this.lastSegmentIndex = 0;
         this.lastTime = -1;
@@ -124,16 +128,14 @@ class MediaSegmentManager extends PlaybackSubscriber {
         void this.fetchMediaSegments(
             api,
             itemId,
-            Object.keys(this.mediaSegmentTypeActions).map(t => t as keyof typeof MediaSegmentType))
-            .then(segments => {
-                if (generation !== this.playbackGeneration) return;
-                this.mediaSegments = segments;
-                noteSegments(playback, segments, type => this.mediaSegmentTypeActions?.[type] === MediaSegmentAction.Skip);
-            });
+            Object.keys(this.mediaSegmentTypeActions).map(t => t as keyof typeof MediaSegmentType),
+            this.playbackId)
+            .then(() => noteSegments(playback, this.mediaSegments, type => this.mediaSegmentTypeActions?.[type] === MediaSegmentAction.Skip));
     }
 
     onPlayerPlaybackStop() {
-        ++this.playbackGeneration;
+        // A segment response still on its way must not reach the next item.
+        this.playbackId++;
         this.hasSegments = false;
         this.mediaSegments = [];
         resetAutoSkip();
@@ -160,6 +162,15 @@ class MediaSegmentManager extends PlaybackSubscriber {
             }
             this.lastTime = time;
         }
+    }
+
+    onPlaybackStop() {
+        this.isLastSegmentIgnored = false;
+        this.lastSegmentIndex = 0;
+        this.lastTime = -1;
+        this.hasSegments = false;
+        this.mediaSegments = [];
+        this.mediaSegmentTypeActions = undefined;
     }
 }
 

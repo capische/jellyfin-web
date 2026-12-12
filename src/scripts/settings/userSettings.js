@@ -106,7 +106,7 @@ export class UserSettings {
 
         const api = ServerConnections.getApi(serverId);
         return queryClient
-            .fetchQuery(getDisplayPreferencesQuery(
+            .query(getDisplayPreferencesQuery(
                 api,
                 {
                     displayPreferencesId: DISPLAY_PREFERENCES_ID,
