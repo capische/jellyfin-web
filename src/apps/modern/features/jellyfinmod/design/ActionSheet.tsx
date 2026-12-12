@@ -36,7 +36,7 @@ const Sheet: FC<{ options: Options;
         if (ref.current?.closest('.opened')) ref.current.classList.add('open');
     }, [phone]);
     // A mod item may carry a group heading and error ink (`integration/moreMenuItem.ts`, the title's selected-version group).
-    const items: (Options['items'][number] & { danger?: boolean; section?: MoreMenuSection })[] = Array.from(options.items);
+    const items: (Options['items'][number] & { danger?: boolean; section?: MoreMenuSection; first?: boolean })[] = Array.from(options.items);
     const ordered = [...items.filter(item => item.id !== 'delete'), ...items.filter(item => item.id === 'delete')];
     return <div ref={ref} className={'pmenu focuscontainer-y ' + (phone ? 'sheet bottom msheet' : 'mn from-top')} role='menu' aria-label={options.title || 'Menu'} data-ds-actionsheet=''>
         {phone && <span className='sgrab' />}
@@ -55,7 +55,7 @@ const Sheet: FC<{ options: Options;
                 <span className='jfmod-menuContext'><span className='jfmod-menuLead'>{item.section.lead}</span>{item.section.rest && <small>{item.section.rest}</small>}</span></div>}
             <div className={`mi focusable${item.selected ? ' sel' : ''}${item.disabled ? ' dim' : ''}${item.id === 'delete' || item.danger ? ' redrow' : ''}`}
                 role='menuitem' tabIndex={0} data-id={item.id == null || item.id === '' ? item.value : item.id} ref={node => {
-                    if (item.selected) node?.setAttribute('autofocus', '');
+                    if (item.selected || item.first) node?.setAttribute('autofocus', '');
                 }}
                 aria-disabled={item.disabled} title={item.title} onClick={() => {
                     const id = item.id == null || item.id === '' ? item.value : item.id;
@@ -98,6 +98,8 @@ export const showDesignSheet = (options: Options) => {
             trackButton.dataset.jfmodTrackParent = trackParent ?? 'player';
             setTimeout(() => trackButton.click(), 0);
         } else if (trackParent === 'combined' && playerTracks?.isConnected) {
+            // The parent comes back with the ring on the entry the viewer went into (the TV mockup's idea 4c, 2026-12-12).
+            playerTracks.dataset.jfmodTrackReturn = trackButton.matches('.btnAudio') ? 'audio' : 'subtitles';
             setTimeout(() => playerTracks.click(), 0);
         }
     };

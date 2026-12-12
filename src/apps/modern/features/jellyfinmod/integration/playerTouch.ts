@@ -209,8 +209,12 @@ const tracksButton = (view: HTMLElement) => {
             }
             return;
         }
+        // Back from one of the two lists opens this again with the ring on the entry it was (`showDesignSheet`).
+        const back = tracks.dataset.jfmodTrackReturn;
+        delete tracks.dataset.jfmodTrackReturn;
+        const entry = (id: string, name: string) => ({ name: globalize.translate(name), id, first: back === id });
         actionsheet.show({
-            items: [{ name: globalize.translate('Audio'), id: 'audio' }, { name: globalize.translate('Subtitles'), id: 'subtitles' }],
+            items: [entry('audio', 'Audio'), entry('subtitles', 'Subtitles')],
             positionTo: tracks
         }).then(id => {
             if (id !== 'audio' && id !== 'subtitles') return;
