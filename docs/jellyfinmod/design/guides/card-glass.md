@@ -1,5 +1,11 @@
 # Card glass
 
+**The title page's ratings pill on the TV (TVR27, speed fix 4; the user: "approve the bug slice and speed fixes 2-5"; built, not
+accepted, gate 1):** the TV row below now holds for it too: black 66 %, no blur, in the dark themes. It had no TV rule of its
+own, so an engine that can blur (webOS 25 and later; the G2 on webOS 26 is Chromium 132) drew the computer's four-function
+backdrop blur under the episode row's motion. Its focus and open states are unchanged. The light theme's TV pill keeps the
+computer's white glass, as the TV's pills in the light theme below. Code: one rule in `titleTop.scss`.
+
 **The selected episode's band (ds.t20), approved by the user 2026-11-15/16, REVIEW.md rounds 6 to 6c, built, not accepted.** On a
 computer the series page's selected episode card (Bφ⁶) carries its two caption lines in a band of this glass along the still's
 foot: `--card-glass-bg` / `--card-glass-filter`, padding Bφ⁻² / Bφ⁻¹, the still's bottom corners; the title in the glass ink (not

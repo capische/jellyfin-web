@@ -276,6 +276,14 @@
         line-height: 1;
     }
 
+    /* The TV's dark glass is solid, black 66 %, with no blur (card-glass.md's TV row, as Home's pill): an engine that can blur
+       (webOS 25 and later) drew the computer's recipe here (TVR27). The light theme's TV pills keep the computer's white glass
+       (the user, 2026-11-18). */
+    @at-root .jfds.layout-tv:not([data-theme='light']) .jfmod-titleTop.jfmod-titleE .jfmod-titleHead .rgwrap .rgroup {
+        background: rgba(0, 0, 0, 0.66);
+        backdrop-filter: none;
+    }
+
     .rgwrap .rgroup.foc { background: rgba(255, 255, 255, 0.18); }
 
     /* One highlight: the whole pill lights while its popup shows. */
