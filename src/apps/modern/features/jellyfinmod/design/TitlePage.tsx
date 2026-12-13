@@ -958,6 +958,8 @@ const useDrawn = (known: boolean, art?: string) => {
         if (!art) return;
         const image = new Image();
         image.onload = image.onerror = () => setLoaded(art);
+        // The page waits for this picture: it goes ahead of the pictures below it (TVR31; an engine without the hint ignores it).
+        image.setAttribute('fetchpriority', 'high');
         image.src = art;
         return () => {
             image.onload = image.onerror = null;
@@ -993,7 +995,10 @@ const useStillsLoaded = (root: React.RefObject<HTMLElement>, active: boolean, sh
                 .filter(card => card.getBoundingClientRect().right > 0 && card.getBoundingClientRect().left < window.innerWidth);
             // The stills in view load now, not when the hidden page's lazy loading gets to them.
             for (const image of cards.map(card => card.querySelector<HTMLImageElement>('.post img'))) {
-                if (image?.loading === 'lazy') image.loading = 'eager';
+                if (image?.loading !== 'lazy') continue;
+                // The page waits for these too: ahead of the cast's portraits and the rows below (TVR31).
+                image.setAttribute('fetchpriority', 'high');
+                image.loading = 'eager';
             }
             // A card without a still draws its glyph at once.
             if (cards.length && cards.every(card => card.querySelector<HTMLImageElement>('.post img')?.complete ?? true)) setLoaded(true);

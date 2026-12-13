@@ -29,6 +29,7 @@ import { currentRowFor, packEpisodeView, useQueue, useQueueCapability } from '..
 import { TitleRow } from './TitleRow';
 import { DesignContext } from './Root';
 import focusManager from 'components/focusManager';
+import layoutManager from 'components/layoutManager';
 
 /** One card of the series page's slider (ds.t14): Jellyfin's episode, the plugin's episode, or both. */
 export interface SeriesEpisode {
@@ -79,8 +80,14 @@ const airsLabel = (date: string | null | undefined) => {
     return when.toLocaleDateString(globalize.getCurrentDateTimeLocale(), { day: 'numeric', month: 'short', year: year ? 'numeric' : undefined });
 };
 
+/**
+ * The width a still is asked for. The TV's largest still is the selected card's, --jfmod-s6 wide: 434 px at the TV's B of
+ * 24.2 px, so 448 on a 1x screen, where 640 was decoded for it, twice the pixels (TVR31). The computer keeps 640 for its 2x screens.
+ */
+const stillWidth = () => (layoutManager.tv ? Math.min(640, 448 * Math.ceil(window.devicePixelRatio || 1)) : 640);
+
 const nativeImage = (basePath: string, item: BaseItemDto) => (item.Id && item.ImageTags?.Primary ?
-    `${basePath}/Items/${encodeURIComponent(item.Id)}/Images/Primary?fillWidth=640&quality=90&tag=${encodeURIComponent(item.ImageTags.Primary)}` : undefined);
+    `${basePath}/Items/${encodeURIComponent(item.Id)}/Images/Primary?fillWidth=${stillWidth()}&quality=90&tag=${encodeURIComponent(item.ImageTags.Primary)}` : undefined);
 
 const identityKey = (id: string) => 'id:' + id.replace(/-/g, '').toLowerCase();
 const positionKey = (season: number | null | undefined, episode: number | null | undefined) => `position:${season}:${episode}`;
@@ -301,7 +308,7 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     // grey box (the user, 2026-11-26).
     const backdropTag = series?.BackdropImageTags?.[0];
     const fallback = api && seriesId && backdropTag ?
-        `${api.basePath}/Items/${encodeURIComponent(seriesId)}/Images/Backdrop/0?fillWidth=640&quality=90&tag=${encodeURIComponent(backdropTag)}` : undefined;
+        `${api.basePath}/Items/${encodeURIComponent(seriesId)}/Images/Backdrop/0?fillWidth=${stillWidth()}&quality=90&tag=${encodeURIComponent(backdropTag)}` : undefined;
     const merged = useMemo(() => (natives.data && api ? mergeEpisodes(api.basePath, natives.data, detail.data?.episodes, fallback) : []),
         [api, natives.data, detail.data?.episodes, fallback]);
     // Hidden combined versions are omitted from episode lists. Their own watch state is needed before choosing the
@@ -608,7 +615,7 @@ const EpisodeCard: FC<{ episode: SeriesEpisode; selected: boolean; boundary: boo
         aria-label={`S${episode.season}:E${episode.number ?? ''} ${episode.title}`}
         className={'cell w focusable ecard' + (onDownload ? ' act' : '') + (selected ? ' sel' : '') + (boundary ? ' sfirst' : '') + (download ? ' jfmod-pdOn' : '')}
         onClick={onSelect} onKeyDown={event => { if (event.key === 'Enter') onSelect(); }}>
-        <div className='tile'><Poster src={episode.image} icon='tv'>
+        <div className='tile'><Poster src={episode.image} icon='tv' decoding='async'>
             <span className='corner'>
                 {episode.played && <span className='pill2 tick'><Icon name='check' /></span>}
                 {episode.airs && <span className='cmark glassy air'>Airs {episode.airs}</span>}
