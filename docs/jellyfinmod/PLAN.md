@@ -65,6 +65,22 @@ second frame after a key now waits for it. Not run: real Chrome, the physical TV
 Linux suites, the Codex review. Guides updated with each commit: title-pages, buttons-and-row-actions, track-dropdown,
 poster-card, spinner, menus, player-controls.
 
+**TV fix slice after the G2 assessment (2026-12-13, TVR25–TVR34): built (not accepted), gate 1 (first look).** On
+`tv-response-fable` (web only), from the workspace's `reviews/tv-response/g2-assessment-20261212.md` and `slice-handover.md`. The
+user: "approve the bug slice and speed fixes 2-5", then "39 px ... let's do this" and "if more text is too big - let's do 4b"
+(2026-12-13, `reviews/tv-response/title-center`). TVR25: New Releases' Posters view fills its slots on the TV (each poster was
+44 px). TVR26: an episode's versions leave the plugin's `jellyfinmod://` placeholder out ("Video 2"). TVR27: the title page's
+ratings pill is solid on the TV's dark themes (no backdrop blur on webOS 25 and later). TVR28: Add to Library waits on the TMDB
+page, busy with the spinner, until Jellyfin has the title's item, then opens its page (every layout). TVR29–30: a single press on
+the TV's episode row glides on transforms and its ring fades by opacity (in Chromium about a fifth of the layouts and a third of the raster work, but more dropped frames and a heavier keydown; the G2 decides). TVR31: TV stills
+at 448 px on a 1x screen, async decoding, high fetch priority for what the page waits on. TVR32: the TV's document scrollbar is
+hidden under the start screen and the player (the white bar on the G2; not reproduced on the Mac, to confirm on the TV). TVR33: the TV's head starts
+Bφ¹ under the bar. TVR34: the TV's description shows up to 4 lines; a cut one's "more" is a remote stop opening the whole text in
+a dialog. Guides: title-pages, poster-card, card-glass, track-dropdown, spinner, buttons-and-row-actions. Checked on local alpha
+(Jellyfin 12.4, the `tvr-fable` plugin build), bundled Chromium, TV layout at 1920x1080: see the workspace's
+`reviews/tv-response/g2-assessment-data/fix/opus-after/`. Not run: real Chrome, the physical TV, 1280x720, phone and computer
+layouts, the Linux suites, the Codex review.
+
 **Title top (2026-11-06, D288–D295): built (not accepted), computer first look.** Stacked φ⁸ reading/status, Download copy, missing-state pill/line/card and watched dates. No commit or deployment; server data untouched. Phone/TV specifics, full matrix and review remain after user approval. See [title pages](design/guides/title-pages.md).
 
 Task list for agents. Each task is self-contained: an agent that has read the **Briefing** below
