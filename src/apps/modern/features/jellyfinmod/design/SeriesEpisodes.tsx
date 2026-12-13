@@ -781,7 +781,7 @@ const useTvScreen = (row: React.RefObject<HTMLDivElement>, on: boolean, selected
 
 /**
  * Round 7d's slide (the user, 2026-11-17): when the remote or the keyboard moves the selection, the row slides one card under the
- * fixed slot while the arriving card grows and the leaving one shrinks (their widths' own transition); a card leaving the row is
+ * fixed slot while the arriving card grows and the leaving one shrinks (on transforms, `glideCards`); a card leaving the row is
  * drawn once more where it was and fades out, one entering fades in. φ^-1.5 (0.486 s, between --d2 and --d3, the user 2026-11-25) on an even ease in and out, cubic-bezier(φ⁻², 0, φ⁻¹, 1), so it glides (the user,
  * 2026-11-24); the row moves by exactly how far a card it keeps moved, so nothing jumps. Nothing moves with reduced motion.
  */
@@ -816,7 +816,143 @@ const railPitch = (rail: HTMLElement) => {
     return card ? card.offsetLeft - (card.previousElementSibling as HTMLElement).offsetLeft : 0;
 };
 
-interface RowMotion { slide?: Animation; ring?: Animation; arrivals: Animation[]; held?: { from: number } }
+/** The ring fade under way: ending it takes its overlay away and gives the card its own ring back. */
+interface RingFade { cancel: () => void }
+interface RowMotion { slide?: Animation; ring?: RingFade; arrivals: Animation[]; cards: Animation[]; held?: { from: number } }
+type GlideTiming = { duration: number; easing: string };
+/** Where and how large the row's cards were drawn before a move, by card key. */
+interface RowBefore {
+    start: number;
+    ring: string;
+    widths: Map<string, number>;
+    heights: Map<string, number>;
+    lefts: Map<string, number>;
+    nodes: Map<string, HTMLElement>;
+    ghosts: Array<[HTMLElement, number]>;
+}
+
+/**
+ * The focus ring's fade on opacity (TVR30, the user 2026-12-13; before, the still's `box-shadow` was animated, painted on every
+ * frame): a ring drawn once on an overlay over the still fades and, with a still that grows, scales with it; the card's own ring
+ * is off meanwhile (`data-jfmod-ring`, tvResponse.scss) and back, the same pixels, when the fade ends.
+ */
+const RING = 'data-jfmod-ring';
+const fadeRing = (card: HTMLElement, ring: string, opacity: [number, number], timing: GlideTiming, scale = 1): RingFade | undefined => {
+    const tile = card.querySelector<HTMLElement>('.tile');
+    const post = card.querySelector<HTMLElement>('.post');
+    if (!tile || !post) return undefined;
+    const overlay = document.createElement('i');
+    overlay.className = 'jfmod-ering';
+    overlay.setAttribute('aria-hidden', 'true');
+    overlay.style.height = post.offsetHeight + 'px';
+    overlay.style.boxShadow = ring;
+    tile.appendChild(overlay);
+    card.setAttribute(RING, '');
+    const fade = overlay.animate([{ opacity: opacity[0], transform: `scale(${scale})` }, { opacity: opacity[1], transform: 'scale(1)' }],
+        { ...timing, fill: 'forwards' });
+    const end = () => {
+        overlay.remove();
+        card.removeAttribute(RING);
+    };
+    fade.onfinish = end;
+    return { cancel: () => {
+        fade.onfinish = null;
+        fade.cancel();
+        end();
+    } };
+};
+/** The computer's ring fade, on the still's own `box-shadow` as before: there the cards keep their `width` transition too. */
+const fadeShadow = (card: HTMLElement, ring: string, opacity: [number, number], timing: GlideTiming): RingFade | undefined => {
+    const clear = ring.replace(/rgba?\([^)]*\)/, 'transparent');
+    return card.querySelector<HTMLElement>('.post')?.animate(opacity.map(shown => ({ boxShadow: shown ? ring : clear })), timing);
+};
+
+/**
+ * Keyframes that undo, at every moment, a scale running from `from` to 1 on the same timing (a scale's inverse is not linear).
+ * `inset` is how far the node stands from the scaled box's left edge, which is kept too.
+ */
+const UNSCALE_STEPS = 8;
+const unscaled = (from: number, axis: 'scale' | 'scaleX', inset = 0) => Array.from({ length: UNSCALE_STEPS + 1 }, (_, step) => {
+    const at = step / UNSCALE_STEPS;
+    const undo = 1 / (from + (1 - from) * at);
+    return { offset: at, transform: `translateX(${inset * (undo - 1)}px) ${axis}(${undo})` };
+});
+
+interface CardPlace { card: HTMLElement; key: string; left: number; post: HTMLElement | null; width: number; height: number }
+/** The cards' places and sizes as the page lays them out (read with no motion on them). */
+const placesOf = (cards: HTMLElement[]): CardPlace[] => cards.map(card => {
+    const post = card.querySelector<HTMLElement>('.post');
+    const still = (post ?? card).getBoundingClientRect();
+    return { card, key: card.dataset.key ?? '', left: card.getBoundingClientRect().left, post, width: still.width, height: still.height };
+});
+
+/**
+ * A single press's glide on transforms only (TVR29, the user 2026-12-13; before, each card's `width` was a transition, so the
+ * row was laid out and painted on every frame of it). The cards take their sizes at once and each starts where, and as large
+ * as, it was drawn: the card moves; its still scales from its top left corner, the corner marks scaled back to their own size;
+ * the caption under a still that shrinks rides its foot; the band of the one that grows takes the still's width and foot, its
+ * lines scaled back. Everything runs on the row's own timing, so the drawn places and sizes are the old transition's at every
+ * moment. `shift` is how far the row itself starts from its place (its own slide). `GLIDE` on the row turns the cards' own
+ * `width` transition off for the glide (tvResponse.scss); a click's selection, which moves no row, keeps that transition.
+ */
+const GLIDE = 'data-jfmod-glide';
+type Run = (node: Element | null | undefined, frames: Keyframe[]) => void;
+/** A card's still from the size it was drawn at (`scale` of its own) to its own, with what stands on and under it. */
+const resizeCard = ({ card, post }: CardPlace, scale: number, drop: number, run: Run) => {
+    run(post, [{ transform: `scale(${scale})` }, { transform: 'scale(1)' }]);
+    run(card.querySelector('.corner'), unscaled(scale, 'scale'));
+    const caption = card.querySelector('.capt');
+    if (!card.classList.contains('sel')) {
+        run(caption, [{ transform: `translateY(${drop}px)` }, { transform: 'translateY(0px)' }]);
+        return;
+    }
+    run(caption, [{ transform: `translateY(${drop}px) scaleX(${scale})` }, { transform: 'translateY(0px) scaleX(1)' }]);
+    for (const line of Array.from(caption?.querySelectorAll<HTMLElement>('.ln') ?? [])) run(line, unscaled(scale, 'scaleX', line.offsetLeft));
+};
+const glideCards = (places: CardPlace[], prev: RowBefore, shift: number, timing: GlideTiming) => {
+    const motions: Animation[] = [];
+    const run: Run = (node, frames) => {
+        if (node) motions.push(node.animate(frames, timing));
+    };
+    // A card new to the row rides with the one before it.
+    let carry = 0;
+    for (const place of places) {
+        const from = prev.lefts.get(place.key);
+        let offset = carry;
+        if (from !== undefined) {
+            const drawn = prev.widths.get(place.key) ?? place.width;
+            const scale = place.width ? drawn / place.width : 1;
+            offset = from - place.left - shift;
+            carry = offset + drawn - place.width;
+            if (Math.abs(scale - 1) > 0.01) resizeCard(place, scale, (prev.heights.get(place.key) ?? place.height) - place.height, run);
+        }
+        if (Math.abs(offset) > 0.5) run(place.card, [{ transform: `translateX(${offset}px)` }, { transform: 'translateX(0px)' }]);
+    }
+    return motions;
+};
+/** Cards new to the row fade in as it slides. */
+const fadeArrivals = (cards: HTMLElement[], prev: RowBefore, motion: RowMotion, timing: GlideTiming) => {
+    for (const card of cards.filter(candidate => !prev.widths.has(candidate.dataset.key ?? ''))) {
+        const arrival = card.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+        motion.arrivals.push(arrival);
+        arrival.onfinish = () => {
+            motion.arrivals = motion.arrivals.filter(animation => animation !== arrival);
+        };
+    }
+};
+/** The ring fades in on the card that slides into the slot, from the size it was drawn at on the TV. */
+const fadeArriving = (tv: boolean, prev: RowBefore, arriving: CardPlace | undefined, timing: GlideTiming) => {
+    if (!prev.ring || !arriving) return undefined;
+    if (!tv) return fadeShadow(arriving.card, prev.ring, [0, 1], timing);
+    const drawn = prev.widths.get(arriving.key);
+    return fadeRing(arriving.card, prev.ring, [0, 1], timing, drawn && arriving.width ? drawn / arriving.width : 1);
+};
+const endCards = (motion: RowMotion) => {
+    motion.cards.forEach(card => {
+        card.cancel();
+    });
+    motion.cards = [];
+};
 /** A held key's move, before React draws it: the motion under way ends, and the held slide's own remaining distance is kept. */
 const takeHeldMove = (rail: HTMLElement, moved: number, motion: RowMotion) => {
     const last = motion.held;
@@ -829,6 +965,9 @@ const takeHeldMove = (rail: HTMLElement, moved: number, motion: RowMotion) => {
     motion.held = undefined;
     motion.slide?.cancel();
     motion.ring?.cancel();
+    motion.ring = undefined;
+    endCards(motion);
+    rail.removeAttribute(GLIDE);
     motion.arrivals.forEach(arrival => {
         arrival.cancel();
     });
@@ -844,14 +983,59 @@ const takeHeldMove = (rail: HTMLElement, moved: number, motion: RowMotion) => {
     return { moved, rest, leaving };
 };
 
-const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
-    const before = useRef<{ start: number; ring: string; widths: Map<string, number>; lefts: Map<string, number>; nodes: Map<string, HTMLElement>;
-        ghosts: Array<[HTMLElement, number]> } | null>(null);
-    // The running slide and ring fade, kept here: getAnimations() is newer than the TV's Chromium 79.
-    const running = useRef<RowMotion>({ arrivals: [] });
+/**
+ * The leaving card keeps its look (selected band, and the focus ring it had) and slides out with the row from where it was
+ * drawn, fading only once mostly gone; its own .cell + .cell margin must not shift it (the user, 2026-11-25).
+ */
+const sendOut = (rail: HTMLElement, ghost: HTMLElement, left: string, width: number) => {
+    ghost.classList.add('jfmod-ghost');
+    ghost.classList.remove('focusable');
+    ghost.style.margin = '0';
+    ghost.removeAttribute('data-key');
+    ghost.removeAttribute('tabindex');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.setAttribute('inert', '');
+    ghost.style.left = left;
+    ghost.style.width = width + 'px';
+    rail.appendChild(ghost);
+};
+
+interface HeldMove { moved: number; rest: number; leaving?: HTMLElement }
+/** A held key's slide of one card (`step` wide), φ⁻⁴ s on the row's transform (TVR19). */
+const slideHeld = (rail: HTMLElement, held: HeldMove, step: number, motion: RowMotion) => {
+    // From where the row is: a repeat during a slide carries on from there instead of starting again. Never further than
+    // two cards to the right of its place, nor one to the left, where the card with the ring comes in over the screen's
+    // edge: about half of it shows on a step's first frame, however fast the keys come.
+    const from = Math.max(-step, Math.min(2 * step, held.moved * step + held.rest));
+    motion.held = { from };
+    const timing = { duration: HELD_SLIDE_MS, easing: `cubic-bezier(${HELD_EASE.join(', ')})` };
+    // It starts with the frame that first shows it, so that frame draws the row where it was.
+    motion.slide = rail.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], timing);
+    // The cards that left earlier in this run move on with the row; the one leaving now goes out from the first slot, small.
+    rail.querySelectorAll<HTMLElement>('.jfmod-ghost').forEach(ghost => {
+        ghost.style.left = (parseFloat(ghost.style.left) - held.moved * step) + 'px';
+    });
+    const ghost = held.leaving;
+    if (!ghost) return;
+    ghost.classList.add('jfmod-ghost');
+    ghost.classList.remove('focusable', 'sel', 'focus');
+    ghost.removeAttribute('data-key');
+    ghost.removeAttribute('tabindex');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.left = -step + 'px';
+    rail.appendChild(ghost);
+    ghost.animate([{ opacity: 1 }, { opacity: 1, offset: 0.618 }, { opacity: 0 }], { ...timing, fill: 'forwards' }).onfinish = () => ghost.remove();
+};
+
+/** `tv`: the cards glide on transforms and the ring fades on an overlay (TVR29, TVR30); the computer keeps the cards' `width`
+ * transition and the still's `box-shadow` fade, which its keyboard drives the same way. */
+const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number, tv: boolean) => {
+    const before = useRef<RowBefore | null>(null);
+    // The running slide, the cards' own motion and the ring fade, kept here: getAnimations() is newer than the TV's Chromium 79.
+    const running = useRef<RowMotion>({ arrivals: [], cards: [] });
     // A held key's move, taken before React draws it: how many cards, how far the slide under way still had to go, and the card
     // that leaves the first slot.
-    const heldMove = useRef<{ moved: number; rest: number; leaving?: HTMLElement } | null>(null);
+    const heldMove = useRef<HeldMove | null>(null);
     const pitch = useRef(0);
     useLayoutEffect(() => {
         const prev = before.current;
@@ -861,85 +1045,51 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
         heldMove.current = null;
         if (held && rail) {
             pitch.current = pitch.current || railPitch(rail);
-            const step = pitch.current;
-            if (!step) return;
-            // From where the row is: a repeat during a slide carries on from there instead of starting again. Never further than
-            // two cards to the right of its place, nor one to the left, where the card with the ring comes in over the screen's
-            // edge: about half of it shows on a step's first frame, however fast the keys come.
-            const from = Math.max(-step, Math.min(2 * step, held.moved * step + held.rest));
-            running.current.held = { from };
-            const timing = { duration: HELD_SLIDE_MS, easing: `cubic-bezier(${HELD_EASE.join(', ')})` };
-            // It starts with the frame that first shows it, so that frame draws the row where it was.
-            running.current.slide = rail.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], timing);
-            // The cards that left earlier in this run move on with the row; the one leaving now goes out from the first slot, small.
-            rail.querySelectorAll<HTMLElement>('.jfmod-ghost').forEach(ghost => {
-                ghost.style.left = (parseFloat(ghost.style.left) - held.moved * step) + 'px';
-            });
-            const ghost = held.leaving;
-            if (ghost) {
-                ghost.classList.add('jfmod-ghost');
-                ghost.classList.remove('focusable', 'sel', 'focus');
-                ghost.removeAttribute('data-key');
-                ghost.removeAttribute('tabindex');
-                ghost.setAttribute('aria-hidden', 'true');
-                ghost.style.left = -step + 'px';
-                rail.appendChild(ghost);
-                ghost.animate([{ opacity: 1 }, { opacity: 1, offset: 0.618 }, { opacity: 0 }], { ...timing, fill: 'forwards' }).onfinish = () => ghost.remove();
-            }
+            if (pitch.current) slideHeld(rail, held, pitch.current, running.current);
             return;
         }
-        if (!prev || !rail || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        if (!prev || !rail || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            rail?.removeAttribute(GLIDE);
+            return;
+        }
         // An even ease in and out (φ⁻², φ⁻¹), not --ease's quick pull at the start (the user, 2026-11-24).
         // A press during a slide carries on at speed (ease out only), so a held key glides instead of stopping at every card.
         const moving = running.current.slide?.playState === 'running';
         const timing = { duration: 486, easing: moving ? 'cubic-bezier(0, 0, 0.618, 1)' : 'cubic-bezier(0.382, 0, 0.618, 1)' };
         const cards = Array.from(rail.querySelectorAll<HTMLElement>('.cell[data-key]'));
-        for (const card of cards.filter(candidate => !prev.widths.has(candidate.dataset.key ?? ''))) {
-            const arrival = card.animate([{ opacity: 0 }, { opacity: 1 }], timing);
-            running.current.arrivals.push(arrival);
-            arrival.onfinish = () => {
-                running.current.arrivals = running.current.arrivals.filter(animation => animation !== arrival);
-            };
-        }
+        fadeArrivals(cards, prev, running.current, timing);
         const moved = first - prev.start;
         const kept = cards.find(card => prev.lefts.has(card.dataset.key ?? ''));
-        if (!moved || !kept) return;
+        if (!moved || !kept) {
+            rail.removeAttribute(GLIDE);
+            return;
+        }
         // Positions are taken as drawn, so a press during a slide carries on from where the row is instead of jumping (a held or
         // quickly repeated key): the running slide stops, and the row and every card leaving it go on from where they are.
         running.current.slide?.cancel();
         running.current.held = undefined;
+        endCards(running.current);
         const origin = rail.getBoundingClientRect().left;
-        const shift = (prev.lefts.get(kept.dataset.key ?? '') ?? 0) - kept.getBoundingClientRect().left;
+        const places = placesOf(cards);
+        const shift = (prev.lefts.get(kept.dataset.key ?? '') ?? 0) - (places.find(place => place.card === kept)?.left ?? 0);
         running.current.slide = rail.animate([{ transform: `translateX(${shift}px)` }, { transform: 'none' }], timing);
+        running.current.slide.onfinish = () => rail.removeAttribute(GLIDE);
+        running.current.cards = tv ? glideCards(places, prev, shift, timing) : [];
         // Started on this frame, not held pending for the next ones, so a repeated press does not pause the row.
         if (moving) running.current.slide.startTime = document.timeline.currentTime;
-        const place = (left: number) => (left - origin - shift) + 'px';
-        for (const [ghost, left] of prev.ghosts) ghost.style.left = place(left);
+        const placeOf = (left: number) => (left - origin - shift) + 'px';
+        for (const [ghost, left] of prev.ghosts) ghost.style.left = placeOf(left);
         // The focus ring does not jump: the arriving card's fades in as it slides into the slot, and the leaving card carries its
         // ring out, fading (the user, 2026-11-25). Script animations, since the TV turns focus transitions off.
-        const clear = prev.ring.replace(/rgba?\([^)]*\)/, 'transparent');
-        const arriving = cards.find(card => card.classList.contains('sel'))?.querySelector<HTMLElement>('.post');
-        if (prev.ring && arriving) running.current.ring = arriving.animate([{ boxShadow: clear }, { boxShadow: prev.ring }], timing);
+        running.current.ring = fadeArriving(tv, prev, places.find(place => place.card.classList.contains('sel')), timing);
         Array.from(prev.nodes.keys()).filter(key => !cards.some(card => card.dataset.key === key)).forEach(key => {
             const ghost = prev.nodes.get(key)!;
-            // The leaving card keeps its look (selected band, and the focus ring it had) and slides out with the row from where it
-            // was drawn, fading only once mostly gone; its own .cell + .cell margin must not shift it (the user, 2026-11-25).
-            ghost.classList.add('jfmod-ghost');
-            ghost.classList.remove('focusable');
-            ghost.style.margin = '0';
-            ghost.removeAttribute('data-key');
-            ghost.removeAttribute('tabindex');
-            ghost.setAttribute('aria-hidden', 'true');
-            ghost.setAttribute('inert', '');
-            ghost.style.left = place(prev.lefts.get(key) ?? 0);
-            ghost.style.width = (prev.widths.get(key) ?? 0) + 'px';
-            rail.appendChild(ghost);
-            const post = ghost.querySelector<HTMLElement>('.post');
-            if (prev.ring && post && ghost.classList.contains('sel')) post.animate([{ boxShadow: prev.ring }, { boxShadow: clear }], timing);
+            sendOut(rail, ghost, placeOf(prev.lefts.get(key) ?? 0), prev.widths.get(key) ?? 0);
+            if (prev.ring && ghost.classList.contains('sel')) (tv ? fadeRing : fadeShadow)(ghost, prev.ring, [1, 0], timing);
             ghost.animate(moved > 0 ? [{ opacity: 1 }, { opacity: 1, offset: 0.618 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 0 }], timing)
                 .onfinish = () => ghost.remove();
         });
-    }, [row, first]);
+    }, [row, first, tv]);
     return useCallback((start: number, immediate = false) => {
         const rail = row.current;
         if (!rail) return;
@@ -955,17 +1105,21 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number) => {
         const previousStart = Number(rail.dataset.first ?? 0);
         const moved = start - previousStart;
         const outgoing = moved > 0 ? cards.slice(0, moved) : cards.slice(cards.length + moved);
-        const rectangles = cards.map(card => [card.dataset.key ?? '', card.getBoundingClientRect()] as const);
+        // As drawn: a card part-way through a glide is read where its motion has it, and as large as its still is scaled.
+        const drawn = placesOf(cards);
         // The ring as CSS draws it, not part-way through its fade-in.
         running.current.ring?.cancel();
         running.current.ring = undefined;
         before.current = { start: previousStart,
-            widths: new Map(rectangles.map(([key, rect]) => [key, rect.width])),
-            lefts: new Map(rectangles.map(([key, rect]) => [key, rect.left])),
+            widths: new Map(drawn.map(place => [place.key, place.width])),
+            heights: new Map(drawn.map(place => [place.key, place.height])),
+            lefts: new Map(drawn.map(place => [place.key, place.left])),
             nodes: new Map(outgoing.map(card => [card.dataset.key ?? '', card.cloneNode(true) as HTMLElement])),
             ghosts: Array.from(rail.querySelectorAll<HTMLElement>('.jfmod-ghost')).map(ghost => [ghost, ghost.getBoundingClientRect().left]),
             ring: focusRing(focused) };
-    }, [row]);
+        // Read first: a click's width transition still under way is taken where it was drawn, and ends here.
+        if (tv) rail.setAttribute(GLIDE, '');
+    }, [row, tv]);
 };
 
 /**
@@ -1140,7 +1294,7 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         if (current) focusManager.focus(current);
     }, [open]);
     useTvScreen(row, total > 0, selected?.key, tv, series.select, moving);
-    const snapshot = useRowSlide(row, first);
+    const snapshot = useRowSlide(row, first, tv);
     // The keyboard is the remote on every layout (the user, 2026-11-17); the mouse keeps its clicks.
     useTvKeys(row, total > 0, { series, first, setStart, setFocusKey, snapshot, moving });
     // Place focus before paint once the chosen card is rendered; held repeats must never paint an unfocused frame.
