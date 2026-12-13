@@ -150,7 +150,7 @@ Play/Resume title as a visible label, minimum width 6.854em, white 85.4%/dark in
 and grows across the phone. Press .96 in .146s; no scale with reduced motion. Every existing action remains;
 rare extra actions wrap. Missing movies' existing Download becomes the blue labelled main action in this
 pill; its duplicate raised button under the head is removed, and queue status stays there. Add to Library stays
-blue. The Played countdown and primary kept infinity remain on the tick. History/Episode Retention keep their real
+blue, and stays busy on its page until the title's library page opens (TVR28, [spinner.md](spinner.md)). The Played countdown and primary kept infinity remain on the tick. History/Episode Retention keep their real
 closed disclosure buttons, with a decorative Material chevron rotating .382s (.146s TV, instant reduced motion). See [title pages](title-pages.md).
 
 **rd2 current presentation (approved redesign D225–D227, built, not accepted):** outside Dashboard, `/catalog/settings` and

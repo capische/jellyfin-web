@@ -1,5 +1,14 @@
 # Loading spinner
 
+**Add to Library waits on the TMDB page (TVR28; the user: "approve the bug slice and speed fixes 2-5", every layout, since it is
+one code path; built, not accepted, gate 1):** after OK on Add to Library the TMDB page stays, its button busy, and this spinner
+shows (on the TV after its 0.382 s wait) until Jellyfin has the title's item; then the item's own page opens. Before, the address
+changed at once, and the viewer saw the file-less entry page with "Added to Library", a blank and then the series page while the
+server built the placeholders: three page changes in 2.6 s on alpha, about 4.9 s on the Pi; now the TMDB page waits 1.4 s and the series page is drawn at 1.75 s on alpha (Suits, 134 episodes). The entry is read again every φ⁻² s
+(0.382 s); Back leaves the wait (the spinner goes with that press, as above), and after 15 s the entry page opens as before. Undo
+is offered on the item's page (`LibraryUndo` in `NativeEntryDetails`). Code: `waitForTitleItem` and `openAdded` in
+`components/TmdbDetails.tsx`.
+
 **The TV's spinner waits 0.382 s, and Back takes it away (TVR22; approved by the user 2026-12-12, "approve", on the mockup
 `reviews/tv-response/ux-mockup`, idea 6; built, not accepted, gate 1, TV only):** a press is answered by the pressed control
 itself (the .96 dip, `buttons-and-row-actions.md`), so the spinner of a page that loads shows only after **φ⁻² s (0.382 s)**: a

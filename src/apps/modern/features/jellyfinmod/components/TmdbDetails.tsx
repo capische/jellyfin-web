@@ -4,11 +4,12 @@ import React, { type FC, type MouseEvent, useCallback, useEffect, useRef, useSta
 import actionsheet from 'components/actionSheet/actionSheet';
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
+import loading from 'components/loading/loading';
 import toast from 'components/toast/toast';
 import { useUserViews } from 'hooks/api/useUserViews';
-import { createEntry, type DiscoverTitle } from '../api/modApi';
+import { createEntry, getEntry, type DiscoverTitle } from '../api/modApi';
 import { invalidateCatalog } from '../integration/invalidateCatalog';
-import type { TmdbMetadata } from '../types/entry';
+import type { Entry, TmdbMetadata } from '../types/entry';
 import { getEntryPath } from '../utils/entryLinks';
 import type { FocusOwnership } from '../utils/focusOwnership';
 import { rememberLibraryAddition } from './LibraryUndo';
@@ -26,6 +27,46 @@ export interface TmdbDetailsProps {
     episode?: number;
     focusOwnership?: FocusOwnership;
 }
+
+/** The Jellyfin item that stands for an entry: its file's, or the placeholder Jellyfin holds while it has none (P1.FU26). */
+const titleItemOf = (entry: Entry) => entry.jellyfinItemId || entry.placeholderItemId || undefined;
+const ITEM_POLL_MS = 382;
+const ITEM_WAIT_MS = 15000;
+
+/**
+ * After an Add the TMDB page stays, its button busy and the spinner up, until Jellyfin has the title's item, and then the item's
+ * own page opens (TVR28, the user 2026-12-13; spinner.md). Before, the page was replaced at once, so the viewer saw the file-less
+ * entry page, a blank and then the series page while the server built its placeholders (about 2.6 s on alpha, 4.9 s on the Pi).
+ * The read is repeated every φ⁻² s while the address is still the one the Add was pressed on; after 15 s the entry page opens as
+ * before. Undefined when the viewer has left or the wait ran out.
+ */
+const waitForTitleItem = async (api: Api, entry: Entry, openedAt: string) => {
+    const until = Date.now() + ITEM_WAIT_MS;
+    let item = titleItemOf(entry);
+    while (!item && window.location.hash === openedAt && Date.now() < until) {
+        await new Promise(resolve => setTimeout(resolve, ITEM_POLL_MS));
+        if (window.location.hash !== openedAt) break;
+        try {
+            item = titleItemOf((await getEntry(api, entry.id)).entry);
+        } catch {
+            // A read that fails is tried again until the wait runs out.
+        }
+    }
+    return item;
+};
+
+/**
+ * The title's own library page from here on; Back returns to where the browse page was opened from. A viewer who has left stays
+ * where they went, read from the address: it changes at once, and the page's unmount is deferred past its hide (tm2.r1). True when
+ * the page was opened.
+ */
+const openAdded = async (api: Api, entry: Entry, serverId: string, openedAt: string) => {
+    const item = await waitForTitleItem(api, entry, openedAt);
+    if (window.location.hash !== openedAt) return false;
+    window.location.replace(item ? `#/details?id=${encodeURIComponent(item)}&serverId=${encodeURIComponent(serverId)}` :
+        '#' + getEntryPath(entry.id, serverId));
+    return true;
+};
 
 const AddToLibraryButton: FC<{ api: Api; metadata: TmdbMetadata; serverId: string; userId: string; isAdmin: boolean }> = ({ api, metadata, serverId, userId, isAdmin }) => {
     const views = useUserViews({ userId });
@@ -51,19 +92,21 @@ const AddToLibraryButton: FC<{ api: Api; metadata: TmdbMetadata; serverId: strin
             return;
         }
         setAdding(true);
+        loading.show();
+        let left = false;
         try {
             const result = await createEntry(api, { mediaType, tmdbId: metadata.tmdbId, targetLibraryId });
             if (isAdmin && result.created && window.location.hash === openedAt) {
                 rememberLibraryAddition({ basePath: api.basePath, userId, entryId: result.entry.id, returnHash: openedAt });
             }
             invalidateCatalog(api);
-            // The title's own library page from here on; Back returns to where the browse page was opened from. A viewer who has left
-            // stays where they went, read from the address: it changes at once, and the page's unmount is deferred past its hide (tm2.r1).
-            if (window.location.hash === openedAt) window.location.replace('#' + getEntryPath(result.entry.id, serverId));
+            left = await openAdded(api, result.entry, serverId, openedAt);
         } catch (error) {
             console.error('[JellyfinMod] add from the browse page failed', error);
             toast('Could not add this title');
-            setAdding(false);
+        } finally {
+            loading.hide();
+            if (!left) setAdding(false);
         }
     }, [adding, api, isAdmin, mediaType, metadata.tmdbId, serverId, userId, views.data?.Items]);
 
