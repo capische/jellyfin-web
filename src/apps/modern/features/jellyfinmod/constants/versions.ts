@@ -171,6 +171,16 @@ export const subtitleFormat = (stream: MediaStream): string | null => {
     return codec ? SUBTITLE_FORMATS.get(codec) ?? codec.toUpperCase() : null;
 };
 
+/**
+ * The files among an item's media sources (TVR26). Jellyfin can list the placeholder it holds for an episode with no file
+ * (`jellyfinmod://…`) as another version of a file's item, when the two are the same episode under different numbers: that is
+ * not a file to choose, and the version list named it "Video 2". An item with nothing else keeps what it has.
+ */
+export const fileSources = (sources: MediaSourceInfo[]) => {
+    const files = sources.filter(source => !(source.Path ?? '').startsWith('jellyfinmod://'));
+    return files.length ? files : sources;
+};
+
 /** The media source a stock `.selectSource` value names. */
 export const findSource = (sources: MediaSourceInfo[] | null | undefined, id: string | null | undefined) =>
     sources?.find(source => sameItemId(source.Id, id)) ?? null;

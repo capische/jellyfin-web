@@ -1,5 +1,11 @@
 # Track strip and dropdown (the custom dropdown)
 
+**No placeholder among the versions (TVR26, a bug; the user: "approve the bug slice and speed fixes 2-5"; built, not accepted,
+gate 1):** the Video control and its list show an episode's files only. Jellyfin can list the placeholder the plugin holds for an
+episode with no file (a source whose path starts `jellyfinmod://`) as another version of a file's item, when the two are the same
+episode under different numbers (Monster's TMDB and TVDB seasons); the list called it "Video 2". An item with nothing but the
+placeholder keeps it, as before. Code: `fileSources` in `constants/versions.ts`, used by `useEpisodeSource` in `TitlePage.tsx`.
+
 **A waiting value on the TV's episode row (TVR21; approved by the user 2026-12-12, "approve", on the mockup `reviews/tv-response/ux-mockup`, idea 3 and departure 3; built, not accepted, gate 1, TV only).** While Left or Right moves along a series page's episode row, the row of controls keeps its place and height and its values stay where they are at **φ⁻² ink (38.2 %)**, fading in the TV's own **0.146 s (φ⁻⁴ s)**: they are the last episode's until the remote rests and the new episode's details are read, then they are replaced in place at full ink. A waiting control keeps the focus and **does not open** (OK does nothing until the values are the episode's own); it is not removed from the D-pad's path. After an episode with no file the row's room stays empty until the next values come, and an episode with no file empties it at the rest (both as approved before). The icons and chevrons keep their ink. Code: `data-jfmod-wait` and `aria-busy` on `.gpk` from `EpisodeTrackFields` (`TitlePage.tsx`), `waiting` on `TrackField`, the two rules in `tvResponse.scss`. The computer, phone and tablet are unchanged (their controls stay inert while another episode's sources load).
 
 **The chooser belongs to its control (design A, approved by the user 2026-11-23, with B's "No Subtitles"), built, not accepted,

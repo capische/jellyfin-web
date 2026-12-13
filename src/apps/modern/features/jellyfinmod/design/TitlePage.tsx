@@ -24,7 +24,7 @@ import { TitleRow as Section } from './TitleRow';
 import { TrackField, ChooseRow } from './TrackField';
 import { readTitle, runTitleCommand, type TitleCard, type TitleCommand, type InlinePart, type TitleTrack } from './titleModel';
 import { DesignMediaMarks, QuietTrack, videoQuiet } from './MediaMarks';
-import { findSource, linesOfSize, sameItemId, streamMarks } from '../constants/versions';
+import { fileSources, findSource, linesOfSize, sameItemId, streamMarks } from '../constants/versions';
 import { DOWNLOAD_ANCHORS, type MoreMenuItem, registerMoreMenuItem } from '../integration/moreMenuItem';
 import { getLanguageNames } from '../api/modApi';
 import { TrackLanguage, TrackText } from '../components/TrackDropdown';
@@ -519,7 +519,7 @@ const useEpisodeSource = (series: SeriesModel) => {
     const userId = user?.Id ?? '';
     const { data: sources, isPlaceholderData } = useQuery({
         ...episodeItemQuery(api, userId, itemId),
-        select: item => (item.MediaSources ?? []).filter(source => !episode?.sourceId || sameItemId(source.Id, episode.sourceId)),
+        select: item => fileSources((item.MediaSources ?? []).filter(source => !episode?.sourceId || sameItemId(source.Id, episode.sourceId))),
         // Keep the strip in place while another episode's sources load, within the same server and user only.
         placeholderData: (previous, previousQuery) => previousQuery?.queryKey[1] === api?.basePath
             && previousQuery?.queryKey[2] === userId ? previous : undefined
