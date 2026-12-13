@@ -165,3 +165,44 @@ html:not(.jfmod-startingPlayback) .jfds.jfmod-tvResponse.layout-tv.loadingportal
     white-space: nowrap;
     visibility: visible;
 }
+
+// The whole description on the TV (TVR34; the user 2026-12-13, "if more text is too big - let's do 4b"; workspace
+// reviews/tv-response/title-center, state 4b; title-pages.md): "more" on a cut description is a remote stop, the track controls'
+// Bφ⁻³ primary ring inset with Bφ⁻² of room inside it (so the clipped text box never cuts it); OK opens the shared dialog over
+// the dimmed page, not the TV's full-screen dialog: its text Bφ⁷ wide at the page's B, lines Bφ¹, ink 85.4 %, the tagline at
+// 600, Close focused. Named exception: the dialog's top at 250 px, the approved TV dialogs' line.
+.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .jfmod-clamp .jfmod-more.focusable {
+    padding: 0 var(--jfmod-s-1);
+    border-radius: var(--jfmod-s-1);
+
+    &:focus { box-shadow: inset 0 0 0 var(--jfmod-s-3) var(--primary); }
+}
+
+.jfds.jfmod-tvResponse.layout-tv.dialogportal.jfmod-overviewPortal {
+    justify-content: center;
+    min-height: 0;
+    padding-top: 250px;
+    background: rgba(0, 0, 0, 0.618);
+
+    > .dialog.jfmod-overviewDialog {
+        width: calc(var(--jfmod-s7) + 2 * 1.618em);
+        min-height: 0;
+        border-radius: 1.618em;
+        box-shadow: 0 0.618em 2.618em rgba(0, 0, 0, 0.5);
+    }
+
+    .jfmod-overviewTagline,
+    .jfmod-overviewText {
+        margin: 0;
+        font-size: var(--jfmod-s0);
+        line-height: 1.618;
+    }
+
+    .jfmod-overviewTagline {
+        margin-bottom: var(--jfmod-s-2);
+        font-weight: 600;
+    }
+
+    .jfmod-overviewText { opacity: 0.854; }
+    .dlgfoot { justify-content: flex-start; }
+}

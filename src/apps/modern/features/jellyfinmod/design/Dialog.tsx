@@ -8,8 +8,12 @@ import { Root } from './Root';
 import { DialogContent } from './Controls';
 import { isTopDialog } from './dialogHost';
 
-/** React callers use the same history/back/focus lifecycle as imperative dialog callers. */
-export const Dialog: FC<PropsWithChildren<{ title: string; close: () => void; narrow?: boolean; className?: string }>> = ({ children, title, close, narrow, className }) => {
+/**
+ * React callers use the same history/back/focus lifecycle as imperative dialog callers. `portal` is a class for the layer the dialog
+ * stands on; `headClose={false}` leaves the head's round Close out, for a dialog whose own button closes it.
+ */
+export const Dialog: FC<PropsWithChildren<{ title: string; close: () => void; narrow?: boolean; className?: string; portal?: string; headClose?: boolean }>> = (
+    { children, title, close, narrow, className, portal, headClose = true }) => {
     const onClose = useRef(close);
     onClose.current = close;
     const [host] = useState<HTMLElement>(() => {
@@ -39,6 +43,7 @@ export const Dialog: FC<PropsWithChildren<{ title: string; close: () => void; na
             if (host.isConnected) dialogHelper.close(host);
         };
     }, [host]);
-    return createPortal(<Root className='dialogportal'><DialogContent title={title} narrow={narrow} close={() => dialogHelper.close(host)} className={className}>
+    return createPortal(<Root className={'dialogportal' + (portal ? ' ' + portal : '')}><DialogContent title={title} narrow={narrow}
+        close={headClose ? () => dialogHelper.close(host) : undefined} className={className}>
         {children}</DialogContent></Root>, host);
 };

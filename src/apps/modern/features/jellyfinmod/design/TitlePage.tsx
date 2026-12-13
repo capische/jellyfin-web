@@ -19,6 +19,8 @@ import RatingIcon from '../components/RatingIcon';
 import { Root, DesignContext, quietLook } from './Root';
 import { Icon, Cloud, Clock, type IconName } from './Icon';
 import { Poster } from './Poster';
+import { Dialog } from './Dialog';
+import { Button } from './Controls';
 import { DownloadMark } from './StateMark';
 import { TitleRow as Section } from './TitleRow';
 import { TrackField, ChooseRow } from './TrackField';
@@ -77,26 +79,35 @@ const Labelled: FC<{ parts: InlinePart[]; label?: string }> = ({ parts, label })
 };
 
 /**
- * The description's line allowance and whether it fits its room: the TV and a narrow computer cut at 2 lines (round 6c), others
- * at 3; round 7d's fit cuts a series page further; a movie on a computer shows it whole, with no "more" (the user, 2026-11-25:
- * the hero grows with it); a window narrower than 4:3 flows.
+ * The description's line allowance and whether it fits its room: the TV at 4 lines (TVR34, the user 2026-12-13; was 2, round 6c),
+ * a narrow computer at 2, others at 3; round 7d's fit cuts a series page further; a movie on a computer shows it whole, with no
+ * "more" (the user, 2026-11-25: the hero grows with it); a window narrower than 4:3 flows.
  */
 const fitOf = (redesign: boolean, type: string | undefined, view: { tv: boolean; narrow: boolean; flow: boolean }) => {
     const movie = redesign && !view.flow && !view.tv && !view.narrow && type === 'Movie';
     if (movie) return { base: 99, fits: false };
-    return { base: redesign && (view.narrow || view.tv) ? 2 : 3, fits: redesign && !view.flow && type === 'Series' };
+    let base = 3;
+    if (redesign && view.tv) base = 4;
+    else if (redesign && view.narrow) base = 2;
+    return { base, fits: redesign && !view.flow && type === 'Series' };
 };
+
+/** What a cut text's dialog shows on the TV: the title, its tagline and the whole text (TVR34). */
+interface ClampFull { title: string; tagline?: string; text: React.ReactNode }
 
 /**
  * Phone and tablet cut a long text at `lines` lines with "more" at the end of the last one, and "less" after it in full (the user,
  * 2026-11-10: the description at 3 lines, Tags at 1). A text that fits gets neither. With `computer` a computer cuts it too (ds.t20:
- * Tags on every title page, a series' description); the TV shows it whole.
+ * Tags on every title page, a series' description); the TV shows it whole. With `full` the TV's "more" is a remote stop that opens
+ * the whole text in a dialog (TVR34, the user 2026-12-13: "if more text is too big - let's do 4b"); Back, or OK on Close, returns
+ * the ring to "more".
  */
-const Clamp: FC<{ lines: number; className?: string; computer?: boolean; children: React.ReactElement }> = ({ lines, className, computer, children }) => {
+const Clamp: FC<{ lines: number; className?: string; computer?: boolean; full?: ClampFull; children: React.ReactElement }> = ({ lines, className, computer, full, children }) => {
     const device = useContext(DesignContext);
     const clamps = device === 'phone' || device === 'tablet' || (!!computer && (device === 'computer' || device === 'tv'));
     const text = useRef<HTMLDivElement>(null);
     const [open, setOpen] = useState(false);
+    const [reading, setReading] = useState(false);
     const [cut, setCut] = useState(false);
     useLayoutEffect(() => {
         const node = text.current;
@@ -127,10 +138,21 @@ const Clamp: FC<{ lines: number; className?: string; computer?: boolean; childre
         };
     }, [open]);
     if (!clamps) return children;
-    // On the TV "more" marks the cut but is no D-pad stop (round 6c; the user, 2026-11-17).
-    const toggle = <button type='button' className={'jfmod-more' + (device === 'tv' ? '' : ' focusable')} tabIndex={device === 'tv' ? -1 : 0} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'less' : 'more'}</button>;
-    return <div className={'jfmod-clamp' + (open ? ' open' : '') + (className ? ' ' + className : '')} style={{ '--jfmod-lines': lines } as React.CSSProperties}>
-        <div ref={text} className='jfmod-clampText'>{!open && cut && toggle}{children}{open && toggle}</div></div>;
+    // On the TV "more" is a stop only where it opens the dialog; elsewhere there it marks the cut and is no D-pad stop (round 6c;
+    // the user, 2026-11-17).
+    const dialog = device === 'tv' && full ? full : undefined;
+    const stop = device !== 'tv' || !!dialog;
+    const toggle = <button type='button' className={'jfmod-more' + (stop ? ' focusable' : '')} tabIndex={stop ? 0 : -1}
+        aria-expanded={dialog ? undefined : open} aria-haspopup={dialog ? 'dialog' : undefined}
+        onClick={() => (dialog ? setReading(true) : setOpen(!open))}>{open ? 'less' : 'more'}</button>;
+    const close = () => setReading(false);
+    return <><div className={'jfmod-clamp' + (open ? ' open' : '') + (className ? ' ' + className : '')} style={{ '--jfmod-lines': lines } as React.CSSProperties}>
+        <div ref={text} className='jfmod-clampText'>{!open && cut && toggle}{children}{open && toggle}</div></div>
+    {dialog && reading && <Dialog title={dialog.title} close={close} headClose={false} portal='jfmod-overviewPortal' className='jfmod-overviewDialog'>
+        {dialog.tagline && <p className='jfmod-overviewTagline'>{dialog.tagline}</p>}
+        <p className='jfmod-overviewText'>{dialog.text}</p>
+        <div className='dlgfoot'><Button initialFocus onClick={close}>Close</Button></div>
+    </Dialog>}</>;
 };
 
 const commandClass = (command: TitleCommand) => command.play ? 'play' : 'dbtn';
@@ -777,7 +799,8 @@ const TitleReading: FC<{ view: HTMLElement; type: string; model: TitleModel; ite
     return <div className='jfmod-titleReading'>
         {model.originalTitle && <div className='tags'>{model.originalTitle}</div>}
         <div className='jfmod-titleText'>{tagline && <p className='jfmod-tagline'>{model.tagline}</p>}{model.overview.length > 0 && <div ref={overview} className='overview'>
-            <Clamp lines={lines} computer={redesign}><p data-ds-overview=''><Inline parts={model.overview} /></p></Clamp></div>}</div>
+            <Clamp lines={lines} computer={redesign} full={{ title: model.title, tagline: model.tagline || undefined, text: <Inline parts={model.overview} /> }}>
+                <p data-ds-overview=''><Inline parts={model.overview} /></p></Clamp></div>}</div>
         {redesign && item ? <Credits item={item} byWords={model.byWords} by={model.by.length > 0 && (tv ? model.by.map(part => part.text).join('') : <Inline parts={model.by} />)} /> :
             <TitleFacts view={view} type={type} model={model} />}
     </div>;
@@ -877,7 +900,8 @@ const TitleLines: FC<{ view: HTMLElement; model: TitleModel; type: string; item?
  * Round 7d's D-pad path (the user, 2026-11-17), the keyboard's arrows on a computer and the remote on the TV: the Play row (Play
  * and the buttons beside it, Left and Right between them) → the track controls (Video always among them; Left and Right between
  * them, OK opens one) → the season pill → the row (selected episode) → Cast, Up retracing it to the control last focused in each. The row's own keys are `useTvKeys`. On a computer the app has no arrow navigation, so the
- * other arrows move the focus here as the TV's does; the mouse is untouched.
+ * other arrows move the focus here as the TV's does; the mouse is untouched. On the TV a cut description's "more" is a stop between
+ * the track controls and the season pill (TVR34, the user 2026-12-13); Left and Right keep it.
  */
 const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: boolean) => {
     useEffect(() => {
@@ -889,22 +913,28 @@ const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: boolean
         const selected = () => first('.jfmod-epRow .cell.sel') ?? first('.jfmod-epRow .cell[data-key]');
         const tracks = () => (track?.isConnected ? track : first('.gpk .seg.focusable'));
         const play = () => (action?.isConnected ? action : first('.actbar button.play') ?? first('.actbar button'));
+        const more = () => (tv ? first('.jfmod-titleReading .overview .jfmod-more.focusable') : null);
         const routes: Record<string, (element: HTMLElement) => HTMLElement | null> = {
             ArrowDown: element => {
                 // Down from a control whose list is open goes back into that list (Codex review of ds.t20, P2).
                 if (element.getAttribute('aria-expanded') === 'true') {
                     return document.querySelector<HTMLElement>('.vlist [aria-selected=true]') ?? document.querySelector<HTMLElement>('.vlist .vrow');
                 }
-                if (element.closest('.actbar')) return tracks() ?? first('.jfmod-epRow .spill') ?? selected();
-                if (element.closest('.gpk')) return first('.jfmod-epRow .spill') ?? selected();
+                if (element.closest('.actbar')) return tracks() ?? more() ?? first('.jfmod-epRow .spill') ?? selected();
+                if (element.closest('.gpk')) return more() ?? first('.jfmod-epRow .spill') ?? selected();
                 if (element.closest('.jfmod-epRow .spill')) return selected();
+                // A movie has no season pill: Down from "more" goes on as the D-pad finds it (Cast).
+                if (element === more()) return first('.jfmod-epRow .spill') ?? selected();
                 return null;
             },
             ArrowUp: element => {
-                if (element.closest('.jfmod-epRow .spill')) return tracks() ?? play();
+                if (element.closest('.jfmod-epRow .spill')) return more() ?? tracks() ?? play();
+                if (element === more()) return tracks() ?? play();
                 if (element.closest('.gpk')) return play();
                 return null;
-            }
+            },
+            ArrowLeft: element => (element === more() ? element : null),
+            ArrowRight: element => (element === more() ? element : null)
         };
         // The last track control and the last button of the Play row focused, so Up and Down return to them.
         const remember = (event: FocusEvent) => {
