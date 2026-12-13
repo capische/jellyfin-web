@@ -1678,6 +1678,14 @@ html.jfmod-webos-legacy .jfds.layout-tv .jfmod-titleTop {
     .jfmod-screenRow + .titlefoot { margin-top: -2.618em; }
 }
 
+/* The TV's head starts Bφ¹ under the bar, not B (TVR33, the user 2026-12-13: "39 px ... let's do this"; workspace
+   reviews/tv-response/title-center, state 5 gap 1; title-pages.md): 39 px at the TV's B of 24.2. Align Top stays, so every title
+   starts on one line; the fit still gives up description lines before the head comes closer than Bφ¹ to the season pill. */
+/* stylelint-disable-next-line no-duplicate-selectors -- the TV's own gap above the head */
+.jfds.layout-tv .jfmod-titleTop.jfmod-titleE {
+    .jfmod-hero > .jfmod-titleHead { padding-top: var(--jfmod-s1); }
+}
+
 /* A pointer's click focuses a button too; its ring is for the keyboard and the remote only. */
 .ds-pointer .jfds.dev-computer:not(.layout-tv) .jfmod-titleTop.jfmod-titleE {
     .actbar .dbtn:focus,
