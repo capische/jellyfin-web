@@ -419,6 +419,10 @@
 }
 
 .jfds .jfmod-nrGrid .tile { padding: 0; }
+
+/* The TV's own poster width (`.jfds.dev-tv .cell.p`, a sixth of a row, _ds.scss) is not this grid's: here the slot is the sixth
+   and the card fills it (TVR25; on the TV each poster was a sixth of its slot, 44 px). */
+.jfds.dev-tv .jfmod-nrGrid .cell.p { width: 100%; }
 .jfds.dev-tablet .jfmod-nrSlot { width: 25%; }
 
 .jfds.dev-phone .jfmod-nrGrid {

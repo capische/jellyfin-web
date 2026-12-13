@@ -1,5 +1,10 @@
 # Poster card
 
+**The TV's Posters view of New Releases (TVR25, a bug; the user: "approve the bug slice and speed fixes 2-5"; built, not accepted,
+gate 1, TV only):** each poster fills its slot, a sixth of the row, as on the computer. Home's TV rule for a poster card's width
+(`.jfds.dev-tv .cell.p`, a sixth of a row, `_ds.scss`) also reached the card inside the grid's slot, so each poster was a sixth of
+its slot, 44 px wide (the user's "Calendar looks awful" on the G2). Code: one rule in `newReleasesPage.scss`.
+
 **New Releases row (nr.t3, the user 2026-11-28; plan NEW-RELEASES.md, mockup workspace `reviews/new-releases/page.html`), built,
 not accepted:** under Start Watching, the Home poster card unchanged in size, caption and actions, two kinds: a **season card**
 (a season out in full the user has not started: the season's poster, else the series', caption `Season 3`, no unwatched count)
