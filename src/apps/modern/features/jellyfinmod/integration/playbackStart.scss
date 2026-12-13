@@ -19,3 +19,19 @@ html.jfmod-chrome.layout-tv .jfmod-playbackStart { animation-duration: 0.146s; }
 @media (prefers-reduced-motion: reduce) {
     html.jfmod-chrome .jfmod-playbackStart { animation: none; }
 }
+
+/* The TV's start screen reaches the window's right edge (TVR32; the user's G2, 2026-12-12: a thin white bar at the right edge of
+ * the black screen while a video loads). A fixed cover stops at the document's scrollbar, which a scrollable title page has: it
+ * goes while the start screen and the player are up, and the page under them is black. Not reproduced on the Mac, whose
+ * scrollbars overlay the page. */
+html.jfmod-chrome.layout-tv.jfmod-startingPlayback,
+html.jfmod-chrome.layout-tv.jfmod-chromePlayer {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar,
+    body::-webkit-scrollbar { display: none; }
+
+    body { scrollbar-width: none; }
+}
+
+html.jfmod-chrome.layout-tv.jfmod-startingPlayback { background: #000; }

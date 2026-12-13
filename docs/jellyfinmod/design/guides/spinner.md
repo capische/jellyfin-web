@@ -9,6 +9,13 @@ server built the placeholders: three page changes in 2.6 s on alpha, about 4.9 s
 is offered on the item's page (`LibraryUndo` in `NativeEntryDetails`). Code: `waitForTitleItem` and `openAdded` in
 `components/TmdbDetails.tsx`.
 
+**The TV's start screen reaches the window's right edge (TVR32, a bug; the user's G2, 2026-12-12: a thin white bar at the right
+of the black screen while a video loads; built, not accepted, gate 1, TV only, not reproduced on the Mac):** the fixed black
+screen stops at the document's scrollbar, which a scrollable title page has; while `jfmod-startingPlayback` or
+`jfmod-chromePlayer` is on the root the document's scrollbar is hidden (`scrollbar-width: none`, and `::-webkit-scrollbar` for
+older webOS), and the page under the start screen is black. The Mac's scrollbars overlay the page, so the fix is confirmed only
+on the G2. Code: `integration/playbackStart.scss`.
+
 **The TV's spinner waits 0.382 s, and Back takes it away (TVR22; approved by the user 2026-12-12, "approve", on the mockup
 `reviews/tv-response/ux-mockup`, idea 6; built, not accepted, gate 1, TV only):** a press is answered by the pressed control
 itself (the .96 dip, `buttons-and-row-actions.md`), so the spinner of a page that loads shows only after **φ⁻² s (0.382 s)**: a
