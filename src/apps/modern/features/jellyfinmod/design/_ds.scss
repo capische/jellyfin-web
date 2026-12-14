@@ -503,6 +503,8 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 .mk.codec { opacity: 0.7; } .mk.hdr { opacity: 0.9; }
 .mk svg { height: 1.05em; width: auto; margin-right: 0.25em; }
 .mk .chs { margin-left: 0.3em; font-weight: 600; opacity: 0.8; }
+/* Atmos inside a Dolby track's mark, after the channels (the user 2026-12-13): a format word at the mark's weight and ink. */
+.mk .atx { margin-left: 0.3em; }
 .tag { height: 1.3em; padding: 0.1em 0.4em 0; border-radius: 0.3em; background: currentColor; box-sizing: border-box; font-size: 52%; }
 .tag > * { color: var(--chip-paper); }
 
@@ -571,6 +573,19 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 .rel.dim { opacity: 0.5; }
 .rel.new { box-shadow: inset 0.2em 0 0 var(--primary); }
 .rl { display: flex; align-items: center; min-width: 0; }
+/* A′ (the user 2026-12-13): the title group (quality, coverage, flags, languages) and the media marks share line 1 while they
+   fit; when they do not, the marks drop to a second line whole and nothing is cut. The columns and the action stay on line 1. */
+.rl.n { align-items: flex-start; }
+.rl.n .lead { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; min-width: 0; }
+.rl.n .tl { display: inline-flex; flex: none; align-items: center; min-height: 2.5em; margin-right: 1em; }
+.rl.n .tl > :last-child { margin-right: 0; }
+.rl.n .marks { flex: none; flex-wrap: nowrap; max-width: 100%; }
+.rl.n .marks > :last-child { margin-right: 0; }
+.rl.n .rcols { height: 2.5em; }
+/* A season search's coverage, `9 of 10`, as plain text after the quality word, in the secondary ink. */
+.rcovt { flex: none; margin-right: 0.618em; color: var(--text-70); white-space: nowrap; }
+/* The +N after two languages. */
+.rmore { margin-left: 0.236em; opacity: 0.7; }
 .rq { font-weight: 600; margin-right: 0.618em; white-space: nowrap; }
 .rlang { display: inline-flex; align-items: center; margin-right: 0.618em; font-size: 74%; opacity: 0.75; white-space: nowrap; }
 .rlang svg { width: 1.4em; height: 1.4em; margin-right: 0.2em; }

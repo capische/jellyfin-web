@@ -157,6 +157,8 @@ export interface ReleaseSearch {
         /** Absent from plugins without `acquisition.packs`, which search one episode or a movie. */
         scope?: ReleaseScope;
         covered?: CoveredEpisode[];
+        /** A season search: how many episodes TMDB lists for the season, aired or not (the M of `9 of 10`). */
+        seasonEpisodes?: number;
     };
     profile: { id: string; name: string; revision: number; inherited: boolean };
     grab: {

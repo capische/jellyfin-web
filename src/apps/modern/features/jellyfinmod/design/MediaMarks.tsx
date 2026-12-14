@@ -6,8 +6,12 @@ const WAVE = <svg viewBox='0 0 24 16' style={{ fill: 'none' }} stroke='currentCo
     <path d='M2.5 4V12M21.5 4V12' /><path d='M6 8C7.6 3.6 9.4 3.6 12 8S16.4 12.4 18 8' /></svg>;
 const CODECS: Record<string, string> = { h264: 'AVC', h265: 'HEVC', av1: 'AV1', xvid: 'XVID', vc1: 'VC-1', mpeg2: 'MPEG-2' };
 const Chip: FC<{ children: ReactNode }> = ({ children }) => <span className='mk tag' aria-label={typeof children === 'string' ? children : undefined}><span>{children}</span></span>;
-const Format: FC<{ name: string; channels?: string | null; dts?: boolean }> = ({ name, channels, dts }) => <span className='mk' aria-label={dts ? name.replace('DTS-HD MA', 'DTS-HD Master Audio') : 'Dolby ' + name.replace('Digital+', 'Digital Plus')}>
-    {dts ? WAVE : HALF}{name}{channels && <span className='chs'>{channels}</span>}</span>;
+/** One format mark; Atmos is a word inside a Dolby track's mark, after its channels (`◖TRUEHD 7.1 ATMOS`, the user 2026-12-13). */
+const Format: FC<{ name: string; channels?: string | null; dts?: boolean; atmos?: boolean }> = ({ name, channels, dts, atmos }) => {
+    const spoken = dts ? name.replace('DTS-HD MA', 'DTS-HD Master Audio') : 'Dolby ' + name.replace('Digital+', 'Digital Plus');
+    return <span className='mk' aria-label={[spoken, channels, atmos && 'Atmos'].filter(Boolean).join(' ')}>
+        {dts ? WAVE : HALF}{name}{channels && <span className='chs'>{channels}</span>}{atmos && <span className='atx'>Atmos</span>}</span>;
+};
 
 const SPOKEN: [RegExp, string][] = [[/^DD\+/, 'Dolby Digital Plus'], [/^DD\b/, 'Dolby Digital'], [/^TrueHD/, 'Dolby TrueHD'], [/^DTS-HD MA/, 'DTS-HD Master Audio']];
 
@@ -28,26 +32,32 @@ export const AudioTrackMarks: FC<{ parsed: MarkSource }> = ({ parsed }) => {
     </span>;
 };
 
-/** ds2.js mk/chip/join/dolby/dts; data stays the existing parsed stream/release facts. */
+/**
+ * ds2.js mk/chip/join/dolby/dts; data stays the existing parsed stream/release facts. One audio mark: the one format the facts
+ * keep (the parser keeps the best track), with Atmos inside it when it is a Dolby track (the user 2026-12-13). Atmos with no
+ * format keeps its lone ATMOS mark; Atmos beside a DTS or other format is not drawn.
+ */
 export const DesignMediaMarks: FC<{ parsed: MarkSource }> = ({ parsed }) => {
     const hdr = (parsed.hdr ?? '').split(' ').filter(Boolean);
     const audio = parsed.audio ?? '';
+    const atmos = audio.split(' ').includes('Atmos');
     const format = ['TrueHD', 'DD+', 'DD', 'DTS-HD MA', 'DTS:X', 'DTS'].find(value => new RegExp('\\b' + value.replace('+', '\\+')).test(audio));
     let audioMark: ReactNode;
     if (format) {
         let name = format;
         if (format === 'DD+') name = 'Digital+';
         if (format === 'DD') name = 'Digital';
-        audioMark = <Format name={name}
-            channels={parsed.audioChannels} dts={format.startsWith('DTS')} />;
+        const dts = format.startsWith('DTS');
+        audioMark = <Format name={name} channels={parsed.audioChannels} dts={dts} atmos={atmos && !dts} />;
     } else {
         const name = audio.split(' ').find(value => value && value !== 'Atmos');
         if (name) audioMark = parsed.audioChannels ? <span className='join'><Chip>{name.toUpperCase()}</Chip><span className='mk ch'>{parsed.audioChannels}</span></span> : <Chip>{name.toUpperCase()}</Chip>;
+        else if (atmos) audioMark = <Format name='Atmos' />;
     }
     return <>
         {parsed.codec && <span className='mk codec'>{CODECS[parsed.codec] ?? parsed.codec}</span>}
         {hdr.filter(value => value !== 'DV').map(value => <span key={value} className={'mk hdr' + (value.endsWith('-bit') ? ' depth' : '')}>{value}</span>)}
-        {hdr.includes('DV') && <Format name='Vision' />}{audio.includes('Atmos') && <Format name='Atmos' />}{audioMark}
+        {hdr.includes('DV') && <Format name='Vision' />}{audioMark}
     </>;
 };
 
