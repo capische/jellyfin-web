@@ -715,7 +715,7 @@ html.jfmod-chrome.jfmod-chromePlayer {
  * page's Play button's look, in rem because the player sits outside `.jfds`: 0.9 type at 600, round, white 85.4% with #101010
  * ink, white on hover, glyph 1.26 with a 0.27 gap, press 0.96 in 0.146s. Its height is the control bar's (the user 2026-12-04,
  * "Match the controls"): 3.764, a 3 button and 0.382 padding each side, as the countdown pill; its side padding Hφ⁻³ 0.888 and
- * minimum width Hφ¹ 6.09 follow from that height H. Its right edge lines up with the control pills and it sits 1.618 (φ) above
+ * minimum width Hφ¹ 6.09 follow from that height H. Its right edge lines up with the control pills (the s2 gutter) and it sits 1.618 (φ) above
  * upstream's 8rem, clear of the remaining time. On a phone held upright (the user 2026-12-04, "Fine": clear of the remaining
  * time and seek bar), where the control pills wrap to two rows, it sits at 12rem, the top of the time row and the countdown
  * pill's phone place, plus a φ⁻² 0.382 gap; held sideways the pills share one row and 9.618 is already clear. */
@@ -741,7 +741,7 @@ html.jfmod-chrome.jfmod-chromePlayer {
         gap: 0.27rem;
         min-width: 6.09rem;
         height: 3.764rem;
-        margin-right: 3.3%;
+        margin-right: calc(18px * 2.6180339887 * var(--jfmod-scale, 1));
         padding: 0 0.888rem;
         border-radius: 3rem;
         background: rgba(255, 255, 255, 0.854);
@@ -752,6 +752,10 @@ html.jfmod-chrome.jfmod-chromePlayer {
         white-space: nowrap;
         transition: opacity 0.2s ease-out, background-color 0.236s $ease, transform 0.236s $ease;
     }
+
+    /* The computer's right edge on the s2 gutter (18 px · φ²), lined up with the countdown and the pills (skp.1, the user
+       2026-12-13); a phone keeps 3.3 %, the touch layouts and the TV set their own. */
+    &.layout-mobile .skip-button { margin-right: 3.3%; }
 
     .skip-button .material-icons { font-size: 1.26rem; }
     .skip-button:hover { background: #fff; }

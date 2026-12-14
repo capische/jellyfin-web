@@ -81,6 +81,19 @@ a dialog. Guides: title-pages, poster-card, card-glass, track-dropdown, spinner,
 `reviews/tv-response/g2-assessment-data/fix/opus-after/`. Not run: real Chrome, the physical TV, 1280x720, phone and computer
 layouts, the Linux suites, the Codex review.
 
+**Player buttons and Skip after a cancel (2026-12-13, pb.1, skp.1): built (not accepted), gate 1 (first look).** On
+`feat/player-buttons`, cut from `tv-response-fable` (web only). pb.1 (the discs approved by the user 2026-12-13, workspace
+`reviews/tv-response/player-tracks`, idea A): the TV player's row is Play · Audio · Subtitles · Next Episode · More, round
+discs with labels always under them; Audio and Subtitles are upstream's own buttons, each opening its own list, hidden by
+upstream with one audio track or no subtitles; More (⋯) keeps today's menu. The combined Audio & Subtitles control stays on
+the iPhone and iPad; the computer is unchanged. skp.1 (`reviews/player-skip`, Decisions): cancelling the auto-skip countdown
+hands the pill over in 0.292 s to a Skip button in the same place, kept until the segment ends; cancelling Next Episode leaves
+nothing; the computer's plain Skip moves to the s2 gutter; on the TV, Up with the controls hidden lands on Skip. Guides:
+player-controls, skip-button, autoskip-countdown. Checked on local alpha (Jellyfin 12.2, the `tvr-fable` plugin build, test
+intros seeded in the environment's database), bundled Chromium: TV 1920x1080 and computer 1440x900, the phone held upright's
+hand-over end state. Not run: real Chrome, the physical TV, 1280x720, the phone held sideways and tablets, the light theme,
+the Codex review.
+
 **Title top (2026-11-06, D288–D295): built (not accepted), computer first look.** Stacked φ⁸ reading/status, Download copy, missing-state pill/line/card and watched dates. No commit or deployment; server data untouched. Phone/TV specifics, full matrix and review remain after user approval. See [title pages](design/guides/title-pages.md).
 
 Task list for agents. Each task is self-contained: an agent that has read the **Briefing** below

@@ -140,12 +140,110 @@
     outline-offset: 0.15em;
 }
 
+/* Skip after a cancel (skp.1, reviews/player-skip, approved by the user 2026-12-13): the Skip button (skip-button.md) in the
+   pill's place, kept until the segment ends. Its values are that guide's, in rem as there: 0.9 type at 600, 3.764 high (the
+   pill's and the control bar's height), 0.888 side padding, 6.09 minimum width, a 1.26 glyph 0.27 after the label (a margin:
+   webOS 6 has no flex gap), white 85.4 % with #101010 ink, white on hover, press 0.96 in 0.146 s, the 0.15em primary ring. */
+.jfmod-capSkip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 6.09rem;
+    height: 3.764rem;
+    margin: 0;
+    padding: 0 0.888rem;
+    border: 0;
+    border-radius: 3rem;
+    background: rgba(255, 255, 255, 0.854);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity 0.2s ease-out, background-color 0.236s cubic-bezier(0.236, 0, 0, 1), transform 0.236s cubic-bezier(0.236, 0, 0, 1);
+}
+
+/* Over the design system's `button { font: inherit; color: inherit }` of the player page. */
+.jfmod-capSlot .jfmod-capSkip {
+    color: #101010;
+    font: 600 0.9rem/1 'jfmod-inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+}
+
+.jfmod-capSkip svg {
+    flex: none;
+    width: 1.26rem;
+    height: 1.26rem;
+    margin-left: 0.27rem;
+    fill: currentColor;
+}
+
+.jfmod-capSkip:hover { background: #fff; }
+
+.jfmod-capSkip:active {
+    transform: scale(0.96);
+    transition-duration: 0.2s, 0.146s, 0.146s;
+}
+
+/* When the segment ends: upstream's own 0.2 s fade. */
+.jfmod-out .jfmod-capSkip {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* The hand-over, φ steps of a second: the sentence, fill and × fade out over φ⁻⁵ (0.090 s); from φ⁻⁶ (0.056 s) the box narrows
+   on its right edge to Skip's width and turns from glass to white 85.4 % over φ⁻³ (0.236 s, ease-out); from φ⁻⁴ (0.146 s)
+   Skip's label and glyph fade in over φ⁻⁴. Done at 0.292 s. The pill leaves the flow, so the slot already holds Skip's box. */
+.jfmod-hand .jfmod-cap {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    flex: none;
+    overflow: hidden;
+    animation: none;
+    pointer-events: none;
+}
+
+.jfmod-hand .jfmod-cap > * {
+    opacity: 0;
+    transition: opacity 0.09s linear;
+}
+
+.jfmod-handGo .jfmod-cap {
+    background-color: rgba(255, 255, 255, 0.854);
+    transition: width 0.236s ease-out 0.056s, background-color 0.236s ease-out 0.056s;
+}
+
+.jfmod-hand .jfmod-capSkip { opacity: 0; }
+
+.jfmod-handGo .jfmod-capSkip {
+    opacity: 1;
+    transition: opacity 0.146s linear 0.146s;
+}
+
+/* Two rules, as the ×'s: webOS 6 has no :focus-visible and would drop a list holding it with the TV's :focus. */
+.jfmod-capSkip:focus-visible {
+    outline: 0.15em solid var(--jf-palette-primary-main, #00a4dc);
+    outline-offset: 0.15em;
+}
+
+.layout-tv .jfmod-capSkip:focus {
+    outline: 0.15em solid var(--jf-palette-primary-main, #00a4dc);
+    outline-offset: 0.15em;
+}
+
 /* As upstream dims what is drawn over HDR video on webOS 6 and newer. */
 .hdrPlayback .jfmod-cap > * { filter: brightness(var(--hdr-overlay-brightness, 65%)); }
+.hdrPlayback .jfmod-capSkip > * { filter: brightness(var(--hdr-overlay-brightness, 65%)); }
 
 @media (prefers-reduced-motion: reduce) {
     .jfmod-cap { animation: none; }
     .jfmod-out .jfmod-cap { transform: none; }
     .jfmod-capX { transition: none; }
     .jfmod-capX:active { transform: none; }
+    .jfmod-capSkip:active { transform: none; }
+
+    /* No morph: the pill fades out over φ⁻⁴ s at its own width, then Skip fades in over φ⁻⁴ s. */
+    .jfmod-handGo .jfmod-cap {
+        opacity: 0;
+        background-color: var(--player-glass-bg, rgba(0, 0, 0, 0.66));
+        transition: opacity 0.146s linear;
+    }
 }

@@ -5,11 +5,14 @@ import { MediaType } from '@jellyfin/sdk/lib/generated-client/models/media-type'
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
 import type { PlaybackManager } from 'components/playback/playbackmanager';
+import { EventType } from 'constants/eventType';
 import { TICKS_PER_MILLISECOND, TICKS_PER_SECOND } from 'constants/time';
 import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import * as userSettings from 'scripts/settings/userSettings';
 import type { PlayerPlugin } from 'types/plugin';
+import Events from 'utils/events';
+import { icons } from '../design/icons';
 import './autoSkip.scss';
 
 /**
@@ -18,10 +21,14 @@ import './autoSkip.scss';
  * *Next Episode* when the credits run to the end and something plays after them (Up Next then waits for the credits instead
  * of the last 30–40 s). The pill fills blue over the 5 s; its round × (and Back, and Esc) cancels and the segment plays; the
  * count holds while playback is paused. "Ask to Skip" and "None" stay upstream's.
+ * A cancel hands the pill over to a Skip button in the same place (skp.1, reviews/player-skip, approved by the user
+ * 2026-12-13), which stays until the segment ends; cancelling *Next Episode* leaves nothing.
  */
 
 const COUNTDOWN_MS = 5000;
 const LEAVE_MS = 236;
+/** The hand-over is done at φ⁻⁶ + φ⁻³ s (0.056 s + 0.236 s); the CSS holds the steps. */
+const HAND_MS = 292;
 
 type Player = PlayerPlugin | undefined;
 
@@ -45,15 +52,28 @@ let card: { segment: MediaSegmentDto; slot: HTMLElement; stop: () => void } | un
 /** Counts the items played, so segments fetched for an item that has since stopped are dropped. */
 let playback = 0;
 
-/** Ends the pill: it sinks out (no movement with reduced motion) and is removed. */
+/** Focus leaving a button that goes: to Pause when the controls show (upstream's Skip does the same), else nowhere. */
+const handFocusOn = (slot: HTMLElement) => {
+    const focused = document.activeElement as HTMLElement | null;
+    if (!focused || !slot.contains(focused)) return;
+    focused.blur();
+    const pause = document.querySelector('.videoOsdBottom .btnPause');
+    if (pause && focusManager.isCurrentlyFocusable(pause)) focusManager.focus(pause);
+};
+
+/** Ends the pill or the Skip button: the pill sinks out (no movement with reduced motion), Skip fades as upstream's does. */
 const hideCard = () => {
     if (!card) return;
     const { slot, stop } = card;
     card = undefined;
     stop();
+    handFocusOn(slot);
     slot.classList.add('jfmod-out');
     setTimeout(() => slot.remove(), LEAVE_MS + 50);
 };
+
+/** The Skip button a cancelled countdown left, while it shows: the TV's Up lands on it (`paintTv` in playerTouch.ts). */
+export const skipAfterCancel = () => card?.slot.querySelector<HTMLElement>('.jfmod-capSkip') ?? undefined;
 
 /** A new item plays: its segments and upstream's actions, read once they are fetched (`forPlayback` from `resetAutoSkip`). */
 export function noteSegments(forPlayback: number, segments: MediaSegmentDto[], skips: (type: MediaSegmentType) => boolean) {
@@ -83,8 +103,9 @@ export const creditsUpNext = (playbackManager: PlaybackManager, runtimeTicks: nu
 /**
  * Shows the pill in the player and counts down: the fill grows over 5 s and holds while playback is paused; at 0 `onDone`;
  * the × or Back (the remote's Back, Esc) cancels. A press on the pill's body does nothing and never reaches the video.
+ * With `skipLabel` a cancel hands the pill over to that Skip button (`handOver`); without it (*Next Episode*) it just goes.
  */
-function showPill(playbackManager: PlaybackManager, player: Player, segment: MediaSegmentDto, say: string, stillDue: () => boolean, onDone: () => void) {
+function showPill(playbackManager: PlaybackManager, player: Player, segment: MediaSegmentDto, say: string, stillDue: () => boolean, onDone: () => void, skipLabel?: string) {
     hideCard();
     const anchor = document.querySelector('.upNextContainer');
     if (!anchor?.parentElement) return false;
@@ -103,6 +124,8 @@ function showPill(playbackManager: PlaybackManager, player: Player, segment: Med
     let last = Date.now();
     let timer: ReturnType<typeof setInterval> | undefined;
     let shown = -1;
+    // What had focus before × took it on the TV: it gets it back on a cancel.
+    let before: Element | null = null;
     const stop = () => {
         if (timer) clearInterval(timer);
         timer = undefined;
@@ -112,18 +135,35 @@ function showPill(playbackManager: PlaybackManager, player: Player, segment: Med
     const cancel = () => {
         if (card?.slot === slot) hideCard();
     };
+    /** The viewer's cancel (×, Back, Esc): the countdown stops for good in this playback; Skip takes the pill's place. */
+    const userCancel = () => {
+        if (card?.slot !== slot) return;
+        if (!skipLabel) {
+            cancel();
+            return;
+        }
+        stop();
+        if (slot.contains(document.activeElement)) {
+            (document.activeElement as HTMLElement).blur();
+            if (before?.isConnected && focusManager.isCurrentlyFocusable(before)) focusManager.focus(before);
+        }
+        card.stop = handOver(playbackManager, slot, skipLabel, stillDue, () => {
+            if (card?.slot === slot) hideCard();
+            onDone();
+        }, cancel);
+    };
     // Back (the remote, a gamepad, Esc on the TV) arrives as the input manager's command; Esc on a computer as a key.
     function onCommand(e: Event) {
         if ((e as CustomEvent<{ command?: string }>).detail?.command !== 'back') return;
         e.preventDefault();
         e.stopPropagation();
-        cancel();
+        userCancel();
     }
     function onKey(e: KeyboardEvent) {
         if (e.key !== 'Escape' || layoutManager.tv) return;
         e.preventDefault();
         e.stopPropagation();
-        cancel();
+        userCancel();
     }
     const tick = () => {
         const now = Date.now();
@@ -145,14 +185,65 @@ function showPill(playbackManager: PlaybackManager, player: Player, segment: Med
         }
     };
 
-    button.addEventListener('click', cancel);
+    button.addEventListener('click', userCancel);
     window.addEventListener('command', onCommand, true);
     document.addEventListener('keydown', onKey, true);
     card = { segment, slot, stop };
     timer = setInterval(tick, 100);
     tick();
-    if (layoutManager.tv) setTimeout(() => focusManager.focus(button), 50);
+    if (layoutManager.tv) {
+        setTimeout(() => {
+            if (card?.slot !== slot || !slot.contains(button)) return;
+            before = document.activeElement;
+            focusManager.focus(button);
+        }, 50);
+    }
     return true;
+}
+
+/**
+ * The hand-over (skp.1): the sentence, fill and × fade out; the box narrows on its right edge to the Skip button's width and
+ * turns white; Skip's label and glyph fade in (the steps are in autoSkip.scss). Skip then stays, taking no focus, until the
+ * segment ends (or playback stops); a press skips as the countdown would have. Returns its stop.
+ */
+function handOver(playbackManager: PlaybackManager, slot: HTMLElement, label: string, stillDue: () => boolean, onSkip: () => void, end: () => void) {
+    const pill = slot.querySelector<HTMLElement>('.jfmod-cap');
+    const skip = document.createElement('button');
+    skip.type = 'button';
+    skip.className = 'jfmod-capSkip focusable';
+    skip.innerHTML = `<span>${label}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons.next}"/></svg>`;
+    skip.addEventListener('click', onSkip);
+    slot.append(skip);
+    const morph = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let done: ReturnType<typeof setTimeout> | undefined;
+    if (pill) {
+        pill.setAttribute('aria-hidden', 'true');
+        pill.style.width = `${pill.offsetWidth}px`;
+        slot.classList.add('jfmod-hand');
+        // The start is laid out before the end is set, so the width and the colour run from the pill's own.
+        // eslint-disable-next-line sonarjs/void-use
+        void pill.offsetWidth;
+        if (morph) pill.style.width = `${skip.offsetWidth}px`;
+        slot.classList.add('jfmod-handGo');
+        done = setTimeout(() => {
+            pill.remove();
+            slot.classList.remove('jfmod-hand', 'jfmod-handGo');
+        }, HAND_MS);
+    }
+    // Upstream's Skip leaves with its segment; so does this one, read on the player's own clock.
+    const watch = setInterval(() => {
+        if (!stillDue() || !playbackManager.getCurrentPlayer()) end();
+    }, 250);
+    // The controls going (idle or Back) take focus off Skip, so OK with them hidden only shows them (option (b)).
+    const onOsd = (_e: unknown, open: boolean) => {
+        if (!open && document.activeElement === skip) skip.blur();
+    };
+    Events.on(document, EventType.SHOW_VIDEO_OSD, onOsd);
+    return () => {
+        clearInterval(watch);
+        clearTimeout(done);
+        Events.off(document, EventType.SHOW_VIDEO_OSD, onOsd);
+    };
 }
 
 /**
@@ -204,5 +295,5 @@ export function countDownToSkip(playbackManager: PlaybackManager, player: Player
     return showPill(playbackManager, player, segment, say, inSegment, () => {
         if (segment.EndTicks) playbackManager.seek(segment.EndTicks, player);
         else playbackManager.nextTrack(player);
-    });
+    }, globalize.translate('MediaSegmentSkipPrompt', segmentName(segment.Type)));
 }

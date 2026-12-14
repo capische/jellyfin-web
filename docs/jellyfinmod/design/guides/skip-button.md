@@ -9,7 +9,8 @@ sits outside `.jfds`, so the values are in rem: 0.9rem type at 600 in the mod fo
 every pill at the bottom of the player is one height: 56 px computer, 75.3 px TV, 54.2 px phone), 0.888rem side padding (Hφ⁻³), fully
 round, white 85.4 % with `#101010` ink, white on hover, a 1.26rem glyph after the label with a 0.27rem gap, minimum width
 6.09rem (Hφ¹), press 0.96 in 0.146 s (none with reduced motion), and the shared 0.15em primary keyboard ring 0.15em off it. The
-player is always dark, so there is no light variant. Placement: its right edge lines up with the control pills (3.3 % in), and
+player is always dark, so there is no light variant. Placement: its right edge lines up with the control pills on the computer's s2 gutter (18 px · φ², 47.1 px; skp.1, the user
+2026-12-13: lined up with the countdown, which already sat there; it was 3.3 % in; a phone keeps 3.3 %), and
 it sits at 9.618rem from the bottom (upstream's 8rem + φ), clear of the remaining time. On a phone held upright (`layout-mobile`,
 portrait), where the control pills wrap to two rows, it sits at 12.382rem: base unit 1rem (the player's type, 14.4 px), 12rem
 (the top of the time row, the countdown pill's phone place) plus a φ⁻² gap of 0.382rem. With the controls shown that leaves
@@ -20,3 +21,15 @@ On the iPhone held upright (the player controls redesign, [player-controls.md](p
 
 **Auto-skip (IDB3, approved 2026-12-04):** this button is what **Ask to Skip** shows. **Skip**, now the default for Intro and
 Credits, shows no Skip button: it counts down on a filling pill instead ([autoskip-countdown.md](autoskip-countdown.md)).
+
+**After a cancelled countdown (skp.1, approved by the user 2026-12-13, workspace `reviews/player-skip`; built, not accepted, gate 1):**
+cancelling the auto-skip countdown (×, Back, Esc) turns its pill into this button in the same place: *Skip Intro*, *Skip
+Credits* (an outro), *Skip Recap*, *Skip Preview*. It is the mod's own button inside the countdown's slot (`.jfmod-capSkip`,
+`integration/autoSkip.ts` and `.scss`) with this guide's values, so the pill and Skip share one box and one right edge on every
+layout (TV s2 gutter, s-1 above the title; computer s2 gutter at 9.618rem; touch as the countdown). Unlike plain Ask to Skip it
+stays until the segment ends (no 8 s hide, no hide with the controls), fades out with upstream's 0.2 s when it ends or after a
+press, takes no focus, and the countdown does not run again for that segment in that playback. A press skips to the segment's
+end; focus on it then goes to Pause. The TV reaches it with Up from the hidden controls or from the rail
+([player-controls.md](player-controls.md)); its ring is the 0.15em primary ring, with a separate `.layout-tv … :focus` rule
+for webOS 6 (no `:focus-visible`). Cancelling *Next Episode* leaves nothing. The hand-over's timing is in
+[autoskip-countdown.md](autoskip-countdown.md).

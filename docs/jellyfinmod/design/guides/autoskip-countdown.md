@@ -27,12 +27,21 @@ it skips, **Ask to Skip** is the plain [Skip button](skip-button.md) as before, 
   `data-tip` read *Cancel*. TV: × takes focus and shows a white ring, 0.15em wide at 0.15em offset (the user's choice over
   the shared primary ring, so it shows over the blue); a keyboard focus on a computer shows the same ring.
 - **Phone** — the pill spans the width with Up Next's 5 % margins (12em up); × sits at the right end. On the iPhone held upright ([player-controls.md](player-controls.md), gate 1 built, not accepted) it spans the s0 gutters and sits s-1 above the bottom block.
-- **Motion** — the pill rises Bφ¹ and fades in over 0.382 s; it sinks B and fades out over 0.236 s on cancel, at 0 and
-  when playback leaves the segment. With reduced motion it appears at once and fades out without sinking; the fill still runs.
+- **Motion** — the pill rises Bφ¹ and fades in over 0.382 s; it sinks B and fades out over 0.236 s at 0, when playback leaves
+  the segment and on a cancel of *Next Episode*. With reduced motion it appears at once and fades out without sinking; the
+  fill still runs.
+- **A cancel hands over to Skip** (skp.1, approved by the user 2026-12-13, workspace `reviews/player-skip`; built, not
+  accepted, gate 1): ×, Back or Escape on *Skipping …* turns the pill into the [Skip button](skip-button.md) in the same place,
+  which stays until the segment ends. φ steps of a second: the sentence, the fill and × fade out over 0.090 s (φ⁻⁵); from
+  0.056 s (φ⁻⁶) the box narrows on its right edge to Skip's width and turns from glass to white 85.4 % over 0.236 s (φ⁻³,
+  ease-out); from 0.146 s (φ⁻⁴) Skip's label and glyph fade in over 0.146 s; done at 0.292 s. Reduced motion: no morph, the
+  pill fades out over 0.146 s, then Skip fades in. Held upright on a phone the full-width pill narrows to the right-aligned
+  button. Focus goes back to what had it before × took it (nothing visible with the controls hidden). Cancelling *Next
+  Episode* leaves nothing, as before.
 - **Behaviour** — at 0 the player seeks to the segment's end (to the next item for *Next Episode*, or when the segment has no
   end) and the pill goes. *Next Episode* plays the next item only where upstream would at the end, with *Play next episode
   automatically* on; with it off the credits are skipped to their end and upstream's end of playback applies. Only ×, Back
-  (the remote's Back) or Escape cancel; the segment then plays and the player stays. A press on the pill's body does nothing and never pauses the video. The count holds while playback is paused; moving the
+  (the remote's Back) or Escape cancel; the segment then plays, the player stays, and Skip takes the pill's place (above). A press on the pill's body does nothing and never pauses the video. The count holds while playback is paused; moving the
   mouse or opening the controls changes nothing. Seeking out of the segment ends the count without a skip. Once skipped or
   cancelled, the same segment does not count down again in that playback.
 - **HDR** — the pill's contents dim as upstream dims what is drawn over HDR video on webOS 6 and newer (the fill too).
@@ -58,7 +67,8 @@ bar are one height and × is the size of Play/Pause on every layout (user, 2026-
 | TV | 75.3px | 60px | 22.2px |
 | Phone | 54.2px | 43.2px | 16px |
 
-Exceptions: the place (the Skip button's right 3.3 % and 9.618em; the phone's 5 % and 12em); the TV ring's 0.15em. Mockup C
+Exceptions: the place (9.618em up, the right edge on the computer's s2 gutter, the TV's s-1 above the title; the phone's 5 % and
+12em, the touch layouts' s-1 above the bottom block); the TV ring's 0.15em. Mockup C
 drew the pill at 60.2px with a 46.6px × on a computer; the controls' sizes replace those.
 
 Code: `integration/autoSkip.ts` (`showPill`, `countDownToSkip`, `creditsUpNext`), `integration/autoSkip.scss`; thin adapters
