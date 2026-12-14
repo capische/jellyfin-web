@@ -1,4 +1,7 @@
 import React, { type FC, type ReactNode, useContext } from 'react';
+
+import { useApi } from 'hooks/useApi';
+
 import { DesignContext } from './Root';
 import { DesignMediaMarks } from './MediaMarks';
 import { type ReleaseCandidate } from '../types/acquisition';
@@ -24,29 +27,64 @@ export const ReleaseGlyph: FC<{ style?: React.CSSProperties; name: 'plus' | 'swa
     return <svg data-ds-glyph={name} viewBox='0 0 24 24' style={{ fill: 'none', ...style }} stroke='currentColor' strokeWidth='2.3' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>{paths[name]}</svg>;
 };
 
+/** What a pack row holds: a season search's `9 of 10` as plain text after the quality word (A′, the user 2026-12-13), or an All
+ * Seasons pack's outlined chip. */
+export interface ReleaseCoverage {
+    text: string;
+    label?: string;
+    plain?: boolean;
+}
+
+/** The parser's two-letter codes for Jellyfin's three-letter language preferences (both ISO 639-2 forms). */
+const TWO_LETTER: Record<string, string> = {
+    eng: 'EN', fre: 'FR', fra: 'FR', ger: 'DE', deu: 'DE', spa: 'ES', ita: 'IT', por: 'PT', rus: 'RU', ukr: 'UK', jpn: 'JA', kor: 'KO',
+    chi: 'ZH', zho: 'ZH', dut: 'NL', nld: 'NL', pol: 'PL', swe: 'SV', tur: 'TR', hin: 'HI', ara: 'AR'
+};
+
+/**
+ * At most two languages, the user's preferred ones first, then `+N` for the rest (A′, the user 2026-12-13); the full list is the
+ * title and the spoken name.
+ */
+const LanguageRun: FC<{ codes: string[]; preferred: string[]; kind: 'Audio' | 'Subtitles'; glyph: 'lang' | 'sub' }> = ({ codes, preferred, kind, glyph }) => {
+    const rank = (code: string) => {
+        const at = preferred.indexOf(code);
+        return at < 0 ? preferred.length : at;
+    };
+    const ordered = codes.map((code, index) => ({ code, index })).sort((a, b) => rank(a.code) - rank(b.code) || a.index - b.index).map(item => item.code);
+    const all = kind + ': ' + ordered.join(' · ');
+    return <span className='rlang' title={all} aria-label={all}><ReleaseGlyph name={glyph} />{ordered.slice(0, 2).join(' · ')}
+        {ordered.length > 2 && <span className='rmore'>+{ordered.length - 2}</span>}</span>;
+};
+
 /** ds2.js relRow, including its separate three-line phone structure. */
-export const Release: FC<{ candidate: ReleaseCandidate; actions: ReactNode; coverage: string | null; progress?: ReactNode;
+export const Release: FC<{ candidate: ReleaseCandidate; actions: ReactNode; coverage: ReleaseCoverage | null; progress?: ReactNode;
     names?: boolean; children?: ReactNode }> = ({ candidate: r, actions, coverage, progress, names, children }) => {
     const phone = useContext(DesignContext) === 'phone';
     const device = useContext(DesignContext);
+    const configuration = useApi().user?.Configuration;
+    const preferred = [configuration?.AudioLanguagePreference, configuration?.SubtitleLanguagePreference]
+        .map(code => code && TWO_LETTER[code.toLowerCase()]).filter((code): code is string => !!code);
     const left = <><span className='rq'>{qualityText(r.parsed)}</span>
+        {coverage?.plain && <span className='rcovt' aria-label={coverage.label}>{coverage.text}</span>}
         {r.heldQuality && <span className='incheck' title={r.inLibrary ? 'In library' : 'Quality in library'}><ReleaseGlyph name='incheck' /></span>}
         {r.freeleech && <span className='rflag fl' title='Freeleech'>FL</span>}
         {(r.proper || r.repack) && <span className='rflag pr'>{r.proper ? 'PROPER' : 'REPACK'}</span>}
-        {coverage && <span className='rflag'>{coverage}</span>}</>;
-    const languages = <>{r.parsed.languages?.length ? <span className='rlang' title='Audio'><ReleaseGlyph name='lang' />{r.parsed.languages.join(' · ')}</span> : null}
-        {r.parsed.subtitles?.length ? <span className='rlang' title='Subtitles'><ReleaseGlyph name='sub' />{r.parsed.subtitles.join(' · ')}</span> : null}</>;
+        {coverage && !coverage.plain && <span className='rflag'>{coverage.text}</span>}</>;
+    const languages = <>{r.parsed.languages?.length ? <LanguageRun codes={r.parsed.languages} preferred={preferred} kind='Audio' glyph='lang' /> : null}
+        {r.parsed.subtitles?.length ? <LanguageRun codes={r.parsed.subtitles} preferred={preferred} kind='Subtitles' glyph='sub' /> : null}</>;
     const size = <span className='sz'>{formatSize(r.size)}</span>;
     const seeds = <span className='sd' aria-label={r.seeders === null ? 'Seeders unknown' : r.seeders + ' seeders'}><ReleaseGlyph name='seed' /> {r.seeders ?? '?'}</span>;
     const indexer = r.detailsUrl && device !== 'tv' ? <a data-ds-indexer='' className={phone ? 'focusable' : 'ix focusable'} href={r.detailsUrl} target='_blank' rel='noopener noreferrer'
         onClick={event => event.stopPropagation()} title={'Open on ' + r.indexerName}>{r.indexerName}</a> : <span data-ds-indexer='' className={phone ? undefined : 'ix'}>{r.indexerName}</span>;
     const marks = <span className='marks'><DesignMediaMarks parsed={r.parsed} /></span>;
+    // Computer and TV (A′, the user 2026-12-13): the title group and the marks share line 1 while they fit; when they do not, the
+    // marks drop to a second line whole. The columns and the action stay on line 1.
     return <>{phone ? <>
         <div className='rl'>{left}<span className='rcols'><span>{formatSize(r.size)}</span><span style={{ marginLeft: '.618em' }}><ReleaseGlyph name='seed' style={{ display: 'inline-block', width: '1em', height: '1em', verticalAlign: '-.12em' }} />{r.seeders ?? '?'}</span></span></div>
         <div className='rl'>{languages}<span className='rcols'>{indexer}</span></div>
         <div className='rl'>{marks}{actions}</div>
-    </> : <><div className='rl'>{left}{languages}<span className='rcols'>{size}{seeds}{indexer}</span>{actions}</div>
-        <div className='rl' style={{ marginTop: '.236em' }}>{marks}</div></>}
+    </> : <div className='rl n'><div className='lead'><span className='tl'>{left}{languages}</span>{marks}</div>
+        <span className='rcols'>{size}{seeds}{indexer}</span>{actions}</div>}
     {progress}{children}{names && <div className='rname'>{r.rawTitle} · score {r.score}</div>}
     </>;
 };

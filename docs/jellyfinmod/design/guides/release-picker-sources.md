@@ -1,5 +1,34 @@
 # Release picker: Sources (the icon, the train, the checklist) and the searching ring's colours
 
+**The row, A′ (Get a Release, grp.1; the user's decisions 2026-12-13, workspace `reviews/release-picker-rows/` README §3a, 4, 5,
+7, 8, design `a2`), built, not accepted, gate 1.** On the computer and the TV a release row is one line: the quality word, then a
+season search's coverage as **plain text** (`9 of 10`, a full pack `10 of 10`; never "Season N" or "episodes"; B, 400, the
+secondary ink, the quality word's s-1 gap before and after; `aria-label` "9 of 10 episodes available"), the in-library check, FL,
+PROPER / REPACK, the languages, then the media marks (`.rl.n` › `.lead` › `.tl` + `.marks`). The title group and the marks keep
+s0 apart (the step between two groups); when they do not fit, the marks drop to a second line **whole**, nothing is cut; the
+columns and the action stay on line 1 (`.rl.n .rcols` as high as the action). A rejected row keeps its reason line. An All
+Seasons pack keeps its outlined chip (`Seasons 1–3 · 24 episodes`, `Complete · S01–S05`). **Languages:** at most two audio and
+two subtitle languages, the user's preferred ones first (Jellyfin's audio and subtitle language preferences, mapped to the
+parser's two-letter codes), then `+N` (`.rmore`, s-3 after, 70 %); the full list is the run's title and spoken name. **One audio
+mark**, Atmos inside it ([media-marks.md](media-marks.md)). **The TV picker moves onto B (24.2 px)** with the computer's steps,
+full screen, and keeps today's **50 px** round actions in the head and the rows (the user's "A, 50px"; a named exception, as the
+computer's 40 px). **A season search with no pack** says why: the status line `No pack of Season 4 yet · 9 of 10 episodes have
+aired`, a single episode's reason `One episode (S4:E9), not a pack.` (plugin). The phone keeps its three-line row with the
+coverage text in the chip's place. Code: `design/Release.tsx` (`Release`, `LanguageRun`, `ReleaseCoverage`),
+`components/ReleasePickerDialog.tsx` (`coverageText`, `noPackText`), `design/_ds.scss` (structure), `design/_golden.scss` (values,
+`&.dev-tv .pickerDialog`). This replaces the user's 2026-10-10 choice of the marks on line 2
+([release-picker-design.md](../release-picker-design.md)).
+
+| Value (A′) | Step | Computer (B 18 px) | TV (B 24.2 px) |
+| --- | --- | --- | --- |
+| Quality word, 600 | s0 | 18 px | 24.2 px |
+| Coverage text, 400, 70 % ink; gap before and after | s0; s-1 | 18; 11.1 px | 24.2; 15 px |
+| Title group to the marks | s0 | 18 px | 24.2 px |
+| Marks, languages, columns, reason | s-1 | 11.1 px | 15 px |
+| Format → channels → ATMOS | s-3 | 4.2 px | 5.7 px |
+| +N after two languages | s-3 | 4.2 px | 5.7 px |
+| Round action (+) | exception | 40 px | 50 px |
+
 **Search For and Quality Profile lists over the dialog (ds.t17, the user 2026-11-07: "Dropdown does not fit"), built, not
 accepted.** The picker scrolls (`overflow: hidden auto`), and the two fields' lists were drawn inside it, so while the dialog was
 short (no releases yet) it cut the Quality Profile list's last rows off. A field's list (`Select`, `design/Controls.tsx`) opened

@@ -25,7 +25,7 @@ import type { QueueRow } from '../types/queue';
 import { type DetailOption } from './detailOptions';
 import { Select } from '../design/Controls';
 import { Icon } from '../design/Icon';
-import { Release, ReleaseGlyph } from '../design/Release';
+import { Release, type ReleaseCoverage, ReleaseGlyph } from '../design/Release';
 import { type EmbySelectOption } from './EmbySelect';
 import { type DownloadMarkLink, ringLink } from './DownloadStateMark';
 import { DownloadMark as DownloadStateMark } from '../design/StateMark';
@@ -312,7 +312,7 @@ const statusText = (search: ReleaseSearch | undefined, waiting: string, loading:
     if (!search) return '';
     let text = `${search.eligibleCount} ${search.eligibleCount === 1 ? 'release' : 'releases'}`;
     if (search.eligibleCount === 0) {
-        text = search.rejectedCount === 0 ? unavailable ?? 'No releases found' : 'No release passes the profile';
+        text = search.rejectedCount === 0 ? unavailable ?? 'No releases found' : noPackText(search) ?? 'No release passes the profile';
     } else if (search.indexers.length > 0) {
         text += ` · ${answeredCount(search)} of ${search.indexers.length} indexers answered`;
     }
@@ -321,27 +321,48 @@ const statusText = (search: ReleaseSearch | undefined, waiting: string, loading:
     return text;
 };
 
+/**
+ * A season search that found nothing holding two or more of its episodes (Get a Release, the user 2026-12-13): `No pack of
+ * Season 4 yet · 9 of 10 episodes have aired`. Null when a pack was found, so the usual line stands.
+ */
+const noPackText = (search: ReleaseSearch) => {
+    const target = search.target;
+    const holds = (candidate: ReleaseCandidate) => (candidate.coverage?.missing ?? 0) + (candidate.coverage?.held ?? 0) > 0;
+    if (target.scope !== 'season' || target.seasonNumber == null || search.candidates.some(holds)) return null;
+    const aired = target.covered?.length ?? 0;
+    const listed = target.seasonEpisodes ?? aired;
+    return `No pack of Season ${target.seasonNumber} yet · ${aired} of ${listed} ${listed === 1 ? 'episode has' : 'episodes have'} aired`;
+};
+
 const seasonCode = (season: number) => 'S' + (season < 10 ? '0' : '') + season;
 
 /**
- * What a pack row covers (season packs, 2026-10-08): `Season 2 · 8 episodes`, `Seasons 1–3 · 24 episodes`, or
- * `Complete · S01–S05` (the seasons of the searched episodes when the release names none). Null for a row that is no pack.
+ * What a pack row covers. A season search (A′, the user 2026-12-13): `9 of 10`, the episodes the release holds of those TMDB
+ * lists, as plain text after the quality word, with no "Season" or "episodes" (the dropdown says the season). An All Seasons
+ * search keeps its chip (season packs, 2026-10-08): `Seasons 1–3 · 24 episodes`, or `Complete · S01–S05` (the seasons of the
+ * searched episodes when the release names none). Null for a row that is no pack.
  */
-const coverageText = (candidate: ReleaseCandidate, search: ReleaseSearch | undefined): string | null => {
+const coverageText = (candidate: ReleaseCandidate, search: ReleaseSearch | undefined): ReleaseCoverage | null => {
     const coverage = candidate.coverage;
     if (!coverage) return null;
     const count = coverage.missing + coverage.held;
+    const listed = search?.target.seasonEpisodes;
+    if (search?.target.scope === 'season' && listed) {
+        // A pack of another season holds none of this one: its reason says so, and the row draws no count.
+        if (count === 0) return null;
+        return { text: `${count} of ${listed}`, label: `${count} of ${listed} episodes available`, plain: true };
+    }
     const episodes = count + (count === 1 ? ' episode' : ' episodes');
     const seasons = [...coverage.seasons].sort((a, b) => a - b);
     if (coverage.complete || seasons.length === 0) {
         const searched = (search?.target.covered ?? []).map(episode => episode.seasonNumber);
-        if (searched.length === 0) return 'Complete';
+        if (searched.length === 0) return { text: 'Complete' };
         const first = Math.min(...searched);
         const last = Math.max(...searched);
-        return 'Complete · ' + seasonCode(first) + (last > first ? '–' + seasonCode(last) : '');
+        return { text: 'Complete · ' + seasonCode(first) + (last > first ? '–' + seasonCode(last) : '') };
     }
-    if (seasons.length === 1) return 'Season ' + seasons[0] + ' · ' + episodes;
-    return 'Seasons ' + seasons[0] + '–' + seasons[seasons.length - 1] + ' · ' + episodes;
+    if (seasons.length === 1) return { text: 'Season ' + seasons[0] + ' · ' + episodes };
+    return { text: 'Seasons ' + seasons[0] + '–' + seasons[seasons.length - 1] + ' · ' + episodes };
 };
 
 /**

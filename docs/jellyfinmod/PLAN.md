@@ -3136,3 +3136,21 @@ phone held sideways ("Approved") and asked for the review and merge. Android sid
 high: approve after fixes (P2 TV OK swallowed Enter on the subtitle appearance fields; P2 taps on different halves or a second
 finger seeked), both fixed and the delta approved. The TV option (b) waits for the user's test on the C1 once the other features
 are ready.
+
+## grp — Get a Release rows and partial packs (2026-12-13)
+
+The release picker's row on the computer and the TV becomes design A′ (workspace `reviews/release-picker-rows/`, the user's
+decisions 2026-12-13): the quality word, then a season search's coverage as plain text (`9 of 10`, a full pack `10 of 10`), the
+flags, at most two audio and two subtitle languages with the user's preferred ones first and `+N`, then the media marks with one
+audio mark and Atmos inside it, all on one line while they fit; the TV picker moves onto B with 50 px actions. The plugin lists
+partial season packs (a run of two or more episodes of the season, `9 of 10`) in a season search whatever Prefer packs says,
+orders by quality first and then the episodes a release fills, rejects one episode in a season search (`One episode (S4:E9), not
+a pack.`; the picker says `No pack of Season 4 yet · 9 of 10 episodes have aired` when nothing is left), reads `S04E01-E09` as the
+run 1–9, and keeps one audio format with the Atmos flag (a Dolby track with Atmos ranks above DTS). A partial pack's grab fills
+the episodes it holds. Automation is unchanged: it still takes season-titled packs only (Prefer packs for automation, default
+off, is not built). Owner: P4 (the picker and the pack search). Guides: [release-picker-sources.md](design/guides/release-picker-sources.md),
+[media-marks.md](design/guides/media-marks.md). Open: a season-titled pack counts every aired episode of its season (README
+question 4, a publish-date count, is not built).
+
+**Status 2026-12-13: built (not accepted), gate 1.** Plugin and web `feat/get-a-release`; first look on a local environment in
+Playwright Chromium (computer and TV). Not run: the phone, the light theme, real Chrome, the Codex review.

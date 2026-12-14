@@ -1,5 +1,14 @@
 # Media marks
 
+**One audio mark, Atmos inside it (Get a Release, grp.1; the user 2026-12-13, workspace `reviews/release-picker-rows/` README §7
+and §8), built, not accepted, gate 1.** `DesignMediaMarks` draws one audio mark: the one format the release or stream facts keep,
+which the plugin's parser picks as the best track. Atmos is a word inside a Dolby track's mark, after its channels:
+`◖TRUEHD 7.1 ATMOS`, `◖DIGITAL+ 5.1 ATMOS`, `◖DIGITAL+ ATMOS` (`.atx`, the mark's type, weight and ink; s-3 after the channels in
+the picker, .3em elsewhere, as the channels' own gap). A name that gives DTS as well as an Atmos Dolby track shows the Dolby track
+with Atmos (the parser keeps it: "Atmos wins over DTS"); Atmos beside a DTS-only or other format is not drawn; Atmos with no
+format at all keeps its lone `◖ATMOS` mark. The spoken name ends in "Atmos" (`Dolby Digital Plus 5.1 Atmos`). The picker, the file
+chooser and the download block all draw it so. Order note: the Audio field's run (below) keeps `TRUEHD ATMOS 7.1`.
+
 **Computer track controls (ds.t19): approved by the user 2026-11-08, Dolby lockups 2026-11-09, built, not accepted, computer
 first look.** The computer's track controls and chooser rows draw no chips, glyph runs or outlined ranges: only a **Dolby two-row
 lockup** (`DolbyLockup` in `MediaMarks.tsx`): the double-D block, then **DOLBY** (700) over the product word (400) in the text's
@@ -51,13 +60,13 @@ name there.
 
 ## Anatomy, in order
 
-`codec · HDR marks │ Dolby group (Vision, Atmos, the audio format) · tier · channels`
+`codec · HDR marks │ Dolby group (Vision, the audio format) · tier · channels · ATMOS`
 
 | Mark | Kind | Example |
 | --- | --- | --- |
 | codec | plain text at 70 % (`--codec`) | HEVC, AVC, XVID |
 | HDR | plain text at 90 % (`--hdr`) | HDR10, HDR10+, HDR |
-| Dolby Vision, Atmos, TrueHD | filled chip: half-disc icon + word (`--half`) | ◖ VISION, ◖ ATMOS, ◖ TRUEHD |
+| Dolby Vision, TrueHD (and a lone Atmos) | filled chip: half-disc icon + word (`--half`) | ◖ VISION, ◖ TRUEHD, ◖ ATMOS |
 | DD, DD+ | filled chip, **icon only** (`--dd`, `--ddplus`) | ▮▮, ▮▮+ |
 | DTS, DTS-HD MA, DTS:X | filled chip: wave icon + word (`--wave`); DTS-HD's MA is an outlined **tier** piece joined after it | ≋ DTS-HD │ MA │ 7.1 |
 | other audio formats | filled word chip | AAC, HE-AAC, FLAC, MP3 |
@@ -65,7 +74,8 @@ name there.
 | divider | a hairline between the video marks and the audio ones (`.jfmod-releaseDivider`) | │ |
 | subtitle format (dropdowns only) | word chip | SRT, PGS, ASS, VOBSUB |
 
-The first matching audio format wins; Atmos is a mark of its own beside it. A format without a mark is a word chip.
+One audio mark: the format the facts keep; Atmos is a word inside a Dolby track's mark, after the channels (2026-12-13, above).
+A format without a mark is a word chip.
 
 ## Sizes and colour (against the host line's font size)
 
@@ -89,8 +99,8 @@ The first matching audio format wins; Atmos is a mark of its own beside it. A fo
 
 - Marks come from `MediaMarks`; nothing redraws a Dolby or DTS mark, a chip or a channel tag by hand.
 - The order above is fixed; video marks before the divider, audio after it.
-- Marks wrap as a group only where the design says so (the picker's line 2); elsewhere they are `nowrap` and are cut before a
-  number beside them (a file size) is.
+- Marks wrap as a group only where the design says so (the picker's row drops them to a second line whole when they do not fit
+  on the title line, A′); elsewhere they are `nowrap` and are cut before a number beside them (a file size) is.
 - **In the Video value a mark is never sliced, on any layout** (D242, the user's pick 2026-11-03), and on the phone not in the Video
   list's rows or the pending entry either (D197): a mark that does not fit is dropped whole and comes back when there is room; so in
   every two-line Video row on the computer and the TV (D198), and in the pending entry in a list under 24em (D236). The marks shrink, wrap, and their box is one mark tall (`height .72em`, `overflow hidden`), so the

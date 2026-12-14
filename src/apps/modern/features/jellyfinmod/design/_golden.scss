@@ -695,12 +695,13 @@
 
 /* ---------------------------------------------------------------------------------------------------------------------
    ds.t15, the release picker on B (the user, 2026-11-07: "apply new golden ratio rules to it and see how it goes (do not
-   make it massive or too big)"). Computer only. The dialog's own font is B, so its em values follow; its density stays
+   make it massive or too big)"). Computer, and the TV since A′ (2026-12-13, below). The dialog's own font is B, so its em values follow; its density stays
    close to before: rows s-2 above and below, the quality word at B, the columns, marks, flags, names and status at s-1.
    Named exceptions: the 40 px round actions (the floor, kept compact), the width s8 + s6 (about the old 76.01em of the
    root), the indexer hues, the media marks' own glyph proportions.
    --------------------------------------------------------------------------------------------------------------------- */
-&.dev-computer:not(.layout-tv) .pickerDialog {
+&.dev-computer:not(.layout-tv) .pickerDialog,
+&.dev-tv .pickerDialog {
     width: calc(var(--jfmod-s8) + var(--jfmod-s6));
     border-radius: var(--jfmod-s1);
     font-size: var(--jfmod-s0);
@@ -835,6 +836,29 @@
         letter-spacing: var(--jfmod-s-7);
     }
 
+    /* A′ (the user 2026-12-13): the title group is as high as the round action, s0 before the marks (the step between two
+       groups); the coverage text in the quality word's own s-1 gap; format → channels → ATMOS s-3. */
+    .rl.n .tl {
+        min-height: 40px;
+        margin-right: var(--jfmod-s0);
+    }
+
+    .rl.n .rcols { height: 40px; }
+
+    .rcovt {
+        margin-right: var(--jfmod-s-1);
+        line-height: 1.618;
+    }
+
+    .rmore { margin-left: var(--jfmod-s-3); }
+
+    .rl .marks .mk .chs,
+    .rl .marks .mk .atx { margin-left: var(--jfmod-s-3); }
+
+    /* A word chip and its channels stay one mark (`AAC 2.0`), as the mockup draws it; the pair keeps the marks' s-1 after it. */
+    .rl .marks .join { margin-right: var(--jfmod-s-1); }
+    .rl .marks .join > .mk { margin-right: 0; }
+
     .rname,
     .rreason {
         margin-top: var(--jfmod-s-3);
@@ -872,6 +896,26 @@
         margin: var(--jfmod-s-3) auto;
         font-size: var(--jfmod-s-1);
     }
+}
+
+/* The TV picker on B too (A′, the user 2026-12-13, "A, 50px"): the computer's steps on the TV's B (24.2 px), full screen, and
+   today's 50 px round actions in the head and the rows (a named exception, as the computer's 40 px). */
+&.dev-tv .pickerDialog {
+    width: 100%;
+    border-radius: 0;
+
+    .rb {
+        width: 50px;
+        height: 50px;
+    }
+
+    .ract {
+        width: calc(100px + var(--jfmod-s-3));
+        min-height: 50px;
+    }
+
+    .rl.n .tl { min-height: 50px; }
+    .rl.n .rcols { height: 50px; }
 }
 
 /* The Sources checklist in the open lists' language (ds.t12's vlist): paper s0 corners, s-2 padding, rows at least s2 with s-1
