@@ -3,7 +3,9 @@
 **Status — design approved by the user 2026-12-05 ("approved, trim the dash"; decisions in the workspace's
 `reviews/player-controls/DECISIONS.md`, mockup `reviews/player-controls/mockup/index.html`); gate 1 (the iPhone held upright and
 the key / remote skip feedback) approved 2026-12-07; gate 2 (every other layout) built, not accepted (pc.2).** The tabbed Audio /
-Subtitles / Quality sheet and the chapters strip are not built yet (today's sheets stay behind the buttons).
+Subtitles / Quality sheet and the chapters strip are not built yet (today's sheets stay behind the buttons). **TV Audio and
+Subtitles discs (pb.1): approved by the user 2026-12-13 (workspace `reviews/tv-response/player-tracks`, the discs with idea A,
+⋯ More, labels always under the discs, More last); built, not accepted, gate 1.**
 
 Three families. **Touch** — iPhone and iPad in the iOS skin, Android phones and tablets in the Android skin, either way up,
 keyed on the platform (`browser.iOS`, `browser.android`), not the width: a tablet held sideways is wider than the computer's
@@ -95,10 +97,14 @@ at 6:49 of Peep Show S1E1). No full-picture dim. The countdown keeps its height 
 ## TV — option (b)
 
 No pills and no top row (the header is not drawn; Back is the remote's). From the bottom, s1 above the edge on s2 gutters:
-**four actions** s1 apart — **Play/Pause** (a white 85.4 % disc, `#101010` glyph), **Audio & Subtitles** (one button: one
-list opens it, two ask which), **Next Episode** (only when there is one), **More** (upstream's settings menu, Previous
-Episode first when the queue has one) — each a 60 px black 66 % disc with an s1 glyph and its **label** s0 600 white 85.4 %
-s-2 beneath; s0 above them **elapsed** and **−remaining** at sh 600, s-2 under the **rail**, which spans the gutters in an
+**five actions** s1 apart — **Play/Pause** (a white 85.4 % disc, `#101010` glyph), **Audio** (the `audio` speaker glyph),
+**Subtitles** (the `subs` captions glyph), **Next Episode** (only when there is one), **More** (the `moreH` ⋯ glyph;
+upstream's settings menu, unchanged: Previous Episode first when the queue has one) — each a 60 px black 66 % disc with an s1
+glyph and its **label** s0 600 white 85.4 % s-2 beneath, always shown. Audio and Subtitles are upstream's own buttons
+(`.btnAudio`, `.btnSubtitles`, pb.1): OK opens that list alone (`menus.md`, unchanged) .382em above its stop, left edges
+together, the ring on the current track; picking a track closes it; Back closes it and the ring returns to its disc. Upstream
+hides Audio with one audio track and Subtitles with none; the row then closes up. Presses from Play: Audio list 2,
+Subtitles list 3, Next Episode 4 (Right ×3, OK), More 4 on a movie and 5 on an episode; s0 above them **elapsed** and **−remaining** at sh 600, s-2 under the **rail**, which spans the gutters in an
 s0 band (s-3 bar, s0 white thumb); s-1 above the rail the **title**, s1 600 on one line with "…" (the touch cut). Focus: the
 primary s-3 ring round the disc (round the thumb on the rail, where the bar grows to s-2), no fill, no growth, at once; the
 label turns white. Left / Right walk the actions and stop at the ends; Up reaches the rail, where Left / Right seek by
@@ -114,13 +120,14 @@ Ask to Skip sit **s-1 above the title**, right edge on the gutter (option (b)'s 
 
 `integration/playerTouch.ts` — `paintTouchControls`: the touch classes (`plat-touch`, `plat-ios` / `plat-android`), the
 injected skip pair, top row (Close / Back, the title block, Cast; upstream's PiP and AirPlay moved into it), Audio &
-Subtitles, the gestures, the seeking class and touch times on every layout, the TV's labels and its hidden-OK rule; `paintFittedTitle` for the
+Subtitles (iPhone and iPad), the gestures, the seeking class and touch times on every layout, the TV's labels (`paintTv`) and
+its hidden-OK rule; `paintFittedTitle` for the
 title's cut; `previousEpisodeItems` / `choosePreviousEpisode` for a phone's More / Settings and the TV's More.
 `integration/playerTouch.scss` (everything under `.page.jfds.jfmod-dsPlayer.plat-touch`), `integration/playerTv.scss` (under
 `.layout-tv`), the computer's values in `design/_runtime.scss` (`.page.jfds.jfmod-dsPlayer`), called from
 `integration/playerDesign.ts`; the More adapter in `components/playback/playersettingsmenu.js` (PHASE7 §3.2). The screenshot
 scripts set the insets through `--jfmod-pcSat` / `--jfmod-pcSab` / `--jfmod-pcSal` / `--jfmod-pcSar` (Playwright has none).
 
-**TVR13 behavior repair (built, not accepted):** while an options menu is open, Back closes only that menu level, leaving the player controls visible. Back from the Audio or Subtitles list returns to the Audio & Subtitles choice; choosing a track closes the list and keeps the controls. The current track receives initial focus even when Subtitle Appearance is above it.
+**TVR13 behavior repair (built, not accepted):** while an options menu is open, Back closes only that menu level, leaving the player controls visible. Back from the Audio or Subtitles list returns to the Audio & Subtitles choice (on the iPhone and iPad; on the TV, since pb.1, to its own disc); choosing a track closes the list and keeps the controls. The current track receives initial focus even when Subtitle Appearance is above it.
 
-**TVR24 the parent comes back as it was (approved by the user 2026-12-12, "approve", on the TV mockup `reviews/tv-response/ux-mockup`, idea 4c; built, not accepted, gate 1):** Back from the Audio or Subtitles list shows the Audio & Subtitles choice again in the same box, anchored to the same button, with **the ring on the entry the viewer went into** (it was on the first entry, Audio). The next Back closes that menu and leaves the controls; the one after hides them. Code: `jfmodTrackReturn` set by `showDesignSheet` (`ActionSheet.tsx`) and read by `tracksButton` (`integration/playerTouch.ts`).
+**TVR24 the parent comes back as it was (approved by the user 2026-12-12, "approve", on the TV mockup `reviews/tv-response/ux-mockup`, idea 4c; built, not accepted, gate 1; the TV no longer has the combined control since pb.1, so this holds for the iPhone and iPad):** Back from the Audio or Subtitles list shows the Audio & Subtitles choice again in the same box, anchored to the same button, with **the ring on the entry the viewer went into** (it was on the first entry, Audio). The next Back closes that menu and leaves the controls; the one after hides them. Code: `jfmodTrackReturn` set by `showDesignSheet` (`ActionSheet.tsx`) and read by `tracksButton` (`integration/playerTouch.ts`).

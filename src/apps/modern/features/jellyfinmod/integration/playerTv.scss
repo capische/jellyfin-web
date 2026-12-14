@@ -1,7 +1,7 @@
 /* The TV player, option (b), Netflix / YouTube on TV (reviews/player-controls/PROPOSAL-tv-codex.md, chosen by the user
    2026-12-05; gate 2; guide player-controls.md): one title line, the rail between the gutters with elapsed and −remaining
-   under it, then four labelled actions — Play/Pause, Audio & Subtitles, Next Episode (when there is one), More. No pills, no
-   top row. Base B = 24.2 px (the view's --jfmod-s* tokens on `.dev-tv`); sN = B × φᴺ, B·φ^-½ for the times. Named
+   under it, then five labelled actions — Play/Pause, Audio, Subtitles, Next Episode (when there is one), More (pb.1, the
+   discs approved by the user 2026-12-13, reviews/tv-response/player-tracks). No pills, no top row. Base B = 24.2 px (the view's --jfmod-s* tokens on `.dev-tv`); sN = B × φᴺ, B·φ^-½ for the times. Named
    exceptions: the TV's 60 px round targets (3em of the player's 20 px type, the control bar's geometry), the countdown pill and
    the Skip button in the player's rem (their guides).
    webOS 6 (Chromium 79): no :has(), flex gap, inset, :focus-visible or min()/max() here, nor in a list with a TV selector. */
@@ -132,8 +132,6 @@ html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2;
     .btnNextChapter,
     .btnUserRating,
     .volumeButtons,
-    .btnAudio,
-    .btnSubtitles,
     .btnAirPlay,
     .btnPip,
     .btnFullscreen,
@@ -141,13 +139,16 @@ html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2;
 
     .btnVideoOsdSettings [data-ds-icon='moreH'] { display: block; }
 
+    // Play · Audio · Subtitles · Next Episode · More (Next Episode, pressed far more often than the menu, before More).
     .btnPause { order: 1; }
-    .jfmod-pcTracks { order: 2; }
-    .btnNextTrack { order: 3; }
-    .btnVideoOsdSettings { order: 4; }
+    .btnAudio { order: 2; }
+    .btnSubtitles { order: 3; }
+    .btnNextTrack { order: 4; }
+    .btnVideoOsdSettings { order: 5; }
 
     .ctrls .btnPause,
-    .ctrls .jfmod-pcTracks,
+    .ctrls .btnAudio,
+    .ctrls .btnSubtitles,
     .ctrls .btnNextTrack,
     .ctrls .btnVideoOsdSettings {
         position: relative;
@@ -168,11 +169,14 @@ html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2;
     .ctrls .btnPause { margin-left: 0; }
 
     .ctrls .btnPause.hide,
-    .ctrls .jfmod-pcTracks.hide,
-    .ctrls .btnNextTrack.hide { display: none; }
+    .ctrls .btnAudio.hide,
+    .ctrls .btnSubtitles.hide,
+    .ctrls .btnNextTrack.hide,
+    .ctrls .btnVideoOsdSettings.hide { display: none; }
 
     .ctrls .btnPause::before,
-    .ctrls .jfmod-pcTracks::before,
+    .ctrls .btnAudio::before,
+    .ctrls .btnSubtitles::before,
     .ctrls .btnNextTrack::before,
     .ctrls .btnVideoOsdSettings::before {
         content: '';
@@ -190,7 +194,8 @@ html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2;
     .ctrls .btnPause svg { color: #101010; }
 
     .ctrls .btnPause svg,
-    .ctrls .jfmod-pcTracks svg,
+    .ctrls .btnAudio svg,
+    .ctrls .btnSubtitles svg,
     .ctrls .btnNextTrack svg,
     .ctrls .btnVideoOsdSettings svg {
         position: absolute;
@@ -202,7 +207,8 @@ html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2;
     }
 
     .ctrls .btnPause::after,
-    .ctrls .jfmod-pcTracks::after,
+    .ctrls .btnAudio::after,
+    .ctrls .btnSubtitles::after,
     .ctrls .btnNextTrack::after,
     .ctrls .btnVideoOsdSettings::after {
         content: attr(data-jfmod-label);
@@ -216,7 +222,8 @@ html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2;
 
     // Focus: the primary s-3 ring round the disc, no fill, no growth, at once; the label turns white.
     .ctrls .btnPause:focus,
-    .ctrls .jfmod-pcTracks:focus,
+    .ctrls .btnAudio:focus,
+    .ctrls .btnSubtitles:focus,
     .ctrls .btnNextTrack:focus,
     .ctrls .btnVideoOsdSettings:focus {
         outline: none;
@@ -226,12 +233,14 @@ html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2;
     }
 
     .ctrls .btnPause:focus::before,
-    .ctrls .jfmod-pcTracks:focus::before,
+    .ctrls .btnAudio:focus::before,
+    .ctrls .btnSubtitles:focus::before,
     .ctrls .btnNextTrack:focus::before,
     .ctrls .btnVideoOsdSettings:focus::before { box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary); }
 
     .ctrls .btnPause:focus::after,
-    .ctrls .jfmod-pcTracks:focus::after,
+    .ctrls .btnAudio:focus::after,
+    .ctrls .btnSubtitles:focus::after,
     .ctrls .btnNextTrack:focus::after,
     .ctrls .btnVideoOsdSettings:focus::after { color: #fff; }
 

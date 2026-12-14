@@ -19,7 +19,7 @@ import './playerTv.scss';
    in the Android skin, in either orientation (gate 1 drew the iPhone held upright, gate 2 the rest). The transport on the
    picture, skip back and forward with the viewer's Playback lengths, double-tap seeking, a top row (iOS: Close / PiP / AirPlay;
    Android: Back, the title, Cast, PiP) and the tools at the bottom; tablets add the Previous / Next Episode pair. The TV draws
-   option (b): one title line, the rail, four labelled actions (playerTv.scss). Upstream's controller and its buttons stay; this
+   option (b): one title line, the rail, five labelled actions (playerTv.scss). Upstream's controller and its buttons stay; this
    adds the mod's buttons beside them and the gestures. A computer keeps the bar. Guide: player-controls.md. */
 
 const TAP_MS = 300;
@@ -187,11 +187,12 @@ const button = (className: string, title: string, icon?: keyof typeof icons) => 
     return elem;
 };
 
-/** Audio & Subtitles: one button opening today's two lists, or the one there is (the tabbed sheet is a later gate). */
+/** Audio & Subtitles on the iPhone and iPad: one button opening today's two lists, or the one there is (the tabbed sheet is a
+ * later gate). The TV shows upstream's own Audio and Subtitles buttons instead (`paintTv`). */
 const tracksButton = (view: HTMLElement) => {
     const audio = view.querySelector<HTMLElement>('.btnAudio');
     const subtitles = view.querySelector<HTMLElement>('.btnSubtitles');
-    const tracks = button('jfmod-pcTracks', `${globalize.translate('Audio')} & ${globalize.translate('Subtitles')}`, layoutManager.tv ? 'subs' : 'bubble');
+    const tracks = button('jfmod-pcTracks', `${globalize.translate('Audio')} & ${globalize.translate('Subtitles')}`, 'bubble');
     view.querySelector('.btnVideoOsdSettings')?.before(tracks);
     // Hidden when neither list is there (upstream shows Audio for two tracks or more, Subtitles when there are any).
     const there = () => tracks.classList.toggle('hide', !!audio?.classList.contains('hide') && !!subtitles?.classList.contains('hide'));
@@ -228,13 +229,17 @@ const tracksButton = (view: HTMLElement) => {
     return tracks;
 };
 
-/** TV option (b): the four actions carry their labels (Pause / Play, Audio & Subtitles, Next Episode, More), drawn under the
- * disc by playerTv.scss from `data-jfmod-label`. */
+/** TV option (b): the five actions carry their labels (Pause / Play, Audio, Subtitles, Next Episode, More), drawn under the
+ * disc by playerTv.scss from `data-jfmod-label` (pb.1, the discs approved by the user 2026-12-13). Audio and Subtitles are
+ * upstream's own buttons, each opening its own list; upstream hides Audio with one track and Subtitles with none. */
 const paintTv = (view: HTMLElement) => {
     const pause = view.querySelector<HTMLElement>('.btnPause');
     const next = view.querySelector<HTMLElement>('.btnNextTrack');
     const settings = view.querySelector<HTMLElement>('.btnVideoOsdSettings');
-    tracksButton(view).dataset.jfmodLabel = `${globalize.translate('Audio')} & ${globalize.translate('Subtitles')}`;
+    const audio = view.querySelector<HTMLElement>('.btnAudio');
+    const subtitles = view.querySelector<HTMLElement>('.btnSubtitles');
+    if (audio) audio.dataset.jfmodLabel = globalize.translate('Audio');
+    if (subtitles) subtitles.dataset.jfmodLabel = globalize.translate('Subtitles');
     if (next) next.dataset.jfmodLabel = globalize.translate('HeaderNextEpisode');
     if (settings) {
         settings.dataset.jfmodLabel = globalize.translate('ButtonMore');

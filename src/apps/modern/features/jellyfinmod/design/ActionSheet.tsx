@@ -89,7 +89,8 @@ const Sheet: FC<{ options: DesignSheetOptions;
 export const showDesignSheet = (options: DesignSheetOptions) => {
     const dlg = dialogHelper.createDialog({ removeOnClose: true, scrollY: false, enableHistory: options.enableHistory });
     const requestedAnchor = options.positionTo || document.activeElement;
-    // Upstream's track lists still open from its hidden buttons; the combined player control is the visible opener.
+    // Upstream's track lists open from its own buttons: visible on the TV (pb.1), hidden behind the combined control on the
+    // iPhone and iPad, which is then the visible opener.
     const trackButton = requestedAnchor?.matches('.btnAudio, .btnSubtitles') ? requestedAnchor as HTMLElement : null;
     const playerTracks = trackButton?.closest('.jfmod-dsPlayer')?.querySelector<HTMLElement>('.jfmod-pcTracks');
     const trackParent = trackButton?.dataset.jfmodTrackParent;
