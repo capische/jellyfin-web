@@ -211,9 +211,16 @@
     transition: width 0.236s ease-out 0.056s, background-color 0.236s ease-out 0.056s;
 }
 
-.jfmod-hand .jfmod-capSkip { opacity: 0; }
+/* Skip's own box stays clear while the pill's box becomes it, so there is one white box, not two stacked; only its label and
+   glyph fade in. */
+.jfmod-hand .jfmod-capSkip {
+    background-color: transparent;
+    transition: none;
+}
 
-.jfmod-handGo .jfmod-capSkip {
+.jfmod-hand .jfmod-capSkip > * { opacity: 0; }
+
+.jfmod-handGo .jfmod-capSkip > * {
     opacity: 1;
     transition: opacity 0.146s linear 0.146s;
 }
@@ -240,10 +247,22 @@
     .jfmod-capX:active { transform: none; }
     .jfmod-capSkip:active { transform: none; }
 
-    /* No morph: the pill fades out over φ⁻⁴ s at its own width, then Skip fades in over φ⁻⁴ s. */
+    /* No morph: the pill fades out over φ⁻⁴ s at its own width, then Skip, box and all, fades in over φ⁻⁴ s. */
     .jfmod-handGo .jfmod-cap {
         opacity: 0;
         background-color: var(--player-glass-bg, rgba(0, 0, 0, 0.66));
         transition: opacity 0.146s linear;
+    }
+
+    .jfmod-hand .jfmod-capSkip {
+        opacity: 0;
+        background-color: rgba(255, 255, 255, 0.854);
+    }
+
+    .jfmod-hand .jfmod-capSkip > * { opacity: 1; }
+
+    .jfmod-handGo .jfmod-capSkip {
+        opacity: 1;
+        transition: opacity 0.146s linear 0.146s;
     }
 }

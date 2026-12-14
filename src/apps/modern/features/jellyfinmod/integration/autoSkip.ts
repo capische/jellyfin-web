@@ -226,8 +226,13 @@ function handOver(playbackManager: PlaybackManager, slot: HTMLElement, label: st
         if (morph) pill.style.width = `${skip.offsetWidth}px`;
         slot.classList.add('jfmod-handGo');
         done = setTimeout(() => {
+            // Skip takes over the white box at once: its own background comes back without its colour transition.
+            skip.style.transition = 'none';
             pill.remove();
             slot.classList.remove('jfmod-hand', 'jfmod-handGo');
+            // eslint-disable-next-line sonarjs/void-use
+            void skip.offsetWidth;
+            skip.style.removeProperty('transition');
         }, HAND_MS);
     }
     // Upstream's Skip leaves with its segment; so does this one, read on the player's own clock.

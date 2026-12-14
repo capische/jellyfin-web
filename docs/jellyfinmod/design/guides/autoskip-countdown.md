@@ -34,7 +34,8 @@ it skips, **Ask to Skip** is the plain [Skip button](skip-button.md) as before, 
   accepted, gate 1): ×, Back or Escape on *Skipping …* turns the pill into the [Skip button](skip-button.md) in the same place,
   which stays until the segment ends. φ steps of a second: the sentence, the fill and × fade out over 0.090 s (φ⁻⁵); from
   0.056 s (φ⁻⁶) the box narrows on its right edge to Skip's width and turns from glass to white 85.4 % over 0.236 s (φ⁻³,
-  ease-out); from 0.146 s (φ⁻⁴) Skip's label and glyph fade in over 0.146 s; done at 0.292 s. Reduced motion: no morph, the
+  ease-out); from 0.146 s (φ⁻⁴) Skip's label and glyph fade in over 0.146 s, on that one white box (Skip's own fill stays clear until the
+  pill's box is removed); done at 0.292 s. Reduced motion: no morph, the
   pill fades out over 0.146 s, then Skip fades in. Held upright on a phone the full-width pill narrows to the right-aligned
   button. Focus goes back to what had it before × took it (nothing visible with the controls hidden). Cancelling *Next
   Episode* leaves nothing, as before.
