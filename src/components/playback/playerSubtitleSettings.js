@@ -236,6 +236,8 @@ export default class PlayerSubtitleSettings {
         // the panel, this is the way out of it.
         if (key === 'Escape' || key === 'Back') {
             event.preventDefault();
+            // The panel's own Back: kept from the player's Back command, which would hide the controls it brings back.
+            event.stopPropagation();
             this.options.onClose?.();
         }
     }

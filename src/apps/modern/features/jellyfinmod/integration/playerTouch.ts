@@ -275,7 +275,8 @@ const paintTv = (view: HTMLElement) => {
         if (target?.closest?.('button') && !low.contains(target)) return;
         // A form field or the subtitle appearance panel keeps its own OK (a select opens its options).
         if (target?.closest?.('select, input, textarea, .playerSubtitleSettings')) return;
-        if (document.querySelector('.dialogContainer .dialog')) return;
+        // The mod's design dialogs replace dialogHelper's 'dialog' class (design/dialogHost.tsx), so they are matched by their own marker.
+        if (document.querySelector('.dialogContainer .dialog, .dialogContainer [data-design-dialog]')) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         if (!up) playbackManager.playPause(playbackManager.getCurrentPlayer());

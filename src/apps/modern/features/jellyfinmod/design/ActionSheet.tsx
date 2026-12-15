@@ -146,6 +146,10 @@ export const showDesignSheet = (options: DesignSheetOptions) => {
                         // it before they read an index (playback/video/index.js), where a rejection had no handler in their
                         // chain and a made-up id reached the player as NaN (review 2026-12-12, P3-6).
                         resolve(unchanged ?? null);
+                    } else if (anchor instanceof HTMLSelectElement) {
+                        // An emby-select writes back whatever the sheet answers (emby-select.js), so a dismissed list answers the
+                        // select's unchanged value: null blanked the subtitle appearance field it came from (sa.1).
+                        resolve(anchor.value);
                     } else {
                         // Player menus have no cancellation action; let their native promise chains finish normally.
                         resolve(null);

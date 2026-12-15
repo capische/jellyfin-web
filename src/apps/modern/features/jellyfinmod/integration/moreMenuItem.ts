@@ -144,7 +144,8 @@ let originalShow: Show | null = null;
 let originalSheet: SheetShow | null = null;
 const pending: Invocation[] = [];
 
-const idsOf = (items: SheetItem[]) => items.map(item => item.id ?? '').join('\n');
+// Any array-like: an emby-select hands the sheet its HTMLOptionsCollection, which has no map (sa.1: every TV select threw here).
+const idsOf = (items: ArrayLike<SheetItem>) => Array.from(items, item => item.id ?? '').join('\n');
 
 const sheetIdOf = (item: { id?: string }) => item.id ?? ITEM_ID;
 
