@@ -166,7 +166,19 @@ html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2;
         color: #fff;
     }
 
-    .ctrls .btnPause { margin-left: 0; }
+    // Play and Pause share one slot B·φ^2.5 wide (s2·φ^½, 80.6 px: the step at or above "Pause", 71.7 px at s0 600), so no disc
+    // or label moves when the word changes (pr.3, the user 2026-12-15). A longer word in another language ends in "…".
+    .ctrls .btnPause {
+        width: calc(var(--jfmod-s2) * 1.2720196495);
+        min-width: 0;
+        margin-left: 0;
+    }
+
+    .ctrls .btnPause::after {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
 
     .ctrls .btnPause.hide,
     .ctrls .btnAudio.hide,

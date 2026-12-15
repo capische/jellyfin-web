@@ -6,9 +6,9 @@ the key / remote skip feedback) approved 2026-12-07; gate 2 (every other layout)
 Subtitles / Quality sheet and the chapters strip are not built yet (today's sheets stay behind the buttons). **TV Audio and
 Subtitles discs (pb.1): approved by the user 2026-12-13 (workspace `reviews/tv-response/player-tracks`, the discs with idea A,
 ⋯ More, labels always under the discs, More last); built, not accepted, gate 1.** **Skip after a cancelled countdown (skp.1):
-approved 2026-12-13 (`reviews/player-skip`, Decisions); built, not accepted, gate 1.** **TV remote fixes (pr.1–2, the user
-2026-12-15): the wheel shows the controls, OK with them hidden plays or pauses and then shows them; built, not accepted, gate
-1.**
+approved 2026-12-13 (`reviews/player-skip`, Decisions); built, not accepted, gate 1.** **TV remote fixes (pr.1–3, the user
+2026-12-15): the wheel shows the controls, OK with them hidden plays or pauses and then shows them, the Play/Pause slot keeps
+one width; built, not accepted, gate 1.**
 
 Three families. **Touch** — iPhone and iPad in the iOS skin, Android phones and tablets in the Android skin, either way up,
 keyed on the platform (`browser.iOS`, `browser.android`), not the width: a tablet held sideways is wider than the computer's
@@ -103,7 +103,9 @@ No pills and no top row (the header is not drawn; Back is the remote's). From th
 **five actions** s1 apart — **Play/Pause** (a white 85.4 % disc, `#101010` glyph), **Audio** (the `audio` speaker glyph),
 **Subtitles** (the `subs` captions glyph), **Next Episode** (only when there is one), **More** (the `moreH` ⋯ glyph;
 upstream's settings menu, unchanged: Previous Episode first when the queue has one) — each a 60 px black 66 % disc with an s1
-glyph and its **label** s0 600 white 85.4 % s-2 beneath, always shown. Audio and Subtitles are upstream's own buttons
+glyph and its **label** s0 600 white 85.4 % s-2 beneath, always shown. Play/Pause sits in a slot of one width, B·φ^2.5
+(s2·φ^½, 80.6 px; "Pause" is 71.7 px), so nothing in the row moves when its label turns between *Play* and *Pause* (pr.3, the
+user 2026-12-15); a longer word in another language ends in "…" (*Abspielen*, *Reproducir*, *Воспроизвести*). Audio and Subtitles are upstream's own buttons
 (`.btnAudio`, `.btnSubtitles`, pb.1): OK opens that list alone (`menus.md`, unchanged) .382em above its stop, left edges
 together, the ring on the current track; picking a track closes it; Back closes it and the ring returns to its disc. Upstream
 hides Audio with one audio track and Subtitles with none; the row then closes up. Presses from Play: Audio list 2,
