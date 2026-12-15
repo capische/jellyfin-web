@@ -276,12 +276,82 @@ html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2;
 
     .jfmod-pcClock.jfmod-pcClockShown { opacity: 1; }
 
+    // The wheel's volume level, design C (pr.5, chosen by the user 2026-12-15, workspace reviews/tv-response/player-volume): one
+    // glass pill as wide as a disc (3rem, 60 px, the guide's named exception), its right edge on the s2 gutter, centred on the
+    // height. Top to bottom, s0 padding and s0 apart: the number s0 600, the rail's track standing up s5 tall and s-2 wide (white
+    // 30 %, primary fill from the bottom), the speaker glyph s1. Muted: the crossed speaker, the fill white 38.2 %, the number
+    // 61.8 %. It shows on a notch and fades over 0.236 s (φ⁻³ s) 2.618 s (φ² s) after the last one.
+    .jfmod-pcVolume {
+        position: absolute;
+        top: 50%;
+        right: var(--jfmod-s2);
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 3rem;
+        padding: var(--jfmod-s0) 0;
+        border-radius: 1.5rem;
+        background: var(--player-glass-bg);
+        color: #fff;
+        pointer-events: none;
+        opacity: 0;
+        transform: translateY(-50%);
+        transition: opacity 0.236s ease-out;
+    }
+
+    .jfmod-pcVolume.jfmod-pcVolumeShown {
+        opacity: 1;
+        transition: none;
+    }
+
+    .jfmod-pcVolumeNum {
+        font-size: var(--jfmod-s0);
+        font-weight: 600;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+        color: rgba(255, 255, 255, 0.854);
+    }
+
+    .jfmod-pcVolumeTrack {
+        position: relative;
+        width: var(--jfmod-s-2);
+        height: var(--jfmod-s5);
+        margin: var(--jfmod-s0) 0;
+        overflow: hidden;
+        border-radius: var(--jfmod-s-2);
+        background: rgba(255, 255, 255, 0.3);
+    }
+
+    .jfmod-pcVolumeFill {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        border-radius: inherit;
+        background: var(--primary);
+    }
+
+    .jfmod-pcVolumeIcon {
+        flex: none;
+        width: var(--jfmod-s1);
+        height: var(--jfmod-s1);
+        fill: currentColor;
+    }
+
+    .jfmod-pcVolumeMuted .jfmod-pcVolumeFill { background: rgba(255, 255, 255, 0.382); }
+    .jfmod-pcVolumeMuted .jfmod-pcVolumeNum { color: rgba(255, 255, 255, 0.618); }
+
     // The countdown above the title, s-1 clear, its right edge on the s2 gutter.
     .jfmod-capSlot {
         right: var(--jfmod-s2);
         bottom: calc(1.2 * var(--jfmod-s1) + var(--jfmod-s-1) + var(--jfmod-s0) + var(--jfmod-s-2) + 1.2 * var(--jfmod-s0) * 0.7861513778 + var(--jfmod-s0) + 60px + var(--jfmod-s-2) + 1.2 * var(--jfmod-s0) + var(--jfmod-s1) + var(--jfmod-s-1));
     }
 }
+
+// The volume level (pr.5) is the TV player's one volume display: upstream's volume overlay, loaded where the app does not report a
+// physical volume control (a browser in the TV layout; not the webOS app), is not drawn beside it.
+html.jfmod-chrome.jfmod-chromePlayer.layout-tv .volumeOsd { display: none; }
 
 // No top row on the TV (b): Back is the remote's; the header (Back, SyncPlay, its clock) is not drawn while the player shows.
 // The mod draws the clock itself (`.jfmod-pcClock`, pr.4).

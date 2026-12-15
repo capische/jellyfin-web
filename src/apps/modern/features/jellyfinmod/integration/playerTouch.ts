@@ -230,6 +230,60 @@ const tracksButton = (view: HTMLElement) => {
     return tracks;
 };
 
+/** The TV's volume level, design C (pr.5, chosen by the user 2026-12-15; player-controls.md): the number, a standing track and the
+ * speaker glyph on one glass pill at the right. Drawn from the player's `volumechange`; shown by a wheel notch, it fades φ² s
+ * (2.618 s) after the last one (the fade's 0.236 s is in playerTv.scss). */
+const volumeLevel = (view: HTMLElement) => {
+    const elem = document.createElement('div');
+    elem.className = 'jfmod-pcVolume';
+    elem.setAttribute('aria-hidden', 'true');
+    elem.innerHTML = '<span class="jfmod-pcVolumeNum"></span><span class="jfmod-pcVolumeTrack"><span class="jfmod-pcVolumeFill"></span></span><span class="jfmod-pcVolumeGlyph"></span>';
+    view.appendChild(elem);
+    const num = elem.querySelector<HTMLElement>('.jfmod-pcVolumeNum');
+    const fill = elem.querySelector<HTMLElement>('.jfmod-pcVolumeFill');
+    const glyph = elem.querySelector<HTMLElement>('.jfmod-pcVolumeGlyph');
+    let bound: unknown;
+    let timer = 0;
+    let drawn = '';
+    const draw = () => {
+        const player = bound;
+        if (!player) return;
+        const level = Math.max(0, Math.min(100, Math.round(playbackManager.getVolume(player) ?? 0)));
+        const muted = !!playbackManager.isMuted(player);
+        let name: keyof typeof icons = 'audio';
+        if (muted) name = 'volumeOff';
+        else if (level === 0) name = 'volumeZero';
+        else if (level < 50) name = 'volumeDown';
+        elem.classList.toggle('jfmod-pcVolumeMuted', muted);
+        if (num) num.textContent = String(level);
+        if (fill) fill.style.height = `${level}%`;
+        if (glyph && drawn !== name) {
+            glyph.innerHTML = svg(name).replace('<svg ', '<svg class="jfmod-pcVolumeIcon" ');
+            drawn = name;
+        }
+    };
+    const bind = (player: unknown) => {
+        if (player === bound) return;
+        if (bound) Events.off(bound, 'volumechange', draw);
+        bound = player;
+        if (bound) Events.on(bound, 'volumechange', draw);
+    };
+    return {
+        show: (player: unknown) => {
+            bind(player);
+            draw();
+            elem.classList.add('jfmod-pcVolumeShown');
+            clearTimeout(timer);
+            timer = window.setTimeout(() => elem.classList.remove('jfmod-pcVolumeShown'), 2618);
+        },
+        stop: () => {
+            clearTimeout(timer);
+            bind(undefined);
+            elem.remove();
+        }
+    };
+};
+
 /** TV option (b): the five actions carry their labels (Pause / Play, Audio, Subtitles, Next Episode, More), drawn under the
  * disc by playerTv.scss from `data-jfmod-label` (pb.1, the discs approved by the user 2026-12-13). Audio and Subtitles are
  * upstream's own buttons, each opening its own list; upstream hides Audio with one track and Subtitles with none. */
@@ -275,7 +329,8 @@ const paintTv = (view: HTMLElement) => {
         if (target?.closest?.('button') && !low.contains(target)) return;
         // A form field or the subtitle appearance panel keeps its own OK (a select opens its options).
         if (target?.closest?.('select, input, textarea, .playerSubtitleSettings')) return;
-        if (document.querySelector('.dialogContainer .dialog')) return;
+        // The mod's design dialogs replace dialogHelper's 'dialog' class (design/dialogHost.tsx), so they are matched by their own marker.
+        if (document.querySelector('.dialogContainer .dialog, .dialogContainer [data-design-dialog]')) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         if (!up) playbackManager.playPause(playbackManager.getCurrentPlayer());
@@ -285,14 +340,27 @@ const paintTv = (view: HTMLElement) => {
     window.addEventListener('keydown', onOk, true);
 
     // The wheel (the Magic Remote's; pr.1, the user 2026-12-15) shows hidden controls as Up does: through the same synthetic Up,
-    // so focus lands on the rail. Upstream turns the volume with it and never shows them; on the TV the wheel no longer changes
-    // the volume (the remote has its own keys), and with the controls shown it does nothing, so the rest of one scroll neither
-    // turns the volume nor scrolls the page. A dialog (a track list) and the subtitle appearance panel keep their own wheel.
+    // so focus lands on the rail. Each notch also turns the player's volume by upstream's step (a notch while muted unmutes) and
+    // shows the volume level, design C (pr.5, the user 2026-12-15); upstream's own handler is stopped so the step is not taken
+    // twice, and the page never scrolls. A dialog (a track list) and the subtitle appearance panel keep their own wheel.
+    const volume = volumeLevel(view);
     const onWheel = (e: WheelEvent) => {
         if (!low || view.classList.contains('hide') || !playbackManager.getCurrentPlayer()) return;
-        if (document.querySelector('.dialogContainer .dialog, .playerSubtitleSettings-panel')) return;
+        // A list (dialogHelper's or the mod's design dialog) or the subtitle appearance panel scrolls natively; upstream's handler
+        // is kept from turning the volume under it, unseen.
+        if (document.querySelector('.dialogContainer .dialog, .dialogContainer [data-design-dialog], .playerSubtitleSettings-panel')) {
+            e.stopPropagation();
+            return;
+        }
         e.preventDefault();
         e.stopImmediatePropagation();
+        const player = playbackManager.getCurrentPlayer();
+        if (e.deltaY) {
+            if (playbackManager.isMuted(player)) playbackManager.setMute(false, player);
+            if (e.deltaY < 0) playbackManager.volumeUp(player);
+            else playbackManager.volumeDown(player);
+            volume.show(player);
+        }
         if (!low.classList.contains('videoOsdBottom-hidden') && !low.classList.contains('hide')) return;
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true, cancelable: true }));
     };
@@ -315,6 +383,7 @@ const paintTv = (view: HTMLElement) => {
     if (low) osd.observe(low, { attributes: true, attributeFilter: ['class'] });
     shown();
     return () => {
+        volume.stop();
         clearInterval(ticker);
         osd.disconnect();
         clock.remove();
