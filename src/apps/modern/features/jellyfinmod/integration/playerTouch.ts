@@ -254,9 +254,10 @@ const paintTv = (view: HTMLElement) => {
     const state = new MutationObserver(label);
     if (pause) state.observe(pause, { attributes: true, subtree: true, attributeFilter: ['class'] });
 
-    // Option (b): OK with the controls hidden only shows them, focus on Pause, playback unchanged (upstream also toggles it).
-    // Caught before upstream's handler; the controls are shown through upstream's own path for a navigation key (Up), then
-    // Pause takes focus. A button outside the controls (the countdown's ×, Skip) keeps its OK. Left / Right already seek on
+    // OK with the controls hidden plays or pauses, then shows them with focus on Play/Pause (pr.2, the user 2026-12-15: the
+    // Magic Remote's wheel press; option (b) only showed them). Caught before upstream's handler, which skips a focused button;
+    // the controls are shown through upstream's own path for a navigation key (Up), then Play/Pause takes focus. A button
+    // outside the controls (the countdown's ×, Skip) keeps its OK. Left / Right already seek on
     // the first press upstream (the rail steps by the skip lengths and commits after 1 s), so they are left alone.
     // Up with the controls hidden while a cancelled countdown's Skip shows (skp.1, the user 2026-12-13) shows them the same way
     // with focus on Skip, one press, where it would land on the rail. The OK path's own synthetic Up is not a press: skipped.
@@ -277,6 +278,7 @@ const paintTv = (view: HTMLElement) => {
         if (document.querySelector('.dialogContainer .dialog')) return;
         e.preventDefault();
         e.stopImmediatePropagation();
+        if (!up) playbackManager.playPause(playbackManager.getCurrentPlayer());
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true, cancelable: true }));
         focusManager.focus(skip ?? pause);
     };
