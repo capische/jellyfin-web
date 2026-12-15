@@ -15,6 +15,7 @@ import { icons } from '../design/icons';
 import { skipAfterCancel } from './autoSkip';
 import './playerTouch.scss';
 import './playerTv.scss';
+import './subtitleLight.scss';
 
 /* The touch player (reviews/player-controls, approved 2026-12-05): iPhone and iPad in the iOS skin, Android phones and tablets
    in the Android skin, in either orientation (gate 1 drew the iPhone held upright, gate 2 the rest). The transport on the
