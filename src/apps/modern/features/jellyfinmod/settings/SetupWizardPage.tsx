@@ -8,7 +8,7 @@ import { useApi } from 'hooks/useApi';
 import { usePluginHealth } from '../hooks/useEntries';
 import { blockerSentence, request, type SetupState } from './settingsApi';
 import {
-    AutomationSection, ClientSection, DiscoverySection, GrabbingSection, IndexersSection, InterfaceSection, ProfilesSection, RetentionSection,
+    AutomationSection, ClientSection, DiscoverySection, GrabbingSection, IndexersSection, InterfaceSection, IntroDbSection, ProfilesSection, RetentionSection,
     type SectionProps, type SettingsData
 } from './settingsSections';
 import { useSettingsData } from './SettingsPage';
@@ -28,8 +28,9 @@ const STEPS: { id: string; title: string; sections: { id: string; Section: FC<Se
     { id: 'qualityProfile', title: 'Quality Profile', sections: [{ id: 'profiles', Section: ProfilesSection }] },
     // The step id predates the removal of "Allow grabs" (user, 2026-11-25): the step is done once grabbing is ready.
     { id: 'enable', title: 'Grabbing', sections: [{ id: 'grabbing', Section: GrabbingSection }] },
+    // TheIntroDB first in Optional (user 2026-12-15): its band imports the stock plugin's key and turns the plugin off.
     { id: 'optional', title: 'Optional', sections: [
-        { id: 'retention', Section: RetentionSection }, { id: 'automation', Section: AutomationSection }, { id: 'interface', Section: InterfaceSection }
+        { id: 'introdb', Section: IntroDbSection }, { id: 'retention', Section: RetentionSection }, { id: 'automation', Section: AutomationSection }, { id: 'interface', Section: InterfaceSection }
     ] }
 ];
 
