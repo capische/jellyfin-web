@@ -7,7 +7,7 @@ import { appRouter } from 'components/router/appRouter';
 import { EventType } from 'constants/eventType';
 import globalize from 'lib/globalize';
 import browser from 'scripts/browser';
-import { getDisplayRunningTime } from 'scripts/datetime';
+import { getDisplayRunningTime, getDisplayTime } from 'scripts/datetime';
 import { getKeyName } from 'scripts/keyboardNavigation';
 import * as userSettings from 'scripts/settings/userSettings';
 import Events from 'utils/events';
@@ -297,7 +297,27 @@ const paintTv = (view: HTMLElement) => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true, cancelable: true }));
     };
     window.addEventListener('wheel', onWheel, { capture: true, passive: false });
+
+    // The clock top right while the controls show (pr.4, the user 2026-12-15: "bring it back"; upstream draws it in the header,
+    // which option (b) does not draw). Upstream's own format and 1 s tick; it follows the bottom block's shown state.
+    const clock = document.createElement('div');
+    clock.className = 'jfmod-pcClock';
+    clock.setAttribute('aria-hidden', 'true');
+    view.appendChild(clock);
+    const tick = () => {
+        const text = getDisplayTime(new Date());
+        if (clock.textContent !== text) clock.textContent = text;
+    };
+    tick();
+    const ticker = setInterval(tick, 1000);
+    const shown = () => clock.classList.toggle('jfmod-pcClockShown', !!low && !low.classList.contains('videoOsdBottom-hidden') && !low.classList.contains('hide'));
+    const osd = new MutationObserver(shown);
+    if (low) osd.observe(low, { attributes: true, attributeFilter: ['class'] });
+    shown();
     return () => {
+        clearInterval(ticker);
+        osd.disconnect();
+        clock.remove();
         state.disconnect();
         window.removeEventListener('keydown', onOk, true);
         window.removeEventListener('wheel', onWheel, { capture: true });

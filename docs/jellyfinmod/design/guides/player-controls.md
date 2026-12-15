@@ -6,9 +6,9 @@ the key / remote skip feedback) approved 2026-12-07; gate 2 (every other layout)
 Subtitles / Quality sheet and the chapters strip are not built yet (today's sheets stay behind the buttons). **TV Audio and
 Subtitles discs (pb.1): approved by the user 2026-12-13 (workspace `reviews/tv-response/player-tracks`, the discs with idea A,
 ⋯ More, labels always under the discs, More last); built, not accepted, gate 1.** **Skip after a cancelled countdown (skp.1):
-approved 2026-12-13 (`reviews/player-skip`, Decisions); built, not accepted, gate 1.** **TV remote fixes (pr.1–3, the user
+approved 2026-12-13 (`reviews/player-skip`, Decisions); built, not accepted, gate 1.** **TV remote fixes (pr.1–4, the user
 2026-12-15): the wheel shows the controls, OK with them hidden plays or pauses and then shows them, the Play/Pause slot keeps
-one width; built, not accepted, gate 1.**
+one width, the clock is back top right; built, not accepted, gate 1.**
 
 Three families. **Touch** — iPhone and iPad in the iOS skin, Android phones and tablets in the Android skin, either way up,
 keyed on the platform (`browser.iOS`, `browser.android`), not the width: a tablet held sideways is wider than the computer's
@@ -99,7 +99,10 @@ at 6:49 of Peep Show S1E1). No full-picture dim. The countdown keeps its height 
 
 ## TV — option (b)
 
-No pills and no top row (the header is not drawn; Back is the remote's). From the bottom, s1 above the edge on s2 gutters:
+No pills and no top row (the header is not drawn; Back is the remote's). The **clock** shows top right with the controls
+(pr.4, the user 2026-12-15: "bring it back", as the older player's header had it): upstream's own time format, s0 600 white
+85.4 %, its right edge on the s2 gutter and its top s1 below the edge, a dark 61.8 % shadow s-1 wide (the TV has no top fade),
+fading with the controls. From the bottom, s1 above the edge on s2 gutters:
 **five actions** s1 apart — **Play/Pause** (a white 85.4 % disc, `#101010` glyph), **Audio** (the `audio` speaker glyph),
 **Subtitles** (the `subs` captions glyph), **Next Episode** (only when there is one), **More** (the `moreH` ⋯ glyph;
 upstream's settings menu, unchanged: Previous Episode first when the queue has one) — each a 60 px black 66 % disc with an s1
@@ -132,7 +135,7 @@ Ask to Skip sit **s-1 above the title**, right edge on the gutter (option (b)'s 
 `integration/playerTouch.ts` — `paintTouchControls`: the touch classes (`plat-touch`, `plat-ios` / `plat-android`), the
 injected skip pair, top row (Close / Back, the title block, Cast; upstream's PiP and AirPlay moved into it), Audio &
 Subtitles (iPhone and iPad), the gestures, the seeking class and touch times on every layout, the TV's labels (`paintTv`) and
-its hidden-OK, hidden-Up and wheel rules; `paintFittedTitle` for the
+its hidden-OK, hidden-Up and wheel rules and its clock; `paintFittedTitle` for the
 title's cut; `previousEpisodeItems` / `choosePreviousEpisode` for a phone's More / Settings and the TV's More.
 `integration/playerTouch.scss` (everything under `.page.jfds.jfmod-dsPlayer.plat-touch`), `integration/playerTv.scss` (under
 `.layout-tv`), the computer's values in `design/_runtime.scss` (`.page.jfds.jfmod-dsPlayer`), called from
