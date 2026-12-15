@@ -16,6 +16,9 @@ import { findCurrentSegment } from './mediaSegments';
 import { PlaybackSubscriber } from './playbackSubscriber';
 import { MediaSegmentAction } from '../constants/mediaSegmentAction';
 
+/** JellyfinMod (skp.2): TheIntroDB's on-demand fetch at playback start lands in about 0.3–2 s on the Pi. */
+const SEGMENT_RETRY_MS = 4000;
+
 class MediaSegmentManager extends PlaybackSubscriber {
     private hasSegments = false;
     private isLastSegmentIgnored = false;
@@ -100,7 +103,9 @@ class MediaSegmentManager extends PlaybackSubscriber {
         const itemId = state.MediaSource?.Id;
         const serverId = state.NowPlayingItem?.ServerId || ServerConnections.currentApiClient()?.serverId();
 
-        if (!this.hasSegments || !serverId || !itemId) return;
+        // JellyfinMod (skp.2): a segment provider such as TheIntroDB fetches an item's segments on demand when it starts
+        // playing, so the first play reports HasSegments false although segments arrive a second or two later. Ask anyway.
+        if (!serverId || !itemId) return;
 
         // Get the user settings for media segment actions
         this.mediaSegmentTypeActions = Object.values(MediaSegmentType)
@@ -125,12 +130,21 @@ class MediaSegmentManager extends PlaybackSubscriber {
             return;
         }
 
-        void this.fetchMediaSegments(
-            api,
-            itemId,
-            Object.keys(this.mediaSegmentTypeActions).map(t => t as keyof typeof MediaSegmentType),
-            this.playbackId)
-            .then(() => noteSegments(playback, this.mediaSegments, type => this.mediaSegmentTypeActions?.[type] === MediaSegmentAction.Skip));
+        const playbackId = this.playbackId;
+        const types = Object.keys(this.mediaSegmentTypeActions).map(t => t as keyof typeof MediaSegmentType);
+        const fetchAndNote = () => this.fetchMediaSegments(api, itemId, types, playbackId).then(() => {
+            if (playbackId !== this.playbackId) return;
+            this.hasSegments = this.mediaSegments.length > 0;
+            noteSegments(playback, this.mediaSegments, type => this.mediaSegmentTypeActions?.[type] === MediaSegmentAction.Skip);
+        });
+        // None yet: ask once more after the provider's on-demand fetch has had time to land.
+        void fetchAndNote().then(() => {
+            if (playbackId === this.playbackId && !this.mediaSegments.length) {
+                setTimeout(() => {
+                    if (playbackId === this.playbackId) void fetchAndNote();
+                }, SEGMENT_RETRY_MS);
+            }
+        });
     }
 
     onPlayerPlaybackStop() {
