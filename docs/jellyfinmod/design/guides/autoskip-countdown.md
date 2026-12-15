@@ -74,3 +74,7 @@ drew the pill at 60.2px with a 46.6px × on a computer; the controls' sizes repl
 
 Code: `integration/autoSkip.ts` (`showPill`, `countDownToSkip`, `creditsUpNext`), `integration/autoSkip.scss`; thin adapters
 in `mediaSegmentManager.ts`, `mediaSegmentSettings.ts` and `video/index.js` (PHASE7 §3.2).
+
+**First play (skp.2, 2026-12-15):** TheIntroDB fetches an item's segments when it starts playing, so the first play of an
+episode reports no segments although they land a second or two later (seen on staging: Tulsa King S4E1, found 2 s after
+the play began). The player asks for segments whatever the item reports and, when none came back, asks once more after 4 s.
