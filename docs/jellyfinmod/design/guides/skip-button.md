@@ -30,6 +30,7 @@ layout (TV s2 gutter, s-1 above the title; computer s2 gutter at 9.618rem; touch
 stays until the segment ends (no 8 s hide, no hide with the controls), fades out with upstream's 0.2 s when it ends or after a
 press, takes no focus, and the countdown does not run again for that segment in that playback. A press skips to the segment's
 end; focus on it then goes to Pause. The TV reaches it with Up from the hidden controls or from the rail
-([player-controls.md](player-controls.md)); its ring is the 0.15em primary ring, with a separate `.layout-tv … :focus` rule
+([player-controls.md](player-controls.md)); OK with the controls hidden plays or pauses and shows them on Play/Pause (pr.2, the
+user 2026-12-15; it only showed them before), except while Skip itself has focus, when OK skips; its ring is the 0.15em primary ring, with a separate `.layout-tv … :focus` rule
 for webOS 6 (no `:focus-visible`). Cancelling *Next Episode* leaves nothing. The hand-over's timing is in
 [autoskip-countdown.md](autoskip-countdown.md).

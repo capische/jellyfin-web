@@ -166,7 +166,19 @@ html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2;
         color: #fff;
     }
 
-    .ctrls .btnPause { margin-left: 0; }
+    // Play and Pause share one slot B·φ^2.5 wide (s2·φ^½, 80.6 px: the step at or above "Pause", 71.7 px at s0 600), so no disc
+    // or label moves when the word changes (pr.3, the user 2026-12-15). A longer word in another language ends in "…".
+    .ctrls .btnPause {
+        width: calc(var(--jfmod-s2) * 1.2720196495);
+        min-width: 0;
+        margin-left: 0;
+    }
+
+    .ctrls .btnPause::after {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
 
     .ctrls .btnPause.hide,
     .ctrls .btnAudio.hide,
@@ -244,6 +256,26 @@ html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2;
     .ctrls .btnNextTrack:focus::after,
     .ctrls .btnVideoOsdSettings:focus::after { color: #fff; }
 
+    // The clock (pr.4): s0 600 white 85.4 %, its right edge on the s2 gutter and its top s1 below the edge (the bottom block's
+    // inset), with a dark φ⁻¹ shadow s-1 wide over a bright picture (no top fade on the TV). It fades with the controls.
+    .jfmod-pcClock {
+        position: absolute;
+        top: var(--jfmod-s1);
+        right: var(--jfmod-s2);
+        z-index: 1;
+        font-size: var(--jfmod-s0);
+        font-weight: 600;
+        line-height: 1.2;
+        white-space: nowrap;
+        color: rgba(255, 255, 255, 0.854);
+        text-shadow: 0 0 var(--jfmod-s-1) rgba(0, 0, 0, 0.618);
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.3s ease-out;
+    }
+
+    .jfmod-pcClock.jfmod-pcClockShown { opacity: 1; }
+
     // The countdown above the title, s-1 clear, its right edge on the s2 gutter.
     .jfmod-capSlot {
         right: var(--jfmod-s2);
@@ -251,5 +283,6 @@ html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2;
     }
 }
 
-// No top row on the TV (b): Back is the remote's; the header (Back, SyncPlay, the clock) is not drawn while the player shows.
+// No top row on the TV (b): Back is the remote's; the header (Back, SyncPlay, its clock) is not drawn while the player shows.
+// The mod draws the clock itself (`.jfmod-pcClock`, pr.4).
 html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skinHeader.osdHeader { display: none; }

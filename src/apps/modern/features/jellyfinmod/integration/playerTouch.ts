@@ -7,7 +7,7 @@ import { appRouter } from 'components/router/appRouter';
 import { EventType } from 'constants/eventType';
 import globalize from 'lib/globalize';
 import browser from 'scripts/browser';
-import { getDisplayRunningTime } from 'scripts/datetime';
+import { getDisplayRunningTime, getDisplayTime } from 'scripts/datetime';
 import { getKeyName } from 'scripts/keyboardNavigation';
 import * as userSettings from 'scripts/settings/userSettings';
 import Events from 'utils/events';
@@ -254,9 +254,10 @@ const paintTv = (view: HTMLElement) => {
     const state = new MutationObserver(label);
     if (pause) state.observe(pause, { attributes: true, subtree: true, attributeFilter: ['class'] });
 
-    // Option (b): OK with the controls hidden only shows them, focus on Pause, playback unchanged (upstream also toggles it).
-    // Caught before upstream's handler; the controls are shown through upstream's own path for a navigation key (Up), then
-    // Pause takes focus. A button outside the controls (the countdown's ×, Skip) keeps its OK. Left / Right already seek on
+    // OK with the controls hidden plays or pauses, then shows them with focus on Play/Pause (pr.2, the user 2026-12-15: the
+    // Magic Remote's wheel press; option (b) only showed them). Caught before upstream's handler, which skips a focused button;
+    // the controls are shown through upstream's own path for a navigation key (Up), then Play/Pause takes focus. A button
+    // outside the controls (the countdown's ×, Skip) keeps its OK. Left / Right already seek on
     // the first press upstream (the rail steps by the skip lengths and commits after 1 s), so they are left alone.
     // Up with the controls hidden while a cancelled countdown's Skip shows (skp.1, the user 2026-12-13) shows them the same way
     // with focus on Skip, one press, where it would land on the rail. The OK path's own synthetic Up is not a press: skipped.
@@ -277,13 +278,49 @@ const paintTv = (view: HTMLElement) => {
         if (document.querySelector('.dialogContainer .dialog')) return;
         e.preventDefault();
         e.stopImmediatePropagation();
+        if (!up) playbackManager.playPause(playbackManager.getCurrentPlayer());
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true, cancelable: true }));
         focusManager.focus(skip ?? pause);
     };
     window.addEventListener('keydown', onOk, true);
+
+    // The wheel (the Magic Remote's; pr.1, the user 2026-12-15) shows hidden controls as Up does: through the same synthetic Up,
+    // so focus lands on the rail. Upstream turns the volume with it and never shows them; on the TV the wheel no longer changes
+    // the volume (the remote has its own keys), and with the controls shown it does nothing, so the rest of one scroll neither
+    // turns the volume nor scrolls the page. A dialog (a track list) and the subtitle appearance panel keep their own wheel.
+    const onWheel = (e: WheelEvent) => {
+        if (!low || view.classList.contains('hide') || !playbackManager.getCurrentPlayer()) return;
+        if (document.querySelector('.dialogContainer .dialog, .playerSubtitleSettings-panel')) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!low.classList.contains('videoOsdBottom-hidden') && !low.classList.contains('hide')) return;
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true, cancelable: true }));
+    };
+    window.addEventListener('wheel', onWheel, { capture: true, passive: false });
+
+    // The clock top right while the controls show (pr.4, the user 2026-12-15: "bring it back"; upstream draws it in the header,
+    // which option (b) does not draw). Upstream's own format and 1 s tick; it follows the bottom block's shown state.
+    const clock = document.createElement('div');
+    clock.className = 'jfmod-pcClock';
+    clock.setAttribute('aria-hidden', 'true');
+    view.appendChild(clock);
+    const tick = () => {
+        const text = getDisplayTime(new Date());
+        if (clock.textContent !== text) clock.textContent = text;
+    };
+    tick();
+    const ticker = setInterval(tick, 1000);
+    const shown = () => clock.classList.toggle('jfmod-pcClockShown', !!low && !low.classList.contains('videoOsdBottom-hidden') && !low.classList.contains('hide'));
+    const osd = new MutationObserver(shown);
+    if (low) osd.observe(low, { attributes: true, attributeFilter: ['class'] });
+    shown();
     return () => {
+        clearInterval(ticker);
+        osd.disconnect();
+        clock.remove();
         state.disconnect();
         window.removeEventListener('keydown', onOk, true);
+        window.removeEventListener('wheel', onWheel, { capture: true });
     };
 };
 

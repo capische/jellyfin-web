@@ -239,7 +239,7 @@ function handOver(playbackManager: PlaybackManager, slot: HTMLElement, label: st
     const watch = setInterval(() => {
         if (!stillDue() || !playbackManager.getCurrentPlayer()) end();
     }, 250);
-    // The controls going (idle or Back) take focus off Skip, so OK with them hidden only shows them (option (b)).
+    // The controls going (idle or Back) take focus off Skip, so OK with them hidden plays or pauses (pr.2), not Skip.
     const onOsd = (_e: unknown, open: boolean) => {
         if (!open && document.activeElement === skip) skip.blur();
     };

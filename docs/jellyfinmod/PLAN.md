@@ -94,6 +94,16 @@ intros seeded in the environment's database), bundled Chromium: TV 1920x1080 and
 hand-over end state. Not run: real Chrome, the physical TV, 1280x720, the phone held sideways and tablets, the light theme,
 the Codex review.
 
+**TV remote fixes on the same branch (2026-12-15, pr.1–4): built (not accepted), gate 1.** From the user's LG G2 (Magic
+Remote): pr.1 the wheel shows hidden controls as Up does (focus on the rail) and on the TV no longer turns the volume (upstream's
+`onWheel`) or seeks; pr.2 OK (the wheel press) with the controls hidden plays or pauses, then shows them on Play/Pause, except
+while the countdown's × or Skip has focus (this replaces option (b)'s "OK only shows them"); pr.3 the Play/Pause slot is
+B·φ^2.5 (80.6 px) wide, so the row no longer moves 11.7 px when its label changes; pr.4 the clock is back top right while the controls show
+(upstream's format, s0 600, right edge on the s2 gutter, top s1; the older player had it in the header that option (b) does not
+draw). Guides: player-controls, skip-button.
+Checked on local alpha (Jellyfin 12.2), bundled Chromium, TV 1920x1080 (workspace `reviews/player-remote-gate1`). Not run:
+real Chrome, the physical TV (whether the G2's wheel press arrives as Enter), 1280x720, the Codex review.
+
 **Title top (2026-11-06, D288–D295): built (not accepted), computer first look.** Stacked φ⁸ reading/status, Download copy, missing-state pill/line/card and watched dates. No commit or deployment; server data untouched. Phone/TV specifics, full matrix and review remain after user approval. See [title pages](design/guides/title-pages.md).
 
 Task list for agents. Each task is self-contained: an agent that has read the **Briefing** below
