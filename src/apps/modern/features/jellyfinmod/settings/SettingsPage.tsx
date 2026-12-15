@@ -63,6 +63,9 @@ export const useSettingsData = (enabled: boolean) => {
         // Settings are edited against revisions: a copy restored from the persisted cache would only earn a 409.
         staleTime: 0,
         refetchOnMount: 'always',
+        // Not when the window regains focus (user 2026-12-15: clicking into a field in the wizard made everything jump): the
+        // first click after coming back from another window re-read every section under the form being edited.
+        refetchOnWindowFocus: false,
         queryFn: async (): Promise<SettingsData> => {
             // A 404 is a plugin build without that area: it stays empty. Any other failure is recorded, so the page says what
             // could not be read and offers a retry, instead of showing an empty area as if it had loaded (whole-review
