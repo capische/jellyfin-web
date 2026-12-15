@@ -6,9 +6,10 @@ the key / remote skip feedback) approved 2026-12-07; gate 2 (every other layout)
 Subtitles / Quality sheet and the chapters strip are not built yet (today's sheets stay behind the buttons). **TV Audio and
 Subtitles discs (pb.1): approved by the user 2026-12-13 (workspace `reviews/tv-response/player-tracks`, the discs with idea A,
 ⋯ More, labels always under the discs, More last); built, not accepted, gate 1.** **Skip after a cancelled countdown (skp.1):
-approved 2026-12-13 (`reviews/player-skip`, Decisions); built, not accepted, gate 1.** **TV remote fixes (pr.1–4, the user
+approved 2026-12-13 (`reviews/player-skip`, Decisions); built, not accepted, gate 1.** **TV remote fixes (pr.1–5, the user
 2026-12-15): the wheel shows the controls, OK with them hidden plays or pauses and then shows them, the Play/Pause slot keeps
-one width, the clock is back top right; built, not accepted, gate 1.**
+one width, the clock is back top right, the wheel turns the volume and shows its level (design C); built, not accepted, gate
+1.**
 
 Three families. **Touch** — iPhone and iPad in the iOS skin, Android phones and tablets in the Android skin, either way up,
 keyed on the platform (`browser.iOS`, `browser.android`), not the width: a tablet held sideways is wider than the computer's
@@ -121,8 +122,15 @@ pauses, then shows them with focus on Play/Pause (pr.2, the user 2026-12-15; unt
 unchanged), so a second OK on that disc undoes it; **Left / Right** show them with focus on the rail
 and seek by the skip length on that first press (upstream's rail step, committed after 1 s or at once by OK; no second seek);
 **Up** shows them on the rail without seeking; so does the **wheel** (the Magic Remote's; pr.1, the user 2026-12-15: upstream turns
-the volume with it and never shows the controls). On the TV the wheel never changes the volume or seeks: with the controls shown
-it does nothing, so one scroll shows them once; a track list and the subtitle appearance panel keep their own wheel. OK on the rail toggles playback; Back cancels a countdown first, then hides the
+the volume with it and never shows the controls). Each notch also turns the player's volume by upstream's step of 2 (0–100; a
+notch while muted unmutes first) and shows the **volume level**, design C (pr.5, chosen by the user 2026-12-15, "C"; workspace
+`reviews/tv-response/player-volume`): one glass pill as wide as a disc (60 px), its right edge on the s2 gutter, centred on the
+height; top to bottom, s0 padding and s0 apart, the number s0 600, the rail's track standing up s5 tall and s-2 wide (white 30 %,
+primary fill from the bottom) and the speaker glyph s1 (Audio's from 50, the one-wave speaker below, the speaker alone at 0, and
+**the crossed speaker when muted**, the user 2026-12-15, with the fill white 38.2 % and the number 61.8 %). It shows on a notch,
+follows the player's `volumechange`, and fades over 0.236 s (φ⁻³ s) 2.618 s (φ² s) after the last notch. Upstream's own volume
+overlay (loaded in a browser, not in the webOS app) is not drawn on the TV player. The wheel never seeks or
+scrolls the page; over an open list (the mod's design dialogs too) or the subtitle appearance panel the wheel scrolls it and the volume stays as it is. OK on the rail toggles playback; Back cancels a countdown first, then hides the
 controls, then leaves the player. OK while a countdown runs with the controls hidden cancels it (focus is on its ×). **Up with
 the controls hidden while a cancelled countdown's Skip shows** (skp.1) shows them with focus on Skip, one press; Down from Skip
 goes to the rail, Up from the rail back to Skip (from an action, Up, Up). Skip takes no focus by itself, and loses it when the
@@ -135,7 +143,7 @@ Ask to Skip sit **s-1 above the title**, right edge on the gutter (option (b)'s 
 `integration/playerTouch.ts` — `paintTouchControls`: the touch classes (`plat-touch`, `plat-ios` / `plat-android`), the
 injected skip pair, top row (Close / Back, the title block, Cast; upstream's PiP and AirPlay moved into it), Audio &
 Subtitles (iPhone and iPad), the gestures, the seeking class and touch times on every layout, the TV's labels (`paintTv`) and
-its hidden-OK, hidden-Up and wheel rules and its clock; `paintFittedTitle` for the
+its hidden-OK, hidden-Up and wheel rules, its clock and its volume level; `paintFittedTitle` for the
 title's cut; `previousEpisodeItems` / `choosePreviousEpisode` for a phone's More / Settings and the TV's More.
 `integration/playerTouch.scss` (everything under `.page.jfds.jfmod-dsPlayer.plat-touch`), `integration/playerTv.scss` (under
 `.layout-tv`), the computer's values in `design/_runtime.scss` (`.page.jfds.jfmod-dsPlayer`), called from
