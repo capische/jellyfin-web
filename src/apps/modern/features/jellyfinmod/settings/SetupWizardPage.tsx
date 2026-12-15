@@ -198,10 +198,11 @@ const SetupWizardPage: FC = () => {
                         action: { label: 'Retry', run: retry }
                     }} /></div>}
                     <WizardContinueContext.Provider value={wizardContinue}>
-                        {step.sections.map(({ id, Section }) => (
+                        {/* The step's place is said once, over its first section (user 2026-12-15: every Optional section said 6 of 6). */}
+                        {step.sections.map(({ id, Section }, at) => (
                             <div key={id} className='jfmod-wizardSection'>
                                 <Section api={api} data={settings.data!} reload={settings.refetch} onGo={stayOnStep}
-                                    eyebrow={`Step ${index + 1} of ${STEPS.length}`} />
+                                    eyebrow={at === 0 ? `Step ${index + 1} of ${STEPS.length}` : ''} />
                             </div>
                         ))}
                     </WizardContinueContext.Provider>

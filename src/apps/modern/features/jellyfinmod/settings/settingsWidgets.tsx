@@ -119,7 +119,7 @@ export const SectionFrame: FC<SectionFrameProps> = ({
         >
             <header className='jfmod-check-sechead'>
                 <div>
-                    <div className='jfmod-eyebrow'>{eyebrow}</div>
+                    {eyebrow && <div className='jfmod-eyebrow'>{eyebrow}</div>}
                     <h2 id={`jfmod-h-${id}`} tabIndex={-1}>{title}</h2>
                     {state && <StatePill kind={state.kind}>{state.words}</StatePill>}
                 </div>
