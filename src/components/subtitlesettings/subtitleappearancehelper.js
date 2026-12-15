@@ -27,6 +27,8 @@ export function getTextScale(settings) {
     return fontSize === 'inherit' ? 1 : (parseFloat(fontSize) || 1);
 }
 
+const LIGHT_WEIGHTS = ['thinnest', 'thinner', 'thin'];
+
 function getTextStyles(settings) {
     const list = [];
 
@@ -138,7 +140,8 @@ function getTextStyles(settings) {
             list.push({ name: 'font-variant', value: 'small-caps' });
             break;
         default:
-            list.push({ name: 'font-family', value: '-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol' });
+            // JellyfinMod: the thin weights draw with bundled Noto Sans faces, since TV system fonts have none (2026-12-15).
+            list.push({ name: 'font-family', value: (LIGHT_WEIGHTS.includes(settings.textWeight) ? '"JellyfinMod Subtitle Light",' : '') + '-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol' });
             list.push({ name: 'font-variant', value: 'none' });
             break;
     }
