@@ -14,7 +14,8 @@ of the black screen while a video loads; built, not accepted, gate 1, TV only, n
 screen stops at the document's scrollbar, which a scrollable title page has; while `jfmod-startingPlayback` or
 `jfmod-chromePlayer` is on the root the document's scrollbar is hidden (`scrollbar-width: none`, and `::-webkit-scrollbar` for
 older webOS), and the page under the start screen is black. The Mac's scrollbars overlay the page, so the fix is confirmed only
-on the G2. Code: `integration/playbackStart.scss`.
+on the G2. TVR35 (the user's G2, 2026-12-15: the same bar down the right edge of a scrolling title page): the TV's document
+scrollbar is hidden on every TV page, not only under the start screen. Code: `integration/playbackStart.scss`.
 
 **The TV's spinner waits 0.382 s, and Back takes it away (TVR22; approved by the user 2026-12-12, "approve", on the mockup
 `reviews/tv-response/ux-mockup`, idea 6; built, not accepted, gate 1, TV only):** a press is answered by the pressed control
