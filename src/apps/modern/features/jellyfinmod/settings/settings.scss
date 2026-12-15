@@ -1149,7 +1149,9 @@
     border-color: currentColor;
 }
 
-.jfmod-settings :focus-visible {
+/* Not on a text field (user 2026-12-15): a typed-in field always reads as :focus-visible, and its own primary underline already
+   says where the caret is, so the ring drew a second box inside the field's fill. */
+.jfmod-settings :focus-visible:not(input):not(textarea) {
     outline: 0.16em solid var(--jf-palette-primary-main, #00a4dc);
     outline-offset: 0.12em;
 }
