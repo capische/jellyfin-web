@@ -281,9 +281,24 @@ const paintTv = (view: HTMLElement) => {
         focusManager.focus(skip ?? pause);
     };
     window.addEventListener('keydown', onOk, true);
+
+    // The wheel (the Magic Remote's; pr.1, the user 2026-12-15) shows hidden controls as Up does: through the same synthetic Up,
+    // so focus lands on the rail. Upstream turns the volume with it and never shows them; on the TV the wheel no longer changes
+    // the volume (the remote has its own keys), and with the controls shown it does nothing, so the rest of one scroll neither
+    // turns the volume nor scrolls the page. A dialog (a track list) and the subtitle appearance panel keep their own wheel.
+    const onWheel = (e: WheelEvent) => {
+        if (!low || view.classList.contains('hide') || !playbackManager.getCurrentPlayer()) return;
+        if (document.querySelector('.dialogContainer .dialog, .playerSubtitleSettings-panel')) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!low.classList.contains('videoOsdBottom-hidden') && !low.classList.contains('hide')) return;
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true, cancelable: true }));
+    };
+    window.addEventListener('wheel', onWheel, { capture: true, passive: false });
     return () => {
         state.disconnect();
         window.removeEventListener('keydown', onOk, true);
+        window.removeEventListener('wheel', onWheel, { capture: true });
     };
 };
 
