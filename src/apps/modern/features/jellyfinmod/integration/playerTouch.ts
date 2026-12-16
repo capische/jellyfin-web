@@ -231,6 +231,13 @@ const tracksButton = (view: HTMLElement) => {
     return tracks;
 };
 
+/** The player's own volume (the video element's, 0–100), not playbackManager's: on a TV the app reports a physical volume control,
+ * so playbackManager's volumeUp / volumeDown do nothing there and its getVolume answers a fixed 1 (pr.6: the G2 showed "1" and
+ * the wheel changed nothing). The element's volume sits under the TV's own and starts at 100 on each playback there (upstream
+ * restores a saved volume only where the app has no physical control). */
+type OwnVolume = { getVolume?: () => number, volumeUp?: () => void, volumeDown?: () => void, isMuted?: () => boolean, setMute?: (mute: boolean) => void };
+const ownVolume = (player: unknown) => player as OwnVolume | undefined;
+
 /** The TV's volume level, design C (pr.5, chosen by the user 2026-12-15; player-controls.md): the number, a standing track and the
  * speaker glyph on one glass pill at the right. Drawn from the player's `volumechange`; shown by a wheel notch, it fades φ² s
  * (2.618 s) after the last one (the fade's 0.236 s is in playerTv.scss). */
@@ -249,8 +256,8 @@ const volumeLevel = (view: HTMLElement) => {
     const draw = () => {
         const player = bound;
         if (!player) return;
-        const level = Math.max(0, Math.min(100, Math.round(playbackManager.getVolume(player) ?? 0)));
-        const muted = !!playbackManager.isMuted(player);
+        const level = Math.max(0, Math.min(100, Math.round(ownVolume(player)?.getVolume?.() ?? 0)));
+        const muted = !!ownVolume(player)?.isMuted?.();
         let name: keyof typeof icons = 'audio';
         if (muted) name = 'volumeOff';
         else if (level === 0) name = 'volumeZero';
@@ -357,10 +364,13 @@ const paintTv = (view: HTMLElement) => {
         e.stopImmediatePropagation();
         const player = playbackManager.getCurrentPlayer();
         if (e.deltaY) {
-            if (playbackManager.isMuted(player)) playbackManager.setMute(false, player);
-            if (e.deltaY < 0) playbackManager.volumeUp(player);
-            else playbackManager.volumeDown(player);
-            volume.show(player);
+            const own = ownVolume(player);
+            if (own?.volumeUp && own.volumeDown && own.getVolume) {
+                if (own.isMuted?.()) own.setMute?.(false);
+                if (e.deltaY < 0) own.volumeUp();
+                else own.volumeDown();
+                volume.show(player);
+            }
         }
         if (!low.classList.contains('videoOsdBottom-hidden') && !low.classList.contains('hide')) return;
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true, cancelable: true }));

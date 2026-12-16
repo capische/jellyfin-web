@@ -122,7 +122,7 @@ pauses, then shows them with focus on Play/Pause (pr.2, the user 2026-12-15; unt
 unchanged), so a second OK on that disc undoes it; **Left / Right** show them with focus on the rail
 and seek by the skip length on that first press (upstream's rail step, committed after 1 s or at once by OK; no second seek);
 **Up** shows them on the rail without seeking; so does the **wheel** (the Magic Remote's; pr.1, the user 2026-12-15: upstream turns
-the volume with it and never shows the controls). Each notch also turns the player's volume by upstream's step of 2 (0–100; a
+the volume with it and never shows the controls). Each notch also turns the player's own volume (the video element's, not playbackManager's, which does nothing on a TV that reports a physical volume control and answers 1; pr.6) by upstream's step of 2 (0–100; a
 notch while muted unmutes first) and shows the **volume level**, design C (pr.5, chosen by the user 2026-12-15, "C"; workspace
 `reviews/tv-response/player-volume`): one glass pill as wide as a disc (60 px), its right edge on the s2 gutter, centred on the
 height; top to bottom, s0 padding and s0 apart, the number s0 600, the rail's track standing up s5 tall and s-2 wide (white 30 %,
@@ -130,7 +130,7 @@ primary fill from the bottom) and the speaker glyph s1 (Audio's from 50, the one
 **the crossed speaker when muted**, the user 2026-12-15, with the fill white 38.2 % and the number 61.8 %). It shows on a notch,
 follows the player's `volumechange`, and fades over 0.236 s (φ⁻³ s) 2.618 s (φ² s) after the last notch. Upstream's own volume
 overlay (loaded in a browser, not in the webOS app) is not drawn on the TV player. The wheel never seeks or
-scrolls the page; over an open list (the mod's design dialogs too) or the subtitle appearance panel the wheel scrolls it and the volume stays as it is. OK on the rail toggles playback; Back cancels a countdown first, then hides the
+scrolls the page; over an open list (the mod's design dialogs too) or the subtitle appearance panel the wheel scrolls it and the volume stays as it is. The controls do not hide while one of the player's lists is open (Audio, Subtitles, More, the subtitle appearance lists; pr.7: they hid and left the list alone on screen); the idle timer starts again when it closes. OK on the rail toggles playback; Back cancels a countdown first, then hides the
 controls, then leaves the player. OK while a countdown runs with the controls hidden cancels it (focus is on its ×). **Up with
 the controls hidden while a cancelled countdown's Skip shows** (skp.1) shows them with focus on Skip, one press; Down from Skip
 goes to the rail, Up from the rail back to Skip (from an action, Up, Up). Skip takes no focus by itself, and loses it when the
