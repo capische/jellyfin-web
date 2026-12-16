@@ -38,7 +38,9 @@ import { setBackdropTransparency, TRANSPARENCY_LEVEL } from 'components/backdrop
 import { pluginManager } from 'components/pluginManager';
 
 function getOpenedDialog() {
-    return document.querySelector('.dialogContainer .dialog.opened');
+    // JellyfinMod (pr.7): the mod's design dialogs (the player's lists) carry no 'dialog' class; seen here, the controls stay while
+    // one is open and the idle timer restarts when it closes, as upstream does for its own dialogs.
+    return document.querySelector('.dialogContainer .dialog.opened, .dialogContainer > .opened[data-design-dialog]');
 }
 
 export default function (view) {

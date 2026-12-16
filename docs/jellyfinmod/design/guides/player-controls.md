@@ -130,7 +130,7 @@ primary fill from the bottom) and the speaker glyph s1 (Audio's from 50, the one
 **the crossed speaker when muted**, the user 2026-12-15, with the fill white 38.2 % and the number 61.8 %). It shows on a notch,
 follows the player's `volumechange`, and fades over 0.236 s (φ⁻³ s) 2.618 s (φ² s) after the last notch. Upstream's own volume
 overlay (loaded in a browser, not in the webOS app) is not drawn on the TV player. The wheel never seeks or
-scrolls the page; over an open list (the mod's design dialogs too) or the subtitle appearance panel the wheel scrolls it and the volume stays as it is. OK on the rail toggles playback; Back cancels a countdown first, then hides the
+scrolls the page; over an open list (the mod's design dialogs too) or the subtitle appearance panel the wheel scrolls it and the volume stays as it is. The controls do not hide while one of the player's lists is open (Audio, Subtitles, More, the subtitle appearance lists; pr.7: they hid and left the list alone on screen); the idle timer starts again when it closes. OK on the rail toggles playback; Back cancels a countdown first, then hides the
 controls, then leaves the player. OK while a countdown runs with the controls hidden cancels it (focus is on its ×). **Up with
 the controls hidden while a cancelled countdown's Skip shows** (skp.1) shows them with focus on Skip, one press; Down from Skip
 goes to the rail, Up from the rail back to Skip (from an action, Up, Up). Skip takes no focus by itself, and loses it when the
