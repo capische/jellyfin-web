@@ -122,7 +122,7 @@ pauses, then shows them with focus on Play/Pause (pr.2, the user 2026-12-15; unt
 unchanged), so a second OK on that disc undoes it; **Left / Right** show them with focus on the rail
 and seek by the skip length on that first press (upstream's rail step, committed after 1 s or at once by OK; no second seek);
 **Up** shows them on the rail without seeking; so does the **wheel** (the Magic Remote's; pr.1, the user 2026-12-15: upstream turns
-the volume with it and never shows the controls). Each notch also turns the player's volume by upstream's step of 2 (0–100; a
+the volume with it and never shows the controls). Each notch also turns the player's own volume (the video element's, not playbackManager's, which does nothing on a TV that reports a physical volume control and answers 1; pr.6) by upstream's step of 2 (0–100; a
 notch while muted unmutes first) and shows the **volume level**, design C (pr.5, chosen by the user 2026-12-15, "C"; workspace
 `reviews/tv-response/player-volume`): one glass pill as wide as a disc (60 px), its right edge on the s2 gutter, centred on the
 height; top to bottom, s0 padding and s0 apart, the number s0 600, the rail's track standing up s5 tall and s-2 wide (white 30 %,
