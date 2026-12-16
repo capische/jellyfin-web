@@ -41,7 +41,9 @@ OK on Style turns the same list into the Style menu, placed again against the co
 - **Preview on remote focus, commit on OK, Back reverts** (Astra's change): focusing a chip draws its value on the picture at once
   (one value at a time differs from the kept set, so a move to the other row previews only that row's value); OK keeps it; the
   title row and More Options show the kept values. Back, OK on the title, a choice of track, More Options and any close of the
-  list (outside click, the controls timing out) put back what was kept. A pointer's hover never previews; its click keeps.
+  list (outside click, the controls timing out) put back what was kept. A pointer's hover never previews; its click keeps. "Remote focus" is the last input being a key, not a pointer move or press
+  (`isRemoteFocus`), so the D-pad previews again right after a Magic Remote click; upstream's `ds-pointer` stays set in the player
+  until Tab and is not used for this. The wheel over the list scrolls it and changes no value.
 - Entering lands on the **current size** (Normal when the size is not one of the five). Up and Down move between the title, Size,
   Color and More Options, landing on a row's kept value (its first chip when the value is not offered); Left and Right walk a row
   and stop at its ends; nothing seeks. Back returns to the tracks with the focus on Style.

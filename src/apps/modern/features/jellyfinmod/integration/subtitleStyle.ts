@@ -89,5 +89,17 @@ export const createDraft = (profile: SubtitleProfile = 'primary') => {
 
 export type SubtitleDraft = ReturnType<typeof createDraft>;
 
-/** Remote focus, not a pointer (`ds-pointer` marks pointer input on <html>, menus.md). */
-export const isRemoteFocus = () => !document.documentElement.classList.contains('ds-pointer');
+// The last input, for the preview: a key previews, a pointer's hover does not. Not `ds-pointer` (design/Root.tsx), which the player
+// keeps after a click until Tab, so one Magic Remote click would end the D-pad preview for the rest of the session.
+let lastInput: 'key' | 'pointer' = 'key';
+if (typeof document !== 'undefined') {
+    const set = (input: typeof lastInput) => () => {
+        lastInput = input;
+    };
+    document.addEventListener('keydown', set('key'), true);
+    document.addEventListener('pointerdown', set('pointer'), true);
+    document.addEventListener('pointermove', set('pointer'), true);
+}
+
+/** Focus that came from a remote's or keyboard's key, not a pointer. */
+export const isRemoteFocus = () => lastInput === 'key';
