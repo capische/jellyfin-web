@@ -1,0 +1,93 @@
+/* The subtitle style's values and its draft (ss.1, B2 with Astra's changes, approved by the user 2026-12-15; guide
+   subtitle-style.md). Shared by the Subtitles list's Style menu (design/SubtitleStyle.tsx) and the Subtitle Appearance panel
+   (components/playback/playerSubtitleSettings.js). The values are upstream's subtitle appearance settings, stored on the device
+   (userSettings), and the player draws them through its own updateSubtitleAppearance. */
+import globalize from 'lib/globalize';
+import { playbackManager } from 'components/playback/playbackmanager';
+import { currentSettings as userSettings, SECONDARY_SUBTITLE_APPEARANCE_KEY } from 'scripts/settings/userSettings';
+
+export type SubtitleProfile = 'primary' | 'secondary';
+export type Appearance = Record<string, string | number | undefined>;
+/** A value and its name: a translation key, or the name itself where upstream has none. */
+export type Choice = [value: string, name: string];
+
+export const SIZES: Choice[] = [['tiniest', 'Tiniest'], ['tinier', 'Tinier'], ['tiny', 'Tiny'], ['extrasmaller', 'ExtraSmaller'],
+    ['smaller', 'Smaller'], ['small', 'Small'], ['', 'Normal'], ['large', 'Large'], ['larger', 'Larger'], ['extralarge', 'ExtraLarge']];
+export const WEIGHTS: Choice[] = [['thinnest', 'Thinnest'], ['thinner', 'Thinner'], ['thin', 'Thin'], ['normal', 'Normal'], ['bold', 'Bold']];
+export const FONTS: Choice[] = [['', 'Default'], ['typewriter', 'Typewriter'], ['print', 'Print'], ['console', 'Console'],
+    ['cursive', 'Cursive'], ['casual', 'Casual'], ['smallcaps', 'SmallCaps']];
+// Settings > Subtitles' TV colour list.
+export const COLOURS: Choice[] = [['#ffffff', 'SubtitleWhite'], ['#d3d3d3', 'SubtitleLightGray'], ['#808080', 'SubtitleGray'],
+    ['#505050', 'SubtitleDarkGray'], ['#ffff00', 'SubtitleYellow'], ['#008000', 'SubtitleGreen'], ['#00ffff', 'SubtitleCyan'],
+    ['#0000ff', 'SubtitleBlue'], ['#ff00ff', 'SubtitleMagenta'], ['#ff0000', 'SubtitleRed'], ['#000000', 'SubtitleBlack']];
+// Upstream's textBackground takes any CSS colour; the panel offers black at the φ alphas (0, 38.2, 61.8 and 85.4 %).
+export const BACKGROUNDS: Choice[] = [['transparent', 'None'], ['rgba(0, 0, 0, 0.382)', 'Light'], ['rgba(0, 0, 0, 0.618)', 'Medium'],
+    ['rgba(0, 0, 0, 0.854)', 'Dark']];
+export const SHADOWS: Choice[] = [['none', 'None'], ['raised', 'Raised'], ['depressed', 'Depressed'], ['uniform', 'Uniform'], ['', 'DropShadow']];
+export const POSITIONS: Choice[] = [['top', 'PositionTop'], ['bottom', 'PositionBottom'], ['bottom-left', 'PositionBottomLeft'],
+    ['bottom-right', 'PositionBottomRight']];
+
+/** The Style menu's chips: five sizes and three colours (Astra's change); the full lists stay in the panel. */
+export const QUICK_SIZES = ['smaller', 'small', '', 'large', 'larger'];
+export const QUICK_COLOURS = ['#ffffff', '#ffff00', '#00ffff'];
+
+const WORDS = new Set(['None', 'Light', 'Medium', 'Dark']);
+const keyOf = (profile: SubtitleProfile) => profile === 'secondary' ? SECONDARY_SUBTITLE_APPEARANCE_KEY : undefined;
+
+/** A choice's name: upstream's translation, or the mod's English word (Background has no upstream list). */
+export const choiceName = (choices: Choice[], value: unknown, fallback?: string) => {
+    const found = choices.find(choice => choice[0] === (value ?? ''));
+    if (!found) return fallback ?? String(value ?? '');
+    return WORDS.has(found[1]) && choices === BACKGROUNDS ? found[1] : globalize.translate(found[1]);
+};
+
+/** Missing values read as what the player draws for them. */
+export const readAppearance = (profile: SubtitleProfile = 'primary'): Appearance => {
+    const settings = userSettings.getSubtitleAppearanceSettings(keyOf(profile)) as Appearance;
+    return { ...settings, textSize: settings.textSize ?? '', textColor: settings.textColor || '#ffffff',
+        textWeight: settings.textWeight || 'normal', textBackground: settings.textBackground || 'transparent' };
+};
+
+export const writeAppearance = (settings: Appearance, profile: SubtitleProfile = 'primary') => {
+    userSettings.setSubtitleAppearanceSettings(settings, keyOf(profile));
+    (playbackManager.getCurrentPlayer() as { updateSubtitleAppearance?: () => void } | null)?.updateSubtitleAppearance?.();
+};
+
+/** "Normal · White": the Style row's hint. A size or colour saved elsewhere reads by its own name (a custom colour by its value). */
+export const styleHint = (settings = readAppearance()) =>
+    `${choiceName(SIZES, settings.textSize)} · ${choiceName(COLOURS, settings.textColor)}`;
+
+/** Preview on focus, commit on OK, revert on Back or close (Astra's change): one value at a time differs from the committed set,
+ * so moving to another row previews only that row's value. Pointer hover never previews (the caller asks only for remote focus). */
+export const createDraft = (profile: SubtitleProfile = 'primary') => {
+    let committed = readAppearance(profile);
+    let dirty = false;
+    return {
+        get: () => committed,
+        preview(key: string, value: string | number) {
+            dirty = true;
+            writeAppearance({ ...committed, [key]: value }, profile);
+        },
+        commit(key: string, value: string | number) {
+            committed = { ...committed, [key]: value };
+            dirty = false;
+            writeAppearance(committed, profile);
+        },
+        revert() {
+            if (!dirty) return;
+            dirty = false;
+            writeAppearance(committed, profile);
+        },
+        /** Reset to Defaults: the profile's saved values go, as upstream's Reset did. */
+        reset() {
+            dirty = false;
+            writeAppearance({}, profile);
+            committed = readAppearance(profile);
+        }
+    };
+};
+
+export type SubtitleDraft = ReturnType<typeof createDraft>;
+
+/** Remote focus, not a pointer (`ds-pointer` marks pointer input on <html>, menus.md). */
+export const isRemoteFocus = () => !document.documentElement.classList.contains('ds-pointer');

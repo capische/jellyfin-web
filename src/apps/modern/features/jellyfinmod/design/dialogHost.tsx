@@ -33,8 +33,9 @@ export const returnFocus = (opener: HTMLElement | null) => {
 };
 
 /** Keep dialogHelper's host, history, backdrop and focus scope;
-replace only its contents. */
-export const mountDialog = (host: HTMLElement, children: ReactNode, close: () => void, menu = false) => {
+replace only its contents. A menu's `intercept` takes keys first and answers whether it used them (the Subtitles list's Style menu,
+SubtitleStyle.tsx, walks its chip rows and goes back a level on Back). */
+export const mountDialog = (host: HTMLElement, children: ReactNode, close: () => void, menu = false, intercept?: (name: string) => boolean) => {
     host.className = 'focuscontainer hide jfmod-designDialogHost';
     host.dataset.designDialog = 'true';
     host.style.animation = 'none';
@@ -54,6 +55,12 @@ export const mountDialog = (host: HTMLElement, children: ReactNode, close: () =>
             return;
         }
         if (!isTopDialog(host)) return;
+        if (intercept?.(name)) {
+            event.preventDefault();
+            event.stopPropagation();
+            event.stopImmediatePropagation();
+            return;
+        }
         if (isBackKey(name)) {
             event.preventDefault();
             event.stopPropagation();

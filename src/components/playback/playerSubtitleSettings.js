@@ -1,244 +1,221 @@
 import escapeHtml from 'escape-html';
-import { attachSliderValue } from 'components/subtitlesettings/sliderValue';
-import { DEFAULT_SUBTITLE_POSITION } from 'components/subtitlesettings/subtitlePlacement';
-import layoutManager from 'components/layoutManager';
+import focusManager from 'components/focusManager';
 import globalize from 'lib/globalize';
 import keyboardnavigation from 'scripts/keyboardNavigation';
+import { titleCase } from 'apps/modern/features/jellyfinmod/design/titleModel';
 import {
-    currentSettings as userSettings,
-    SECONDARY_SUBTITLE_APPEARANCE_KEY
-} from 'scripts/settings/userSettings';
+    BACKGROUNDS, COLOURS, FONTS, POSITIONS, SHADOWS, SIZES, WEIGHTS,
+    choiceName, createDraft, isRemoteFocus
+} from 'apps/modern/features/jellyfinmod/integration/subtitleStyle';
 
-import '../../elements/emby-button/emby-button';
-import '../../elements/emby-button/paper-icon-button-light';
-import '../../elements/emby-input/emby-input';
-import '../../elements/emby-select/emby-select';
-import '../../elements/emby-slider/emby-slider';
 import './playerSubtitleSettings.scss';
 import template from './playerSubtitleSettings.template.html';
 
-// The TV colour list, as in Settings > Subtitles on TV.
-const SUBTITLE_TEXT_COLOURS = [
-    ['#ffffff', 'SubtitleWhite'],
-    ['#d3d3d3', 'SubtitleLightGray'],
-    ['#808080', 'SubtitleGray'],
-    ['#505050', 'SubtitleDarkGray'],
-    ['#ffff00', 'SubtitleYellow'],
-    ['#008000', 'SubtitleGreen'],
-    ['#00ffff', 'SubtitleCyan'],
-    ['#0000ff', 'SubtitleBlue'],
-    ['#ff00ff', 'SubtitleMagenta'],
-    ['#ff0000', 'SubtitleRed'],
-    ['#000000', 'SubtitleBlack']
+/* The Subtitle Appearance panel (ss.1, round 1's panel on glass, approved by the user 2026-12-15 with B2 and Astra's changes;
+   guide subtitle-style.md, mockup reviews/subtitle-appearance). Each setting is one row with its value; OK opens its values in
+   place of the rows, the focused value previews live on the picture, OK keeps it and Back reverts it. Vertical Position is a
+   stepper (Left / Right). Changes save as they are kept; Reset to Defaults, the last row, clears the profile. */
+
+const ROWS = [
+    { key: 'textSize', label: 'LabelTextSize', choices: SIZES },
+    { key: 'textWeight', label: 'LabelTextWeight', choices: WEIGHTS },
+    { key: 'font', label: 'LabelFont', choices: FONTS },
+    { key: 'textColor', label: 'LabelTextColor', choices: COLOURS, swatch: true },
+    { key: 'textBackground', name: 'Background', choices: BACKGROUNDS, background: true },
+    { key: 'dropShadow', label: 'LabelDropShadow', choices: SHADOWS },
+    { key: 'position', label: 'LabelSubtitlePosition', choices: POSITIONS },
+    { key: 'verticalPosition', label: 'LabelSubtitleVerticalPosition', stepper: { min: 0, max: 16 } }
 ];
 
-const PROFILE_KEYS = {
-    primary: undefined,
-    secondary: SECONDARY_SUBTITLE_APPEARANCE_KEY
+const PATHS = {
+    back: 'M15.4 5.4 8.8 12l6.6 6.6 1.4-1.4L11.6 12l5.2-5.2z',
+    chev: 'M8.6 5.4 15.2 12l-6.6 6.6-1.4-1.4 5.2-5.2-5.2-5.2z',
+    tick: 'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z',
+    reset: 'M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z'
 };
+const svg = (name, cls) => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
+const rowName = (row) => row.name || titleCase(globalize.translate(row.label));
 
 export default class PlayerSubtitleSettings {
     constructor(options) {
         this.options = options;
-        this.activeProfile = 'primary';
+        this.profile = 'primary';
+        this.draft = createDraft(this.profile);
+        this.open = null;
         this.element = document.createElement('div');
-        // 'boxedSelectMenus' keeps the select action sheets compact so the panel
-        // and the video behind it stay visible while picking a value.
-        this.element.classList.add('playerSubtitleSettings', 'boxedSelectMenus');
+        this.element.classList.add('playerSubtitleSettings', 'jfmod-sa', 'focuscontainer');
         this.element.innerHTML = globalize.translateHtml(template, 'core');
-        if (layoutManager.tv) {
-            this.useColourList();
-        }
+        this.rows = this.element.querySelector('.jfmod-saRows');
 
         this.onClick = this.onClick.bind(this);
-        this.onFieldChange = this.onFieldChange.bind(this);
         this.onKeyDown = this.onKeyDown.bind(this);
+        this.onFocus = this.onFocus.bind(this);
         this.updateSubtitleLayout = this.updateSubtitleLayout.bind(this);
-
         this.element.addEventListener('click', this.onClick);
         this.element.addEventListener('keydown', this.onKeyDown);
-        // Bound per field rather than delegated: where a native dropdown is unavailable
-        // (webOS, Tizen) emby-select dispatches a non-bubbling synthetic 'change', which
-        // would never reach a listener on the container.
-        this.fields = Array.from(this.element.querySelectorAll('.playerSubtitleSettings-field'));
-        this.fields.forEach((field) => {
-            field.addEventListener('change', this.onFieldChange);
-            field.addEventListener('input', this.onFieldChange);
-        });
+        this.element.addEventListener('focusin', this.onFocus);
         document.documentElement.classList.add('playerSubtitleSettings-open');
         options.container.appendChild(this.element);
         window.addEventListener('resize', this.updateSubtitleLayout);
-
-        this.sliderValue = attachSliderValue(
-            this.element.querySelector('[data-setting="verticalPosition"]'));
-        this.loadProfile();
-        this.setupTvNavigation();
+        this.render('textSize');
         this.updateSubtitleLayout();
-        this.element.querySelector('.playerSubtitleSettings-close').focus();
     }
 
-    /**
-     * Open the panel up to a remote.
-     *
-     * Spatial navigation skips a range input outright, and skips anything carrying
-     * tabindex="-1" - which between them hid the vertical position slider and whichever
-     * profile tab was not currently selected. Both are opt-in, so only the TV layout pays
-     * for them.
-     */
-    setupTvNavigation() {
-        if (!layoutManager.tv) return;
-
-        // Without this the panel is not a focus container, so spatial navigation resolves
-        // against the whole document: it wanders off into the player controls behind the
-        // panel - SyncPlay and friends - and several of the panel's own stops become
-        // unreachable because something in the background wins on distance. Dialogs get
-        // this from dialogHelper; the panel is not one, so it says so itself.
-        this.element.classList.add('focuscontainer');
-
-        this.element.querySelectorAll('.playerSubtitleSettings-profile').forEach((button) => {
-            button.tabIndex = 0;
-        });
-
-        const slider = this.element.querySelector('[data-setting="verticalPosition"]');
-
-        // The custom element is only upgraded once the panel is in the document, so its
-        // methods are not there yet on this tick.
-        setTimeout(() => {
-            slider.classList.add('focusable');
-            slider.enableKeyboardDragging?.();
-        }, 0);
-    }
-
-    get appearanceKey() {
-        return PROFILE_KEYS[this.activeProfile];
-    }
-
-    /**
-     * A TV has no colour picker to open, so the colour input does nothing there. Swaps it for
-     * the list Settings > Subtitles offers on TV, each colour with its dot, and a dot in the
-     * closed field showing the current one.
-     */
-    useColourList() {
-        const input = this.element.querySelector('[data-setting="textColor"]');
-        const container = input.closest('.selectContainer');
-        const options = SUBTITLE_TEXT_COLOURS
-            .map(([value, key]) => `<option value="${value}" data-swatch="${value}">${escapeHtml(globalize.translate(key))}</option>`)
-            .join('');
-        container.classList.add('playerSubtitleSettings-colour');
-        container.innerHTML = `<select is="emby-select" class="playerSubtitleSettings-field" data-setting="textColor" label="${escapeHtml(globalize.translate('LabelTextColor'))}">${options}</select>`
-            + '<span class="playerSubtitleSettings-colourDot" aria-hidden="true"></span>';
-    }
-
-    updateColourDot() {
-        const dot = this.element.querySelector('.playerSubtitleSettings-colourDot');
-        if (dot) {
-            dot.style.backgroundColor = this.element.querySelector('[data-setting="textColor"]').value || 'transparent';
+    /** The rows, or the values of the open setting in their place; `focusKey` is the stop to focus. */
+    render(focusKey) {
+        const value = this.draft.get();
+        let html = '';
+        if (this.open) {
+            const row = ROWS.find(r => r.key === this.open);
+            html += `<div class="jfmod-saRow jfmod-saBack" tabindex="0" data-stop="back">${svg('back', 'jfmod-saIc')}<span class="jfmod-saName">${escapeHtml(rowName(row))}</span></div><div class="jfmod-saHr"></div>`;
+            row.choices.forEach(([v]) => {
+                const current = (value[row.key] ?? '') === v;
+                html += `<div class="jfmod-saRow jfmod-saOpt${current ? ' jfmod-saCur' : ''}" role="menuitemradio" aria-checked="${current}" tabindex="0" data-stop="v" data-v="${escapeHtml(v)}">`
+                    + svg('tick', 'jfmod-saTick') + this.mark(row, v) + `<span class="jfmod-saName">${escapeHtml(choiceName(row.choices, v))}</span></div>`;
+            });
+        } else {
+            ROWS.forEach(row => {
+                const v = value[row.key];
+                if (row.stepper) {
+                    const n = parseInt(v, 10) || 0;
+                    html += `<div class="jfmod-saRow" tabindex="0" data-stop="${row.key}"><span class="jfmod-saName">${escapeHtml(rowName(row))}</span><span class="jfmod-saStep">`
+                        + `<i data-step="-1" class="${n <= row.stepper.min ? 'jfmod-saOff' : ''}">${svg('back', '')}</i><b>${n}</b><i data-step="1" class="${n >= row.stepper.max ? 'jfmod-saOff' : ''}">${svg('chev', '')}</i></span></div>`;
+                } else {
+                    html += `<div class="jfmod-saRow" role="menuitem" tabindex="0" data-stop="${row.key}"><span class="jfmod-saName">${escapeHtml(rowName(row))}</span>`
+                        + `<span class="jfmod-saVal">${this.mark(row, v)}${escapeHtml(choiceName(row.choices, v))}</span>${svg('chev', 'jfmod-saChev')}</div>`;
+                }
+            });
+            html += `<div class="jfmod-saHr"></div><div class="jfmod-saRow" role="menuitem" tabindex="0" data-stop="reset">${svg('reset', 'jfmod-saIc')}<span class="jfmod-saName">Reset to Defaults</span></div>`;
         }
+        this.rows.innerHTML = html;
+        // A setting's values stand alone, as in the mockup: no title or tabs above its back row.
+        this.element.querySelector('.jfmod-saTabs').hidden = !!this.open;
+        this.element.querySelector('.jfmod-saHead').hidden = !!this.open;
+        this.element.querySelectorAll('.jfmod-saTab').forEach(tab => {
+            tab.setAttribute('aria-selected', String(tab.dataset.profile === this.profile));
+        });
+        const target = focusKey && (this.rows.querySelector(focusKey === 'v' ? '.jfmod-saCur' : `[data-stop="${focusKey}"]`)
+            || this.element.querySelector(`[data-stop="${focusKey}"]`));
+        if (target) focusManager.focus(target);
     }
 
-    loadProfile() {
-        const settings = userSettings.getSubtitleAppearanceSettings(this.appearanceKey);
-        const fields = this.element.querySelectorAll('.playerSubtitleSettings-field');
-        fields.forEach((field) => {
-            const value = settings[field.dataset.setting];
-            if (field.dataset.setting === 'textColor') {
-                field.value = value || '#ffffff';
-            } else if (field.dataset.setting === 'verticalPosition') {
-                field.value = value ?? 0;
-            } else if (field.dataset.setting === 'textWeight') {
-                field.value = value || 'normal';
-            } else if (field.dataset.setting === 'position') {
-                field.value = value || DEFAULT_SUBTITLE_POSITION;
-            } else {
-                field.value = value || '';
-            }
-        });
+    mark(row, v) {
+        if (row.swatch) return `<span class="jfmod-saSwatch" style="background:${escapeHtml(v || 'transparent')}"></span>`;
+        if (row.background) return `<span class="jfmod-saBg" style="background:${escapeHtml(v || 'transparent')}"></span>`;
+        return '';
+    }
 
-        this.sliderValue?.update();
-        this.updateColourDot();
+    stops() {
+        return [this.element.querySelector('.jfmod-saTabs:not([hidden])'), ...this.rows.querySelectorAll('[data-stop]')].filter(Boolean);
     }
 
     selectProfile(profile) {
-        if (!Object.prototype.hasOwnProperty.call(PROFILE_KEYS, profile) || profile === this.activeProfile) return;
-
-        this.activeProfile = profile;
-        let selectedButton;
-        this.element.querySelectorAll('.playerSubtitleSettings-profile').forEach((button) => {
-            const selected = button.dataset.profile === profile;
-            button.setAttribute('aria-selected', selected ? 'true' : 'false');
-            // A roving tabindex is what a keyboard expects, but it hides the unselected tab
-            // from spatial navigation, which is the only way a remote can reach it.
-            button.tabIndex = selected || layoutManager.tv ? 0 : -1;
-            if (selected) {
-                selectedButton = button;
-            }
-        });
-        this.element.querySelector('.playerSubtitleSettings-fields').setAttribute('aria-labelledby', selectedButton.id);
-        this.loadProfile();
+        if (profile === this.profile) return;
+        this.draft.revert();
+        this.profile = profile;
+        this.draft = createDraft(profile);
+        this.render('tabs');
     }
 
-    onFieldChange(event) {
-        const field = event.currentTarget;
+    openValues(key) {
+        this.open = key;
+        this.render('v');
+        if (!this.rows.querySelector('.jfmod-saCur')) focusManager.focus(this.rows.querySelector('.jfmod-saOpt'));
+    }
 
-        const settings = userSettings.getSubtitleAppearanceSettings(this.appearanceKey);
-        settings[field.dataset.setting] = field.value;
-        userSettings.setSubtitleAppearanceSettings(settings, this.appearanceKey);
-        if (field.dataset.setting === 'textColor') {
-            this.updateColourDot();
+    /** Back to the rows on the setting; an unconfirmed preview goes. */
+    closeValues() {
+        const key = this.open;
+        this.draft.revert();
+        this.open = null;
+        this.render(key);
+    }
+
+    step(row, delta) {
+        const n = parseInt(this.draft.get()[row.key], 10) || 0;
+        const next = Math.max(row.stepper.min, Math.min(row.stepper.max, n + delta));
+        if (next !== n) this.draft.commit(row.key, next);
+        this.render(row.key);
+    }
+
+    activate(stop) {
+        const id = stop.dataset.stop;
+        if (id === 'back') {
+            this.closeValues();
+        } else if (id === 'v') {
+            this.draft.commit(this.open, stop.dataset.v);
+            const key = this.open;
+            this.open = null;
+            this.render(key);
+        } else if (id === 'reset') {
+            this.draft.reset();
+            this.render('reset');
+        } else if (ROWS.some(r => r.key === id && r.choices)) {
+            this.openValues(id);
         }
-        this.options.player?.updateSubtitleAppearance?.();
+    }
+
+    /** A remote's focus on a value previews it on the picture; a pointer's does not. */
+    onFocus(event) {
+        const stop = event.target.closest?.('[data-stop]');
+        if (!stop || !this.open) return;
+        if (stop.dataset.stop === 'v' && isRemoteFocus()) this.draft.preview(this.open, stop.dataset.v);
+        else if (stop.dataset.stop === 'back') this.draft.revert();
     }
 
     onClick(event) {
-        const profileButton = event.target.closest('.playerSubtitleSettings-profile');
-        if (profileButton) {
-            this.selectProfile(profileButton.dataset.profile);
+        const tab = event.target.closest('.jfmod-saTab');
+        if (tab) {
+            this.selectProfile(tab.dataset.profile);
             return;
         }
-
-        if (event.target.closest('.playerSubtitleSettings-reset')) {
-            userSettings.setSubtitleAppearanceSettings({}, this.appearanceKey);
-            this.loadProfile();
-            this.options.player?.updateSubtitleAppearance?.();
-            return;
-        }
-
-        if (event.target.closest('.playerSubtitleSettings-close')
-            || event.target.closest('.playerSubtitleSettings-save')) {
+        if (event.target.closest('.jfmod-saClose')) {
             this.options.onClose?.();
+            return;
         }
+        const stepper = event.target.closest('[data-step]');
+        const stop = event.target.closest('[data-stop]');
+        if (stepper && stop) {
+            this.step(ROWS.find(r => r.key === stop.dataset.stop), parseInt(stepper.dataset.step, 10));
+            return;
+        }
+        if (stop && stop.dataset.stop !== 'tabs') this.activate(stop);
     }
 
     onKeyDown(event) {
-        // Remotes and gamepads report keys a browser keyboard never would, so the name has
-        // to be normalised before it can be compared.
+        // Remotes report keys a keyboard never would, so the name is normalised first.
         const key = keyboardnavigation.getKeyName(event);
-        const profileButton = event.target.closest('.playerSubtitleSettings-profile');
-        const tabKeys = [ 'ArrowLeft', 'ArrowRight', 'Home', 'End' ];
-
-        if (profileButton && tabKeys.includes(key)) {
-            const tabs = Array.from(this.element.querySelectorAll('.playerSubtitleSettings-profile'));
-            const currentIndex = tabs.indexOf(profileButton);
-            let nextIndex = key === 'ArrowLeft' ? currentIndex - 1 : currentIndex + 1;
-            if (key === 'Home') nextIndex = 0;
-            if (key === 'End') nextIndex = tabs.length - 1;
-            nextIndex = (nextIndex + tabs.length) % tabs.length;
-
+        const stop = event.target.closest?.('[data-stop]');
+        const take = () => {
             event.preventDefault();
-            tabs[nextIndex].focus();
-            this.selectProfile(tabs[nextIndex].dataset.profile);
+            event.stopPropagation();
+        };
+        if (key === 'Escape' || key === 'Back') {
+            // One level at a time: the values go back to the rows; the rows close the panel and bring the controls back. Kept from
+            // the player's Back command, which would hide the controls it brings back.
+            take();
+            if (this.open) this.closeValues();
+            else this.options.onClose?.();
             return;
         }
-
-        // 'Back' is what a webOS or Tizen remote sends, and it is not aliased to Escape.
-        // Without it the panel ignores the key and the player's global handler takes it as
-        // a request to leave playback altogether - and now that focus cannot wander out of
-        // the panel, this is the way out of it.
-        if (key === 'Escape' || key === 'Back') {
-            event.preventDefault();
-            // The panel's own Back: kept from the player's Back command, which would hide the controls it brings back.
-            event.stopPropagation();
-            this.options.onClose?.();
+        if (key === 'ArrowUp' || key === 'ArrowDown') {
+            take();
+            const stops = this.stops();
+            const next = stops[stops.indexOf(stop) + (key === 'ArrowUp' ? -1 : 1)];
+            if (next) focusManager.focus(next);
+            return;
+        }
+        if (key === 'ArrowLeft' || key === 'ArrowRight') {
+            take();
+            const delta = key === 'ArrowLeft' ? -1 : 1;
+            if (stop?.dataset.stop === 'tabs') this.selectProfile(delta < 0 ? 'primary' : 'secondary');
+            const row = ROWS.find(r => r.key === stop?.dataset.stop && r.stepper);
+            if (row) this.step(row, delta);
+            return;
+        }
+        if (key === 'Enter' && stop) {
+            take();
+            if (stop.dataset.stop !== 'tabs') this.activate(stop);
         }
     }
 
@@ -247,13 +224,11 @@ export default class PlayerSubtitleSettings {
     }
 
     destroy() {
+        // A previewed value that was never kept goes when the panel does.
+        this.draft.revert();
         this.element.removeEventListener('click', this.onClick);
         this.element.removeEventListener('keydown', this.onKeyDown);
-        this.fields.forEach((field) => {
-            field.removeEventListener('change', this.onFieldChange);
-            field.removeEventListener('input', this.onFieldChange);
-        });
-        this.sliderValue?.destroy();
+        this.element.removeEventListener('focusin', this.onFocus);
         window.removeEventListener('resize', this.updateSubtitleLayout);
         this.options.player?.setSubtitleSettingsOpen?.(false);
         document.documentElement.classList.remove('playerSubtitleSettings-open');
