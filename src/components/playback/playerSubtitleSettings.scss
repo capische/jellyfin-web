@@ -1,272 +1,258 @@
-@use '../../styles/mixins' as *;
+/* The Subtitle Appearance panel (ss.1, round 1's panel on glass, approved by the user 2026-12-15; guide subtitle-style.md, mockup
+   reviews/subtitle-appearance). B = the player's B (--jfmod-s0: 24.2 px on the TV, 18 px on a computer); sN = B·φᴺ.
+   Full height at the right, s6 wide, padding s1 / s0 / s0; the title B·φ^½ (1.272) 600; rows s2 high, s-1 inside and round,
+   s-4 apart; a row's value .854em at 70 % with a s-1 chevron s-2 after it; swatch s-1; dividers 1 px, s-2 above and below, s-1
+   in; the stepper's arrows s0 discs, s-2 apart. Tabs: tabs.md's segmented control (2.7816em, .236em inset, 1.4em corners).
+   Glass: card-glass.md's black 66 %, no blur on the TV; off the TV blur(12px) saturate(180%).
+   Named exceptions: the 40 px close target; the tabs' own values. webOS 6: no flex gap, min()/max() or :focus-visible. */
+/* stylelint-disable no-descending-specificity -- the TV and pointer focus rules follow the parts they style. */
 
-// Kept opaque off-TV, where the menus are opaque too.
-$panel-background: rgba(12, 12, 12, 0.86);
+.playerSubtitleSettings.jfmod-sa {
+    --sa-s-4: calc(var(--jfmod-s0, 18px) * 0.1458980338);
+    --sa-s-3: calc(var(--jfmod-s0, 18px) * 0.2360679775);
+    --sa-s-2: calc(var(--jfmod-s0, 18px) * 0.3819660113);
+    --sa-s-1: calc(var(--jfmod-s0, 18px) * 0.6180339887);
+    --sa-s0: var(--jfmod-s0, 18px);
+    --sa-s1: calc(var(--jfmod-s0, 18px) * 1.6180339887);
+    --sa-s2: calc(var(--jfmod-s0, 18px) * 2.6180339887);
 
-/* The width is a plain value, not a custom property, and there is no min()/max()
-   anywhere in this file. TV browsers predating Chrome 79 cannot parse those, and
-   a var() substituting an unparseable value is invalid at computed-value time:
-   the property drops to its initial value rather than the previous declaration,
-   which collapsed this panel to shrink-to-fit and took the subtitle container
-   down with it. Narrow viewports are handled with media queries instead, and the
-   inset that keeps subtitles clear of the panel is set from JS, which already
-   measures it. */
-.playerSubtitleSettings {
     position: fixed;
     z-index: 3;
     top: 0;
-    bottom: 0;
     right: 0;
-    width: 24rem;
-    padding-right: env(safe-area-inset-right);
-    color: #fff;
-    background: $panel-background;
+    bottom: 0;
+    box-sizing: border-box;
+    width: calc(var(--jfmod-s0, 18px) * 17.94427191);
+    padding: var(--sa-s1) var(--sa-s0) var(--sa-s0);
+    padding-right: calc(var(--sa-s0) + env(safe-area-inset-right));
     overflow-y: auto;
     overscroll-behavior: contain;
+    font-size: var(--sa-s0);
+    line-height: 1.272;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.66);
+    backdrop-filter: blur(12px) saturate(180%);
+    scrollbar-width: none;
 
-    .layout-tv & {
-        /* Undo the 125% TV baseline so the whole panel fits without scrolling. */
-        font-size: 0.78em;
-
-        /* The TV baseline is 125%, so this would otherwise eat half the screen. */
-        width: 17.5rem;
-
-        /* Matches the in-player menus rather than sitting heavier than them. */
-        @include player-overlay-surface;
-    }
+    &::-webkit-scrollbar { display: none; }
 }
+
+.layout-tv .playerSubtitleSettings.jfmod-sa { backdrop-filter: none; }
 
 @media all and (max-width: 28rem) {
-    .playerSubtitleSettings {
-        width: 88vw;
-    }
+    .playerSubtitleSettings.jfmod-sa { width: 88vw; }
 }
 
-@media all and (max-width: 44rem) {
-    .layout-tv .playerSubtitleSettings {
-        width: 40vw;
-    }
-}
+.jfmod-saHead[hidden] { display: none; }
 
-.playerSubtitleSettings-panel {
-    box-sizing: border-box;
-    min-height: 100%;
-    padding: 0 1.5em 1.5em;
-
-    .layout-tv & {
-        /* Extra inline padding keeps the fields clear of TV overscan. */
-        padding: 0 1.75em 1.5em 1.25em;
-    }
-}
-
-/* Bleeds over the panel padding so content scrolls underneath cleanly. */
-.playerSubtitleSettings-header {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    gap: 1em;
-    margin: 0 -1.5em;
-    padding: 1em 1.5em 0.6em;
-    background: $panel-background;
-
-    .layout-tv & {
-        margin: 0 -1.75em 0 -1.25em;
-        padding: 1em 1.75em 0.6em 1.25em;
-
-        /* Frosts whatever scrolls beneath it, which a flat translucent fill
-           would let show straight through. */
-        @include player-overlay-surface;
-    }
-}
-
-/* Set on webOS 6 and newer, which render the blur over video as a solid box.
-   They get the darker fill the in-player menus get. The header goes clear: it sits on the
-   panel's own fill, and a second translucent layer there would make a darker band. */
-.layout-tv.noPlayerOverlayBlur .playerSubtitleSettings {
-    backdrop-filter: none;
-
-    @include player-overlay-clear-fill;
-}
-
-.layout-tv.noPlayerOverlayBlur .playerSubtitleSettings-header {
-    backdrop-filter: none;
-    background: transparent;
-}
-
-.playerSubtitleSettings-title {
-    flex: 1;
-    margin: 0;
-
-    /* Small enough that 'Subtitle Appearance' stays on one line in the panel. */
-    font-size: 1.05em;
-}
-
-.playerSubtitleSettings-close {
-    flex: none;
-}
-
-.playerSubtitleSettings-profiles {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    margin: 0.75em 0 1.25em;
-    overflow: hidden;
-    border: 1px solid #606060;
-    border-radius: 0.375em;
-    background-color: #454545;
-}
-
-.playerSubtitleSettings-profile {
-    justify-content: center;
-    margin: 0;
-    padding: 0.6em 0.5em;
-    color: #ddd;
-    text-align: center;
-    background-color: #454545;
-    border: 0;
-    border-radius: 0;
-}
-
-.playerSubtitleSettings-profile + .playerSubtitleSettings-profile {
-    border-inline-start: 1px solid #666;
-}
-
-.playerSubtitleSettings-profile[aria-selected='true'] {
-    color: #000;
-    background-color: var(--theme-primary-color, #00a4dc);
-}
-
-/* On TV the segmented control loses its box.
-   Focus on TV means the control zooms, and a zoom inside a segmented box has nowhere to go:
-   the container's overflow clips it, and without the clip it collides with its neighbour.
-   Dropping the box gives the zoom the whole row to grow into. Selection stays a fill rather
-   than becoming an underline, so the pair still reads as tabs and not as links.
-
-   The focus rules are nested a level deeper than they need to be so they outrank the stock
-   .emby-button.show-focus:focus scale, rather than depending on which file loads last. They
-   key off :focus rather than the .show-focus class, so they do not need the custom element
-   to have been upgraded. */
-.layout-tv {
-    .playerSubtitleSettings-profiles {
-        gap: 0.75em;
-        overflow: visible;
-        border: 0;
-        background-color: transparent;
-    }
-
-    .playerSubtitleSettings-profile {
-        color: #9a9a9a;
-        font-weight: 600;
-        background-color: transparent;
-        border-radius: 0.375em;
-    }
-
-    .playerSubtitleSettings-profile + .playerSubtitleSettings-profile {
-        border-inline-start: 0;
-    }
-
-    .playerSubtitleSettings-profile[aria-selected='true'] {
-        color: #000;
-        background-color: var(--theme-primary-color, #00a4dc);
-    }
-
-    .playerSubtitleSettings-profiles .playerSubtitleSettings-profile:focus {
-        /* Positioned so the zoom lifts over its neighbour rather than under it. */
-        position: relative;
-        z-index: 1;
-        color: #fff;
-        transform: scale(1.16);
-    }
-
-    /* The selected tab is already filled, so it keeps its dark text when focused. */
-    .playerSubtitleSettings-profiles .playerSubtitleSettings-profile[aria-selected='true']:focus {
-        color: #000;
-    }
-}
-
-/* The stock field spacing is tuned for a full settings page; tighten it up so
-   every field fits in the panel. */
-.playerSubtitleSettings-fields {
-    .selectContainer,
-    .inputContainer,
-    .sliderContainer-settings {
-        margin-bottom: 1em;
-    }
-
-    .selectLabel,
-    .inputLabel,
-    .sliderLabel {
-        margin-bottom: 0.2em;
-        font-size: 0.95em;
-    }
-
-    .emby-select,
-    .emby-input {
-        font-size: 100%;
-    }
-
-    .emby-input[type='color'] {
-        height: 1.9em;
-    }
-}
-
-.playerSubtitleSettings-actions {
+.jfmod-saHead {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75em;
-    margin-top: 1.25em;
+    min-height: var(--sa-s2);
+    margin-bottom: var(--sa-s-1);
 }
 
-.playerSubtitleSettings-actions > .emby-button {
-    flex: none;
-    justify-content: center;
-    min-width: 6em;
+.jfmod-saTitle {
     margin: 0;
+    font-size: 1.272em;
+    font-weight: 600;
+    line-height: 1.272;
 }
 
-/* The close button has nothing but an icon to show state with. */
-.layout-tv .playerSubtitleSettings-close:focus {
-    background: rgba(255, 255, 255, 0.28);
+.jfmod-saClose {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    color: #fff;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
     border-radius: 50%;
+
+    svg {
+        width: var(--sa-s0);
+        height: var(--sa-s0);
+        fill: currentColor;
+    }
+
+    &:hover { background: rgba(255, 255, 255, 0.08); }
 }
 
-@media all and (max-height: 35em) and (orientation: landscape) {
-    .playerSubtitleSettings-profiles {
-        margin: 0.5em 0 0.75em;
-    }
+/* The TV leaves by Back; the close control is for a pointer. */
+.layout-tv .jfmod-saClose { display: none; }
 
-    .playerSubtitleSettings-fields {
-        .selectContainer,
-        .inputContainer,
-        .sliderContainer-settings {
-            margin-bottom: 0.5em;
-        }
-    }
+.jfmod-saTabs {
+    display: flex;
+    box-sizing: border-box;
+    height: 2.7816em;
+    margin-bottom: var(--sa-s0);
+    padding: 0.236em;
+    border-radius: 1.4em;
+    outline: none;
+    box-shadow: inset 0 0 0 0.09em rgba(255, 255, 255, 0.32);
 
-    .playerSubtitleSettings-actions {
-        margin-top: 0.75em;
+    &[hidden] { display: none; }
+}
+
+.jfmod-saTab {
+    flex: 1;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    color: #fff;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 1.2em;
+
+    &[aria-selected='true'] {
+        font-weight: 700;
+        color: var(--primary, #00a4dc);
+        background: rgba(0, 164, 220, 0.2);
     }
 }
 
-/* TV colour list (see useColourList): a dot before the chosen colour's name. */
-.playerSubtitleSettings-colour {
+.layout-tv .jfmod-saTabs:focus .jfmod-saTab[aria-selected='true'] {
+    color: #fff;
+    background: var(--primary, #00a4dc);
+    box-shadow: 0 0 0 0.16em #fff;
+    transform: scale(1.08);
+}
+
+.jfmod-saRows {
+    display: flex;
+    flex-direction: column;
+}
+
+.jfmod-saRow {
     position: relative;
+    display: flex;
+    align-items: center;
+    min-height: var(--sa-s2);
+    padding: 0 var(--sa-s-1);
+    cursor: pointer;
+    border-radius: var(--sa-s-1);
+    outline: none;
+
+    + .jfmod-saRow { margin-top: var(--sa-s-4); }
 }
 
-/* Out-ranks emby-select's own [dir] padding rule. */
-.playerSubtitleSettings .playerSubtitleSettings-colour .emby-select {
-    padding-left: 2.6em;
+.jfmod-saName {
+    flex: 1;
+    white-space: nowrap;
 }
 
-.playerSubtitleSettings-colourDot {
-    position: absolute;
-    left: 0.75em;
-    bottom: 0.62em;
-    width: 1.15em;
-    height: 1.15em;
+.jfmod-saVal {
+    display: flex;
+    align-items: center;
+    font-size: 0.854em;
+    color: rgba(255, 255, 255, 0.7);
+    white-space: nowrap;
+}
+
+.jfmod-saChev {
+    flex: none;
+    width: var(--sa-s-1);
+    height: var(--sa-s-1);
+    margin-left: var(--sa-s-2);
+    fill: rgba(255, 255, 255, 0.7);
+}
+
+.jfmod-saIc {
+    flex: none;
+    width: var(--sa-s0);
+    height: var(--sa-s0);
+    margin-right: var(--sa-s-1);
+    fill: currentColor;
+}
+
+.jfmod-saBack .jfmod-saIc { margin-right: var(--sa-s-2); }
+.jfmod-saBack .jfmod-saName { font-weight: 600; }
+
+.jfmod-saSwatch,
+.jfmod-saBg {
+    flex: none;
+    margin-right: var(--sa-s-2);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+.jfmod-saSwatch {
+    width: var(--sa-s-1);
+    height: var(--sa-s-1);
     border-radius: 50%;
-    box-shadow: inset 0 0 0 2px rgba(128, 128, 128, 0.7);
-    pointer-events: none;
+}
+
+.jfmod-saBg {
+    width: var(--sa-s0);
+    height: var(--sa-s-1);
+    border-radius: var(--sa-s-4);
+}
+
+.jfmod-saHr {
+    height: 1px;
+    margin: var(--sa-s-2) var(--sa-s-1);
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.jfmod-saTick {
+    flex: none;
+    width: var(--sa-s0);
+    height: var(--sa-s0);
+    margin-right: var(--sa-s-2);
+    visibility: hidden;
+    fill: var(--primary, #00a4dc);
+}
+
+.jfmod-saCur .jfmod-saTick { visibility: visible; }
+
+.jfmod-saStep {
+    display: flex;
+    align-items: center;
+
+    b {
+        min-width: var(--sa-s0);
+        margin: 0 var(--sa-s-2);
+        font-weight: 600;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+    }
+
+    i {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--sa-s0);
+        height: var(--sa-s0);
+        visibility: hidden;
+        border-radius: 50%;
+    }
+
+    svg {
+        width: var(--sa-s-1);
+        height: var(--sa-s-1);
+        fill: #fff;
+    }
+
+    .jfmod-saOff { opacity: 0.382; }
+}
+
+.jfmod-saRow:focus .jfmod-saStep i,
+.jfmod-saRow:hover .jfmod-saStep i { visibility: visible; }
+
+/* Focus: the TV's .236em inner primary ring with the 12 % fill, at once; off the TV a pointer's grey and the keyboard's .135em. */
+.layout-tv .jfmod-saRow:focus {
+    background: rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 0 0 var(--sa-s-3) var(--primary, #00a4dc);
+}
+
+.jfmod-sa .jfmod-saRow:hover { background: rgba(255, 255, 255, 0.08); }
+
+html:not(.ds-pointer):not(.layout-tv) .jfmod-sa .jfmod-saRow:focus {
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 0 0 0.135em var(--primary, #00a4dc);
 }

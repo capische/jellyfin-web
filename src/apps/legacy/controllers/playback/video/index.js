@@ -1065,9 +1065,18 @@ export default function (view) {
             subtitleAppearanceOverlay = null;
         }
 
+        // JellyfinMod: the panel opened from the Subtitles list's Style menu goes back to that menu (design/SubtitleStyle.tsx).
+        const styleButton = view.querySelector('.btnSubtitles');
+        const fromStyle = styleButton?.dataset.jfmodStyleReturn === 'more';
+        if (styleButton) delete styleButton.dataset.jfmodStyleReturn;
+
         if (currentVisibleMenu === 'subtitleappearance') {
             currentVisibleMenu = null;
-            if (restoreOsd) {
+            if (restoreOsd && fromStyle) {
+                showOsd(styleButton);
+                styleButton.dataset.jfmodStyleOpen = 'more';
+                setTimeout(() => styleButton.click(), 0);
+            } else if (restoreOsd) {
                 showOsd(view.querySelector('.btnVideoOsdSettings'));
             }
         }

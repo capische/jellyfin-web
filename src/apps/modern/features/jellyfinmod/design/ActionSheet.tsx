@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/naming-convention -- upstream material icon IDs are an external API. */
 /* eslint-disable react/no-array-index-key -- the imperative API mounts one immutable option list per root. */
-import React, { type FC, useContext, useLayoutEffect, useRef } from 'react';
+import React, { type FC, useContext, useLayoutEffect, useRef, useState } from 'react';
 import dialogHelper from 'components/dialogHelper/dialogHelper';
 import type { Options } from 'components/actionSheet/actionSheet';
 import globalize from 'lib/globalize';
@@ -13,6 +13,8 @@ import { menuPosition } from './menuPosition';
 import { Icon } from './Icon';
 import { titleCase } from './titleModel';
 import type { MoreMenuSection } from '../integration/moreMenuItem';
+import { createDraft, type SubtitleDraft } from '../integration/subtitleStyle';
+import { StyleMenu, StyleRow, styleKeys } from './SubtitleStyle';
 
 const aliases: Record<string, string> = {
     play_arrow: 'play', play_circle: 'play', shuffle: 'shuffle', playlist_add: 'add', add: 'add',
@@ -37,20 +39,75 @@ export type DesignSheetOptions = Omit<Options, 'items'> & {
     focusId?: string;
 };
 
+/** The Subtitles list's Style row and Style menu (ss.1, SubtitleStyle.tsx): its draft, its keys (taken before the dialog's), the
+ * view it opens on (the Style menu on More Options when the panel it opened closes) and the list's placement, run again when the
+ * view changes its height. */
+type StyleHooks = { draft: SubtitleDraft; more: () => void; start: 'tracks' | 'more'; keys: { handle?: (name: string) => boolean };
+    reposition?: () => void };
+
+const StyleSheet = React.forwardRef<HTMLDivElement, { phone: boolean; style: StyleHooks; back: () => void }>(({ phone, style, back }, ref) =>
+    <div ref={ref} className={'pmenu focuscontainer-y open jfmod-ssList ' + (phone ? 'sheet bottom msheet' : 'mn from-top')} role='menu'
+        aria-label='Subtitle Style' data-ds-actionsheet=''>
+        <StyleMenu draft={style.draft} focusMore={style.start === 'more'} more={style.more} back={back} />
+    </div>);
+StyleSheet.displayName = 'StyleSheet';
+
+/** The row the list opens on. The Subtitles list with its Style row opens on the current track (Astra's change); back from the Style
+ * menu, on Style. */
+const autofocusItem = (options: DesignSheetOptions, item: DesignSheetOptions['items'][number] & { first?: boolean }, styleView?: string) => {
+    if (styleView === 'back') return false;
+    if (options.focusId) return item.id === options.focusId;
+    return (item.selected && (!options.titleButton || !!styleView)) || !!item.first;
+};
+
 const Sheet: FC<{ options: DesignSheetOptions;
-    choose: (id: string | null) => void }> = ({ options, choose }) => {
+    choose: (id: string | null) => void; style?: StyleHooks }> = ({ options, choose, style }) => {
     const phone = useContext(DesignContext) === 'phone';
     const ref = useRef<HTMLDivElement>(null);
+    const [view, setView] = useState<'tracks' | 'style' | 'back'>(style?.start === 'more' ? 'style' : 'tracks');
     useLayoutEffect(() => {
         if (ref.current?.closest('.opened')) ref.current.classList.add('open');
     }, [phone]);
+    // Back from the Style menu: the unconfirmed preview goes and the tracks come back, focused on Style.
+    const back = () => {
+        if (!style) return;
+        style.draft.revert();
+        style.start = 'tracks';
+        setView('back');
+    };
+    if (style) style.keys.handle = view === 'style' ? name => styleKeys(ref.current, name, back) : undefined;
+    // A view of another height is placed again against its opener.
+    useLayoutEffect(() => style?.reposition?.(), [style, view]);
+    if (style && view === 'style') return <StyleSheet ref={ref} phone={phone} style={style} back={back} />;
     // A mod item may carry a group heading and error ink (`integration/moreMenuItem.ts`, the title's selected-version group).
     const items: (DesignSheetOptions['items'][number] & { danger?: boolean; section?: MoreMenuSection; first?: boolean })[] = Array.from(options.items);
     const ordered = [...items.filter(item => item.id !== 'delete'), ...items.filter(item => item.id === 'delete')];
-    return <div ref={ref} className={'pmenu focuscontainer-y ' + (phone ? 'sheet bottom msheet' : 'mn from-top') + (options.className ? ' ' + options.className : '')} role='menu' aria-label={options.title || 'Menu'} data-ds-actionsheet=''>
+    const rows = ordered.map((item, index) => item.divider ? <div className='mhr' key={index} /> : <React.Fragment key={index}>
+        {item.section && <div className='jfmod-menuSection'><span className='cap0'>{item.section.caption}</span>
+            <span className='jfmod-menuContext'><span className='jfmod-menuLead'>{item.section.lead}</span>{item.section.rest && <small>{item.section.rest}</small>}</span></div>}
+        <div className={`mi focusable${item.selected ? ' sel' : ''}${item.disabled ? ' dim' : ''}${item.id === 'delete' || item.danger ? ' redrow' : ''}${item.className ? ' ' + item.className : ''}`}
+            role='menuitem' tabIndex={0} data-id={item.id == null || item.id === '' ? item.value : item.id} ref={node => {
+                if (autofocusItem(options, item, style ? view : undefined)) node?.setAttribute('autofocus', '');
+            }}
+            aria-disabled={item.disabled} title={item.title} onClick={() => {
+                const id = item.id == null || item.id === '' ? item.value : item.id;
+                if (!item.disabled) choose(id == null ? null : String(id));
+            }}
+            onKeyDown={event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    event.currentTarget.click();
+                }
+            }}>
+            {(item.icon || playerIcons[item.id || '']) && !(item.icon === 'check' && item.selected) && <MenuIcon name={item.icon || playerIcons[item.id || '']} />}
+            <span className='tx0'>{item.keepCase ? item.name : titleCase(item.name || item.textContent || item.innerText || '')}{item.secondaryText && <small>{item.secondaryText}</small>}</span>
+            {item.asideText && <span className='sub'>{item.asideText}</span>}
+            {['aspectratio', 'playbackrate', 'quality', 'repeatmode'].includes(item.id || '') && <Icon name='right' className='nx' />}
+        </div></React.Fragment>);
+    return <div ref={ref} className={'pmenu focuscontainer-y ' + (phone ? 'sheet bottom msheet' : 'mn from-top') + (options.className ? ' ' + options.className : '') + (style ? ' open jfmod-ssList' : '')} role='menu' aria-label={options.title || 'Menu'} data-ds-actionsheet=''>
         {phone && <span className='sgrab' />}
         {options.title && <span className='cap0'>{options.title}</span>}
-        {options.titleButton && <><div className='mi focusable' role='menuitem' tabIndex={0} aria-label={options.titleButton.title}
+        {options.titleButton && !style && <><div className='mi focusable' role='menuitem' tabIndex={0} aria-label={options.titleButton.title}
             ref={node => {
                 if (!options.items.some(item => item.selected)) node?.setAttribute('autofocus', '');
             }}
@@ -59,28 +116,9 @@ const Sheet: FC<{ options: DesignSheetOptions;
             }}>
             <MenuIcon name={options.titleButton.icon} /><span className='tx0'>{options.titleButton.title}</span></div><div className='mhr' /></>}
         {options.text && <p className='mnote'>{options.text}</p>}
-        {ordered.map((item, index) => item.divider ? <div className='mhr' key={index} /> : <React.Fragment key={index}>
-            {item.section && <div className='jfmod-menuSection'><span className='cap0'>{item.section.caption}</span>
-                <span className='jfmod-menuContext'><span className='jfmod-menuLead'>{item.section.lead}</span>{item.section.rest && <small>{item.section.rest}</small>}</span></div>}
-            <div className={`mi focusable${item.selected ? ' sel' : ''}${item.disabled ? ' dim' : ''}${item.id === 'delete' || item.danger ? ' redrow' : ''}${item.className ? ' ' + item.className : ''}`}
-                role='menuitem' tabIndex={0} data-id={item.id == null || item.id === '' ? item.value : item.id} ref={node => {
-                    if (options.focusId ? item.id === options.focusId : (item.selected && !options.titleButton) || item.first) node?.setAttribute('autofocus', '');
-                }}
-                aria-disabled={item.disabled} title={item.title} onClick={() => {
-                    const id = item.id == null || item.id === '' ? item.value : item.id;
-                    if (!item.disabled) choose(id == null ? null : String(id));
-                }}
-                onKeyDown={event => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        event.currentTarget.click();
-                    }
-                }}>
-                {(item.icon || playerIcons[item.id || '']) && !(item.icon === 'check' && item.selected) && <MenuIcon name={item.icon || playerIcons[item.id || '']} />}
-                <span className='tx0'>{item.keepCase ? item.name : titleCase(item.name || item.textContent || item.innerText || '')}{item.secondaryText && <small>{item.secondaryText}</small>}</span>
-                {item.asideText && <span className='sub'>{item.asideText}</span>}
-                {['aspectratio', 'playbackrate', 'quality', 'repeatmode'].includes(item.id || '') && <Icon name='right' className='nx' />}
-            </div></React.Fragment>)}
+        {/* The tracks scroll on their own, so the Style row stays in view under a long list (Astra's change). */}
+        {style ? <><div className='jfmod-ssTracks'>{rows}</div><div className='mhr' />
+            <StyleRow draft={style.draft} focus={view === 'back'} open={() => setView('style')} /></> : rows}
         {options.showCancel && <Button onClick={() => choose(null)}>{globalize.translate('ButtonCancel')}</Button>}
     </div>;
 };
@@ -113,7 +151,17 @@ export const showDesignSheet = (options: DesignSheetOptions) => {
             setTimeout(() => playerTracks.click(), 0);
         }
     };
+    // The Subtitles list (its Subtitle Appearance button) draws the Style row and menu instead (ss.1, SubtitleStyle.tsx).
+    const subtitleStyle = !!trackButton?.matches('.btnSubtitles') && !secondary && options.titleButton?.id === 'subtitleappearance';
+    const styleStart = trackButton?.dataset.jfmodStyleOpen === 'more' ? 'more' : 'tracks';
+    if (trackButton) delete trackButton.dataset.jfmodStyleOpen;
     return new Promise<string | null>((resolve, reject) => {
+        const style: StyleHooks | undefined = subtitleStyle && trackButton ? { draft: createDraft(), start: styleStart, keys: {}, more: () => {
+            // More Options opens the panel through the list's own answer; the panel's Back comes back here (playback/video/index.js).
+            style?.draft.revert();
+            trackButton.dataset.jfmodStyleReturn = 'more';
+            choose(options.titleButton?.id || null);
+        } } : undefined;
         const choose = (id: string | null) => {
             if (closing) return;
             selected = id;
@@ -124,15 +172,17 @@ export const showDesignSheet = (options: DesignSheetOptions) => {
             }
             dialogHelper.close(dlg);
         };
-        mountDialog(dlg, <Sheet options={options} choose={choose} />, () => {
+        mountDialog(dlg, <Sheet options={options} choose={choose} style={style} />, () => {
             backedOut = true;
             dialogHelper.close(dlg);
-        }, true);
+        }, true, style && (name => style.keys.handle?.(name) ?? false));
         dlg.addEventListener('closing', () => {
             closing = true;
         });
         dlg.addEventListener('close', () => {
             clearTimeout(timer);
+            // A previewed size or colour that was never confirmed goes back however the list closes.
+            style?.draft.revert();
             if (resolved) return;
             if (selected === null) {
                 if (anchor?.closest('.jfmod-dsPlayer')) {
@@ -183,6 +233,12 @@ export const showDesignSheet = (options: DesignSheetOptions) => {
                 if (backdrop) backdrop.style.opacity = root.classList.contains('dev-phone') || options.centered ? '0.618' : '0';
             };
             position();
+            if (style) {
+                style.reposition = position;
+                // The player's title steps aside under the glass list, so no text shows through it (the mockup, round 2).
+                document.documentElement.classList.add('jfmod-ssOpen');
+                dlg.addEventListener('close', () => document.documentElement.classList.remove('jfmod-ssOpen'), { once: true });
+            }
             window.addEventListener('resize', position);
             const observer = new MutationObserver(position);
             const root = dlg.querySelector('.jfds');

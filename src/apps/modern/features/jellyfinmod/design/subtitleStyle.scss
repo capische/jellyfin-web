@@ -1,0 +1,139 @@
+/* The Subtitles list's Style row and Style menu (ss.1, B2 with Astra's changes, approved by the user 2026-12-15; guide
+   subtitle-style.md, mockup reviews/subtitle-appearance design B2). Values in the menu's own em (menus.md's root: 20 px on the TV):
+   rows φ² (2.618em), chips φ² round and φ⁻² (.382em) apart, the colour dot 2·φ⁻¹ (1.236em), the size letters φ⁻¹ … φ¹, the hint
+   at 61.8 % ink φ⁰ (1em) after the name, the chevron φ⁻¹ (.618em) after the hint. Glass: card-glass.md's black 66 %, no blur on the
+   TV; off the TV the card glass's blur(12px) saturate(180%). Named exception: chips at least 40 px off the TV.
+   webOS 6 (Chromium 79): no flex gap, :has() or :focus-visible. */
+/* stylelint-disable no-descending-specificity -- the focus rings follow the rows they ring. */
+
+.jfds .pmenu.jfmod-ssList,
+.jfds.layout-tv .pmenu.jfmod-ssList {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.66);
+}
+
+.jfds:not(.layout-tv) .pmenu.jfmod-ssList {
+    backdrop-filter: blur(12px) saturate(180%);
+}
+
+.jfmod-ssList > .cap0,
+.jfmod-ssList > .mhr,
+.jfmod-ssList > .mi {
+    flex: none;
+}
+
+/* Only the tracks scroll: the Style row stays in view under a long list. */
+.jfmod-ssTracks {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar { display: none; }
+}
+
+.jfmod-ssMenu {
+    display: flex;
+    flex-direction: column;
+}
+
+.jfmod-ssStyle .tx0,
+.jfmod-ssMore .tx0 {
+    flex: 1;
+}
+
+.jfmod-ssHint {
+    margin-left: 1em;
+    color: rgba(255, 255, 255, 0.618);
+    white-space: nowrap;
+}
+
+.jfmod-ssStyle .nx,
+.jfmod-ssMore .nx {
+    flex: none;
+    width: 0.618em;
+    height: 0.618em;
+    margin-left: 0.618em;
+    fill: rgba(255, 255, 255, 0.7);
+}
+
+.jfmod-ssTitle .tx0 { font-weight: 600; }
+
+.jfmod-ssBack,
+.jfmod-ssMore > svg:first-child {
+    flex: none;
+    width: 1.4em;
+    height: 1.4em;
+    margin-right: 0.618em;
+    fill: currentColor;
+}
+
+.jfmod-ssRow {
+    display: flex;
+    align-items: center;
+    min-height: 2.618em;
+    padding: 0 0.382em 0 1em;
+
+    > .tx0 {
+        flex: 1;
+        margin-right: 1em;
+    }
+}
+
+.jfmod-ssChips { display: flex; }
+
+.jfmod-ssChip {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.618em;
+    height: 2.618em;
+    border-radius: 50%;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+
+    + .jfmod-ssChip { margin-left: 0.382em; }
+
+    b {
+        font-weight: 600;
+        line-height: 1;
+    }
+
+    &.on {
+        color: var(--primary, #00a4dc);
+        background: rgba(0, 164, 220, 0.2);
+    }
+}
+
+.jfmod-ssDot {
+    width: 1.236em;
+    height: 1.236em;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+.jfmod-ssChip.on .jfmod-ssDot { box-shadow: 0 0 0 0.146em #101010, 0 0 0 0.292em #fff; }
+
+/* The TV ring: menus.md's .236em primary, round, with the 12 % fill; off the TV the keyboard's .135em, none for a pointer. */
+.jfds.layout-tv .jfmod-ssChip:focus {
+    background: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 0 0 0.236em var(--primary, #00a4dc);
+}
+
+.jfds:not(.layout-tv) .jfmod-ssChip {
+    min-width: 40px;
+    min-height: 40px;
+
+    &:hover { background: rgba(255, 255, 255, 0.08); }
+    &:focus { box-shadow: 0 0 0 0.135em var(--primary, #00a4dc); }
+}
+
+html.ds-pointer .jfds:not(.layout-tv) .jfmod-ssChip:focus { box-shadow: none; }
+
+/* The player's title steps aside while the glass list is open, so no white text shows through it (mockup round 2). */
+html.jfmod-ssOpen .jfmod-osdName { visibility: hidden; }
