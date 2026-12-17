@@ -3194,5 +3194,7 @@ the Movies and TV grids is out of scope (decision 5). Owner: this slice. Upstrea
 [poster-card.md](design/guides/poster-card.md).
 
 **Status 2026-12-16: built (not accepted), gate 1.** Web `feat/instant-pages`; first look on the local environment charlie in
-Playwright Chromium, TV 1920 × 1080, CPU 6× with a 250 ms API delay (workspace `reviews/instant-pages/measure/`). Not run: TV
-1280 × 720, series pages, the computer and phone (unchanged by design), real Chrome, the LG TV, the Codex review.
+Playwright Chromium, TV 1920 × 1080, CPU 6× with a 250 ms API delay (workspace `reviews/instant-pages/measure/`). TV only: Home
+kept on Back, the placeholders and the held track line. Every layout: title pages kept on Back and re-read when shown, the merged
+rows' loading and memory, the track line's one-row fit skipped while its page is hidden, and user-data refetches held until
+playback stops. Not run: the computer, phone and tablet, TV 1280 × 720, series pages, real Chrome, the LG TV, the Codex review.
