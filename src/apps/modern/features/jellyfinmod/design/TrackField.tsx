@@ -90,6 +90,8 @@ const useTightRow = (trigger: React.RefObject<HTMLElement>, active: boolean) => 
     if (!active || !row) return;
     const segs = () => Array.from(row.querySelectorAll<HTMLElement>(':scope > .seg'));
     const fit = () => {
+        // A hidden page (a title page kept for Back) has no boxes to measure: keep the last fit until it shows again.
+        if (!row.getClientRects().length) return;
         row.classList.remove('jfmod-tight');
         const boxes = segs().map(seg => seg.getBoundingClientRect());
         row.classList.toggle('jfmod-tight', boxes.some(box => box.top >= boxes[0].bottom - 1));

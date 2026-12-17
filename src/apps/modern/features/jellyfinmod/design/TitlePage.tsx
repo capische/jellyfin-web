@@ -29,7 +29,8 @@ import { DesignMediaMarks, QuietTrack, videoQuiet } from './MediaMarks';
 import { fileSources, findSource, linesOfSize, sameItemId, streamMarks } from '../constants/versions';
 import { DOWNLOAD_ANCHORS, type MoreMenuItem, registerMoreMenuItem } from '../integration/moreMenuItem';
 import { getLanguageNames } from '../api/modApi';
-import { TrackLanguage, TrackText } from '../components/TrackDropdown';
+import { TrackLanguage, TrackText, TRACKS_FINAL } from '../components/TrackDropdown';
+import { TitlePlaceholder, TrackPlaceholder, hasTitlePlaceholder } from './TitlePlaceholder';
 import { formatBytes } from '../constants/queue';
 import { rememberCommandOpener } from '../integration/commandOpener';
 import { deviceMediaSource } from '../integration/deviceSource';
@@ -1011,11 +1012,65 @@ const useDrawn = (known: boolean, art?: string) => {
 };
 
 /**
+ * Whether the TV's track line shows its final labels (Instant pages, ip.5): the line keeps its room until then and is drawn once.
+ * A read that never answers (the sources', the language names') gives the line back after a second.
+ */
+const useTracksFinal = (view: HTMLElement, on: boolean) => {
+    const [final, setFinal] = useState(false);
+    useEffect(() => {
+        if (!on) return;
+        let frame = 0;
+        // Two frames later, as the page itself (`useDrawn`): the dropdowns' last labels are committed by then.
+        const reveal = () => setFinal(true);
+        const second = () => {
+            frame = requestAnimationFrame(reveal);
+        };
+        const read = () => {
+            if (!view.hasAttribute(TRACKS_FINAL) || frame) return;
+            frame = requestAnimationFrame(second);
+        };
+        const observer = new MutationObserver(read);
+        observer.observe(view, { attributes: true, attributeFilter: [TRACKS_FINAL] });
+        read();
+        const cap = setTimeout(() => setFinal(true), 1000);
+        return () => {
+            observer.disconnect();
+            clearTimeout(cap);
+            cancelAnimationFrame(frame);
+        };
+    }, [view, on]);
+    return final;
+};
+
+/**
+ * The TV's movie and series pages stand at once as placeholders (Instant pages, ip.5; the user's decision 1, 2026-12-16): the page
+ * is shown when its item and name are in, without waiting for the backdrop (it fades in), the stills or the ratings, whose boxes are
+ * fixed. Until the item is read the page is not shown at all, the one-second cap included: the placeholder stands. A playable
+ * movie's track line keeps its room from the first frame and is drawn once, final.
+ */
+const placeheldPage = (device: string | false, type: string) => device === 'tv' && hasTitlePlaceholder(type);
+
+const usePlaceheld = (view: HTMLElement, placeheld: boolean, known: boolean, art: string | undefined, type: string, item: BaseItemDto | undefined, redesign: boolean) => {
+    const drawn = useDrawn(known, placeheld ? undefined : art) && (!placeheld || !!item);
+    const trackRoom = placeheld && redesign && type === 'Movie' && !!item?.MediaSources?.length;
+    const tracksFinal = useTracksFinal(view, trackRoom);
+    const trackWait = trackRoom && !tracksFinal;
+    return {
+        drawn,
+        waitClass: trackWait ? ' jfmod-trackWait' : '',
+        trackHold: trackWait && <TrackPlaceholder />,
+        placeholder: placeheld && !drawn && <TitlePlaceholder type={type} name={item?.Name} />
+    };
+};
+
+/**
  * Whether the episode row's stills in the window have loaded (the user, 2026-11-26: "during refresh on Lupin I have noticed grey
  * box again"): the page waits for them as for the head's picture, within the same second at most.
  */
-const useStillsLoaded = (root: React.RefObject<HTMLElement>, active: boolean, shown: boolean) => {
+const useStillsLoaded = (root: React.RefObject<HTMLElement>, rail: boolean, shown: boolean, placeheld: boolean) => {
     const [loaded, setLoaded] = useState(false);
+    // The TV's placeheld page does not wait for its stills: their boxes are fixed (Instant pages, ip.5).
+    const active = rail && !placeheld;
     useEffect(() => {
         // Shown already (the one-second cap): a still that never arrives no longer keeps a frame loop going (review P3-4).
         if (!active || shown) return;
@@ -1112,10 +1167,12 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     // Whether the page was shown at the last render: the checks below stop then (review P3-4), and start again for a new page.
     const [shown, setShown] = useState(false);
     const ratingsSettled = useRatingsSettled(view, shown);
+    const placeheld = placeheldPage(device, environment.type);
     // The redesigned head's facts line holds its ratings' room; the older head (season, episode, person) gives it back.
-    const stillsLoaded = useStillsLoaded(ref, series.active, shown);
+    const stillsLoaded = useStillsLoaded(ref, series.active, shown, placeheld);
     // A discovered series' list on its way keeps the page hidden too (its loading row is for the one-second cap only).
-    const drawn = useDrawn(!!model.title && !series.pending && !series.loading && stillsLoaded && (redesign || ratingsSettled), headArt);
+    const known = !!model.title && !series.pending && !series.loading && stillsLoaded && (redesign || ratingsSettled);
+    const { drawn, waitClass, trackHold, placeholder } = usePlaceheld(view, placeheld, known, headArt, environment.type, item, redesign);
     useEffect(() => setShown(drawn), [drawn]);
     useEffect(() => {
         // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
@@ -1188,10 +1245,10 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const reading = <TitleReading view={view} type={environment.type} model={model} item={item} redesign={redesign} />;
     // A person's page takes the golden title head and rows on a computer (ds.t15); phone, tablet and TV keep its old head.
     const titleTop = environment.type !== 'Person' || device === 'computer';
-    return <div ref={ref} className={rootClass(titleTop, redesign, seriesPage)} style={drawn ? undefined : { opacity: 0, pointerEvents: 'none' }}>
+    return <><div ref={ref} className={rootClass(titleTop, redesign, seriesPage) + waitClass} style={drawn ? undefined : { opacity: 0, pointerEvents: 'none' }}>
         <Screen1 redesign={redesign} series={series}><Head titleTop={titleTop} title={model.title} poster={model.image} art={headArt} lines={lines} pill={pill} wide={environment.type === 'Episode'} icon={environment.type === 'Person' ? 'person' : undefined}
-            hero={redesign} reading={redesign && reading}>
-            <Slot view={view} name='notice' /><Slot view={view} name='tracks' />
+            hero={redesign} reading={redesign && reading} fade={placeheld}>
+            <Slot view={view} name='notice' />{trackHold}<Slot view={view} name='tracks' />
             {seriesMain && <EpisodeTrackFields series={series} />}
             {model.tracks.length > 0 && <div className='gpk'>
                 {model.tracks.map(track => <TrackField key={track.name} kind={track.kind} name={track.name}
@@ -1209,7 +1266,7 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
         </Head></Screen1>
         <div className='plain titlefoot'><Slot view={view} name='sections' /><FootRows view={view} sections={sections} series={series} serverId={item?.ServerId} strip={!redesign} />
             {redesign && item && <AboutFoot view={view} model={model} item={item} series={series} />}</div>
-    </div>;
+    </div>{placeholder}</>;
 };
 export const TitlePage: FC<{ view: HTMLElement; type: string; art: string; item?: BaseItemDto }> = props => <Root tabletAsComputer><Content {...props} /></Root>;
 

@@ -120,7 +120,7 @@ export const Cell: FC<{ row: BrowseRow; options: CardOptions; alwaysShowCountdow
         {...data} data-action={item ? action : undefined} tabIndex={0} role='link' aria-label={title} aria-busy={pending || undefined}
         aria-disabled={pending || undefined} data-jfmod-entry-id={pending ? undefined : entry?.id}
         data-jfmod-empty={empty ? '' : undefined} data-jfmod-tmdb-id={entry?.tmdbId} data-jfmod-nofile={markNoFile ? '' : undefined}
-        data-jfmod-download-id={model.disc?.id}
+        data-jfmod-download-id={model.disc?.id} data-jfmod-series-id={item?.Type === 'Episode' ? item.SeriesId ?? undefined : undefined}
         data-jfmod-grid-index={gridIndex}
         onClick={open} onKeyDown={activate} ref={flightMenu.ref} onMouseEnter={model.prepareRelease} onFocus={event => focusCell(event, model.prepareRelease)} onBlur={blurCell} onContextMenu={flightMenu.onContextMenu ?? menu}>
         <div className='tile'><span className='post'>
