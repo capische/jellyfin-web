@@ -1063,7 +1063,7 @@ export default function (view) {
             subtitleAppearanceOverlay = null;
         }
 
-        // JellyfinMod: the panel opened from the Subtitles list's Style menu goes back to that menu (design/SubtitleStyle.tsx).
+        // JellyfinMod: the panel opened from the Subtitles list's gear goes back to the list, on the gear (design/SubtitleStyle.tsx).
         const styleButton = view.querySelector('.btnSubtitles');
         const fromStyle = styleButton?.dataset.jfmodStyleReturn === 'more';
         if (styleButton) delete styleButton.dataset.jfmodStyleReturn;

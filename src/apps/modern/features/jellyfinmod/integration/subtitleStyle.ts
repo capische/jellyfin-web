@@ -1,5 +1,6 @@
-/* The subtitle style's values and its draft (ss.1, B2 with Astra's changes, approved by the user 2026-12-15; guide
-   subtitle-style.md). Shared by the Subtitles list's Style menu (design/SubtitleStyle.tsx) and the Subtitle Appearance panel
+/* The subtitle style's values and its draft (ss.1, approved by the user 2026-12-15; the Style column ss.3, "Idea 3 refined",
+   approved 2026-12-16; guide subtitle-style.md). Shared by the Subtitles list's Style column (design/SubtitleStyle.tsx) and the
+   Subtitle Appearance panel
    (components/playback/playerSubtitleSettings.js). The values are upstream's subtitle appearance settings, stored on the device
    (userSettings), and the player draws them through its own updateSubtitleAppearance. */
 import globalize from 'lib/globalize';
@@ -16,9 +17,9 @@ export const SIZES: Choice[] = [['tiniest', 'Tiniest'], ['tinier', 'Tinier'], ['
 export const WEIGHTS: Choice[] = [['thinnest', 'Thinnest'], ['thinner', 'Thinner'], ['thin', 'Thin'], ['normal', 'Normal'], ['bold', 'Bold']];
 export const FONTS: Choice[] = [['', 'Default'], ['typewriter', 'Typewriter'], ['print', 'Print'], ['console', 'Console'],
     ['cursive', 'Cursive'], ['casual', 'Casual'], ['smallcaps', 'SmallCaps']];
-// Settings > Subtitles' TV colour list.
+// Settings > Subtitles' TV colour list, Green at the caption standard's full #00ff00 (ss.3; upstream's #008000 is too dark on video).
 export const COLOURS: Choice[] = [['#ffffff', 'SubtitleWhite'], ['#d3d3d3', 'SubtitleLightGray'], ['#808080', 'SubtitleGray'],
-    ['#505050', 'SubtitleDarkGray'], ['#ffff00', 'SubtitleYellow'], ['#008000', 'SubtitleGreen'], ['#00ffff', 'SubtitleCyan'],
+    ['#505050', 'SubtitleDarkGray'], ['#ffff00', 'SubtitleYellow'], ['#00ff00', 'SubtitleGreen'], ['#00ffff', 'SubtitleCyan'],
     ['#0000ff', 'SubtitleBlue'], ['#ff00ff', 'SubtitleMagenta'], ['#ff0000', 'SubtitleRed'], ['#000000', 'SubtitleBlack']];
 // Upstream's textBackground takes any CSS colour; the panel offers black at the φ alphas (0, 38.2, 61.8 and 85.4 %).
 export const BACKGROUNDS: Choice[] = [['transparent', 'None'], ['rgba(0, 0, 0, 0.382)', 'Light'], ['rgba(0, 0, 0, 0.618)', 'Medium'],
@@ -27,9 +28,10 @@ export const SHADOWS: Choice[] = [['none', 'None'], ['raised', 'Raised'], ['depr
 export const POSITIONS: Choice[] = [['top', 'PositionTop'], ['bottom', 'PositionBottom'], ['bottom-left', 'PositionBottomLeft'],
     ['bottom-right', 'PositionBottomRight']];
 
-/** The Style menu's chips: five sizes and three colours (Astra's change); the full lists stay in the panel. */
-export const QUICK_SIZES = ['smaller', 'small', '', 'large', 'larger'];
-export const QUICK_COLOURS = ['#ffffff', '#ffff00', '#00ffff'];
+/** The Style column's steps (ss.3): seven sizes as A · · A · · A, Tiniest first (the user's change), Normal on the middle A and
+ * Extra Large on the last; the six caption colours (CEA-608's less Blue and Black). The full lists stay in the panel. */
+export const QUICK_SIZES = ['tiniest', 'tiny', 'small', '', 'large', 'larger', 'extralarge'];
+export const QUICK_COLOURS = ['#ffffff', '#ffff00', '#00ffff', '#00ff00', '#ff00ff', '#ff0000'];
 
 const WORDS = new Set(['None', 'Light', 'Medium', 'Dark']);
 const keyOf = (profile: SubtitleProfile) => profile === 'secondary' ? SECONDARY_SUBTITLE_APPEARANCE_KEY : undefined;
@@ -52,10 +54,6 @@ export const writeAppearance = (settings: Appearance, profile: SubtitleProfile =
     userSettings.setSubtitleAppearanceSettings(settings, keyOf(profile));
     (playbackManager.getCurrentPlayer() as { updateSubtitleAppearance?: () => void } | null)?.updateSubtitleAppearance?.();
 };
-
-/** "Normal · White": the Style row's hint. A size or colour saved elsewhere reads by its own name (a custom colour by its value). */
-export const styleHint = (settings = readAppearance()) =>
-    `${choiceName(SIZES, settings.textSize)} · ${choiceName(COLOURS, settings.textColor)}`;
 
 /** Preview on focus, commit on OK, revert on Back or close (Astra's change): one value at a time differs from the committed set,
  * so moving to another row previews only that row's value. Pointer hover never previews (the caller asks only for remote focus). */
