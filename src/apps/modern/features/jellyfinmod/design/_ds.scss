@@ -27,6 +27,13 @@
 }
 & { --ground0: rgba(16, 16, 16, 0); --sel: rgba(0, 164, 220, 0.2); --star: #f2b01e; --err: #ff7b72; --ok: #81c784; --tint: rgba(255, 255, 255, 0.12); --hair: rgba(255, 255, 255, 0.09); --chip-paper: #202020; --ring-track: rgba(255, 255, 255, 0.12); }
 &:not(html)[data-theme='light'] { --ground0: rgba(242, 242, 242, 0); --sel: rgba(0, 164, 220, 0.16); --err: #c62828; --ok: #2e7d32; --tint: rgba(0, 0, 0, 0.08); --hair: rgba(0, 0, 0, 0.1); --chip-paper: #fff; --ring-track: rgba(0, 0, 0, 0.18); }
+/* MENU GLASS (the user, 2026-12-16: "Glass looks cool now I want it on all other menus"; menus.md). Every menu, list and
+   sheet reads these two tokens. Dark: card-glass.md's TV black 66 %, with its blur(12px) saturate(180%) off the TV. Light: the
+   light glass's white and filter; the TV and a browser without backdrop-filter draw no blur, so their white is 85.4 % (1 − φ⁻⁴). */
+& { --menu-glass: rgba(0, 0, 0, 0.66); --menu-glass-filter: blur(12px) saturate(180%); }
+&:not(html)[data-theme='light'] { --menu-glass: rgba(255, 255, 255, var(--light-glass-fill)); --menu-glass-filter: blur(var(--light-glass-blur)) saturate(var(--light-glass-saturate)) brightness(var(--light-glass-brightness)); }
+&:not(html).layout-tv, &:not(html).no-bf { --menu-glass-filter: none; }
+&:not(html)[data-theme='light'].layout-tv, &:not(html)[data-theme='light'].no-bf { --menu-glass: rgba(255, 255, 255, 0.854); }
 
 &:not(html).layout-mobile { font-size: 14.4px; }
 &:not(html).layout-desktop { font-size: 14.88px; }
@@ -133,7 +140,7 @@ button { font: inherit; color: inherit; }
 .gpill.on { box-shadow: 0 0 0 0.135em var(--primary); }
 
 /* ---- paper list: menus, open pickers, action sheets ---- */
-.pmenu { position: absolute; z-index: 6; min-width: 17.94em; max-width: 100%; margin-top: 0.382em; padding: 0.382em 0; border-radius: 0.618em; background: var(--paper); color: var(--text); box-shadow: 0 0.382em 1.618em rgba(0, 0, 0, 0.45); }
+.pmenu { position: absolute; z-index: 6; min-width: 17.94em; max-width: 100%; margin-top: 0.382em; padding: 0.382em 0; border-radius: 0.618em; background: var(--menu-glass); -webkit-backdrop-filter: var(--menu-glass-filter); backdrop-filter: var(--menu-glass-filter); color: var(--text); box-shadow: 0 0.382em 1.618em rgba(0, 0, 0, 0.45); }
 .pmenu .cap0 { display: block; padding: 0.618em 1em 0.382em; font-size: 0.72em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.62; }
 .mi { display: flex; align-items: center; min-height: 2.618em; padding: 0 1em; line-height: 1.35; white-space: nowrap; border-left: 0.2em solid transparent; }
 .mi:hover { background: var(--hover-fill); }
@@ -720,7 +727,7 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 .gpk .val .chev { flex: none; width: 1.4em; height: 1.4em; margin-left: 0.2em; opacity: 0.7; }
 .gpk .val .marks { flex: 0 1 auto; flex-wrap: nowrap; overflow: hidden; }
 .gpk .val .chev.end { margin-left: auto; }
-.vlist { position: relative; z-index: 6; margin-top: 0.382em; border-radius: 0.618em; overflow: hidden; background: var(--paper); color: var(--text); box-shadow: 0 0.382em 1.618em rgba(0, 0, 0, 0.45); }
+.vlist { position: relative; z-index: 6; margin-top: 0.382em; border-radius: 0.618em; overflow: hidden; background: var(--menu-glass); -webkit-backdrop-filter: var(--menu-glass-filter); backdrop-filter: var(--menu-glass-filter); color: var(--text); box-shadow: 0 0.382em 1.618em rgba(0, 0, 0, 0.45); }
 .gpk .seg > .vlist { position: absolute; left: 0; right: 0; top: 100%; }
 /* An open field's list stays above the fields stacked under it: each glass pill is its own stacking context. */
 .gpk .seg[aria-expanded='true'] { z-index: 7; }
@@ -1023,7 +1030,7 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 &:not(html)[data-theme='light'] .pmenu.rmenu, &:not(html)[data-theme='light'] .rcaret { --rglass: rgba(255, 255, 255, var(--light-glass-fill)); -webkit-backdrop-filter: blur(1.618em) saturate(var(--light-glass-saturate)) brightness(var(--light-glass-brightness)); backdrop-filter: blur(1.618em) saturate(var(--light-glass-saturate)) brightness(var(--light-glass-brightness)); color: var(--light-glass-ink); }
 &:not(html)[data-theme='light'] .pmenu.rmenu { box-shadow: 0 0.236em 1em rgba(0, 0, 0, 0.146); }
 /* No blur on a TV: solid paper, the caret too. */
-&:not(html).layout-tv .pmenu.rmenu, &:not(html).layout-tv .rcaret { --rglass: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text); }
+&:not(html).layout-tv .pmenu.rmenu, &:not(html).layout-tv .rcaret { --rglass: var(--menu-glass); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text); }
 &:not(html).layout-tv .pmenu.rmenu { box-shadow: 0 0.382em 1.618em rgba(0, 0, 0, 0.618); }
 &.layout-tv .rmenu.open + .rcaret { transform: none; transition: opacity var(--d0) linear; }
 /* A phone's action pill follows the head in the page, so the head must stay above it for the popover. */
@@ -1059,7 +1066,7 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 &:not(html).no-bf .signbox { background: rgba(0, 0, 0, 0.66); -webkit-backdrop-filter: none; backdrop-filter: none; --text: #fff; --text-70: rgba(255, 255, 255, 0.7); --err: #ff7b72; }
 &:not(html).no-bf .bar.glassbar, &:not(html).no-bf .barsearch { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text); }
 &:not(html).no-bf .pill2 { -webkit-backdrop-filter: none; backdrop-filter: none; }
-&:not(html).no-bf .pmenu.rmenu, &:not(html).no-bf .rcaret { --rglass: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text); }
+&:not(html).no-bf .pmenu.rmenu, &:not(html).no-bf .rcaret { --rglass: var(--menu-glass); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text); }
 &.layout-tv .signbox { --err: #ff7b72; }
 .gpk .seg.v .val .marks { align-items: flex-start; }
 .gpk .seg.v .val .marks::before { content: ''; width: 0; height: 0.764em; }

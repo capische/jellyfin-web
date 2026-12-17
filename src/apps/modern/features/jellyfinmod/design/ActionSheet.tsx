@@ -124,6 +124,9 @@ const Sheet: FC<{ options: DesignSheetOptions;
 };
 
 /** The actionSheet contract, with player cancellation resolved as an unchanged selection rather than an unhandled rejection. */
+/** Player lists open now; the player's title hides while any is. */
+let playerMenus = 0;
+
 export const showDesignSheet = (options: DesignSheetOptions) => {
     const dlg = dialogHelper.createDialog({ removeOnClose: true, scrollY: false, enableHistory: options.enableHistory });
     const requestedAnchor = options.positionTo || document.activeElement;
@@ -233,11 +236,16 @@ export const showDesignSheet = (options: DesignSheetOptions) => {
                 if (backdrop) backdrop.style.opacity = root.classList.contains('dev-phone') || options.centered ? '0.618' : '0';
             };
             position();
-            if (style) {
-                style.reposition = position;
-                // The player's title steps aside under the glass list, so no text shows through it (the mockup, round 2).
-                document.documentElement.classList.add('jfmod-ssOpen');
-                dlg.addEventListener('close', () => document.documentElement.classList.remove('jfmod-ssOpen'), { once: true });
+            if (style) style.reposition = position;
+            if (anchor?.closest('.jfmod-dsPlayer')) {
+                // The player's title steps aside under every glass list, so no text shows through it (the mockup, round 2;
+                // menus.md). Counted, since a sublist opens before the list it replaces has closed.
+                playerMenus++;
+                document.documentElement.classList.add('jfmod-playerMenuOpen');
+                dlg.addEventListener('close', () => {
+                    playerMenus--;
+                    if (!playerMenus) document.documentElement.classList.remove('jfmod-playerMenuOpen');
+                }, { once: true });
             }
             window.addEventListener('resize', position);
             const observer = new MutationObserver(position);

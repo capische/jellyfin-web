@@ -1,8 +1,8 @@
 /* The Subtitles list's Style row and Style menu (ss.1, B2 with Astra's changes, approved by the user 2026-12-15; guide
    subtitle-style.md, mockup reviews/subtitle-appearance design B2). Values in the menu's own em (menus.md's root: 20 px on the TV):
    rows φ² (2.618em), chips φ² round and φ⁻² (.382em) apart, the colour dot 2·φ⁻¹ (1.236em), the size letters φ⁻¹ … φ¹, the hint
-   at 61.8 % ink φ⁰ (1em) after the name, the chevron φ⁻¹ (.618em) after the hint. Glass: card-glass.md's black 66 %, no blur on the
-   TV; off the TV the card glass's blur(12px) saturate(180%). Named exception: chips at least 40 px off the TV.
+   at 61.8 % ink φ⁰ (1em) after the name, the chevron φ⁻¹ (.618em) after the hint. Glass: every menu's (`--menu-glass`, _ds.scss).
+   Named exception: chips at least 40 px off the TV.
    webOS 6 (Chromium 79): no flex gap, :has() or :focus-visible. */
 /* stylelint-disable no-descending-specificity -- the focus rings follow the rows they ring. */
 
@@ -11,12 +11,6 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.66);
-}
-
-.jfds:not(.layout-tv) .pmenu.jfmod-ssList {
-    backdrop-filter: blur(12px) saturate(180%);
 }
 
 .jfmod-ssList > .cap0,
@@ -135,5 +129,5 @@
 
 html.ds-pointer .jfds:not(.layout-tv) .jfmod-ssChip:focus { box-shadow: none; }
 
-/* The player's title steps aside while the glass list is open, so no white text shows through it (mockup round 2). */
-html.jfmod-ssOpen .jfmod-osdName { visibility: hidden; }
+/* The player's title steps aside while any glass list of the player is open, so no white text shows through it (mockup round 2). */
+html.jfmod-playerMenuOpen .jfmod-osdName { visibility: hidden; }
