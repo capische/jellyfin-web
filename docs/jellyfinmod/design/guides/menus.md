@@ -1,5 +1,20 @@
 # Menus and action sheets
 
+**Menu glass (the user, 2026-12-16 on the G2: "Glass looks cool now I want it on all other menus"), built, not accepted, gate 1
+(TV 1920).** Glass is the rule for every menu, list and sheet, no longer the Subtitles list's departure: action sheets and the
+player's lists (Audio, Subtitles, More and their sublists), card and title-page More menus, the user and library menus, field
+dropdowns (`.fld .pmenu`), the title page's track chooser (`.vlist.chooser`), the ratings links menu on the TV, and MUI menus and
+select lists (`.MuiPopover-paper`, not the info popover). Values, in two tokens every menu reads (`--menu-glass`,
+`--menu-glass-filter`, `design/_ds.scss`; MUI's copy in `shell/sharedChrome.scss`):
+
+| Where | Fill | Filter | Ink |
+| --- | --- | --- | --- |
+| dark themes and the player (any theme) | black 66 % (card-glass.md's TV glass) | off the TV `blur(12px) saturate(180%)`; TV none | white |
+| light theme, computer, tablet and phone | white 61.8 % (`--light-glass-fill`) | the light glass's `blur(12px) saturate(170%) brightness(1.09)` | black 87 % |
+| light theme on the TV, or no `backdrop-filter` | white 85.4 % (1 − φ⁻⁴, the TV pills' value) | none | black 87 % |
+
+Shape, rows, shadow, focus and motion stay as below. Info and file-history popovers keep their own paper.
+
 **Play from Start in More (the user, 2026-11-28: "A, keep play from start in ⋮"; gate 1 approved the same day), built, not accepted,
 gate 2, every layout.** A
 part-way title's rewind (upstream's play from the start, `btnReplay`) is not a round button in the split row's actions glass any
@@ -57,7 +72,7 @@ registrations recognize native cells/episode rows without changing their action 
 Code: shell `sharedChrome.scss`, `motionChrome.scss`, `chromeActionSheet.ts`, `useChromeScope.ts`, `ChromeTheme.tsx`;
 upstream `components/actionSheet/actionSheet.ts` is a thin presentation adapter. Applies only under `html.jfmod-chrome`.
 
-- Paper, 1em corners, .382em padding, soft shadow; minimum 17.94em. Rows at least 2.618em (phone 2.7816em), .618em corners,
+- Glass (above), 1em corners, .382em padding, soft shadow; minimum 17.94em. Rows at least 2.618em (phone 2.7816em), .618em corners,
   1em horizontal padding; optional 1.4em icon with .618em to the name. Group labels .72em/600, uppercase, .06em tracking,
   61.8% ink. Dividers 1px with .618em inset. Trailing values .854em, 70% ink.
 - Current: primary name plus the .618em primary check at .236em from the left; no selected fill, left bar or trailing check.
@@ -70,7 +85,7 @@ upstream `components/actionSheet/actionSheet.ts` is a thin presentation adapter.
   Only Delete Media is destructive and moved to the end in generic legacy menus; Sign Out stays neutral. No new actions or submenus.
 - Computer/tablet: float .382em from the opener, flipping above when below would not fit, clamped to a 1em viewport margin.
   TV uses the same anchored menu, **at most 20em tall (400px at the TV root)**, internally scrolling; upstream focus scrolling/history
-  and Back remain. Player menus use dark paper in either theme, without the old translucent video frost. Floating menus keep
+  and Back remain. Player menus use the dark glass in either theme. Floating menus keep
   the page/video undimmed; their transparent backdrop retains outside-click dismissal.
 - Phone: full-width bottom sheet, 1em top corners, 2.618em by .236em handle, 61.8% black scrim, at most 80vh. The sheet's
   flex child has min-height 0 and its list scrolls vertically, including on a short landscape phone; no entry is clipped away.
@@ -91,4 +106,4 @@ Exceptions: the approved 40px phone row, 20em/400px TV height cap, 80vh phone ca
 
 **A select's list on the TV (sa.1, 2026-12-15, built, not accepted; no visual change):** a select drawn as a list (emby-select on the TV and webOS: the player's Subtitle Appearance fields) opens again: the More-item wrap reads any array-like item list, where a select's option collection threw before any list was drawn. OK on a row of an open design list picks it with the player's controls hidden too (the player's hidden-controls OK steps aside for `[data-design-dialog]`, which the design host carries instead of dialogHelper's `dialog` class). Back or an outside click on a select's list answers the select's unchanged value, never null, so the field keeps its value. Back in the Subtitle Appearance panel closes only the panel and brings the controls back with focus on More. Code: `idsOf` in `integration/moreMenuItem.ts`, `onOk` in `integration/playerTouch.ts`, `design/ActionSheet.tsx`, `components/playback/playerSubtitleSettings.js`.
 
-**The Subtitles list's Style row and menu (ss.1, B2 with Astra's changes, approved by the user 2026-12-15; built, not accepted, gate 1):** the player's Subtitles list holds only the tracks, which scroll on their own under the 20em TV cap, and ends with a pinned **Style** row; OK turns the list into the **Style menu** in place. That list, its menu and the Subtitle Appearance panel are on glass (card-glass.md), a departure from this guide's dark player paper for these three only; Audio and More keep the paper. A menu may take keys before the dialog (`intercept` of `mountDialog`), which the Style menu uses for its chip rows and its one-level Back. Values, keys and the panel: [subtitle-style.md](subtitle-style.md).
+**The Subtitles list's Style row and menu (ss.1, B2 with Astra's changes, approved by the user 2026-12-15; built, not accepted, gate 1):** the player's Subtitles list holds only the tracks, which scroll on their own under the 20em TV cap, and ends with a pinned **Style** row; OK turns the list into the **Style menu** in place. That list, its menu and the Subtitle Appearance panel were the first on glass; since 2026-12-16 every menu is (above). A menu may take keys before the dialog (`intercept` of `mountDialog`), which the Style menu uses for its chip rows and its one-level Back. Values, keys and the panel: [subtitle-style.md](subtitle-style.md).

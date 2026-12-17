@@ -857,9 +857,10 @@
         overflow: visible;
         border: 0;
         border-radius: var(--jfmod-s0);
-        background: var(--paper);
+        background: var(--menu-glass);
         color: var(--text);
         box-shadow: 0 0 0 var(--jfmod-s-6) var(--hair), 0 var(--jfmod-s-2) var(--jfmod-s1) rgba(0, 0, 0, 0.382);
+        backdrop-filter: var(--menu-glass-filter);
         font-size: var(--jfmod-s0);
         line-height: 1;
         white-space: normal;

@@ -15,7 +15,7 @@ The design rulebook, how the components fit together: [GUIDELINES.md](../GUIDELI
 | --- | --- | --- |
 | [title-pages.md](title-pages.md) | art-ground title head (golden scale tokens of `design/_golden.scss`, ds.t10), stable poster/still boxes, action pill, person facts and Add/Undo notice | movie, series, season, episode, person and TMDB browse pages |
 | [shared-chrome.md](shared-chrome.md) | scoped type, colour, dialogs, switches, existing settings/list rows, motion and focus | signed-in mod shell, excluding admin and wizard |
-| [menus.md](menus.md) | paper menus, anchored lists and scrolling phone sheets | More, user, library and player menus |
+| [menus.md](menus.md) | glass menus (2026-12-16), anchored lists and scrolling phone sheets | More, user, library and player menus |
 | [subtitle-style.md](subtitle-style.md) | the Subtitles list's pinned Style row, its Style menu (five sizes, three colours, preview on focus, OK keeps, Back reverts) and the Subtitle Appearance panel on glass (B2 with Astra's changes, approved 2026-12-15; built, not accepted) | the video player's Subtitles list and More › Subtitle Appearance |
 | [skip-button.md](skip-button.md) | Skip Intro, Skip Outro and Skip Recap in the player, drawn as Play | video player |
 | [autoskip-countdown.md](autoskip-countdown.md) | Skip's 5 s countdown: one glass pill (Skipping Intro, or Next Episode for credits) that fills blue, with a round × to cancel (design C approved 2026-12-04, built, not accepted) | video player |

@@ -18,9 +18,8 @@ way back to the Style menu in `closeSubtitleAppearanceSettings` (`apps/legacy/co
   .618em chevron. A size or colour saved elsewhere reads by its own name (Tiny, Green); a custom colour by its value.
 - **Style stays in view:** only the tracks scroll (`.jfmod-ssTracks`, inside the menu's 20em TV cap); the caption, the divider and
   Style do not.
-- **Glass:** card-glass.md's black 66 %, no blur on the TV; off the TV `blur(12px) saturate(180%)`. While the list is open the
-  player's title steps aside (`html.jfmod-ssOpen .jfmod-osdName`), so no white text shows through it. The Audio and More menus
-  keep menus.md's dark paper.
+- **Glass:** every menu's glass (menus.md, `--menu-glass`): black 66 %, no blur on the TV; off the TV `blur(12px) saturate(180%)`.
+  While the list is open the player's title steps aside (`html.jfmod-playerMenuOpen .jfmod-osdName`, under every player list since ss.2), so no white text shows through it.
 - The Subtitles control keeps no ring of its own while its list holds the focus.
 
 ## The Style menu
