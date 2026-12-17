@@ -57,7 +57,7 @@ const handFocusOn = (slot: HTMLElement) => {
     const focused = document.activeElement as HTMLElement | null;
     if (!focused || !slot.contains(focused)) return;
     focused.blur();
-    const pause = document.querySelector('.videoOsdBottom .btnPause');
+    const pause = slot.parentElement?.querySelector('.videoOsdBottom .btnPause');
     if (pause && focusManager.isCurrentlyFocusable(pause)) focusManager.focus(pause);
 };
 
@@ -107,7 +107,8 @@ export const creditsUpNext = (playbackManager: PlaybackManager, runtimeTicks: nu
  */
 function showPill(playbackManager: PlaybackManager, player: Player, segment: MediaSegmentDto, say: string, stillDue: () => boolean, onDone: () => void, skipLabel?: string) {
     hideCard();
-    const anchor = document.querySelector('.upNextContainer');
+    // The player on screen: a player left by Back stays in the document, hidden, as long as the view cache keeps it.
+    const anchor = document.querySelector('.page:not(.hide) > .upNextContainer');
     if (!anchor?.parentElement) return false;
     const slot = document.createElement('div');
     slot.className = 'jfmod-capSlot';
