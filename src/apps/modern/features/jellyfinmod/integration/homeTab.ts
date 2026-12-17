@@ -4,6 +4,7 @@ import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
 import { selectedTabIndex } from 'components/maintabsmanager';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
+import { history } from 'RootAppRouter';
 import * as userSettings from 'scripts/settings/userSettings';
 import { renderComponent } from 'utils/reactUtils';
 
@@ -13,9 +14,9 @@ import { composeHomeSections, unmountHomeRows } from './homeSections';
 import { holdHome, homeHeld } from '../utils/homeHold';
 import { createFocusOwnership, takeNavigationFocus, topBarFocus, type FocusOwnership } from '../utils/focusOwnership';
 
-/** How long the TV's first focus waits for the hero before falling back to the first row. */
+/** How long the TV's first focus waits for the hero before falling back to the first row. It looks again every frame. */
 const HERO_FOCUS_WAIT_MS = 3000;
-const HERO_FOCUS_POLL_MS = 100;
+const HOME_FOCUS_LIMIT_MS = 10000;
 /** Sent by the bar's logo and Home while Home is on screen (design/Bar.tsx). */
 const HOME_TOP_EVENT = 'jfmod-home-top';
 
@@ -128,6 +129,38 @@ const nearestCard = (view: HTMLElement, memory: FocusMemory) => Array.from(
     view.querySelectorAll<HTMLElement>(`${SLOT}.${memory.section} [data-id], ${SLOT}.${memory.section} [data-jfmod-tmdb-id]`)).find(isLiveCard) ?? null;
 
 /**
+ * Home kept while the TV is on a title page or in the player (Instant pages, ip.3; the user's decision 2, 2026-12-16): leaving Home
+ * parks its tab instead of destroying it, with its hero, rows, React roots and query observers alive, and the next Home adopts it,
+ * so Back shows the same page in its first frame with the same card focused. Any other destination (a library, Settings, sign-out,
+ * another user or server) destroys it, so a changed Home layout or user is never shown from the past.
+ */
+let parked: { tab: ModHomeTab; serverId: string; userId: string; unlisten: () => void } | null = null;
+const KEPT_ROUTES = ['/home', '/details', '/video'];
+const dropParked = () => {
+    const tab = parked?.tab;
+    parked?.unlisten();
+    parked = null;
+    tab?.destroy(true);
+};
+const checkParked = (path: string) => {
+    if (!KEPT_ROUTES.includes(path)) dropParked();
+};
+
+/** The parked Home for this server and user, moved into the new page's tab; null when there is none to take. */
+export const takeParkedHome = (view: HTMLElement): ModHomeTab | null => {
+    if (!parked) return null;
+    const apiClient = ServerConnections.currentApiClient();
+    const { tab, serverId, userId } = parked;
+    if (!apiClient || apiClient.serverId() !== serverId || apiClient.getCurrentUserId() !== userId || !tab.adopt(view)) {
+        dropParked();
+        return null;
+    }
+    parked.unlisten();
+    parked = null;
+    return tab;
+};
+
+/**
  * The JellyfinMod Home tab (P7.S6).
  *
  * Deliberately the same shape as upstream's `hometab` controller — `onResume`, `onPause`, `destroy` and a
@@ -141,7 +174,7 @@ export default class ModHomeTab {
     /** Set by the Home page once the tab has loaded once, mirroring upstream's controller contract. */
     refreshed = false;
 
-    private readonly view: HTMLElement;
+    private view: HTMLElement;
     private sections: HTMLElement | null;
     private heroMount: HTMLElement | null = null;
     private unmountHero: (() => void) | null = null;
@@ -156,6 +189,8 @@ export default class ModHomeTab {
     private lastFocused: HTMLElement | null = null;
     private currentFocus: FocusMemory | null = null;
     private resumed = false;
+    /** The rows have been composed and read once (`park` keeps only such a Home). */
+    private composed = false;
     private focusObserver: MutationObserver | null = null;
     private readonly onFocusIn = (event: FocusEvent) => {
         this.lastFocused = event.target instanceof HTMLElement ? event.target : null;
@@ -187,7 +222,7 @@ export default class ModHomeTab {
             this.topFocusOwnership?.release();
             const ownership = createFocusOwnership(document.activeElement);
             this.topFocusOwnership = ownership;
-            this.autoFocusWhenReady(this.generation, null, 0, ownership);
+            this.autoFocusWhenReady(this.generation, null, Date.now(), ownership);
         }
     };
 
@@ -196,24 +231,72 @@ export default class ModHomeTab {
         this.sections = view.querySelector<HTMLElement>('.sections');
         window.addEventListener(HOME_TOP_EVENT, this.onTop);
         if (layoutManager.tv) {
-            view.addEventListener('focusin', this.onFocusIn);
             // A stale row can be replaced after Back already restored its card. Keep that card's identity when its
             // DOM node disappears, but never move off a control the viewer has chosen meanwhile.
             this.focusObserver = new MutationObserver(() => {
+                const current = this.view;
                 if (!this.resumed || document.activeElement !== document.body || !this.lastFocused || this.lastFocused.isConnected
-                    || !this.currentFocus || !view.isConnected || !view.getClientRects().length) return;
+                    || !this.currentFocus || !current.isConnected || !current.getClientRects().length) return;
                 // The same answer as Back's: while the row is still drawing this waits for its next change.
-                const { target, settled } = resolveRemembered(view, this.currentFocus);
-                const next = target ?? (settled ? nearestCard(view, this.currentFocus) : null);
+                const { target, settled } = resolveRemembered(current, this.currentFocus);
+                const next = target ?? (settled ? nearestCard(current, this.currentFocus) : null);
                 if (next) focusManager.focus(next);
             });
-            this.focusObserver.observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-jfmod-row-pending'] });
         } else {
             window.addEventListener('scroll', this.onScroll, { passive: true });
-            // A row's own scroll: the native one, or the transform's `scrollanimate`; neither bubbles, so caught on the way down.
-            view.addEventListener('scroll', this.onScroll, { capture: true, passive: true });
-            view.addEventListener('scrollanimate', this.onScroll, { capture: true, passive: true });
         }
+        this.bind();
+    }
+
+    /** The listeners on the tab's own element, which a parked Home moves to the next page's (`adopt`). */
+    private bind() {
+        if (layoutManager.tv) {
+            this.view.addEventListener('focusin', this.onFocusIn);
+            this.focusObserver?.observe(this.view, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-jfmod-row-pending'] });
+        } else {
+            // A row's own scroll: the native one, or the transform's `scrollanimate`; neither bubbles, so caught on the way down.
+            this.view.addEventListener('scroll', this.onScroll, { capture: true, passive: true });
+            this.view.addEventListener('scrollanimate', this.onScroll, { capture: true, passive: true });
+        }
+    }
+
+    private unbind() {
+        this.focusObserver?.disconnect();
+        this.view.removeEventListener('focusin', this.onFocusIn);
+        this.view.removeEventListener('scroll', this.onScroll, { capture: true });
+        this.view.removeEventListener('scrollanimate', this.onScroll, { capture: true });
+    }
+
+    /** Leaving Home on the TV: kept for the next Home (`takeParkedHome`) instead of destroyed. */
+    park() {
+        if (parked) dropParked();
+        const apiClient = ServerConnections.currentApiClient();
+        // A Home left before its rows were composed is drawn afresh: the composition writes into the element it started with.
+        if (!layoutManager.tv || !apiClient || !this.sections || !this.composed) {
+            this.destroy(true);
+            return;
+        }
+        // The app's router navigates with the History API, which fires no `hashchange`: its own history says where it went.
+        const unlisten = history.listen(({ location }: { location: { pathname: string } }) => checkParked(location.pathname));
+        parked = { tab: this, serverId: apiClient.serverId(), userId: apiClient.getCurrentUserId(), unlisten };
+        checkParked(history.location.pathname);
+    }
+
+    /** The next Home page's tab takes the parked hero and rows: the same nodes, moved, with their React roots alive. */
+    adopt(view: HTMLElement) {
+        const sections = view.querySelector<HTMLElement>('.sections');
+        const kept = this.sections;
+        if (!sections || !kept) return false;
+        this.unbind();
+        sections.className = kept.className;
+        while (kept.firstChild) sections.appendChild(kept.firstChild);
+        this.sections = sections;
+        if (this.heroMount) sections.parentNode?.insertBefore(this.heroMount, sections);
+        this.view = view;
+        this.bind();
+        // Per visit, as for a new Home: the logo pressed on an earlier visit does not give up this visit's remembered card.
+        this.topped = false;
+        return true;
     }
 
     onResume(options: { autoFocus?: boolean; refresh?: boolean; restoreFocus?: boolean } = {}) {
@@ -230,12 +313,24 @@ export default class ModHomeTab {
 
         if (!options.refresh) {
             void homeSections.resume(sections, options);
+            // A kept Home (Back on the TV, `adopt`): its cards are already in, so the focus goes back on this frame.
+            if (options.autoFocus) {
+                const memory = options.restoreFocus ? rememberedFocus : null;
+                rememberedFocus = null;
+                this.autoFocusWhenReady(this.generation, memory);
+            }
             return;
         }
 
         const current = ++this.generation;
         const apiClient = ServerConnections.currentApiClient();
         if (!apiClient) return;
+        // A new visit's focus waits for the hero's Play only, not for the rows to be composed and read (Instant pages, ip.3).
+        const early = options.autoFocus && !(options.restoreFocus && rememberedFocus);
+        if (early) {
+            rememberedFocus = null;
+            this.autoFocusWhenReady(current, null);
+        }
 
         void apiClient.getCurrentUser()
             .then(async (user: { Id?: string }) => {
@@ -260,7 +355,8 @@ export default class ModHomeTab {
                 if (current !== this.generation) return;
                 await homeSections.resume(sections, { refresh: true });
                 if (current !== this.generation) return;
-                if (!options.autoFocus) return;
+                this.composed = true;
+                if (!options.autoFocus || early) return;
                 const memory = options.restoreFocus ? rememberedFocus : null;
                 rememberedFocus = null;
                 this.autoFocusWhenReady(current, memory);
@@ -287,12 +383,9 @@ export default class ModHomeTab {
         this.topFocusOwnership?.release();
         this.focusOwnership?.release();
         this.generation++;
-        this.focusObserver?.disconnect();
-        this.view.removeEventListener('focusin', this.onFocusIn);
+        this.unbind();
         window.removeEventListener(HOME_TOP_EVENT, this.onTop);
         window.removeEventListener('scroll', this.onScroll);
-        this.view.removeEventListener('scroll', this.onScroll, { capture: true });
-        this.view.removeEventListener('scrollanimate', this.onScroll, { capture: true });
         this.lastFocused = null;
         if (this.sections) {
             unmountHomeRows(this.sections);
@@ -318,8 +411,13 @@ export default class ModHomeTab {
      *
      * Coming back to Home, the target is instead the card the user left from, once its row has rendered.
      */
-    private autoFocusWhenReady(generation: number, memory: FocusMemory | null, waited = 0, ownership = this.focusOwnership) {
+    private stillWaiting(waited: number) {
+        return waited < HERO_FOCUS_WAIT_MS || (!this.composed && waited < HOME_FOCUS_LIMIT_MS);
+    }
+
+    private autoFocusWhenReady(generation: number, memory: FocusMemory | null, started = Date.now(), ownership = this.focusOwnership) {
         if (generation !== this.generation) return;
+        const waited = Date.now() - started;
         if (!ownership?.owned()) return;
         const active = document.activeElement;
         if (active && active !== document.body && this.view.contains(active)) return;
@@ -334,7 +432,7 @@ export default class ModHomeTab {
             if (!target && (found.settled || waited >= HERO_FOCUS_WAIT_MS)) target = nearestCard(this.view, remembered);
             // Its whole slot has emptied: the visit starts as a new one does.
             if (!target && found.settled) {
-                this.autoFocusWhenReady(generation, null, waited, ownership);
+                this.autoFocusWhenReady(generation, null, started, ownership);
                 return;
             }
         } else {
@@ -344,8 +442,10 @@ export default class ModHomeTab {
             focusManager.focus(target);
             return;
         }
-        if (waited < HERO_FOCUS_WAIT_MS) {
-            setTimeout(() => this.autoFocusWhenReady(generation, remembered, waited + HERO_FOCUS_POLL_MS, ownership), HERO_FOCUS_POLL_MS);
+        // The fallback waits for the rows too: the first focus starts before they are composed, and on a slow start the page would
+        // otherwise have nothing but the settings link to focus (ten seconds at most).
+        if (this.stillWaiting(waited)) {
+            requestAnimationFrame(() => this.autoFocusWhenReady(generation, remembered, started, ownership));
             return;
         }
         focusManager.autoFocus(this.view);
