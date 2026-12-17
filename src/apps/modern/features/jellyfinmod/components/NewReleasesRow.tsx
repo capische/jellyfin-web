@@ -1,4 +1,4 @@
-import React, { type FC, type KeyboardEvent, useMemo } from 'react';
+import React, { type FC, type KeyboardEvent, useEffect, useMemo } from 'react';
 
 import { getKeyName } from 'scripts/keyboardNavigation';
 
@@ -110,7 +110,36 @@ const AllTile: FC<{ total: number; shown: number; next: NewReleaseCard[] }> = ({
     </a>;
 };
 
+/**
+ * Which of Home's merged rows had cards when they last settled, per user (Instant pages, ip.2; the user's decision 4, 2026-12-16).
+ * A row that was empty last time draws nothing while it loads, so it never holds a room it then gives back; a row that had cards
+ * keeps its loading cells, and is removed at the end of loading only if it comes back empty.
+ */
+const ROW_MEMORY = 'jfmod-homeRows-';
+const readRowMemory = (userId?: string | null): Record<string, boolean> => {
+    try {
+        return userId ? JSON.parse(localStorage.getItem(ROW_MEMORY + userId) ?? '{}') as Record<string, boolean> : {};
+    } catch {
+        return {};
+    }
+};
+/** Note how a row settled: with cards or empty. */
+export const useRowMemory = (name: string | undefined, userId: string | null | undefined, settled: boolean, hasCards: boolean) => {
+    const remembered = name ? readRowMemory(userId)[name] : undefined;
+    useEffect(() => {
+        if (!name || !userId || !settled || remembered === hasCards) return;
+        try {
+            localStorage.setItem(ROW_MEMORY + userId, JSON.stringify({ ...readRowMemory(userId), [name]: hasCards }));
+        } catch {
+            // A full or refused store only costs the memory.
+        }
+    }, [name, userId, settled, hasCards, remembered]);
+    return remembered;
+};
+
 export interface RowShellProps {
+    /** The row's name in Home's row memory (`HomeMergedRow.tsx`). */
+    name?: string;
     title: React.ReactNode;
     rows: BrowseRow[];
     loading?: boolean;
@@ -125,16 +154,19 @@ export interface RowShellProps {
  */
 export const NewReleasesRow: FC<FeedOptions & { Shell: FC<RowShellProps> }> = ({ Shell, ...feeds }) => {
     const { cards, total, data, releases, continuing, settled } = useNewReleasesRow(feeds);
+    const { user } = useApi();
     // The cards wait for Continue Watching too, so a show it plays never shows here first and then leaves.
     const ready = !!data && continuing.answered;
     const rows = useMemo(() => (ready ? cards.map(releaseRow) : []), [ready, cards]);
     const all = data?.items ?? [];
     // No answer (an older plugin, a failure) or nothing to show: no row. The cards decide, not the total, so a row of shows that
     // Continue Watching all plays is not a title with only its All tile.
-    if (settled && !data || ready && !cards.length) return null;
+    const none = settled && !data || ready && !cards.length;
+    useRowMemory('new', user?.Id, none, false);
+    if (none) return null;
     const shownIds = new Set(cards.map(card => card.itemId));
     return <div className='jfmod-nrRow'>
-        <Shell title={<RowTitle total={total} />} rows={rows} loading={!ready}
+        <Shell name='new' title={<RowTitle total={total} />} rows={rows} loading={!ready}
             motionReady={ready ? !releases.isFetching : undefined}
             tail={total > cards.length && <AllTile total={total} shown={cards.length} next={all.filter(card => !shownIds.has(card.itemId))} />} />
     </div>;
