@@ -37,7 +37,7 @@ import { useRatingsRefresh } from './RatingsRefreshButton';
 import { itemRatingsKey } from './NativeRatingsLine';
 import RetentionStatus from './RetentionStatus';
 import SeasonTotal from './SeasonTotal';
-import TrackDropdowns from './TrackDropdown';
+import TrackDropdowns, { TRACKS_FINAL } from './TrackDropdown';
 import { DesignEnvironment } from '../design/Root';
 
 interface NativeEntryDetailsProps {
@@ -813,6 +813,14 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
         view.setAttribute('data-jfmod-no-download', '');
         return () => view.removeAttribute('data-jfmod-no-download');
     }, [noDownload, view]);
+    // No strip will come (no entry, or no file of it listed): upstream's own track line is the final one (Instant pages, ip.5;
+    // `TitlePage.tsx` holds the line's room until it is final). With a strip, its dropdowns say so (`TrackDropdown.tsx`).
+    const stockTracksFinal = noEntry || (!!detail.data && versions.length === 0);
+    useEffect(() => {
+        if (!stockTracksFinal) return;
+        view.setAttribute(TRACKS_FINAL, '');
+        return () => view.removeAttribute(TRACKS_FINAL);
+    }, [stockTracksFinal, view]);
 
     if (!detail.data) return null;
     // A season page shows only the header icon and, beside upstream's rows, the episodes Jellyfin has no item for (P1.FU11).

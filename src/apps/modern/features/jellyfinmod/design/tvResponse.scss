@@ -206,3 +206,88 @@ html:not(.jfmod-startingPlayback) .jfds.jfmod-tvResponse.layout-tv.loadingportal
     .jfmod-overviewText { opacity: 0.854; }
     .dlgfoot { justify-content: flex-start; }
 }
+
+// The TV's title page before its item is read (Instant pages, ip.5; the user's decision 1, 2026-12-16; title-pages.md): flat
+// placeholders in the final boxes (`TitlePlaceholder.tsx`), the loading cell's look: paper boxes at 65 % (`.post.sk`), paper bars
+// Bφ⁻¹ high with half-height corners (`.sk1`). No shimmer, blur or animation. Drawn in em of B, over the page laid out under it.
+.jfds.dev-tv .jfmod-titlePh {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    font-size: var(--jfmod-base);
+    pointer-events: none;
+
+    .jfmod-phBox,
+    .jfmod-phBar,
+    .jfmod-phText {
+        position: absolute;
+        display: block;
+    }
+
+    .jfmod-phBox {
+        background: var(--paper);
+        opacity: 0.65;
+    }
+
+    .jfmod-phPill { border-radius: 999em; }
+    .jfmod-phPost { border-radius: 0.618em; }
+
+    .jfmod-phBar {
+        height: 0.618em;
+        border-radius: 0.309em;
+        background: var(--paper);
+    }
+
+    .jfmod-phName,
+    .jfmod-phRowt {
+        display: block;
+        line-height: 1;
+        white-space: nowrap;
+        color: var(--text);
+    }
+
+    .jfmod-phName {
+        font-size: 2.618em;
+        font-weight: 700;
+    }
+
+    .jfmod-phRowt { font-size: 1.618em; }
+}
+
+// The track line keeps its room until its labels are final, then shows once (Instant pages, ip.5): no line drawn from upstream's
+// first partial render and then again.
+.jfds.dev-tv .jfmod-trackWait {
+    // Laid out out of the flow and unseen, on one line as it will stand, so the line's measured labels (`useTightRow`) are final
+    // when it shows.
+    [data-ds-slot='tracks'],
+    .gpk:not(.jfmod-trackPh) {
+        position: absolute;
+        width: max-content;
+        visibility: hidden;
+    }
+
+    // The placeholder's pills in the line's own box: B is the line's font size, so the widths are the measured controls'.
+    .jfmod-trackPh { font-size: var(--jfmod-base); }
+
+    // Above the quiet controls' own transparent `.seg:not(.focusable)` (titleTop.scss).
+    .gpk.jfmod-trackPh .seg:not(.focusable) {
+        padding: 0;
+        border-radius: 999em;
+        background: var(--paper);
+        opacity: 0.65;
+    }
+}
+
+// The backdrop fades in over the ground when it arrives, behind the fixed scrim; nothing else waits for it (Instant pages, ip.5).
+.jfds.dev-tv .jfmod-heroFade {
+    .art,
+    .jfmod-heroBox {
+        opacity: 0;
+        transition: opacity 0.236s cubic-bezier(0.236, 0, 0, 1);
+    }
+
+    &.jfmod-heroIn .art,
+    &.jfmod-heroIn .jfmod-heroBox { opacity: 1; }
+}

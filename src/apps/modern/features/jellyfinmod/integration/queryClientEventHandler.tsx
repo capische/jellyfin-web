@@ -5,6 +5,7 @@ import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
 import { hashKey, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, type FC } from 'react';
 
+import { playbackManager } from 'components/playback/playbackmanager';
 import { EventType } from 'constants/eventType';
 import { useApi } from 'hooks/useApi';
 import Events from 'utils/events';
@@ -26,13 +27,21 @@ const JellyfinModQueryClientEventHandler: FC = () => {
         if (api) invalidateCatalog(api, user?.Id);
     }, [api, user?.Id]);
 
-    const invalidateUserDataQueries = useCallback(() => {
-        if (!user?.Id) return;
+    // Set while a change arrived during playback: the kept pages (Home on the TV, a title page in the view cache) read again when it ends.
+    const pendingAfterPlayback = useRef(false);
 
-        void queryClient.invalidateQueries({ queryKey: ['User', user.Id, 'Items'] });
+    const invalidateUserDataQueries = useCallback((ended = false) => {
+        if (!user?.Id) return;
+        // While something plays, the queries are only marked stale: a kept page's observers must not compete with the stream's start
+        // (Instant pages, ip.4). Playback's end reads them again.
+        const playing = !ended && playbackManager.isPlaying();
+        if (playing) pendingAfterPlayback.current = true;
+        const refetchType = playing ? 'none' : 'active';
+
+        void queryClient.invalidateQueries({ queryKey: ['User', user.Id, 'Items'], refetchType });
         // Continue Watching is drawn from these: an episode finished on another device moves it on.
-        void queryClient.invalidateQueries({ queryKey: ['User', user.Id, 'ResumeItems'] });
-        void queryClient.invalidateQueries({ queryKey: ['User', user.Id, 'NextUp'] });
+        void queryClient.invalidateQueries({ queryKey: ['User', user.Id, 'ResumeItems'], refetchType });
+        void queryClient.invalidateQueries({ queryKey: ['User', user.Id, 'NextUp'], refetchType });
         if (api) {
             // ContinueWatching holds the show play dates Next Up is ordered by.
             // NewReleases: a play anywhere moves the user's furthest episode, so its cards and Continue Watching's agree again.
@@ -41,10 +50,23 @@ const JellyfinModQueryClientEventHandler: FC = () => {
                 predicate: query => query.queryKey[0] === 'JellyfinMod'
                     && query.queryKey[1] === api.basePath
                     && query.queryKey[2] === user.Id
-                    && userDataSurfaces.has(String(query.queryKey[3]))
+                    && userDataSurfaces.has(String(query.queryKey[3])),
+                refetchType
             });
         }
     }, [api, queryClient, user?.Id]);
+
+    useEffect(() => {
+        const stopped = () => {
+            if (!pendingAfterPlayback.current) return;
+            pendingAfterPlayback.current = false;
+            invalidateUserDataQueries(true);
+        };
+        Events.on(playbackManager, 'playbackstop', stopped);
+        return () => {
+            Events.off(playbackManager, 'playbackstop', stopped);
+        };
+    }, [invalidateUserDataQueries]);
 
     const onUserDataChanged = useCallback(({ Data }: { Data?: UserDataChangeInfo }) => {
         const changedUserId = Data?.UserId?.replace(/-/g, '').toLowerCase();

@@ -11,7 +11,7 @@ import type { ItemDto } from 'types/base/models/item-dto';
 
 import { useContinueWatching } from '../hooks/useContinueWatching';
 import { sameId } from '../hooks/useNewReleases';
-import { NewReleasesRow, type RowShellProps, useNewReleasesRow } from './NewReleasesRow';
+import { NewReleasesRow, type RowShellProps, useNewReleasesRow, useRowMemory } from './NewReleasesRow';
 import { useNoFileIds } from '../integration/cardGetRelease';
 import type { BrowseRow } from '../types/browse';
 import { Cell, CellSkeleton } from '../design/Cell';
@@ -64,11 +64,17 @@ const portraitOptions = {
     showParentTitle: true
 };
 
-const RowShell: FC<RowShellProps & { wide?: boolean }> = ({ title, rows, wide, loading, motionReady, tail }) => {
+const RowShell: FC<RowShellProps & { wide?: boolean }> = ({ name, title, rows, wide, loading: feedLoading, motionReady, tail }) => {
     const { api, user, serverId } = useApi();
+    // Before the user and the API are known every feed is disabled, which a feed counts as answered and empty (the provider sets the
+    // user a render before the API): the row is loading, not empty (Instant pages, ip.2: Continue Watching was hidden for that moment
+    // and then pushed the rows under it down).
+    const loading = feedLoading || !api || !user?.Id;
     const options = { ...(wide ? rowOptions : portraitOptions), serverId,
         queryKey: ['JellyfinMod', api?.basePath, user?.Id] };
     setCardData(rows.flatMap(row => row.kind === 'native' ? [row.nativeItem] : []), options);
+    const remembered = useRowMemory(name, user?.Id, !loading && motionReady !== false, rows.length > 0);
+    if (!rows.length && loading && remembered === false) return null;
     if (!rows.length && !loading && motionReady === undefined) return null;
     return <Root><Section title={title} queryKey={options.queryKey}
         motionIds={motionReady === undefined || loading ? undefined : rows.map(row => row.kind === 'native' ? row.nativeItem.Id! : row.entry.id)} motionReady={motionReady}
@@ -88,7 +94,10 @@ const ContinueRow: FC<ContinueProps> = ({ includeResume, includeNextUp, newRelea
     const rows = useMemo<BrowseRow[]>(() => items
         .filter(item => !item.IsPlaceHolder || releases.settled && !releases.shownSeries.has(sameId(item.SeriesId)))
         .map(nativeItem => ({ kind: 'native', nativeItem })), [items, releases.settled, releases.shownSeries]);
-    return <RowShell title='Continue Watching' rows={rows} wide loading={!answered}
+    // Only placeholders so far, waiting for New Releases: the row keeps its loading cells (its room) instead of hiding and then
+    // pushing every row under it down when they arrive (Instant pages, ip.2).
+    const waiting = !releases.settled && items.some(item => item.IsPlaceHolder);
+    return <RowShell name='continue' title='Continue Watching' rows={rows} wide loading={!answered || waiting && !rows.length}
         motionReady={settled && releases.settled} />;
 };
 
@@ -144,7 +153,7 @@ const RecentRow: FC<RecentProps> = ({ movieLibraryIds, seriesLibraryIds }) => {
             return !duplicate;
         }).slice(0, 24).map(nativeItem => ({ kind: 'native', nativeItem: nativeItem as ItemDto }));
     }, [local, server.data, latest, noFile, failed]);
-    return <RowShell title='Start Watching' rows={rows}
+    return <RowShell name='recent' title='Start Watching' rows={rows}
         loading={local ? (!noFile && !failed) || latest.some(result => result.isPending) : server.isPending} />;
 };
 

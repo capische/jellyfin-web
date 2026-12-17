@@ -1,3 +1,4 @@
+import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
 import loading from 'components/loading/loading';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { queryClient } from 'utils/query/queryClient';
@@ -13,7 +14,8 @@ import TraktIndicator from '../components/TraktIndicator';
 import { TRAKT_ITEM_TYPES } from '../constants/trakt';
 import { observePlaceholderNote } from './placeholderNote';
 import { moveShuffle } from './shuffleMenu';
-import { titlePage, clearTitlePage, holdTitleTemplate, TITLE_STOCK } from './titlePage';
+import { titlePage, clearTitlePage, holdTitleTemplate, openedType, TITLE_STOCK } from './titlePage';
+import layoutManager from 'components/layoutManager';
 import { getItemBackdropImageUrl } from 'lib/jellyfin-apiclient/utils/backdropImage';
 import { clearBackdrop } from 'components/backdrop/backdrop';
 
@@ -149,7 +151,47 @@ export default function initializeNativeEntryDetails(view, params) {
         ratingsRowWatch.observe(row, { childList: true });
         place();
     };
-    const show = async () => {
+    /**
+     * Back to a title page the view cache kept (Instant pages, ip.4; the user's decision, 2026-12-16): the page is shown as it was
+     * left, with its focus, and only the item is read again, in place, so Resume, the time left and the watched mark are current.
+     * Upstream's controller missed the user data changes while hidden; the item's new user data is handed to it too.
+     */
+    const refresh = () => {
+        const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
+        if (!client || !params.id) return;
+        const visit = generation;
+        sharedItemRead(client, client.getCurrentUserId(), params.id).then(fresh => {
+            if (visit !== generation || !fresh) return;
+            queryClient.setQueryData([...nativeItemKey(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), params.id), 'Seen'], fresh);
+            titlePage(view, fresh.Type, getItemBackdropImageUrl(client, fresh, { maxWidth: window.innerWidth }) ?? '', fresh.MediaSources, fresh);
+            if (fresh.UserData) view.dispatchEvent(new CustomEvent('ds-title-userdata', { detail: fresh.UserData }));
+        }, () => undefined);
+    };
+    // The server may save the player's last position after Back has read the item: while the kept page is shown, a change to its
+    // item's user data reads it again.
+    let unwatch;
+    const compactId = id => String(id ?? '').replace(/-/g, '').toLowerCase();
+    const watchUserData = () => {
+        unwatch?.();
+        const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
+        unwatch = client?.subscribe?.([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
+            if (compactId(Data?.UserId) !== compactId(client.getCurrentUserId())) return;
+            if ((Data?.UserDataList ?? []).some(userData => compactId(userData.ItemId) === compactId(params.id))) refresh();
+        });
+    };
+    // Leaving keeps the page: its React trees stay for Back. Only the window's backdrop goes, which upstream sets on the whole
+    // window under the painted page (the user, 2026-11-25: "the background blinks" on a click in Cast); its restore puts it back.
+    const leave = () => {
+        unwatch?.();
+        unwatch = undefined;
+        clearBackdrop();
+    };
+    const show = async event => {
+        if (event?.detail?.isRestored && mount) {
+            refresh();
+            watchUserData();
+            return;
+        }
         hide();
         holdTitleTemplate(view);
         const currentGeneration = generation;
@@ -187,6 +229,12 @@ export default function initializeNativeEntryDetails(view, params) {
         const ratingTitle = fullItem.then(fresh => (rated(fresh?.Type) ? nativeRatingTitle(fresh) : undefined));
         ratingTitle.catch(() => undefined);
         const paint = full => titlePage(view, full.Type, getItemBackdropImageUrl(client, full, { maxWidth: window.innerWidth }) ?? '', full.MediaSources, full);
+        // The TV's movie or series page stands at once as its placeholder, or from the item as last read (Instant pages, ip.5):
+        // the type comes from that item, the page's facts, or the card it was opened from.
+        if (layoutManager.tv) {
+            if (seen) paint(seen);
+            else if (['Movie', 'Series'].includes(known?.Type ?? openedType(params.id))) titlePage(view, known?.Type ?? openedType(params.id));
+        }
         const read = fullItem.then(fresh => {
             arrived = true;
             if (currentGeneration === generation && fresh) paint(fresh);
@@ -253,13 +301,14 @@ export default function initializeNativeEntryDetails(view, params) {
         }, mount);
     };
     const destroy = () => {
+        leave();
         hide();
         stopNote();
         view.removeEventListener('viewshow', show);
-        view.removeEventListener('viewbeforehide', hide);
+        view.removeEventListener('viewbeforehide', leave);
         view.removeEventListener('viewdestroy', destroy);
     };
     view.addEventListener('viewshow', show);
-    view.addEventListener('viewbeforehide', hide);
+    view.addEventListener('viewbeforehide', leave);
     view.addEventListener('viewdestroy', destroy);
 }

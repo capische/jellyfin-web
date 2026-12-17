@@ -2149,6 +2149,14 @@ export default function (view, params) {
         };
         view.addEventListener('ds-title-command', designCommand);
         view.addEventListener('viewdestroy', () => view.removeEventListener('ds-title-command', designCommand), { once: true });
+        // JellyfinMod: a kept page shown again hands over the item's user data it missed while hidden.
+        const designUserData = function (event) {
+            if (!currentItem || !event.detail) return;
+            currentItem.UserData = event.detail;
+            reloadPlayButtons(view, currentItem);
+        };
+        view.addEventListener('ds-title-userdata', designUserData);
+        view.addEventListener('viewdestroy', () => view.removeEventListener('ds-title-userdata', designUserData), { once: true });
         view.querySelector('.selectSource').addEventListener('change', function () {
             renderVideoSelections(view, self._currentPlaybackMediaSources);
             renderAudioSelections(view, self._currentPlaybackMediaSources);

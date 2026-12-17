@@ -28,6 +28,8 @@ type ControllerProps = {
     refreshed: boolean;
     onPause: () => void;
     destroy: (keepBackdrop?: boolean) => void;
+    /** The mod's Home tab on the TV: kept for the next Home instead of destroyed (Instant pages, ip.3). */
+    park?: () => void;
 };
 
 /**
@@ -99,7 +101,7 @@ const Home = () => {
         // separately because their constructors differ — upstream's shell hid that behind a dynamic import.
         const built: Promise<ControllerProps> = index === 0 ?
             import('../integration/homeTab')
-                .then(({ default: ModHomeTab }) => new ModHomeTab(tabContent) as unknown as ControllerProps) :
+                .then(({ default: ModHomeTab, takeParkedHome }) => (takeParkedHome(tabContent) ?? new ModHomeTab(tabContent)) as unknown as ControllerProps) :
             import(/* webpackChunkName: "[request]" */ 'apps/legacy/controllers/favorites')
                 .then(({ default: FavoritesTab }) => new FavoritesTab(tabContent, null) as unknown as ControllerProps);
 
@@ -199,11 +201,15 @@ const Home = () => {
 
     // Leaving Home destroys every tab controller: the hero and the merged rows are React roots of their own, which removing
     // the page does not unmount, and their API listeners and query observers would outlive it (whole-review chunk 4c, P2 2).
+    // The TV's Home tab is parked instead, for Back (`homeTab.ts`, `takeParkedHome`), which owns its end.
     useEffect(() => {
         disposed.current = false;
         return () => {
             disposed.current = true;
-            for (const controller of tabControllers.splice(0)) controller?.destroy?.(true);
+            for (const controller of tabControllers.splice(0)) {
+                if (controller?.park) controller.park();
+                else controller?.destroy?.(true);
+            }
             tabController.current = null;
         };
     }, [tabControllers]);

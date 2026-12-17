@@ -249,6 +249,28 @@ are `env(safe-area-inset-left/right)` (the page is `viewport-fit=cover`).
 
 Code: the last block of `design/_golden.scss`, `heroHeight` in `design/Hero.tsx`.
 
+## Instant pages on the TV (ip.4–ip.5, 2026-12-16)
+
+**Status: approved by the user 2026-12-16 ("Instant pages mockup and the 5 decisions — approved", mockup
+`reviews/instant-pages/index.html`); built, not accepted, gate 1 (TV 1920 × 1080). Replaces the one paint below on the TV's movie
+and series pages; the computer, phone, tablet and the TV's season, episode and person pages keep it.**
+
+- **Placeholders at once.** The page stands from its first frame as flat placeholders in the final boxes of the settled page
+  (`TitlePlaceholder.tsx`): the loading cell's look, paper boxes at 65 % (`.post.sk`) and paper bars Bφ⁻¹ high with half-height
+  corners, the second 61.8 % wide (`.sk1`); no shimmer, blur or animation. Boxes are the measured boxes of each control at 1920 × 1080
+  (a named exception to the φ steps), written in em of B (24.2 px). The name is drawn when the item is known from its last read;
+  otherwise a bar. The type comes from the item as last read, the page's facts, or the card it was opened from (`openedType` in
+  `integration/titlePage.ts`); with none the page waits as before.
+- **One swap.** The real page replaces the placeholders when its item and name are in. It no longer waits for the backdrop, the
+  stills or the ratings, whose boxes are fixed; until the item is read the one-second cap does not show it either.
+- **The backdrop fades in** over the ground in φ⁻³ s (0.236 s), behind the fixed scrim (`.jfmod-heroFade`, `Head.tsx`).
+- **The track line is drawn once.** A playable movie's line keeps its room from the first frame (an empty `.gpk.jfmod-gpkEmpty`) and
+  shows once its labels are final (`data-ds-tracks-final`: the strip's sources and language names are read, or no strip will come),
+  a second at most; it is not drawn from upstream's first render and then again (`.jfmod-trackWait`, `tvResponse.scss`).
+- **Back keeps the page.** A title page in the view cache is not torn down when it is hidden: Back from the player shows it as it was
+  left, with its focus, and only the item is read again in place, so Resume, the time left and the watched mark are current; the
+  item's user data goes to upstream's controller too (`ds-title-userdata`). The view cache stays at upstream's 3.
+
 ## Drawing the page (smoothness, 2026-11-25)
 
 **Status: built, not accepted; first look on the production copy (computer, dark). The user, 2026-11-25: "the background blinks

@@ -210,6 +210,9 @@ interface TrackDropdownsProps {
     strip: StripHosts;
 }
 
+/** On the title page's view once its track line shows its final labels (Instant pages, ip.5; `TitlePage.tsx`). */
+export const TRACKS_FINAL = 'data-ds-tracks-final';
+
 const TrackDropdowns: FC<TrackDropdownsProps> = ({ api, view, sources, strip }) => {
     const languages = useQuery({
         queryKey: ['JellyfinMod', api.basePath, 'LanguageNames'],
@@ -217,6 +220,12 @@ const TrackDropdowns: FC<TrackDropdownsProps> = ({ api, view, sources, strip }) 
         staleTime: Infinity,
         retry: false
     });
+    const final = !!sources && !languages.isPending;
+    useEffect(() => {
+        if (!final) return;
+        view.setAttribute(TRACKS_FINAL, '');
+        return () => view.removeAttribute(TRACKS_FINAL);
+    }, [final, view]);
     // Native option text remains usable while stream facts/names load, and after a failed names read.
     return <>
         <TrackRow view={view} host={strip.audio} selector='.selectAudioContainer' name='Audio' type='Audio' sources={sources ?? []}

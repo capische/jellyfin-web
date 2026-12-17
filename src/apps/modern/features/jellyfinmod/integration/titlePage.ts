@@ -14,6 +14,24 @@ const visits = new WeakMap<HTMLElement, { type: string; art: string; item?: Base
  */
 export const TITLE_STOCK = 'jfmod-dsTitleStock';
 
+/**
+ * The type of the card the last title page was opened from, so the TV's page can stand as its placeholder before its item is read
+ * (Instant pages, ip.5). Enter on the TV clicks the card too.
+ */
+let opened: { id: string; type: string; series: string } | null = null;
+const compact = (id: string | null | undefined) => (id ?? '').replace(/-/g, '').toLowerCase();
+/** A Home episode card opens its series' page (poster-card.md, What a Home card opens). */
+const seriesOf = (card: HTMLElement) => card.getAttribute('data-jfmod-series-id');
+document.addEventListener('click', event => {
+    const card = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-id][data-type]') : null;
+    if (card) opened = { id: compact(card.getAttribute('data-id')), type: card.getAttribute('data-type') ?? '', series: compact(seriesOf(card)) };
+}, true);
+export const openedType = (id: string) => {
+    if (!opened) return undefined;
+    if (opened.id === compact(id)) return opened.type;
+    return opened.series && opened.series === compact(id) ? 'Series' : undefined;
+};
+
 export const holdTitleTemplate = (view: HTMLElement) => {
     view.classList.remove(TITLE_STOCK);
     setTimeout(() => {
@@ -46,17 +64,17 @@ export const titlePage = (view: HTMLElement, type: string, image?: string, sourc
     view.appendChild(host);
     const unmount = renderComponent(TitlePage, { view, type, art: image ?? '', item }, host);
     visits.set(view, { type, art: image ?? '', item, host, unmount });
+    // Kept while the page is hidden: the controller that drew it ends it (`clearTitlePage`) on a new visit or when the view cache
+    // drops the view (Instant pages, ip.4: Back shows the page as it was left).
     const hide = () => {
         clearTitleSlots(view);
         unmount();
         host.remove();
         visits.delete(view);
         view.classList.remove('jfmod-dsTitle', 'jfmod-dsPage');
-        view.removeEventListener('viewbeforehide', hide);
         view.removeEventListener('viewdestroy', hide);
     };
     visits.get(view)!.cleanup = hide;
-    view.addEventListener('viewbeforehide', hide);
     view.addEventListener('viewdestroy', hide);
 };
 
