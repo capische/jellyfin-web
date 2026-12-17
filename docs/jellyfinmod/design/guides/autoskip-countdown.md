@@ -6,8 +6,9 @@ default for Intro and Credits); gate 1 look approved, then sized as the player's
 should be the same or used golden ratio", chose "Same as controls"); built, not accepted (IDB3).** Phone, TV and real Chrome follow at gate 2.
 
 Upstream's per-user *Settings › Playback › Media Segment Actions* keeps its three choices; **Skip** now counts down 5 s before
-it skips, **Ask to Skip** is the plain [Skip button](skip-button.md) as before, **None** is off. Intro and Outro default to Skip
-(a saved choice stands).
+it skips, **Ask to Skip** is the plain [Skip button](skip-button.md) as before, **None** is off. Intro, Recap (pr.8, the user
+2026-12-16: TheIntroDB's recap times, which the plugin stores as Recap segments) and Outro default to Skip (a saved choice
+stands); a recap counts down as *Skipping Recap* and a cancel leaves *Skip Recap*.
 
 - **One glass pill** in the Skip button's place (right 3.3 %, 9.618em from the bottom of the player's type), as wide as its
   content: the sentence, then a round **×**. No number on screen.

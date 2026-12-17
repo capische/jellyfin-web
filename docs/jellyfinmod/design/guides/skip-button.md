@@ -19,8 +19,8 @@ bottom). While it shows there, the title keeps the series and episode number and
 row and 9.618rem is already clear. Computer and TV are unchanged.
 On the iPhone held upright (the player controls redesign, [player-controls.md](player-controls.md), gate 1 built, not accepted) it sits s-1 above the bottom block (its bar, times and tools), its right edge on the s0 gutter. Upstream's show/hide fade and timing are unchanged. Code: `shell/sharedChrome.scss`, the `html.jfmod-chrome.jfmod-chromePlayer` block.
 
-**Auto-skip (IDB3, approved 2026-12-04):** this button is what **Ask to Skip** shows. **Skip**, now the default for Intro and
-Credits, shows no Skip button: it counts down on a filling pill instead ([autoskip-countdown.md](autoskip-countdown.md)).
+**Auto-skip (IDB3, approved 2026-12-04):** this button is what **Ask to Skip** shows. **Skip**, now the default for Intro, Recap
+(pr.8, 2026-12-16) and Credits, shows no Skip button: it counts down on a filling pill instead ([autoskip-countdown.md](autoskip-countdown.md)).
 
 **After a cancelled countdown (skp.1, approved by the user 2026-12-13, workspace `reviews/player-skip`; built, not accepted, gate 1):**
 cancelling the auto-skip countdown (×, Back, Esc) turns its pill into this button in the same place: *Skip Intro*, *Skip
