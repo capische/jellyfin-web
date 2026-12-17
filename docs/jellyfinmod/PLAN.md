@@ -3178,3 +3178,21 @@ question 4, a publish-date count, is not built).
 
 **Status 2026-12-13: built (not accepted), gate 1.** Plugin and web `feat/get-a-release`; first look on a local environment in
 Playwright Chromium (computer and TV). Not run: the phone, the light theme, real Chrome, the Codex review.
+
+## ip — Instant pages on the TV (2026-12-16)
+
+Home and the title pages stand at once on the TV and do not move once drawn (the user's approval 2026-12-16 of the mockup
+`reviews/instant-pages/index.html` and its five decisions). ip.2: Continue Watching keeps its room while it loads, and each
+merged Home row remembers per user whether it was empty, so an empty row draws nothing and a row that comes back empty goes at
+the end of loading (decision 4). ip.3: the TV keeps Home alive while a title page or the player is open, so Back shows the same
+rows and card in its first frame, and the hero takes the focus as it arrives (decision 2). ip.4: a title page is kept on Back
+(upstream's view cache, still 3 views, decision 3) and re-reads its item when shown again or when its user data changes, so the
+watched mark and Play are current after the player. ip.5: the TV's title page shows at once with flat placeholders in the final
+boxes and the track line keeps its room until its labels are final (decision 1, replacing the 2026-11-25 one-go reveal). Back to
+the Movies and TV grids is out of scope (decision 5). Owner: this slice. Upstream patch: one listener in `itemDetails/index.js`
+(PHASE7.md patch table). Guides: [title-pages.md](design/guides/title-pages.md), [track-dropdown.md](design/guides/track-dropdown.md),
+[poster-card.md](design/guides/poster-card.md).
+
+**Status 2026-12-16: built (not accepted), gate 1.** Web `feat/instant-pages`; first look on the local environment charlie in
+Playwright Chromium, TV 1920 × 1080, CPU 6× with a 250 ms API delay (workspace `reviews/instant-pages/measure/`). Not run: TV
+1280 × 720, series pages, the computer and phone (unchanged by design), real Chrome, the LG TV, the Codex review.
