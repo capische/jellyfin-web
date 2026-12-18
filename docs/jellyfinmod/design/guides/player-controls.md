@@ -9,7 +9,8 @@ Subtitles discs (pb.1): approved by the user 2026-12-13 (workspace `reviews/tv-r
 approved 2026-12-13 (`reviews/player-skip`, Decisions); built, not accepted, gate 1.** **TV remote fixes (pr.1–5, the user
 2026-12-15): the wheel shows the controls, OK with them hidden plays or pauses and then shows them, the Play/Pause slot keeps
 one width, the clock is back top right, the wheel turns the volume and shows its level (design C); built, not accepted, gate
-1.**
+1.** **Segment marks (sm.1): approved by the user 2026-12-18 (workspace `reviews/progress-segments/round7.html`, view `f`);
+built, not accepted, gate 1, TV and computer only.**
 
 Three families. **Touch** — iPhone and iPad in the iOS skin, Android phones and tablets in the Android skin, either way up,
 keyed on the platform (`browser.iOS`, `browser.android`), not the width: a tablet held sideways is wider than the computer's
@@ -98,6 +99,28 @@ on one line with "…", its facts **sh** white 85.4 % s-3 under it; the timeline
 (38.2 % and 14.6 % at the ramp's φ points) → 85.4 % at the edge, so the title never sits on the clear start (the desk lamp
 at 6:49 of Peep Show S1E1). No full-picture dim. The countdown keeps its height (bottom 9.618 em) with its right edge on the s2 gutter, as the pills'.
 
+## Segment marks (TV and computer, sm.1)
+
+On a title with segments or chapters the bar itself shows its intro, recap and credits, from Jellyfin's media segments (only
+the types the user has not set to do nothing). A title with neither keeps the bar, the thumb and the bubble above and below
+exactly as they are. The touch player keeps its bar.
+
+- **A segment** is a lighter stretch of the bar: still to play, white 11.7 % on the white 30 % track (38.2 %, φ⁻², in all);
+  played, white 20.9 % over the bar's own fill (`#35b7e3` on `#00a4dc`), so it follows the theme. No edge, no name at rest, no
+  amber, no size of its own.
+- **Height** — TV s-3 at rest (5.7 px), s-2 with the rail focused (9.2 px), **s-1 only while scrubbing** (15 px), each at once.
+  Computer s-3 (4.25 px) → **s-1** while scrubbing (11.1 px), over 0.236 s, centred on the thumb.
+- **Chapter marks** — over the fill. TV: 1 px, the bar's full height at all three sizes, white 61.8 %, black 61.8 % inside a
+  segment. Computer: upstream's 2 × 12 px. None in the first second (the bar's own start).
+- **Scrubbing** — the bubble has no box: the time s0 600, its foot s0 above the bar's centre, and over it, 2 px apart, the name
+  of the segment under the thumb at sh 600 white 85.4 %. Outside a segment the time is alone. The name is the player's own
+  (`segmentLabel`): Intro, Recap or Previously On, Credits, and **Credits · Next Episode** when the credits run to the end and
+  an episode follows. Stopped at the bar's ends; a trickplay still stays above both. The title (with the computer's facts)
+  steps aside and its box stays, so the bar does not move. No chapter name while scrubbing; the computer's resting pointer
+  still shows upstream's bubble with it.
+- **Cost** — two gradients painted once per title and one custom property per scrub step that changes the name; no blur, no
+  per-frame script, no height transition on the TV.
+
 ## TV — option (b)
 
 No pills and no top row (the header is not drawn; Back is the remote's). The **clock** shows top right with the controls
@@ -147,7 +170,9 @@ its hidden-OK, hidden-Up and wheel rules, its clock and its volume level; `paint
 title's cut; `previousEpisodeItems` / `choosePreviousEpisode` for a phone's More / Settings and the TV's More.
 `integration/playerTouch.scss` (everything under `.page.jfds.jfmod-dsPlayer.plat-touch`), `integration/playerTv.scss` (under
 `.layout-tv`), the computer's values in `design/_runtime.scss` (`.page.jfds.jfmod-dsPlayer`), called from
-`integration/playerDesign.ts`; the More adapter in `components/playback/playersettingsmenu.js` (PHASE7 §3.2). The screenshot
+`integration/playerDesign.ts`; the More adapter in `components/playback/playersettingsmenu.js` (PHASE7 §3.2).
+`integration/segmentMarks.ts` + `.scss` — `paintSegmentMarks`, the marks and the named bubble; its segments and names come
+from `watchSegments` and `segmentLabel` in `integration/autoSkip.ts`. No upstream file is patched for it. The screenshot
 scripts set the insets through `--jfmod-pcSat` / `--jfmod-pcSab` / `--jfmod-pcSal` / `--jfmod-pcSar` (Playwright has none).
 
 **TVR13 behavior repair (built, not accepted):** while an options menu is open, Back closes only that menu level, leaving the player controls visible. Back from the Audio or Subtitles list returns to the Audio & Subtitles choice (on the iPhone and iPad; on the TV, since pb.1, to its own disc); choosing a track closes the list and keeps the controls. The current track receives initial focus even when Subtitle Appearance is above it.
