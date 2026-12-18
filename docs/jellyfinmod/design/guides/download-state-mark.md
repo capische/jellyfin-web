@@ -153,7 +153,8 @@ easing. Motion is transform and opacity only.
   | blocked, failed | `Blocked · <the reason sentence>`; Retry stays in the row menu |
   | seeding | `Seeding · ratio … of … · seeded … of …`; then what the release waits for (`Waiting for …`), `Releasing the seeding copy` or `Goal met`; then why it is kept (a blocked release's reason, or `Kept seeding: automatic release is off.` once the goals are met). "Seeding until its goal is met." is never shown: the waiting line says it |
   | a pack with episode problems | the torrent's tip, then one line per episode (`S01E03: The pack holds no file for this episode.`) |
-- **Release picker, added row:** the disc takes the Add slot while the torrent downloads; the X stays; no bar. The grab
+- **Release picker, added row:** the disc takes the Add slot while the torrent downloads; the X stays; no bar. On the computer and the
+  TV the ring is the button's own box (40 px, 50 px) with an s0 glyph centred in it (2026-12-18). The grab
   block under it says what happens to the file held (replace-upgrade design §3): a Replace `Replacing the current file. Sending
   to the download client in 4 s.`, then `In the download queue. The current file is removed once this one is in the library.`,
   a refusal adding `The current file stays.`; an Add, once the client has it, `In the download queue. The current file stays.`
