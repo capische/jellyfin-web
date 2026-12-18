@@ -271,6 +271,31 @@ and series pages; the computer, phone, tablet and the TV's season, episode and p
   left, with its focus, and only the item is read again in place, so Resume, the time left and the watched mark are current; the
   item's user data goes to upstream's controller too (`ds-title-userdata`). The view cache stays at upstream's 3.
 
+## Home hero piece by piece on the TV (ip.6, 2026-12-17)
+
+**Status: approved by the user 2026-12-17 ("Home hero, piece by piece - looks good, let's try it", workspace mockup
+`reviews/hero-loading/index.html`), and the cold start the same day ("remember last hero, but add a check if it's changed ... it
+waits for the right one"); built, not accepted, gate 1 (TV 1920 × 1080, dark). The computer, phone and tablet keep the one paint.**
+
+- **Text first.** The hero is shown the frame it is chosen: title, meta line, overview and buttons, Play focused, over the dark
+  hold. It waits only to know whether its ratings line is there (ratings on, and a movie or series), so the bottom-anchored text
+  never moves; a second at most, as before (`drawTogether` in `integration/homeTab.ts`).
+- **The backdrop fades in** under the text over φ⁻³ s (0.236 s, `cubic-bezier(0.236, 0, 0, 1)`) once it has loaded, as the title
+  pages' does; the scrim and the foot stay, so the text reads the same before and after (`.hero2.jfmod-heroFade`, `tvResponse.scss`;
+  `useLoaded` from `Head.tsx`). In the light theme the room under it is the dark paper `#202020`. A kept Home (Back) does not fade again.
+- **The ratings pill holds its place** while its values are on their way: the stand-in's glass shows with the ratings spinner
+  (`.jfmod-rspin`, [ratings.md](ratings.md)) where the first mark goes, and the values replace it (`.jfmod-rwait`). The pill's width
+  before the values is the stand-in's (the user's ticked sources at their widest values), so a title with fewer values narrows the
+  pill once; nothing else moves. Departure from the mockup, which drew the settled width from a remembered hero.
+- **The app's start: never one hero and then another.** What is remembered is how the hero was last read (the user, the server
+  and Continue Watching's parameters, `jfmod-heroRead` in local storage, written on every layout), not the hero itself. As soon as
+  the app has restored its cache and signed its server in, it asks that same read again unless the cache holds it from the last
+  minute (a new build or a day off leaves none; a TV that was off holds an old one), with the ratings defaults, and then the
+  ratings of a movie at the head of the row (`utils/heroCheck.ts`, started from `ModApp.tsx`). The TV's hero chooses only from a
+  settled read (`HomeHero.tsx`), so Home draws at mount the last hero when nothing changed and the new one when something was
+  watched elsewhere; when the check has not answered by then, the hero room waits for it and the hero is drawn once. Not sped up:
+  an empty Continue Watching (the newest-title fallback is not asked early) and an episode that needs its series read.
+
 ## Drawing the page (smoothness, 2026-11-25)
 
 **Status: built, not accepted; first look on the production copy (computer, dark). The user, 2026-11-25: "the background blinks

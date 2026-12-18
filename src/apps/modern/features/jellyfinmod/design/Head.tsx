@@ -10,8 +10,8 @@ import { Poster } from './Poster';
  * the poster is the blurred ground and stands whole on the right, as tall as the column. The column's upper block and its
  * reading block each carry a plate (`jfmod-up`, `jfmod-rd`, titleTop.scss).
  */
-/** Whether a picture has loaded (or failed), for a backdrop that fades in when it arrives (Instant pages, ip.5). */
-const useLoaded = (url: string | undefined, on: boolean) => {
+/** Whether a picture has loaded (or failed), for a backdrop that fades in when it arrives (Instant pages, ip.5; Home's hero, ip.6). */
+export const useLoaded = (url: string | undefined, on: boolean) => {
     const [loaded, setLoaded] = useState<string>();
     useEffect(() => {
         if (!on || !url) return;

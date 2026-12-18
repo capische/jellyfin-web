@@ -1,5 +1,12 @@
 # Ratings: the group, its popup and the card rating
 
+**Home's TV hero while the values come (ip.6, the user 2026-12-17, workspace `reviews/hero-loading/index.html`): built, not
+accepted, gate 1.** With ratings on and the values not yet answered, the hero's pill shows its glass at the stand-in's width (the
+ticked sources at their widest values, hidden) with the same spinner (`.jfmod-rspin`, s0) where the first mark goes, absolutely
+placed so it never adds width to the measured reserve; the values replace it, and the pill takes its own width. It is not a focus
+stop (`aria-hidden`, `tabIndex -1`). Other pages keep the hidden stand-in. Code: `waiting` in `RatingsGroup.tsx` and
+`design/Ratings.tsx` (`.jfmod-rwait`), styles in `design/tvResponse.scss`. The Home hero itself: [title-pages.md](title-pages.md).
+
 **While the plugin fetches (ds.t16): approved by the user 2026-11-07, option B "Hand-over" (workspace
 `reviews/progress-ratings/ratings.html`, `DECISIONS.md`), built, not accepted.** The plugin's ratings answer (`GET
 /JellyfinMod/Ratings/Items/{id}`) carries `fetching`, and the entry detail `ratingsFetching`: true while an arrival waits for its
