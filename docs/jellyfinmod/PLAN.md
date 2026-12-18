@@ -3225,3 +3225,4 @@ review.
 - Home after a play: Continue Watching is read in the background when playback starts, and only its progress when it ends. On the TV
   the kept Home already did the first; the computer drew the old hero for about 0.35 s first.
 - The player's Audio and Secondary Subtitles lists open with no fade on the TV. The other TV menus keep theirs.
+- A title page's track list on the TV opens in its final place: the control's press dip no longer scales the list inside it.

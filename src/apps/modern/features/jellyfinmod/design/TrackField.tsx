@@ -244,6 +244,9 @@ export const TrackField: FC<{ kind: TrackKind; name: string; value: ReactNode; e
     }, [close, open, quiet]);
     useLayoutEffect(() => {
         if (!open || !list.current) return;
+        // The TV's list is inside its control, which OK has just dipped (`showPress`): the dip ends as the list opens, or the list
+        // would draw at .96 and its rows would move as it ended (ip.7).
+        if (trigger.current?.contains(list.current)) trigger.current.style.transform = '';
         const selected = list.current.querySelector<HTMLElement>('[aria-selected=true]') ?? list.current.querySelector<HTMLElement>('.focusable');
         if (selected) {
             if (quiet) focusInChooser(selected, list.current);
