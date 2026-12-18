@@ -48,6 +48,15 @@ export const getEntries = async (
     return response.data;
 };
 
+/** Whether the item's English subtitles call its Recap segment "Previously on" (idb.r1); false from an older plugin. */
+export const getRecapName = async (api: Api, itemId: string, options?: AxiosRequestConfig): Promise<boolean> => {
+    const response = await api.axiosInstance.get<{ previouslyOn?: unknown }>(
+        api.basePath + BASE + '/IntroDb/Items/' + encodeURIComponent(itemId) + '/Recap',
+        { ...options, headers: api.authorizationHeader ? { Authorization: api.authorizationHeader } : undefined }
+    );
+    return response.data?.previouslyOn === true;
+};
+
 export const getPluginHealth = async (api: Api, options?: AxiosRequestConfig) => {
     const response = await api.axiosInstance.get(
         api.basePath + BASE + '/Health',

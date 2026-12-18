@@ -8,12 +8,16 @@ should be the same or used golden ratio", chose "Same as controls"); built, not 
 Upstream's per-user *Settings › Playback › Media Segment Actions* keeps its three choices; **Skip** now counts down 5 s before
 it skips, **Ask to Skip** is the plain [Skip button](skip-button.md) as before, **None** is off. Intro, Recap (pr.8, the user
 2026-12-16: TheIntroDB's recap times, which the plugin stores as Recap segments) and Outro default to Skip (a saved choice
-stands); a recap counts down as *Skipping Recap* and a cancel leaves *Skip Recap*.
+stands); a recap counts down as *Skipping Recap* and a cancel leaves *Skip Recap*. When the episode's English (or untagged)
+text subtitles say "Previously on" from 15 s before the recap to its end, it reads *Skipping Previously On* and a cancel leaves
+*Skip Previously On* (idb.r1, the user 2026-12-18: "show what it says, 'Previously on' or 'Recap'"; built, not accepted). The
+plugin answers that on demand (`/JellyfinMod/IntroDb/Items/{id}/Recap`); a recap's countdown waits up to 1.5 s for it and
+says *Recap* without an answer. English only; image subtitles are not read. Upstream's Ask to Skip button keeps *Skip Recap*.
 
 - **One glass pill** in the Skip button's place (right 3.3 %, 9.618em from the bottom of the player's type), as wide as its
   content: the sentence, then a round **×**. No number on screen.
-  - *Skipping Intro*, *Skipping Recap*, *Skipping Preview*, *Skipping Credits* (upstream's segment names; *Credits* for an
-    outro).
+  - *Skipping Intro*, *Skipping Recap* (*Skipping Previously On*, above), *Skipping Preview*, *Skipping Credits* (upstream's
+    segment names; *Credits* for an outro).
   - *Next Episode* (*Next Video* for anything else) when the credits run to the end, something plays after them and Up Next
     is on in the user's settings (upstream's own rule for Up Next). The pill then appears when the credits start, and
     upstream's Up Next does not open 30–40 s before the end. With no next item the credits get *Skipping Credits*. When the
