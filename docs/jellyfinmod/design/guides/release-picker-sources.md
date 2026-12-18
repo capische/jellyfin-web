@@ -80,8 +80,8 @@ Code: `components/ReleaseSources.tsx` (`ReleaseSources`, `useTrain`), `component
 ## The train (while indexers are asked)
 
 - The dot leaves the corner and becomes the **lead**, grey, circling the icon once per **1.2 s** (the button does not clip it:
-  `overflow: visible`; `.jfmod-srcTrain`, linear,
-  inset .15em; each car a 0.5em dot at the circle's top, `.jfmod-srcCar`).
+  `overflow: visible`; `.srctrain` in `design/_ds.scss`, linear;
+  each car a 0.382em dot on a 1em radius, `.sat`). Restored 2026-12-18: the 2026-11-04 redesign had dropped the turn, the lead and the merge.
 - Every indexer being asked is a **follower** in its colour on the same circle, **40°** apart behind the lead, in asking order (the
   first asked nearest).
 - When an indexer finishes (answered, no results or failed) its follower turns to the lead's place and fades into it over 0.45 s

@@ -97,7 +97,10 @@ export const useTrain = (lines: TrainLine[], generation: string): TrainView => {
     const lastMerged = currentMerged.length ? currentMerged[currentMerged.length - 1] : null;
     const asked = lines.filter(line => !line.finished)
         .sort((a, b) => (a.startedAt ? Date.parse(a.startedAt) : Infinity) - (b.startedAt ? Date.parse(b.startedAt) : Infinity));
-    const merging = currentOrder.filter(id => !currentMerged.includes(id) && byId.has(id));
+    // A line that has just finished is not in `order` until the effect above runs; it stays a car meanwhile, so its dot is never
+    // taken out and put back, which would skip its turn and fade.
+    const justFinished = lines.filter(line => line.finished && !currentOrder.includes(line.id)).map(line => line.id);
+    const merging = currentOrder.concat(justFinished).filter(id => !currentMerged.includes(id) && byId.has(id));
     const cars = [
         ...merging.map(id => ({ id, colour: colourOf(id), angle: 0, merging: true })),
         ...asked.map((line, index) => ({ id: line.id, colour: colourOf(line.id), angle: -GAP * (index + 1), merging: false }))
@@ -188,11 +191,17 @@ export const ReleaseSources: FC<SourcesProps> = props => {
     const label = narrowed ? `Sources · ${ticked} of ${lines.length}` : 'Sources';
     const rest = searching ? null : restingDot(props, narrowed);
     if (lines.length === 0) return null;
+    // One order for the train's whole run: moving a car among its siblings would cut its turn short.
+    const cars = [...train.cars].sort((a, b) => a.id.localeCompare(b.id));
     return createPortal(<>
         <button type='button' className={'rb focusable' + (anchor ? ' foc' : '')} data-tip={label} aria-label={label} aria-haspopup='true' aria-expanded={!!anchor}
             onClick={open}><ReleaseGlyph name='funnel' />
-            {searching && train.cars.map(car => <i key={car.id} className='sat' aria-hidden='true'
-                style={{ background: car.colour, transform: 'rotate(' + car.angle + 'deg) translateY(-1em)' }} />)}
+            {searching && <span className='srctrain' aria-hidden='true'>
+                {cars.map(car => <i key={car.id} className={'sat' + (car.merging ? ' merging' : '')}
+                    style={{ background: car.colour, transform: 'rotate(' + car.angle + 'deg) translateY(-1em)' }} />)}
+                <i className='sat' style={{ background: train.lead ?? 'var(--text-70)', transform: 'translateY(-1em)' }} />
+            </span>}
+            {searching && <i className='srcdot still' aria-hidden='true' />}
             {rest && <i className='srcdot' aria-hidden='true' style={{ background: rest.kind === 'failed' ? '#e53935' : rest.colour ?? 'var(--text-70)' }} />}
         </button>
         {anchor && <Menu label='Sources' anchor={anchor} close={close} className='srcmenu' anchored>
