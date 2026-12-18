@@ -28,16 +28,18 @@
 & { --ground0: rgba(16, 16, 16, 0); --sel: rgba(0, 164, 220, 0.2); --star: #f2b01e; --err: #ff7b72; --ok: #81c784; --tint: rgba(255, 255, 255, 0.12); --hair: rgba(255, 255, 255, 0.09); --chip-paper: #202020; --ring-track: rgba(255, 255, 255, 0.12); }
 &:not(html)[data-theme='light'] { --ground0: rgba(242, 242, 242, 0); --sel: rgba(0, 164, 220, 0.16); --err: #c62828; --ok: #2e7d32; --tint: rgba(0, 0, 0, 0.08); --hair: rgba(0, 0, 0, 0.1); --chip-paper: #fff; --ring-track: rgba(0, 0, 0, 0.18); }
 /* MENU GLASS (the user, 2026-12-16: "Glass looks cool now I want it on all other menus"; menus.md). Every menu, list and
-   sheet reads these two tokens. Dark: card-glass.md's TV black 66 %, with its blur(12px) saturate(180%) off the TV. Light: the
+   sheet reads these two tokens. Dark: black 50 % under blur(12px) saturate(180%) off the
+   TV (the user, 2026-12-18: "a little big more transparent", from 66 %), black 66 % without backdrop-filter. Light: the
    light glass's white and filter; the TV and a browser without backdrop-filter draw no blur, so their white is 85.4 % (1 − φ⁻⁴). */
-& { --menu-glass: rgba(0, 0, 0, 0.66); --menu-glass-filter: blur(12px) saturate(180%); }
+& { --menu-glass: rgba(0, 0, 0, 0.5); --menu-glass-filter: blur(12px) saturate(180%); }
 &:not(html)[data-theme='light'] { --menu-glass: rgba(255, 255, 255, var(--light-glass-fill)); --menu-glass-filter: blur(var(--light-glass-blur)) saturate(var(--light-glass-saturate)) brightness(var(--light-glass-brightness)); }
 &:not(html).layout-tv, &:not(html).no-bf { --menu-glass-filter: none; }
-/* The TV's dark menus are black 83 % (exc: the user, 2026-12-18: "a little bit more transparent" than 86.7 %, after 78.6 % was
-   "too transparent"): the TV draws no blur, so the fill alone has to hide the page text behind an open menu. */
-&:not(html).layout-tv { --menu-glass: rgba(0, 0, 0, 0.83); }
+&:not(html):not([data-theme='light']).no-bf { --menu-glass: rgba(0, 0, 0, 0.66); }
+/* The TV's dark menus are black 86.7 % (exc: the user's own value, 2026-12-18: "set menus to 86.7%", after "menu is too
+   transparent" at 78.6 %): the TV draws no blur, so the fill alone has to hide the page text behind an open menu. */
+&:not(html).layout-tv { --menu-glass: rgba(0, 0, 0, 0.867); }
 /* The player's lists keep black 66 % over the video (the user, 2026-12-17: "Player list 66% is fine"); ActionSheet.tsx marks the root while one is open. */
-html.jfmod-playerMenuOpen &:not(html).layout-tv { --menu-glass: rgba(0, 0, 0, 0.66); }
+html.jfmod-playerMenuOpen &:not(html):not([data-theme='light']), html.jfmod-playerMenuOpen &:not(html).layout-tv { --menu-glass: rgba(0, 0, 0, 0.66); }
 &:not(html)[data-theme='light'].layout-tv, &:not(html)[data-theme='light'].no-bf { --menu-glass: rgba(255, 255, 255, 0.854); }
 
 &:not(html).layout-mobile { font-size: 14.4px; }

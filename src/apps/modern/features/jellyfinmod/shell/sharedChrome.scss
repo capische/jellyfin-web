@@ -203,9 +203,11 @@ html.jfmod-chrome {
         overflow-y: auto;
         overflow-x: hidden;
         margin-top: 0.382em;
-        background: rgba(0, 0, 0, 0.66);
+        background: rgba(0, 0, 0, 0.5);
         backdrop-filter: blur(12px) saturate(180%);
     }
+
+    &.layout-tv .MuiPopover-paper:not(.jfmod-infoPopover) { background: rgba(0, 0, 0, 0.66); }
 
     .MuiMenu-list,
     .MuiPopover-paper:not(.jfmod-infoPopover) > .MuiList-root { padding: 0.382em; }
