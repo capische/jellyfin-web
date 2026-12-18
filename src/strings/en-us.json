@@ -1169,6 +1169,7 @@
     "MediaSegmentSkipping": "Skipping {0}",
     "MediaSegmentCountdownLabel": "{0} in {1} seconds",
     "MediaSegmentCredits": "Credits",
+    "MediaSegmentPreviouslyOn": "Previously On",
     "MediaSegmentType.Commercial": "Commercial",
     "MediaSegmentType.Intro": "Intro",
     "MediaSegmentType.Outro": "Outro",

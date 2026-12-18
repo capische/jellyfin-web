@@ -105,6 +105,17 @@ shows a vertical level at the right, the crossed speaker when muted. Guides: pla
 Checked on local alpha (Jellyfin 12.2), bundled Chromium, TV 1920x1080 (workspace `reviews/player-remote-gate1`). Not run:
 real Chrome, the physical TV (whether the G2's wheel press arrives as Enter), 1280x720, the Codex review.
 
+**Recap fix (2026-12-18, idb.r1): built (not accepted), gate 1.** TheIntroDB sometimes types a "Previously on" as a second
+intro (Tulsa King S4E6: intros 11.8–65 s and 350–415 s, no recap), so the player counted down *Skipping Intro* over the recap.
+Plugin (`fix/introdb-recap`): when TheIntroDB sends two or more intros, no recap, and the first starts within the opening
+minute, the first is saved as a Recap (times only; with Recap switched off it is left out); rows saved before the rule are
+retyped at the next scan with no request. `GET /JellyfinMod/IntroDb/Items/{id}/Recap` says whether the episode's English or
+untagged text subtitles (external or embedded, read through Jellyfin's own subtitle reader; no image subtitles) say "Previously
+on" from 15 s before the Recap to its end; on demand, nothing stored, no migration. Web (`feat/player-buttons`): the countdown
+and the Skip it hands over to read *Skipping Previously On* / *Skip Previously On* when so, else *Skipping Recap* /
+*Skip Recap*; a recap's countdown waits up to 1.5 s for that answer. English only. Upstream's Ask to Skip button still reads
+*Skip Recap* (not covered). Guide: autoskip-countdown. Suite: `tests/IntroDbIntegration` passed on local charlie (12.4).
+
 **Title top (2026-11-06, D288–D295): built (not accepted), computer first look.** Stacked φ⁸ reading/status, Download copy, missing-state pill/line/card and watched dates. No commit or deployment; server data untouched. Phone/TV specifics, full matrix and review remain after user approval. See [title pages](design/guides/title-pages.md).
 
 Task list for agents. Each task is self-contained: an agent that has read the **Briefing** below

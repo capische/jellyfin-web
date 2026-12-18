@@ -12,12 +12,14 @@ import { ServerConnections } from 'lib/jellyfin-apiclient';
 import * as userSettings from 'scripts/settings/userSettings';
 import type { PlayerPlugin } from 'types/plugin';
 import Events from 'utils/events';
+import { getRecapName } from '../api/modApi';
 import { icons } from '../design/icons';
 import './autoSkip.scss';
 
 /**
  * Auto-skip with a countdown (IDB3; design C chosen by the user 2026-12-04; guide `autoskip-countdown.md`). Upstream's per-user
- * Media Segment Action "Skip" counts down 5 s on one glass pill before it skips: *Skipping Intro* (Recap, Preview, Credits), or
+ * Media Segment Action "Skip" counts down 5 s on one glass pill before it skips: *Skipping Intro* (Recap, or Previously On when
+ * the subtitles say so, Preview, Credits), or
  * *Next Episode* when the credits run to the end and something plays after them (Up Next then waits for the credits instead
  * of the last 30–40 s). The pill fills blue over the 5 s; its round × (and Back, and Esc) cancels and the segment plays; the
  * count holds while playback is paused. "Ask to Skip" and "None" stay upstream's.
@@ -29,13 +31,23 @@ const COUNTDOWN_MS = 5000;
 const LEAVE_MS = 236;
 /** The hand-over is done at φ⁻⁶ + φ⁻³ s (0.056 s + 0.236 s); the CSS holds the steps. */
 const HAND_MS = 292;
+/** How long a recap's countdown waits for the server to say what its subtitles call it (idb.r1). */
+const RECAP_WAIT_MS = 1500;
 
 type Player = PlayerPlugin | undefined;
 
-/** The segment's name: upstream's, but Credits for an outro. */
-const segmentName = (type?: MediaSegmentType) => (type === MediaSegmentType.Outro ?
-    globalize.translate('MediaSegmentCredits') :
-    globalize.translate(`MediaSegmentType.${type}`));
+/**
+ * The item's recap, and whether its English subtitles announce it as "Previously on" (idb.r1, the user 2026-12-18);
+ * `settled` once the server answered or `RECAP_WAIT_MS` passed.
+ */
+let recap: { segment: MediaSegmentDto; previouslyOn: boolean; settled: boolean; ready: Promise<void> } | undefined;
+
+/** The segment's name: upstream's, but Credits for an outro and Previously On for a recap its subtitles call so. */
+const segmentName = (segment: MediaSegmentDto) => {
+    if (segment.Type === MediaSegmentType.Outro) return globalize.translate('MediaSegmentCredits');
+    if (recap?.segment === segment && recap.previouslyOn) return globalize.translate('MediaSegmentPreviouslyOn');
+    return globalize.translate(`MediaSegmentType.${segment.Type}`);
+};
 
 /** The pill: the sentence, the same sentence again inside the blue fill (clipped with it), and the round ×. */
 const pillHtml = (say: string) => {
@@ -81,12 +93,27 @@ export function noteSegments(forPlayback: number, segments: MediaSegmentDto[], s
     hideCard();
     const outro = segments.find(segment => segment.Type === MediaSegmentType.Outro);
     credits = outro && skips(MediaSegmentType.Outro) ? { segment: outro } : undefined;
+    recap = undefined;
+    const recapSegment = segments.find(segment => segment.Type === MediaSegmentType.Recap);
+    const serverId = ServerConnections.currentApiClient()?.serverId();
+    const api = serverId ? ServerConnections.getApi(serverId) : undefined;
+    if (!recapSegment?.ItemId || !skips(MediaSegmentType.Recap) || !api) return;
+    // An older plugin, an error or no answer in time: Recap.
+    const entry = { segment: recapSegment, previouslyOn: false, settled: false, ready: Promise.resolve() };
+    const answer = getRecapName(api, recapSegment.ItemId).then(previouslyOn => {
+        entry.previouslyOn = previouslyOn;
+    }, () => undefined);
+    entry.ready = Promise.race([answer, new Promise<void>(resolve => setTimeout(resolve, RECAP_WAIT_MS))]).then(() => {
+        entry.settled = true;
+    });
+    recap = entry;
 }
 
 /** Playback stopped or the next item started: nothing of the last item counts down any more. Returns the new playback's number. */
 export function resetAutoSkip() {
     hideCard();
     credits = undefined;
+    recap = undefined;
     return ++playback;
 }
 
@@ -287,6 +314,14 @@ export function countDownToSkip(playbackManager: PlaybackManager, player: Player
     if (segment.StartTicks && segment.EndTicks && segment.EndTicks - segment.StartTicks < TICKS_PER_SECOND) return false;
     // A pill for this segment is counting already; one for another segment (left by a seek) gives way to this one.
     if (card?.segment === segment) return true;
+    // The recap's name is on its way: the countdown waits for it, at most RECAP_WAIT_MS (idb.r1).
+    if (recap?.segment === segment && !recap.settled) {
+        const forPlayback = playback;
+        void recap.ready.then(() => {
+            if (forPlayback === playback) countDownToSkip(playbackManager, player, segment, lastTime);
+        });
+        return true;
+    }
 
     const inSegment = () => {
         const time = playbackManager.currentTime(player) * TICKS_PER_MILLISECOND;
@@ -297,9 +332,9 @@ export function countDownToSkip(playbackManager: PlaybackManager, player: Player
         const say = globalize.translate(next?.Type === 'Episode' ? 'HeaderNextEpisode' : 'HeaderNextVideo');
         return showPill(playbackManager, player, segment, say, inSegment, () => playNextOrSkip(playbackManager, player, segment));
     }
-    const say = globalize.translate('MediaSegmentSkipping', segmentName(segment.Type));
+    const say = globalize.translate('MediaSegmentSkipping', segmentName(segment));
     return showPill(playbackManager, player, segment, say, inSegment, () => {
         if (segment.EndTicks) playbackManager.seek(segment.EndTicks, player);
         else playbackManager.nextTrack(player);
-    }, globalize.translate('MediaSegmentSkipPrompt', segmentName(segment.Type)));
+    }, globalize.translate('MediaSegmentSkipPrompt', segmentName(segment)));
 }
