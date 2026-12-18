@@ -1156,6 +1156,8 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
     const item = environment.item;
     const series = useSeriesEpisodes(environment.type === 'Series' ? item : undefined);
     const seriesMain = series.active;
+    // Upstream's plain track line stands only until the page's own takes its place: a list opened on it would close by itself (ip.7).
+    const tracksFinal = useTracksFinal(view, model.tracks.length > 0);
     // Laid out as a series' while its episodes are on their way, so nothing moves when they arrive (the pill keeps upstream's Play).
     const seriesPage = series.active || series.loading;
     // ds.t20: a computer's and the TV's series and movie pages take the redesigned head, episode row and About (REVIEW.md rounds 6 to 6c;
@@ -1256,7 +1258,7 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
             {model.tracks.length > 0 && <div className='gpk'>
                 {model.tracks.map(track => <TrackField key={track.name} kind={track.kind} name={track.name}
                     value={<TrackValue closed option={track.options.find(option => option.value === track.value) ?? track.options[0]} />}
-                    enabled={track.enabled && track.options.length > 1} stacked={false}>
+                    enabled={track.enabled && track.options.length > 1} stacked={false} waiting={!tracksFinal}>
                     {track.options.map(option => <ChooseRow key={option.value} selected={option.value === track.value} onChoose={() => {
                         track.select.value = option.value;
                         track.select.dispatchEvent(new Event('change', { bubbles: true, cancelable: true }));

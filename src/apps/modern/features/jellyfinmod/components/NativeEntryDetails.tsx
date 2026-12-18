@@ -815,7 +815,8 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
     }, [noDownload, view]);
     // No strip will come (no entry, or no file of it listed): upstream's own track line is the final one (Instant pages, ip.5;
     // `TitlePage.tsx` holds the line's room until it is final). With a strip, its dropdowns say so (`TrackDropdown.tsx`).
-    const stockTracksFinal = noEntry || (!!detail.data && versions.length === 0);
+    // Not before upstream has listed the item's files: until then every file looks gone (ip.7).
+    const stockTracksFinal = noEntry || (!!detail.data && versions.length === 0 && stockIds !== '');
     useEffect(() => {
         if (!stockTracksFinal) return;
         view.setAttribute(TRACKS_FINAL, '');

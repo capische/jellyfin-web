@@ -3226,3 +3226,11 @@ review.
   the kept Home already did the first; the computer drew the old hero for about 0.35 s first.
 - The player's Audio and Secondary Subtitles lists open with no fade on the TV. The other TV menus keep theirs.
 - A title page's track list on the TV opens in its final place: the control's press dip no longer scales the list inside it.
+- A track list opened while the page is still settling no longer closes by itself: the plain line does not open until the final one
+  stands (about 10 to 260 ms at CPU 6×), so OK in that moment does nothing. Every layout.
+
+Measured on charlie, Chromium, TV 1920 × 1080, CPU 6×, API +250 ms, medians of 16 runs before and 8 after: a movie opened from Home
+618 to 430 ms, again 468 to 342 ms; a series 879 to 810 ms; Back to Home 14 and 16 ms, unchanged. The computer, 4 runs each: 667 to
+505, 495 to 344 and 1027 to 933 ms. Moving upstream's one `emby-scroller` on Back was left alone: on charlie it is in a hidden row,
+so its cost could not be measured. Not run: real Chrome, the phone's live pass (its details text was compared), TV 1280 × 720, the LG TV,
+the full matrix, the Codex review.
