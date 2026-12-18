@@ -554,8 +554,15 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 .rb.on { color: var(--primary); background: var(--tint); }
 .rb.foc { box-shadow: 0 0 0 0.135em var(--primary); }
 &.layout-tv .rb.foc { background: var(--primary); color: #fff; }
-.srcdot { position: absolute; top: 0.4em; right: 0.35em; width: 0.5em; height: 0.5em; border-radius: 50%; }
-.rb .sat { position: absolute; left: 50%; top: 50%; width: 0.382em; height: 0.382em; margin: -0.191em; border-radius: 50%; }
+.srcdot { position: absolute; top: 0.4em; right: 0.35em; width: 0.5em; height: 0.5em; border-radius: 50%; animation: jfds-srcrest 0.45s ease-out; }
+.rb .sat { position: absolute; left: 50%; top: 50%; width: 0.382em; height: 0.382em; margin: -0.191em; border-radius: 50%; transition: transform 0.45s ease-in-out, opacity 0.45s ease-in; }
+.rb .sat.merging { opacity: 0; }
+/* The train circles the icon once per 1.2 s; reduced motion shows a still blue dot instead. */
+.srctrain { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; animation: jfds-srcorbit 1.2s linear infinite; }
+.srcdot.still { display: none; background: #00a4dc; }
+@keyframes jfds-srcorbit { to { transform: rotate(360deg); } }
+@keyframes jfds-srcrest { from { opacity: 0; transform: scale(0.382); } }
+@media (prefers-reduced-motion: reduce) { .srctrain { display: none; } .srcdot.still { display: block; } }
 .pmchoices { display: flex; flex-wrap: wrap; margin: 0 -0.5em; }
 .pmchoices .fld { flex: 1 1 17.94em; margin: 0.618em 0.5em 0; }
 .pmchoices .fld:only-child { flex-grow: 0; flex-basis: calc(50% - 1em); }
