@@ -729,6 +729,15 @@
         height: var(--jfmod-s0);
     }
 
+    /* The added row's download ring is the button's own box, its glyph the size of the other icons, centred in it. */
+    .rb > .dm.row,
+    .rb > .dm.row > svg.arc {
+        width: 100%;
+        height: 100%;
+    }
+
+    .rb > .dm.row > svg.glyph { margin: calc(var(--jfmod-s0) / -2); }
+
     .dlghead > .rb,
     .ract .rb + .rb { margin-left: var(--jfmod-s-3); }
 
