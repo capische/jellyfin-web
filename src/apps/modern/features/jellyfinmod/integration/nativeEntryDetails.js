@@ -2,7 +2,7 @@ import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
 import loading from 'components/loading/loading';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { queryClient } from 'utils/query/queryClient';
-import { sharedItemRead } from './sharedItemRead';
+import { freshItemRead, sharedItemRead } from './sharedItemRead';
 import { renderComponent } from 'utils/reactUtils';
 
 import { getEntries } from '../api/modApi';
@@ -161,7 +161,7 @@ export default function initializeNativeEntryDetails(view, params) {
         const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
         if (!client || !params.id) return;
         const visit = generation;
-        sharedItemRead(client, client.getCurrentUserId(), params.id).then(fresh => {
+        freshItemRead(client, client.getCurrentUserId(), params.id).then(fresh => {
             if (visit !== generation || !fresh) return;
             queryClient.setQueryData([...nativeItemKey(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), params.id), 'Seen'], fresh);
             titlePage(view, fresh.Type, getItemBackdropImageUrl(client, fresh, { maxWidth: window.innerWidth }) ?? '', fresh.MediaSources, fresh);

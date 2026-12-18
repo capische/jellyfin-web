@@ -3220,3 +3220,5 @@ review.
 `feat/instant-pages`, which takes in `feat/subtitle-style` (ss.1 to ss.5) so the track lists are the ones the user tests.
 
 - Movie and series pages draw their details from the item; upstream's hidden copy of them is not drawn. Every layout.
+- A title page's item is asked for on OK or the click, not once its view has loaded. Every layout; Home's More Info still reads as
+  the page loads.

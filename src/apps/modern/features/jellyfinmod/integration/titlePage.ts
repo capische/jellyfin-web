@@ -1,6 +1,9 @@
 import { renderComponent } from 'utils/reactUtils';
 import { TitlePage, clearTitleSlots } from '../design/TitlePage';
 import { setTitleSources } from '../design/titleModel';
+import { openItemRead } from './sharedItemRead';
+import { ServerConnections } from 'lib/jellyfin-apiclient';
+import { ItemAction } from 'constants/itemAction';
 import type { BaseItemDto, MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client';
 
 const visits = new WeakMap<HTMLElement, { type: string; art: string; item?: BaseItemDto; host: HTMLElement; unmount: () => void; cleanup?: () => void }>();
@@ -22,8 +25,29 @@ let opened: { id: string; type: string; series: string } | null = null;
 const compact = (id: string | null | undefined) => (id ?? '').replace(/-/g, '').toLowerCase();
 /** A Home episode card opens its series' page (poster-card.md, What a Home card opens). */
 const seriesOf = (card: HTMLElement) => card.getAttribute('data-jfmod-series-id');
+const TITLE_TYPES = ['Movie', 'Series', 'Season', 'Episode', 'Person'];
+/**
+ * The title page a click on this card opens, or null when the click does something else (play, a menu, Watched): a link names it
+ * (an episode's name on Home), and the card itself opens its own title, or on Home an episode's series.
+ */
+const opensTitle = (target: Element, card: HTMLElement) => {
+    const control = target.closest<HTMLElement>('[data-action], a, button, [role="button"]');
+    const href = control?.getAttribute('href');
+    if (href?.includes('/details?')) return new URLSearchParams(href.slice(href.indexOf('?'))).get('id');
+    if (control !== card || !TITLE_TYPES.includes(card.getAttribute('data-type') ?? '')) return null;
+    if (card.getAttribute('data-action') === ItemAction.Link) return card.getAttribute('data-id');
+    return card.getAttribute('data-action') === ItemAction.None ? seriesOf(card) : null;
+};
+/** The page's item is asked for as the click opens it, not once its view is loaded (ip.7). */
+const readOpened = (target: Element, card: HTMLElement) => {
+    const id = opensTitle(target, card);
+    const serverId = card.getAttribute('data-serverid');
+    const client = serverId ? ServerConnections.getApiClient(serverId) : ServerConnections.currentApiClient();
+    if (id && client) openItemRead(client, client.getCurrentUserId(), id);
+};
 document.addEventListener('click', event => {
     const card = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-id][data-type]') : null;
+    if (card) readOpened(event.target as Element, card);
     if (card) opened = { id: compact(card.getAttribute('data-id')), type: card.getAttribute('data-type') ?? '', series: compact(seriesOf(card)) };
 }, true);
 export const openedType = (id: string) => {
@@ -40,7 +64,7 @@ export const holdTitleTemplate = (view: HTMLElement) => {
 };
 
 export const titlePage = (view: HTMLElement, type: string, image?: string, sources?: MediaSourceInfo[], item?: BaseItemDto) => {
-    if (!['Movie', 'Series', 'Season', 'Episode', 'Person'].includes(type)) {
+    if (!TITLE_TYPES.includes(type)) {
         view.classList.add(TITLE_STOCK);
         return;
     }

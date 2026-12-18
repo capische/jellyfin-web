@@ -279,6 +279,10 @@ and series pages; the computer, phone, tablet and the TV's season, episode and p
   Genre) are drawn from the item itself, with the same words, order and links (`itemDetails` in `design/titleModel.ts`, every
   layout). Upstream's hidden copy of them, `.itemDetailsGroup`, is taken off these two pages before its controller fills it
   (`nativeEntryDetails.js`). Season, episode, person and entry pages keep it.
+- **The item is asked for on the click.** OK or a click on a card that opens a title page starts the page's own read in that frame
+  (`readOpened` in `integration/titlePage.ts`; a click that plays, opens a menu or marks Watched starts none, and resting on a card
+  reads nothing). The answer waits for the page for two seconds at most and is forgotten once the page has taken it. Every click
+  asks anew, and Back or a change of the item's user data never takes an earlier answer (`sharedItemRead.js`), so no page is old.
 
 ## Home hero piece by piece on the TV (ip.6, 2026-12-17)
 
