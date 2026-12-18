@@ -1119,7 +1119,8 @@ const HEAD_ACTION = '.actbar:not(.static) button';
 /** ds.js head/actbar/sect/season and ds2.js title pages. No controller-owned element is painted here. */
 const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseItemDto }> = ({ view, type: initialType, art: initialArt, item: initialItem }) => {
     const [environment, setEnvironment] = useState<{ type: string; art: string; item?: BaseItemDto }>({ type: initialType, art: initialArt, item: initialItem });
-    const [model, setModel] = useState(() => readTitle(view));
+    const [model, setModel] = useState(() => readTitle(view, initialItem));
+    const shownItem = useRef(initialItem);
     const ref = useRef<HTMLDivElement>(null);
     const focused = useRef(false);
     const hadMain = useRef(false);
@@ -1132,13 +1133,15 @@ const Content: FC<{ view: HTMLElement; type: string; art: string; item?: BaseIte
         return () => ownership.release();
     }, [view, device]);
     useLayoutEffect(() => {
-        const read = () => setModel(readTitle(view));
+        const read = () => setModel(readTitle(view, shownItem.current));
         const observer = new MutationObserver(read);
         const source = view.querySelector('.detailPageWrapperContainer');
         if (source) observer.observe(source, { childList: true, subtree: true, attributes: true, characterData: true });
         observer.observe(view, { attributes: true, attributeFilter: ['class', 'data-jfmod-placeholder', 'data-ds-tracks-mounted', 'data-jfmod-download-state', 'data-jfmod-no-download'] });
         const update = (event: Event) => {
-            setEnvironment((event as CustomEvent<{ type: string; art: string; item?: BaseItemDto }>).detail);
+            const { detail } = event as CustomEvent<{ type: string; art: string; item?: BaseItemDto }>;
+            shownItem.current = detail.item;
+            setEnvironment(detail);
             read();
         };
         view.addEventListener('ds-title-update', update);

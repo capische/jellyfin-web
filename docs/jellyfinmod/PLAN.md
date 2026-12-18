@@ -3215,3 +3215,8 @@ minute after watching elsewhere draws the new hero at once (was: the old one, re
 0.032 as before (the cold value is the pre-existing Continue Watching cell move); Back to Home still kept (CLS 0, focus restored,
 no second fade). Not run: the computer, phone and tablet, TV 1280 × 720, the light theme, real Chrome, the LG TV, the Codex
 review.
+
+**ip.7 Speed fixes, 2026-12-18: built (not accepted), gate 1.** The user approved five fixes and a sixth if small. Web
+`feat/instant-pages`, which takes in `feat/subtitle-style` (ss.1 to ss.5) so the track lists are the ones the user tests.
+
+- Movie and series pages draw their details from the item; upstream's hidden copy of them is not drawn. Every layout.
