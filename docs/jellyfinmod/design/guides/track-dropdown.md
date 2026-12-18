@@ -1,5 +1,9 @@
 # Track strip and dropdown (the custom dropdown)
 
+**The open list is whole on an episode's page (ss.5, a bug; the user, 2026-12-18: "fix the cut-off list"; built, not
+accepted, gate 1):** the ground clips its blurred art, and cut the list off above Cast. While a list is open the ground shows what
+overflows it and the art clips itself to the same box. Code: `jfmod-listOpen` in `design/titleTop.scss`.
+
 **No placeholder among the versions (TVR26, a bug; the user: "approve the bug slice and speed fixes 2-5"; built, not accepted,
 gate 1):** the Video control and its list show an episode's files only. Jellyfin can list the placeholder the plugin holds for an
 episode with no file (a source whose path starts `jellyfinmod://`) as another version of a file's item, when the two are the same
@@ -102,7 +106,7 @@ the Dolby lockup 10 px (a named exception, its words at their own 12 units so th
 - **One file:** Video is plain: no chevron, no focus stop, the same value. Audio or Subtitles with a single entry
   are plain the same way. (The one-file list's pending entry stays under the controls.) No list shows the administrator's Delete
   note any more (the user 2026-11-09: it made no sense there); stock Delete's confirmation still carries it.
-- **The chooser** (`.vlist.chooser`, one at a time): paper, s-2 under the controls from the column's left, **s7 wide** (at most
+- **The chooser** (`.vlist.chooser`, one at a time): menu glass (menus.md, the user 2026-12-16), s-2 under the controls from the column's left, **s7 wide** (at most
   the column; s6·√φ tried 2026-11-09, back to s7 by the user 2026-11-10), s0 corners, s-2 padding, an s-6 hairline (`--hair`), shadow
   0 s-1 s1 black 61.8 %, over the page; a phone's column is narrower than s7, so its chooser is the column's width. **No head**
   (the user 2026-11-11, from the live mock: "Video Audio and Subtitles are tabs"): the controls row is the chooser's tabs, the open

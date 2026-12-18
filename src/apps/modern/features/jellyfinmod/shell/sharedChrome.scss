@@ -203,10 +203,19 @@ html.jfmod-chrome {
         overflow-y: auto;
         overflow-x: hidden;
         margin-top: 0.382em;
+        background: rgba(0, 0, 0, 0.66);
+        backdrop-filter: blur(12px) saturate(180%);
     }
 
     .MuiMenu-list,
     .MuiPopover-paper:not(.jfmod-infoPopover) > .MuiList-root { padding: 0.382em; }
+
+    /* Menu glass (the user, 2026-12-16; menus.md): MUI menus and field lists on the design menus' glass, with the theme's ink. */
+    &[data-theme='light'] .MuiPopover-paper:not(.jfmod-infoPopover),
+    &[data-theme='appletv'] .MuiPopover-paper:not(.jfmod-infoPopover) {
+        background: rgba(255, 255, 255, 0.618);
+        backdrop-filter: blur(12px) saturate(170%) brightness(1.09);
+    }
 
     .MuiMenuItem-root {
         box-sizing: border-box;
@@ -577,6 +586,9 @@ html.jfmod-chrome.layout-tv {
         font-size: 1em;
         backdrop-filter: none;
     }
+
+    &[data-theme='light'] .MuiPopover-paper:not(.jfmod-infoPopover),
+    &[data-theme='appletv'] .MuiPopover-paper:not(.jfmod-infoPopover) { background: rgba(255, 255, 255, 0.854); }
 
     .MuiMenuItem-root:focus {
         background: transparent;

@@ -1,31 +1,52 @@
-/* The Subtitles list's Style row and Style menu (ss.1, B2 with Astra's changes, approved by the user 2026-12-15; guide
-   subtitle-style.md, mockup reviews/subtitle-appearance design B2). Values in the menu's own em (menus.md's root: 20 px on the TV):
-   rows φ² (2.618em), chips φ² round and φ⁻² (.382em) apart, the colour dot 2·φ⁻¹ (1.236em), the size letters φ⁻¹ … φ¹, the hint
-   at 61.8 % ink φ⁰ (1em) after the name, the chevron φ⁻¹ (.618em) after the hint. Glass: card-glass.md's black 66 %, no blur on the
-   TV; off the TV the card glass's blur(12px) saturate(180%). Named exception: chips at least 40 px off the TV.
+/* The Subtitles list's Style column (ss.3, "Idea 3 refined", approved by the user 2026-12-16; guide subtitle-style.md, mockup
+   reviews/subtitle-appearance design D). Values at the menu's own em R (menus.md: 20 px on the TV), φ steps of 1em:
+   - the list: two columns on one glass (`--menu-glass`, _ds.scss), the tracks at least φ⁶ (17.944em) and Style, a 1 px hairline
+     between them φ⁻² (.382em) clear either side; both heads φ² (2.618em) high, the gear a φ² disc at the Style head's right;
+   - a style row: one stop φ³ (4.236em) high, a φ (1.618em) label line (the name, and the value at .854em in 61.8 % ink at the
+     right, blue while not yet kept) over a φ² (2.618em) track of equal φ (1.618em) cells, 1em in from each side;
+   - Size: seven cells, the letter A at the anchors (.786 / 1.272 / 1.618em, φ^-½ … φ) and φ⁻² (.382em) dots between; the current
+     a blue A or a φ⁻¹ (.618em) blue dot; Color: six 2·φ⁻¹ (1.236em) dots spread over the same width, the current ringed φ⁻⁴
+     (.146em) dark and white; while a step is not yet kept the kept value shows as a φ⁻⁵ (.09em) hollow ring or an underlined A;
+   - focus: the TV's 12 % fill and .236em ring round the whole row, rounded φ⁻¹ (.618em); off the TV the keyboard's .135em.
+   Named exception: off the TV a cell is 40 px wide (the pointer's target), the track 280 px.
    webOS 6 (Chromium 79): no flex gap, :has() or :focus-visible. */
 /* stylelint-disable no-descending-specificity -- the focus rings follow the rows they ring. */
 
 .jfds .pmenu.jfmod-ssList,
 .jfds.layout-tv .pmenu.jfmod-ssList {
     display: flex;
-    flex-direction: column;
+    align-items: stretch;
     overflow: hidden;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.66);
 }
 
-.jfds:not(.layout-tv) .pmenu.jfmod-ssList {
-    backdrop-filter: blur(12px) saturate(180%);
+.jfds .pmenu.jfmod-ssList.sheet { flex-direction: column; }
+
+.jfmod-ssCol {
+    display: flex;
+    flex-direction: column;
+    min-width: 17.944em;
+    min-height: 0;
 }
 
-.jfmod-ssList > .cap0,
-.jfmod-ssList > .mhr,
-.jfmod-ssList > .mi {
+.jfmod-ssStyleCol {
     flex: none;
+    min-width: 0;
 }
 
-/* Only the tracks scroll: the Style row stays in view under a long list. */
+.jfmod-ssHead {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2.618em;
+
+    > .cap0 {
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+}
+
+/* Only the tracks scroll: the Style column stays in view beside a long list. */
 .jfmod-ssTracks {
     flex: 0 1 auto;
     min-height: 0;
@@ -35,79 +56,112 @@
     &::-webkit-scrollbar { display: none; }
 }
 
-.jfmod-ssMenu {
-    display: flex;
-    flex-direction: column;
-}
-
-.jfmod-ssStyle .tx0,
-.jfmod-ssMore .tx0 {
-    flex: 1;
-}
-
-.jfmod-ssHint {
-    margin-left: 1em;
-    color: rgba(255, 255, 255, 0.618);
-    white-space: nowrap;
-}
-
-.jfmod-ssStyle .nx,
-.jfmod-ssMore .nx {
+.jfmod-ssRule {
     flex: none;
-    width: 0.618em;
-    height: 0.618em;
-    margin-left: 0.618em;
-    fill: rgba(255, 255, 255, 0.7);
+    width: 1px;
+    margin: 0.382em;
+    background: var(--hair, rgba(255, 255, 255, 0.12));
 }
 
-.jfmod-ssTitle .tx0 { font-weight: 600; }
-
-.jfmod-ssBack,
-.jfmod-ssMore > svg:first-child {
-    flex: none;
-    width: 1.4em;
-    height: 1.4em;
-    margin-right: 0.618em;
-    fill: currentColor;
+.jfmod-ssList.sheet > .jfmod-ssRule {
+    width: auto;
+    height: 1px;
 }
 
-.jfmod-ssRow {
+.jfmod-ssGear {
     display: flex;
-    align-items: center;
-    min-height: 2.618em;
-    padding: 0 0.382em 0 1em;
-
-    > .tx0 {
-        flex: 1;
-        margin-right: 1em;
-    }
-}
-
-.jfmod-ssChips { display: flex; }
-
-.jfmod-ssChip {
-    display: flex;
-    flex: none;
     align-items: center;
     justify-content: center;
     width: 2.618em;
     height: 2.618em;
+    margin-right: 0.382em;
     border-radius: 50%;
-    font-weight: 600;
     cursor: pointer;
     outline: none;
 
-    + .jfmod-ssChip { margin-left: 0.382em; }
+    svg {
+        width: 1.4em;
+        height: 1.4em;
+        fill: currentColor;
+    }
+}
+
+.jfmod-ssRow {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 4.236em;
+    padding: 0 1em;
+    border-radius: 0.618em;
+    box-sizing: border-box;
+    cursor: pointer;
+    outline: none;
+}
+
+.jfmod-ssLabel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 1.618em;
+}
+
+.jfmod-ssValue {
+    font-size: 0.854em;
+    color: rgba(255, 255, 255, 0.618);
+}
+
+.jfmod-ssRow.jfmod-ssPend .jfmod-ssValue { color: var(--primary, #00a4dc); }
+
+.jfmod-ssTrack {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 11.326em;
+    height: 2.618em;
+}
+
+.jfmod-ssCell {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.618em;
+    height: 2.618em;
 
     b {
         font-weight: 600;
         line-height: 1;
+        color: rgba(255, 255, 255, 0.854);
     }
 
-    &.on {
-        color: var(--primary, #00a4dc);
-        background: rgba(0, 164, 220, 0.2);
+    i {
+        width: 0.382em;
+        height: 0.382em;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.618);
     }
+
+    &.on b { color: var(--primary, #00a4dc); }
+
+    &.on i {
+        width: 0.618em;
+        height: 0.618em;
+        background: var(--primary, #00a4dc);
+    }
+
+    &.kept b {
+        text-decoration: underline;
+        text-underline-offset: 0.236em;
+    }
+
+    &.kept i {
+        width: 0.618em;
+        height: 0.618em;
+        background: transparent;
+    }
+
+    &.kept i,
+    &.kept .jfmod-ssDot { box-shadow: 0 0 0 0.09em rgba(255, 255, 255, 0.618); }
 }
 
 .jfmod-ssDot {
@@ -117,23 +171,40 @@
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
 }
 
-.jfmod-ssChip.on .jfmod-ssDot { box-shadow: 0 0 0 0.146em #101010, 0 0 0 0.292em #fff; }
+.jfmod-ssCell.on .jfmod-ssDot { box-shadow: 0 0 0 0.146em #101010, 0 0 0 0.292em #fff; }
 
-/* The TV ring: menus.md's .236em primary, round, with the 12 % fill; off the TV the keyboard's .135em, none for a pointer. */
-.jfds.layout-tv .jfmod-ssChip:focus {
+/* The TV ring: menus.md's .236em primary with the 12 % fill, round the whole row (and the gear's disc). */
+.jfds.layout-tv .jfmod-ssRow:focus,
+.jfds.layout-tv .jfmod-ssGear:focus {
     background: rgba(255, 255, 255, 0.12);
-    box-shadow: 0 0 0 0.236em var(--primary, #00a4dc);
+    box-shadow: inset 0 0 0 0.236em var(--primary, #00a4dc);
 }
 
-.jfds:not(.layout-tv) .jfmod-ssChip {
-    min-width: 40px;
-    min-height: 40px;
+.jfds:not(.layout-tv) {
+    .jfmod-ssGear {
+        min-width: 40px;
+        min-height: 40px;
+    }
 
-    &:hover { background: rgba(255, 255, 255, 0.08); }
-    &:focus { box-shadow: 0 0 0 0.135em var(--primary, #00a4dc); }
+    .jfmod-ssTrack { width: 280px; }
+    .jfmod-ssCell { width: 40px; }
+
+    .jfmod-ssCell:hover b,
+    .jfmod-ssCell:hover i { opacity: 0.7; }
+    .jfmod-ssGear:hover { background: rgba(255, 255, 255, 0.08); }
+
+    .jfmod-ssRow:focus,
+    .jfmod-ssGear:focus {
+        background: rgba(255, 255, 255, 0.08);
+        box-shadow: inset 0 0 0 0.135em var(--primary, #00a4dc);
+    }
 }
 
-html.ds-pointer .jfds:not(.layout-tv) .jfmod-ssChip:focus { box-shadow: none; }
+html.ds-pointer .jfds:not(.layout-tv) .jfmod-ssRow:focus,
+html.ds-pointer .jfds:not(.layout-tv) .jfmod-ssGear:focus {
+    background: transparent;
+    box-shadow: none;
+}
 
-/* The player's title steps aside while the glass list is open, so no white text shows through it (mockup round 2). */
-html.jfmod-ssOpen .jfmod-osdName { visibility: hidden; }
+/* The player's title steps aside while any glass list of the player is open, so no white text shows through it (mockup round 2). */
+html.jfmod-playerMenuOpen .jfmod-osdName { visibility: hidden; }

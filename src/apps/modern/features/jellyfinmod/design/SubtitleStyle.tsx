@@ -1,108 +1,155 @@
-/* The Subtitles list's Style row and Style menu (ss.1, B2 with Astra's changes, approved by the user 2026-12-15; guide
-   subtitle-style.md). The list holds the tracks; its last row, pinned under them, is Style with the current size and colour as a
-   hint. OK opens the Style menu in the same list: a title row, a Size row of five chips, a Color row of three, and More Options,
-   which opens the Subtitle Appearance panel. The chips preview on remote focus, OK commits, Back reverts and returns to the tracks. */
-import React, { type FC, useLayoutEffect, useRef } from 'react';
+/* The Subtitles list's Style column (ss.3, "Idea 3 refined", approved by the user 2026-12-16 with Tiniest as the first size; guide
+   subtitle-style.md, mockup reviews/subtitle-appearance design D). The list splits in two: the tracks on the left, Style on the
+   right with the gear (the Subtitle Appearance panel) at its top right and two slider rows, Size (seven steps, A · · A · · A) and
+   Color (six). A row is one stop: Left and Right step its value and the subtitle shows it at once, OK keeps it, and Back, leaving
+   the row or closing the list drops it. The pointer keeps what it clicks; hover changes nothing. */
+import React, { type FC, useReducer, useState } from 'react';
 import focusManager from 'components/focusManager';
 import { Icon } from './Icon';
 import { isBackKey } from '../shell/dpadModals';
-import { COLOURS, QUICK_COLOURS, QUICK_SIZES, SIZES, choiceName, isRemoteFocus, styleHint, type SubtitleDraft } from '../integration/subtitleStyle';
+import { COLOURS, QUICK_COLOURS, QUICK_SIZES, SIZES, choiceName, type SubtitleDraft } from '../integration/subtitleStyle';
 import './subtitleStyle.scss';
 
-// The letter A at five sizes: φ⁻¹, φ^-½, φ⁰, φ^½, φ¹ of the row's type.
-const LETTER = [0.618, 0.786, 1, 1.272, 1.618];
+type Row = 'size' | 'color';
+const ROWS = {
+    size: { key: 'textSize', label: 'Size', list: QUICK_SIZES, all: SIZES },
+    color: { key: 'textColor', label: 'Color', list: QUICK_COLOURS, all: COLOURS }
+} as const;
+// The three anchors drawn as the letter A, at φ^-½, φ^½ and φ of the row's type; the steps between are dots.
+const ANCHORS: Record<number, number> = { 0: 0.786, 3: 1.272, 6: 1.618 };
 
-export const StyleRow: FC<{ draft: SubtitleDraft; open: () => void; focus?: boolean }> = ({ draft, open, focus }) =>
-    <div className='mi focusable jfmod-ssStyle' role='menuitem' tabIndex={0} data-id='jfmod-subtitleStyle'
-        ref={node => {
-            if (focus && node) setTimeout(() => focusManager.focus(node), 0);
-        }}
-        onClick={open} onKeyDown={event => {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                open();
-            }
-        }}>
-        <span className='tx0'>Style</span><span className='jfmod-ssHint'>{styleHint(draft.get())}</span><Icon name='right' className='nx' />
-    </div>;
+/** A value's place for stepping: a size by its place among all sizes, so a size saved in the panel that has no step here (Smaller)
+ * steps to its neighbours; a colour by its step, and one with none (a grey) steps Right to the first. */
+const rank = (row: Row, value: string) => row === 'size' ? SIZES.findIndex(choice => choice[0] === value) : QUICK_COLOURS.indexOf(value);
 
-const enter = (fn: () => void) => (event: React.KeyboardEvent) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        fn();
-    }
+/** The next step in a direction, or none past the row's end. */
+const neighbour = (row: Row, value: string, right: boolean) => {
+    const here = rank(row, value);
+    const list = ROWS[row].list as readonly string[];
+    if (right) return list.find(v => rank(row, v) > here);
+    return [...list].reverse().find(v => rank(row, v) >= 0 && rank(row, v) < here);
 };
 
-export const StyleMenu: FC<{ draft: SubtitleDraft; back: () => void; more: () => void; focusMore?: boolean }> = ({ draft, back, more, focusMore }) => {
-    const ref = useRef<HTMLDivElement>(null);
-    const [, update] = React.useReducer((n: number) => n + 1, 0);
-    const value = draft.get();
-    useLayoutEffect(() => {
-        // Entering lands on the current size (Astra's change); back from the panel, on More Options.
-        const target = ref.current?.querySelector<HTMLElement>(focusMore ? '.jfmod-ssMore' : '.jfmod-ssSizes .on')
-            ?? ref.current?.querySelector<HTMLElement>('.jfmod-ssSizes [data-v=""]');
-        if (target) focusManager.focus(target);
-    }, [focusMore]);
-    // The dialog focuses its `autofocus` stop when it opens (on More Options when the panel brings the menu back).
-    const auto = (on: boolean) => (node: HTMLElement | null) => {
-        if (on) node?.setAttribute('autofocus', '');
-        else node?.removeAttribute('autofocus');
-    };
-    const chip = (key: string, v: string, label: string, body: React.ReactNode) =>
-        <span key={v} ref={auto(!focusMore && key === 'textSize' && value[key] === v)} className={'focusable jfmod-ssChip' + (value[key] === v ? ' on' : '')} role='menuitemradio' tabIndex={0}
-            aria-checked={value[key] === v} aria-label={label} data-v={v}
-            onFocus={() => {
-                if (isRemoteFocus()) draft.preview(key, v);
-            }}
-            onClick={() => {
-                draft.commit(key, v);
-                update();
-            }}
-            onKeyDown={enter(() => {
-                draft.commit(key, v);
-                update();
-            })}>{body}</span>;
-    return <div ref={ref} className='jfmod-ssMenu'>
-        <div className='mi focusable jfmod-ssTitle' role='menuitem' tabIndex={0} onFocus={draft.revert} onClick={back} onKeyDown={enter(back)}>
-            <Icon name='prev' className='jfmod-ssBack' /><span className='tx0'>Subtitle Style</span></div>
-        <div className='mhr' />
-        <div className='jfmod-ssRow jfmod-ssSizes' role='group' aria-label='Size'><span className='tx0'>Size</span><span className='jfmod-ssChips'>
-            {QUICK_SIZES.map((v, i) => chip('textSize', v, choiceName(SIZES, v), <b style={{ fontSize: LETTER[i] + 'em' }}>A</b>))}</span></div>
-        <div className='jfmod-ssRow jfmod-ssColours' role='group' aria-label='Color'><span className='tx0'>Color</span><span className='jfmod-ssChips'>
-            {QUICK_COLOURS.map(v => chip('textColor', v, choiceName(COLOURS, v), <span className='jfmod-ssDot' style={{ backgroundColor: v }} />))}</span></div>
-        <div className='mhr' />
-        <div ref={auto(!!focusMore)} className='mi focusable jfmod-ssMore' role='menuitem' tabIndex={0} onFocus={draft.revert} onClick={more} onKeyDown={enter(more)}>
-            <Icon name='gear' /><span className='tx0'>More Options</span><Icon name='right' className='nx' /></div>
-    </div>;
-};
-
-/** The Style menu's remote keys, taken before the dialog's own (design/dialogHost.tsx): Up and Down move between the title, the Size
- * row, the Color row and More Options, landing on a row's current value; Left and Right walk a row and stop at its ends; Back
- * reverts and returns to the tracks. Answers whether it took the key. */
-export const styleKeys = (root: HTMLElement | null, name: string, back: () => void) => {
-    if (!root) return false;
-    if (isBackKey(name)) {
-        back();
+/** A track's keys: Up and Down walk the tracks (round, as every list), Right crosses to Size, Left stays. */
+const trackKey = (name: string, tracks: HTMLElement[], at: number, size?: HTMLElement) => {
+    if (name === 'ArrowRight') {
+        if (size) focusManager.focus(size);
         return true;
     }
-    const rows: HTMLElement[][] = [
-        Array.from(root.querySelectorAll<HTMLElement>('.jfmod-ssTitle')),
-        Array.from(root.querySelectorAll<HTMLElement>('.jfmod-ssSizes .jfmod-ssChip')),
-        Array.from(root.querySelectorAll<HTMLElement>('.jfmod-ssColours .jfmod-ssChip')),
-        Array.from(root.querySelectorAll<HTMLElement>('.jfmod-ssMore'))
-    ];
-    const active = document.activeElement as HTMLElement | null;
-    const row = rows.findIndex(r => r.includes(active as HTMLElement));
-    if (row < 0) return false;
-    let next: HTMLElement | undefined;
     if (name === 'ArrowUp' || name === 'ArrowDown') {
-        const target = rows[row + (name === 'ArrowUp' ? -1 : 1)];
-        next = target?.find(el => el.classList.contains('on')) ?? target?.find(el => el.dataset.v === '') ?? target?.[0];
-    } else if (name === 'ArrowLeft' || name === 'ArrowRight') {
-        next = rows[row][rows[row].indexOf(active as HTMLElement) + (name === 'ArrowLeft' ? -1 : 1)];
-    } else {
-        return false;
+        const next = tracks[(at + (name === 'ArrowUp' ? -1 : 1) + tracks.length) % tracks.length];
+        focusManager.focus(next);
+        next.scrollIntoView({ block: 'nearest' });
+        return true;
     }
-    if (next) focusManager.focus(next);
-    return true;
+    return name === 'ArrowLeft';
+};
+
+export type StyleKeys = { handle?: (name: string) => boolean };
+
+export const StyleColumn: FC<{ draft: SubtitleDraft; keys: StyleKeys; more: () => void; gearFirst: boolean }> = ({ draft, keys, more, gearFirst }) => {
+    const [pend, setPend] = useState<{ row: Row; value: string } | null>(null);
+    const [, update] = useReducer((n: number) => n + 1, 0);
+    const [column, setColumn] = useState<HTMLDivElement | null>(null);
+    const kept = draft.get();
+    const keptOf = (row: Row) => String(kept[ROWS[row].key] ?? '');
+    const valueOf = (row: Row) => pend?.row === row ? pend.value : keptOf(row);
+    const drop = () => {
+        draft.revert();
+        setPend(null);
+    };
+    const step = (row: Row, value: string) => {
+        if (value === keptOf(row)) return drop();
+        draft.preview(ROWS[row].key, value);
+        setPend({ row, value });
+    };
+    const keep = (row: Row, value: string) => {
+        draft.commit(ROWS[row].key, value);
+        setPend(null);
+        update();
+    };
+
+    // The remote's keys, taken before the dialog's (design/dialogHost.tsx). Tracks: Up and Down walk them, Right crosses to Size.
+    // Style: Up and Down move between the gear, Size and Color (leaving a row drops its step); Left and Right step the value;
+    // Left at the first value or on the gear, and Back, return to the current track.
+    keys.handle = name => {
+        const menu = column?.closest('.pmenu');
+        const active = document.activeElement as HTMLElement;
+        const tracks = Array.from(menu?.querySelectorAll<HTMLElement>('.jfmod-ssTracks .mi') ?? []);
+        const stops = Array.from(column?.querySelectorAll<HTMLElement>('.jfmod-ssGear, .jfmod-ssRow') ?? []);
+        if (tracks.includes(active)) return trackKey(name, tracks, tracks.indexOf(active), stops[1]);
+        const stop = stops.indexOf(active);
+        if (stop < 0) return false;
+        const toTrack = () => {
+            drop();
+            const current = tracks.find(track => track.classList.contains('sel')) ?? tracks[0];
+            if (current) focusManager.focus(current);
+            return true;
+        };
+        if (isBackKey(name)) return toTrack();
+        if (name === 'ArrowUp' || name === 'ArrowDown') {
+            const next = stops[stop + (name === 'ArrowUp' ? -1 : 1)];
+            if (next) {
+                drop();
+                focusManager.focus(next);
+            }
+            return true;
+        }
+        const row = active.dataset.row as Row | undefined;
+        if (!row) return name === 'ArrowLeft' ? toTrack() : name === 'ArrowRight';
+        return rowKey(row, name, toTrack);
+    };
+    // A style row's arrows: Left and Right step, Left past the first value returns to the track (OK is the row's own key).
+    const rowKey = (row: Row, name: string, toTrack: () => boolean) => {
+        if (name !== 'ArrowLeft' && name !== 'ArrowRight') return false;
+        const next = neighbour(row, valueOf(row), name === 'ArrowRight');
+        if (next !== undefined) step(row, next);
+        else if (name === 'ArrowLeft') return toTrack();
+        return true;
+    };
+
+    const mark = (row: Row, value: string, index: number) => {
+        if (row === 'color') return <span className='jfmod-ssDot' style={{ backgroundColor: value }} />;
+        return ANCHORS[index] ? <b style={{ fontSize: ANCHORS[index] + 'em' }}>A</b> : <i />;
+    };
+    const slider = (row: Row) => {
+        const { label, list, all } = ROWS[row];
+        const value = valueOf(row);
+        // The pointer keeps the value it clicks at once (it has no preview).
+        const click = (event: React.MouseEvent<HTMLDivElement>) => {
+            const cell = (event.target as HTMLElement).closest<HTMLElement>('[data-v]');
+            if (cell) keep(row, cell.dataset.v ?? '');
+            focusManager.focus(event.currentTarget);
+        };
+        return <div className={'focusable jfmod-ssRow' + (pend?.row === row ? ' jfmod-ssPend' : '')} role='slider' tabIndex={0} data-row={row}
+            aria-label={label} aria-valuemin={1} aria-valuemax={list.length} aria-valuenow={list.indexOf(value) + 1}
+            aria-valuetext={choiceName(all, value)} onClick={click} onKeyDown={event => {
+                // OK keeps the step.
+                if (event.key === 'Enter' && pend?.row === row) {
+                    event.preventDefault();
+                    keep(row, pend.value);
+                }
+            }}>
+            <span className='jfmod-ssLabel'><span>{label}</span><span className='jfmod-ssValue'>{choiceName(all, value)}</span></span>
+            <span className='jfmod-ssTrack'>{list.map((v, i) =>
+                <span key={v} className={'jfmod-ssCell' + (v === value ? ' on' : '') + (pend?.row === row && v === keptOf(row) ? ' kept' : '')}
+                    data-v={v} aria-label={choiceName(all, v)}>{mark(row, v, i)}</span>)}</span>
+        </div>;
+    };
+
+    return <div ref={setColumn} className='jfmod-ssCol jfmod-ssStyleCol'>
+        <div className='jfmod-ssHead'><span className='cap0'>Style</span>
+            <span className='focusable jfmod-ssGear' role='button' tabIndex={0} aria-label='More Options'
+                ref={node => {
+                    if (gearFirst) node?.setAttribute('autofocus', '');
+                }}
+                onClick={more} onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        more();
+                    }
+                }}><Icon name='gear' /></span></div>
+        {slider('size')}
+        {slider('color')}
+    </div>;
 };
