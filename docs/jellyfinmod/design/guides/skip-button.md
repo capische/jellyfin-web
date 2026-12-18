@@ -24,7 +24,8 @@ On the iPhone held upright (the player controls redesign, [player-controls.md](p
 
 **After a cancelled countdown (skp.1, approved by the user 2026-12-13, workspace `reviews/player-skip`; built, not accepted, gate 1):**
 cancelling the auto-skip countdown (×, Back, Esc) turns its pill into this button in the same place: *Skip Intro*, *Skip
-Credits* (an outro), *Skip Recap*, *Skip Preview*. It is the mod's own button inside the countdown's slot (`.jfmod-capSkip`,
+Credits* (an outro), *Skip Recap* (*Skip Previously On* when the subtitles call the recap so, idb.r1, see
+[autoskip-countdown.md](autoskip-countdown.md)), *Skip Preview*. It is the mod's own button inside the countdown's slot (`.jfmod-capSkip`,
 `integration/autoSkip.ts` and `.scss`) with this guide's values, so the pill and Skip share one box and one right edge on every
 layout (TV s2 gutter, s-1 above the title; computer s2 gutter at 9.618rem; touch as the countdown). Unlike plain Ask to Skip it
 stays until the segment ends (no 8 s hide, no hide with the controls), fades out with upstream's 0.2 s when it ends or after a

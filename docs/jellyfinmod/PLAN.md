@@ -117,8 +117,11 @@ and the Skip it hands over to read *Skipping Previously On* / *Skip Previously O
 *Skip Recap* (not covered). Guide: autoskip-countdown. Suite: `tests/IntroDbIntegration` passed on local charlie (12.4).
 Gate 1 on staging (28096, plugin `cc8451e`, web bundle `9826fe68b176`): after one Media Segment Scan Tulsa King S4E6 is Recap
 11.8–65 s + Intro 350–415 s and S4E8 Recap 18.9–65 s + Intro 150–213 s; their subtitles never say "Previously on" (Recap);
-Reacher S4E4 and S4E5 do (Previously On). Of 366 staging titles with a Recap, 27 have English text subtitles. Not run: the
-player in a browser (the bundled Chromium plays no H.264/HEVC), computer and phone layouts, real Chrome, the Codex review.
+Reacher S4E4 and S4E5 do (Previously On); the first fix read only the first English track, which on Reacher is a partial
+one. Of 366 staging titles with a Recap, 27 have English text subtitles. The player was checked on local charlie with the same
+plugin and bundle (Peep Show S01E01 given two intros, TV 1920x1080, bundled Chromium; workspace `reviews/recap-fix-gate1`):
+*Skipping Recap* / *Skip Recap* without subtitles, *Skipping Previously On* / *Skip Previously On* with an uploaded .srt.
+Not run: the physical TV, computer and phone layouts, real Chrome, the Linux suites, the Codex review.
 
 **Title top (2026-11-06, D288–D295): built (not accepted), computer first look.** Stacked φ⁸ reading/status, Download copy, missing-state pill/line/card and watched dates. No commit or deployment; server data untouched. Phone/TV specifics, full matrix and review remain after user approval. See [title pages](design/guides/title-pages.md).
 
