@@ -1439,6 +1439,11 @@
        above the row only while a list is open, so the row stays clickable otherwise. */
     .jfmod-titleHead.jfmod-listOpen { z-index: 4; }
 
+    /* An episode's or a movie's ground clips its art, and cut the open list off above Cast (2026-12-18). While a list is open the
+       art clips itself instead: its box is 116 % with 8 % over each edge, 8 ÷ 116 = 6.8966 %; 1 px more leaves no seam. */
+    .ground.onart:not(.jfmod-hero):has(> .jfmod-titleHead.jfmod-listOpen) { overflow: visible; }
+    .ground.onart:not(.jfmod-hero):has(> .jfmod-titleHead.jfmod-listOpen) > .art { clip-path: inset(calc(6.8966% + 1px)); }
+
     .jfmod-screenRow + .titlefoot { margin-top: calc(-1 * var(--jfmod-s2)); }
 
     /* The remote's and the keyboard's focus in the Play row and on the track controls: an Bφ⁻³ primary ring on each (the user,
