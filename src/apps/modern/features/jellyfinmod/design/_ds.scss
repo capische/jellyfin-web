@@ -33,9 +33,9 @@
 & { --menu-glass: rgba(0, 0, 0, 0.66); --menu-glass-filter: blur(12px) saturate(180%); }
 &:not(html)[data-theme='light'] { --menu-glass: rgba(255, 255, 255, var(--light-glass-fill)); --menu-glass-filter: blur(var(--light-glass-blur)) saturate(var(--light-glass-saturate)) brightness(var(--light-glass-brightness)); }
 &:not(html).layout-tv, &:not(html).no-bf { --menu-glass-filter: none; }
-/* The TV's dark menus are black 86.7 % (exc: the user's own value, 2026-12-18: "set menus to 86.7%", after "menu is too
-   transparent" at 78.6 %): the TV draws no blur, so the fill alone has to hide the page text behind an open menu. */
-&:not(html).layout-tv { --menu-glass: rgba(0, 0, 0, 0.867); }
+/* The TV's dark menus are black 83 % (exc: the user, 2026-12-18: "a little bit more transparent" than 86.7 %, after 78.6 % was
+   "too transparent"): the TV draws no blur, so the fill alone has to hide the page text behind an open menu. */
+&:not(html).layout-tv { --menu-glass: rgba(0, 0, 0, 0.83); }
 /* The player's lists keep black 66 % over the video (the user, 2026-12-17: "Player list 66% is fine"); ActionSheet.tsx marks the root while one is open. */
 html.jfmod-playerMenuOpen &:not(html).layout-tv { --menu-glass: rgba(0, 0, 0, 0.66); }
 &:not(html)[data-theme='light'].layout-tv, &:not(html)[data-theme='light'].no-bf { --menu-glass: rgba(255, 255, 255, 0.854); }
@@ -868,6 +868,8 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 &.dev-tablet .bar .name { display: none; }
 &.layout-tv .barsearch { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text-70); }
 &.layout-tv .hero2 .barsearch, &.layout-tv .onart .barsearch { background: rgba(0, 0, 0, 0.66); color: rgba(255, 255, 255, 0.854); }
+/* Dark: look-through, white 14.6 % (φ⁻⁴) with no blur, so the box takes the picture's colour (the user, 2026-12-18). */
+&:not(html)[data-theme='dark'].layout-tv .barsearch { background: rgba(255, 255, 255, 0.146); color: rgba(255, 255, 255, 0.854); }
 &.layout-tv .barsearch.on { box-shadow: 0 0 0 0.236em var(--primary); }
 &.layout-tv .barsearch.typed { color: var(--text); }
 

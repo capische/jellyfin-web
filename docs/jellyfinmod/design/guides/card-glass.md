@@ -20,7 +20,7 @@ card-glass pill with the same `--card-glass-bg` / `--card-glass-filter` as the a
 
 
 **rd2 top-bar reuse (built, not accepted):** the redesigned scrolled bar reads the same five light-glass tokens as the card,
-behind the same two capability checks, with solid theme-paper fallback. TV bar stays transparent; its search field is paper
+behind the same two capability checks, with solid theme-paper fallback. TV bar stays transparent; its search field is white 14.6 % (φ⁻⁴) without blur on dark themes (the user, 2026-12-18; waits for the user's look), paper on light
 on plain ground and black 66% on art. The track cells now use this mixin too. Dark and Apple TV recipes below stay unchanged.
 See [top-bar.md](top-bar.md) and [track-dropdown.md](track-dropdown.md); admin/wizard remain outside the new scope.
 
