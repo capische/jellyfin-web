@@ -9,7 +9,7 @@ select lists (`.MuiPopover-paper`, not the info popover). Values, in two tokens 
 
 | Where | Fill | Filter | Ink |
 | --- | --- | --- | --- |
-| dark themes and the player (any theme) | black 66 %; the TV's page menus black 86.7 % (the user, 2026-12-18: "set menus to 86.7%", after 78.6 % was "too transparent"; the user's own value, off the φ scale); the player's lists stay 66 % ("Player list 66% is fine") | off the TV `blur(12px) saturate(180%)`; TV none | white |
+| dark themes and the player (any theme) | black 66 %; the TV's page menus black 83 % (the user, 2026-12-18: "a little bit more transparent" than 86.7 %, after 78.6 % was "too transparent"; off the φ scale; waits for the user's look); the player's lists stay 66 % ("Player list 66% is fine") | off the TV `blur(12px) saturate(180%)`; TV none | white |
 | light theme, computer, tablet and phone | white 61.8 % (`--light-glass-fill`) | the light glass's `blur(12px) saturate(170%) brightness(1.09)` | black 87 % |
 | light theme on the TV, or no `backdrop-filter` | white 85.4 % (1 − φ⁻⁴, the TV pills' value) | none | black 87 % |
 
