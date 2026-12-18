@@ -3222,3 +3222,5 @@ review.
 - Movie and series pages draw their details from the item; upstream's hidden copy of them is not drawn. Every layout.
 - A title page's item is asked for on OK or the click, not once its view has loaded. Every layout; Home's More Info still reads as
   the page loads.
+- Home after a play: Continue Watching is read in the background when playback starts, and only its progress when it ends. On the TV
+  the kept Home already did the first; the computer drew the old hero for about 0.35 s first.

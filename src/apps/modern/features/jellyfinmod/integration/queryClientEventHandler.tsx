@@ -2,7 +2,7 @@ import type { LibraryUpdateInfo } from '@jellyfin/sdk/lib/generated-client/model
 import type { TaskInfo } from '@jellyfin/sdk/lib/generated-client/models/task-info';
 import type { UserDataChangeInfo } from '@jellyfin/sdk/lib/generated-client/models/user-data-change-info';
 import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
-import { hashKey, useQueryClient } from '@tanstack/react-query';
+import { hashKey, type Query, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, type FC } from 'react';
 
 import { playbackManager } from 'components/playback/playbackmanager';
@@ -33,7 +33,8 @@ const JellyfinModQueryClientEventHandler: FC = () => {
     const invalidateUserDataQueries = useCallback((ended = false) => {
         if (!user?.Id) return;
         // While something plays, the queries are only marked stale: a kept page's observers must not compete with the stream's start
-        // (Instant pages, ip.4). Playback's end reads them again.
+        // (Instant pages, ip.4). Playback's end reads them again. Continue Watching alone is read at once, also with no Home on
+        // screen, so Back shows the title that played first in the row and in the hero, in its first frame (ip.7).
         const playing = !ended && playbackManager.isPlaying();
         if (playing) pendingAfterPlayback.current = true;
         const refetchType = playing ? 'none' : 'active';
@@ -45,14 +46,16 @@ const JellyfinModQueryClientEventHandler: FC = () => {
         if (api) {
             // ContinueWatching holds the show play dates Next Up is ordered by.
             // NewReleases: a play anywhere moves the user's furthest episode, so its cards and Continue Watching's agree again.
-            const userDataSurfaces = new Set(['HomeHero', 'HomeRecent', 'ContinueWatching', 'NewReleases', 'Browse', 'SearchBrowse', 'EntryDetail']);
-            void queryClient.invalidateQueries({
-                predicate: query => query.queryKey[0] === 'JellyfinMod'
-                    && query.queryKey[1] === api.basePath
-                    && query.queryKey[2] === user.Id
-                    && userDataSurfaces.has(String(query.queryKey[3])),
-                refetchType
-            });
+            // At playback's end Home changes only its progress (ip.7): its other rows wait for the server's word that the play is saved.
+            const userDataSurfaces = new Set(['ContinueWatching', 'Browse', 'SearchBrowse', 'EntryDetail',
+                ...(ended ? [] : ['HomeHero', 'HomeRecent', 'NewReleases'])]);
+            const isOwn = (query: Query, surfaces: Set<string>) => query.queryKey[0] === 'JellyfinMod'
+                && query.queryKey[1] === api.basePath
+                && query.queryKey[2] === user.Id
+                && surfaces.has(String(query.queryKey[3]));
+            void queryClient.invalidateQueries({ predicate: query => isOwn(query, userDataSurfaces), refetchType });
+            // A row restored from the stored cache and not drawn yet cannot be read: it has no reader.
+            if (playing) void queryClient.refetchQueries({ predicate: query => !!query.options.queryFn && isOwn(query, new Set(['ContinueWatching'])) });
         }
     }, [api, queryClient, user?.Id]);
 
