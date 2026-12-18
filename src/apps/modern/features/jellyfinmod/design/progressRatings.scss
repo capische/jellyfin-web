@@ -120,6 +120,10 @@
         display: flex;
         align-items: center;
         justify-content: center;
+
+        /* The season header's `.ring` (_ds.scss) has a size of its own; a layer always fills the disc. */
+        width: auto;
+        height: auto;
         opacity: 0;
         transform: scale(0.854);
         transition: opacity var(--d1) var(--ease), transform var(--d1) var(--ease);
