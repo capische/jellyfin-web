@@ -1,5 +1,6 @@
 import globalize from 'lib/globalize';
-import type { MediaSourceInfo, MediaStream } from '@jellyfin/sdk/lib/generated-client';
+import type { BaseItemDto, MediaSourceInfo, MediaStream, NameGuidPair } from '@jellyfin/sdk/lib/generated-client';
+import { appRouter } from 'components/router/appRouter';
 import type { IconName } from './Icon';
 import { describeDownload, type DownloadProgress } from '../constants/queue';
 import { findSource, linesOfSize } from '../constants/versions';
@@ -182,7 +183,24 @@ const inlineOf = (node: Element | null | undefined): InlinePart[] => {
     return parts;
 };
 
-export const readTitle = (view: HTMLElement) => {
+/** The pages whose details lines come from the item: upstream's hidden copy of them leaves the page (`nativeEntryDetails.js`, ip.7). */
+export const hasItemDetails = (type: string | null | undefined) => type === 'Movie' || type === 'Series';
+
+/** Upstream's details lines (`ItemDetailsMetadataList`: Writers, Studios, Genres …) from the item, in its order, words and links. */
+const itemDetails = (item: BaseItemDto): InlinePart[][] => {
+    const context = item.Type === 'Movie' ? 'movies' : 'tvshows';
+    const line = (label: string, type: string, names: NameGuidPair[]): InlinePart[] => (names.length ? [
+        { key: 'label', text: globalize.translate(names.length > 1 ? label + 's' : label) + ': ' },
+        ...names.flatMap((name, index) => [...(index ? [{ key: 'gap' + index, text: ', ' }] : []), { key: String(index), text: name.Name ?? '',
+            href: appRouter.getRouteUrl({ Id: name.Id, Name: name.Name, Type: type, ServerId: item.ServerId }, { context }) as string }])
+    ] : []);
+    return [
+        ...['Author', 'Creator', 'Director', 'Writer'].map(kind => line(kind, 'Person', (item.People ?? []).filter(person => person.Type === kind))),
+        line('Studio', 'Studio', item.Studios ?? []), line('Genre', 'Genre', item.GenreItems ?? [])
+    ].filter(parts => parts.length);
+};
+
+export const readTitle = (view: HTMLElement, item?: BaseItemDto) => {
     const host = view.querySelector('.detailPageWrapperContainer');
     const name = host?.querySelector('.nameContainer');
     const primaryName = name?.querySelector('.itemName, h3') ?? name?.querySelector('h1');
@@ -203,14 +221,15 @@ export const readTitle = (view: HTMLElement) => {
     // The template has More from Season above the cast; the mockup's episode page has it below.
     const fromSeason = (key: string) => (key.includes('moreFromSeasonSection') ? 1 : 0);
     sections.sort((a, b) => fromSeason(a.key) - fromSeason(b.key));
-    const detailNodes = Array.from(host?.querySelectorAll('.detailsGroupItem') ?? []);
+    const details = item && hasItemDetails(item.Type) ? itemDetails(item) : Array.from(host?.querySelectorAll('.detailsGroupItem') ?? []).map(inlineOf);
     const byWords: Record<string, string> = Object.fromEntries([['Director', 'Directed by'], ['Directors', 'Directed by'], ['Creator', 'Created by'], ['Creators', 'Created by']].map(([key, words]) => [globalize.translate(key), words]));
-    const by = detailNodes.find(node => byWords[text(node.querySelector('.label'))]);
-    return { downloadKind: view.dataset.jfmodDownloadState, noDownload: view.hasAttribute('data-jfmod-no-download'), title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by: inlineOf(by).slice(1), byWords: by ? byWords[text(by.querySelector('.label'))] : '', tracks: readTracks(view, host ?? null), image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
+    const labelOf = (parts: InlinePart[] | undefined) => parts?.[0]?.text.replace(/: $/, '') ?? '';
+    const by = details.find(parts => byWords[labelOf(parts)]);
+    return { downloadKind: view.dataset.jfmodDownloadState, noDownload: view.hasAttribute('data-jfmod-no-download'), title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by: by?.slice(1) ?? [], byWords: byWords[labelOf(by)] ?? '', tracks: readTracks(view, host ?? null), image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
         overview: inlineOf(host?.querySelector('.overview')), genres: inlineOf(host?.querySelector('.itemGenres')),
         tagline: text(host?.querySelector('.tagline')),
         tags: inlineOf(host?.querySelector('.itemTags')),
-        details: [...detailNodes.filter(node => node !== by), ...Array.from(host?.querySelectorAll('#seriesAirTime:not(.hide), .itemMiscInfo-secondary:not(.hide)') ?? [])].map(node => inlineOf(node)).filter(parts => parts.length),
+        details: [...details.filter(parts => parts !== by), ...Array.from(host?.querySelectorAll('#seriesAirTime:not(.hide), .itemMiscInfo-secondary:not(.hide)') ?? []).map(inlineOf)].filter(parts => parts.length),
         links: Array.from(host?.querySelectorAll<HTMLAnchorElement>('.itemExternalLinks a') ?? []).map(node => ({ label: text(node), href: node.getAttribute('href')!, command: node.classList.contains('itemAction') ? node : undefined })),
         commands: Array.from(host?.querySelectorAll<HTMLElement>('.mainDetailButtons > button, .jfmod-entryActions > button, .jfmod-entryActions > a') ?? []).filter(shown).map(commandOf), sections };
 };

@@ -2,12 +2,13 @@ import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
 import loading from 'components/loading/loading';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { queryClient } from 'utils/query/queryClient';
-import { sharedItemRead } from './sharedItemRead';
+import { freshItemRead, sharedItemRead } from './sharedItemRead';
 import { renderComponent } from 'utils/reactUtils';
 
 import { getEntries } from '../api/modApi';
 import { nativeItemFacts, nativeItemKey, prefetchNativeChildren, prefetchNativeEntry } from '../hooks/useEntries';
 import NativeEntryDetails from '../components/NativeEntryDetails';
+import { hasItemDetails } from '../design/titleModel';
 import { nativeRatingTitle } from '../utils/ratingLinks';
 import NativeRatingsLine, { prefetchItemRatings } from '../components/NativeRatingsLine';
 import TraktIndicator from '../components/TraktIndicator';
@@ -160,7 +161,7 @@ export default function initializeNativeEntryDetails(view, params) {
         const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
         if (!client || !params.id) return;
         const visit = generation;
-        sharedItemRead(client, client.getCurrentUserId(), params.id).then(fresh => {
+        freshItemRead(client, client.getCurrentUserId(), params.id).then(fresh => {
             if (visit !== generation || !fresh) return;
             queryClient.setQueryData([...nativeItemKey(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), params.id), 'Seen'], fresh);
             titlePage(view, fresh.Type, getItemBackdropImageUrl(client, fresh, { maxWidth: window.innerWidth }) ?? '', fresh.MediaSources, fresh);
@@ -228,7 +229,12 @@ export default function initializeNativeEntryDetails(view, params) {
         const rated = type => type === 'Movie' || type === 'Series';
         const ratingTitle = fullItem.then(fresh => (rated(fresh?.Type) ? nativeRatingTitle(fresh) : undefined));
         ratingTitle.catch(() => undefined);
-        const paint = full => titlePage(view, full.Type, getItemBackdropImageUrl(client, full, { maxWidth: window.innerWidth }) ?? '', full.MediaSources, full);
+        const paint = full => {
+            // The movie and series pages draw these lines from the item (`titleModel.ts`): upstream's hidden copy, six React roots,
+            // is not drawn at all (ip.7). Its controller passes over a page without the block.
+            if (hasItemDetails(full.Type)) view.querySelector('.itemDetailsGroup')?.remove();
+            titlePage(view, full.Type, getItemBackdropImageUrl(client, full, { maxWidth: window.innerWidth }) ?? '', full.MediaSources, full);
+        };
         // The TV's movie or series page stands at once as its placeholder, or from the item as last read (Instant pages, ip.5):
         // the type comes from that item, the page's facts, or the card it was opened from.
         if (layoutManager.tv) {

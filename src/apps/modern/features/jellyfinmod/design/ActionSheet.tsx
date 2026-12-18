@@ -51,8 +51,8 @@ const autofocusItem = (options: DesignSheetOptions, item: DesignSheetOptions['it
     return (item.selected && (!options.titleButton || !!style)) || !!item.first;
 };
 
-const Sheet: FC<{ options: DesignSheetOptions;
-    choose: (id: string | null) => void; style?: StyleHooks }> = ({ options, choose, style }) => {
+const Sheet: FC<{ options: DesignSheetOptions; tracks?: boolean;
+    choose: (id: string | null) => void; style?: StyleHooks }> = ({ options, tracks, choose, style }) => {
     const phone = useContext(DesignContext) === 'phone';
     const ref = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
@@ -93,7 +93,7 @@ const Sheet: FC<{ options: DesignSheetOptions;
             <StyleColumn draft={style.draft} keys={style.keys} more={style.more} gearFirst={style.start === 'more'} />
         </div>;
     }
-    return <div ref={ref} className={'pmenu focuscontainer-y ' + (phone ? 'sheet bottom msheet' : 'mn from-top') + (options.className ? ' ' + options.className : '')} role='menu' aria-label={options.title || 'Menu'} data-ds-actionsheet=''>
+    return <div ref={ref} className={'pmenu focuscontainer-y ' + (phone ? 'sheet bottom msheet' : 'mn from-top') + (tracks ? ' jfmod-trackList' : '') + (options.className ? ' ' + options.className : '')} role='menu' aria-label={options.title || 'Menu'} data-ds-actionsheet=''>
         {phone && <span className='sgrab' />}
         {options.title && <span className='cap0'>{options.title}</span>}
         {options.titleButton && <><div className='mi focusable' role='menuitem' tabIndex={0} aria-label={options.titleButton.title}
@@ -162,7 +162,7 @@ export const showDesignSheet = (options: DesignSheetOptions) => {
             }
             dialogHelper.close(dlg);
         };
-        mountDialog(dlg, <Sheet options={options} choose={choose} style={style} />, () => {
+        mountDialog(dlg, <Sheet options={options} tracks={!!trackButton} choose={choose} style={style} />, () => {
             backedOut = true;
             dialogHelper.close(dlg);
         }, true, style && (name => style.keys.handle?.(name) ?? false));
