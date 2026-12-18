@@ -24,6 +24,8 @@ interface Props {
     onBlur: (event: FocusEvent) => void;
     /** The plugin is fetching the title's ratings (ds.t16). */
     fetching: boolean;
+    /** Ratings are on for this title and its values have not answered yet: Home's TV hero shows the pill with the spinner (ip.6). */
+    waiting?: boolean;
 }
 
 const reducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -156,12 +158,12 @@ const useGlide = (button: RefObject<HTMLButtonElement>, shape: string, arriving:
 };
 
 /** ds.js ratings: presentation only; RatingsGroup retains values, reserves, focus and Back logic. */
-export const DesignRatings: FC<Props> = ({ box, button, popup, standIn, stack, label, id, standInList, inline, enabled, onBlur, fullWidth, tv, href, onClick, resolvedSources, fetching }) => {
+export const DesignRatings: FC<Props> = ({ box, button, popup, standIn, stack, label, id, standInList, inline, enabled, onBlur, fullWidth, tv, href, onClick, resolvedSources, fetching, waiting }) => {
     const hand = useHandOver(inline, standIn, fetching, tv);
     const shown = standIn ? standInList : hand.list;
     const shape = shown.map(rating => rating.source).join(',') + (hand.spinner ? '+spin' : '');
     useGlide(button, standIn ? '' : shape, hand.arriving, tv || standIn);
-    return <span ref={box} data-jfmod-full-width={fullWidth} data-jfmod-rating-sources={resolvedSources} className={'rgwrap jfmod-ratingsAnchor' + (tv ? '' : ' jfmod-ratingLinks') + (popup.open ? ' on' : '')} onBlur={onBlur} onPointerEnter={popup.enter} onPointerLeave={popup.leave}>
+    return <span ref={box} data-jfmod-full-width={fullWidth} data-jfmod-rating-sources={resolvedSources} className={'rgwrap jfmod-ratingsAnchor' + (tv ? '' : ' jfmod-ratingLinks') + (popup.open ? ' on' : '') + (waiting && standIn ? ' jfmod-rwait' : '')} onBlur={onBlur} onPointerEnter={popup.enter} onPointerLeave={popup.leave}>
         <button ref={button} type='button' className={'rgroup noautofocus' + (standIn ? '' : ' focusable')} data-jfmod-ratings-group='' data-ds-reserve-stack={standIn && stack || undefined}
             tabIndex={standIn ? -1 : 0} aria-hidden={standIn || undefined} aria-label={label} aria-expanded={standIn ? undefined : popup.open}
             aria-controls={id} onPointerDown={popup.onPointerDown} onClick={standIn ? undefined : onClick}
@@ -178,6 +180,7 @@ export const DesignRatings: FC<Props> = ({ box, button, popup, standIn, stack, l
                 <span className='mk0'><RatingIcon className={'rm' + (rating.source.startsWith('tomatoes') ? ' rt' : '')} rating={rating} /></span><b className={rating.scale === 'percent' ? 'pc' : undefined}>{formatValue(rating)}</b>
             </span>)}
             {!standIn && hand.spinner && <Spinner out={hand.spinnerOut} />}
+            {waiting && standIn && <Spinner />}
             {!tv && <Icon name='down' className='jfmod-rchev' />}
         </button>
         <span className='rcentre'><div id={id} aria-hidden={!popup.open || undefined} className={'pmenu mn from-top rmenu' + (popup.open ? ' open' : '')} data-jfmod-ratings-popup='' role='group' aria-label='Ratings sources'>

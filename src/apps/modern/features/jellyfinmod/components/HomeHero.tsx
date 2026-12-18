@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import React, { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { getAllSectionsToShow } from 'components/homesections/homesections';
+import layoutManager from 'components/layoutManager';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { appRouter } from 'components/router/appRouter';
 import { HomeSectionType } from 'constants/homeSectionType';
@@ -18,6 +19,7 @@ import * as userSettings from 'scripts/settings/userSettings';
 import type { ItemDto } from 'types/base/models/item-dto';
 
 import { useContinueWatching } from '../hooks/useContinueWatching';
+import { useRatingsPreferences } from '../hooks/useRatingsPreferences';
 import { Hero } from '../design/Hero';
 import { useHomePart } from '../utils/homeHold';
 import { seriesEpisodePath } from '../utils/entryLinks';
@@ -97,6 +99,9 @@ const HomeHero: FC = () => {
         includeResume: sections.includes(HomeSectionType.Resume),
         includeNextUp: sections.includes(HomeSectionType.NextUp)
     });
+    // Whether ratings are on, read beside the feeds (the same queries the hero's ratings line reads), so the hero knows whether its
+    // ratings line is there by the time it is chosen and can draw at once (ip.6).
+    useRatingsPreferences(api);
     const lookUp = useMemo(() => seriesToLookUp(continueWatching.items), [continueWatching.items]);
     // The series of in-progress episodes, for a backdrop or overview the episode does not carry. Keyed under HomeHero,
     // so a user-data change refreshes it with everything else.
@@ -155,8 +160,9 @@ const HomeHero: FC = () => {
     const owner = api && user?.Id ? `${api.basePath}|${user.Id}` : null;
     const [shown, setShown] = useState<{ owner: string; choice: HeroChoice | null } | null>(null);
     const hasShown = !!shown && shown.owner === owner;
-    // The first choice is made from what is cached, refetching or not; later ones wait for the refetches to finish.
-    const ready = hasShown ? continueWatching.settled : continueWatching.answered;
+    // The first choice is made from what is cached, refetching or not; later ones wait for the refetches to finish. On the TV the
+    // first waits too, so an old row is never drawn and then replaced: the app's start asks the read early (`checkHero`, ip.6).
+    const ready = hasShown || layoutManager.tv ? continueWatching.settled : continueWatching.answered;
     const decision = useMemo<Decision>(() => {
         if (!ready) return PENDING;
         for (const item of continueWatching.items) {

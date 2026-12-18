@@ -3198,3 +3198,20 @@ Playwright Chromium, TV 1920 × 1080, CPU 6× with a 250 ms API delay (workspace
 kept on Back, the placeholders and the held track line. Every layout: title pages kept on Back and re-read when shown, the merged
 rows' loading and memory, the track line's one-row fit skipped while its page is hidden, and user-data refetches held until
 playback stops. Not run: the computer, phone and tablet, TV 1280 × 720, series pages, real Chrome, the LG TV, the Codex review.
+
+**ip.6 Home hero piece by piece (TV), 2026-12-17: built (not accepted), gate 1.** The user approved the mockup
+`reviews/hero-loading/index.html` ("Home hero, piece by piece - looks good, let's try it") and decided the app's start
+("remember last hero, but add a check if it's changed ... it waits for the right one"). On the TV the hero's text, buttons and
+Play show the frame it is chosen, the backdrop fades in under them (φ⁻³ s), and the ratings pill holds its place with the spinner
+until its values answer. When the app starts, it asks the hero's own first read (the plugin's Continue Watching, with the
+parameters it was last asked with) unless the cache holds it from the last minute, with the ratings defaults and the head movie's
+ratings, as soon as it has signed in and before Home mounts; the TV's hero chooses only from a settled read, so it is never drawn
+from an old row and then replaced. The TanStack cache lifetime (24 h, `ModApp.tsx`) is unchanged. Every layout: the read's
+parameters are remembered and the hero reads the ratings defaults at mount (no visible change; not run off the TV). Guides:
+[title-pages.md](design/guides/title-pages.md), [ratings.md](design/guides/ratings.md). Measured on charlie, Chromium, TV
+1920 × 1080, CPU 6×, API +250 ms (workspace `reviews/hero-loading/measure/`): cold start with a movie hero, text from 2189–2232 ms
+to 1292–1430 ms, at Home mount (1236–1356), with its values; warm unchanged (about 1070 ms); a warm start over a row older than a
+minute after watching elsewhere draws the new hero at once (was: the old one, replaced 400 ms later); CLS warm 0.013 and cold
+0.032 as before (the cold value is the pre-existing Continue Watching cell move); Back to Home still kept (CLS 0, focus restored,
+no second fade). Not run: the computer, phone and tablet, TV 1280 × 720, the light theme, real Chrome, the LG TV, the Codex
+review.

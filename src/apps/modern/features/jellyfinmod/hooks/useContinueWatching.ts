@@ -12,7 +12,8 @@ import { getResumeItemsQuery } from 'apps/legacy/features/libraries/api/useResum
 import { useApi } from 'hooks/useApi';
 import * as userSettings from 'scripts/settings/userSettings';
 import type { ItemDto } from 'types/base/models/item-dto';
-import { toIsoDateOnlyString } from 'utils/date';
+
+import { continueWatchingKey, nextUpCutoff, readContinueWatching, rememberHeroRead } from '../utils/heroCheck';
 
 interface ContinueWatchingOptions {
     includeResume?: boolean;
@@ -39,13 +40,6 @@ const instant = (date?: string | null) => {
 const latest = (left?: string | null, right?: string | null) =>
     instant(left) >= instant(right) ? left ?? undefined : right ?? undefined;
 
-/** The day before which a series no longer counts as in progress, from the user's "Max days in Next Up". */
-const nextUpCutoff = () => {
-    const oldest = new Date();
-    oldest.setDate(oldest.getDate() - userSettings.maxDaysForNextUp());
-    return toIsoDateOnlyString(oldest);
-};
-
 /**
  * What the user is in the middle of: upstream's resume and Next Up feeds merged into one list (P7.S6, UX §7.3).
  *
@@ -64,16 +58,19 @@ export const useContinueWatching = ({ includeResume = true, includeNextUp = true
     const { api, user } = useApi();
     // The plugin builds the row and keeps it per user (nr.t5): one read, the same reads and order as below. The client's settings
     // are its parameters and part of its key. Any failure (an older plugin's 404 included) builds the row here, as before.
+    const maxDays = userSettings.maxDaysForNextUp();
     const serverParams = {
-        resume: includeResume, nextUp: includeNextUp, nextUpDateCutoff: nextUpCutoff(), rewatching: userSettings.enableRewatchingInNextUp()
+        resume: includeResume, nextUp: includeNextUp, nextUpDateCutoff: nextUpCutoff(maxDays), rewatching: userSettings.enableRewatchingInNextUp()
     };
     const serverEnabled = !!api && !!user?.Id && (includeResume || includeNextUp);
     const server = useQuery({
-        queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'ContinueWatching', 'Server', serverParams],
-        queryFn: async ({ signal }) => (await api!.axiosInstance.get<{ Items?: ItemDto[] }>(api!.basePath + '/JellyfinMod/Home/ContinueWatching', {
-            signal, params: serverParams,
-            headers: api!.authorizationHeader ? { Authorization: api!.authorizationHeader } : undefined
-        })).data.Items ?? [],
+        queryKey: continueWatchingKey(api?.basePath, user?.Id, serverParams),
+        queryFn: async ({ signal }) => {
+            const items = await readContinueWatching(api!, serverParams, signal);
+            // How it was asked, so the next cold start can ask it again before Home mounts (`checkHero`, ip.6).
+            rememberHeroRead({ basePath: api!.basePath, userId: user!.Id!, params: serverParams, maxDays });
+            return items;
+        },
         enabled: serverEnabled,
         retry: false
     });
@@ -81,7 +78,7 @@ export const useContinueWatching = ({ includeResume = true, includeNextUp = true
     const nextUpParams = {
         userId: user?.Id, limit: 24, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.Overview],
         imageTypeLimit: 1, enableImageTypes: IMAGE_TYPES, enableTotalRecordCount: false,
-        nextUpDateCutoff: nextUpCutoff(), enableResumable: false, enableRewatching: userSettings.enableRewatchingInNextUp()
+        nextUpDateCutoff: nextUpCutoff(maxDays), enableResumable: false, enableRewatching: userSettings.enableRewatchingInNextUp()
     };
     const queries = useQueries({ queries: [
         { ...getResumeItemsQuery(api, {

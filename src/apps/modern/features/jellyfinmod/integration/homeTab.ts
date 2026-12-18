@@ -517,6 +517,10 @@ export default class ModHomeTab {
      * is the window's, `heroHeight`) and the hero is shown in it once it is chosen and its ratings line has settled; the rows
      * show at once (the user, 2026-11-25: a placeholder is fine, so the rows need not wait for the hero; the notices they once
      * waited for are rows of the notifications bar now). A second at most for the hero.
+     *
+     * On the TV the hero is shown the frame it is chosen, piece by piece (ip.6, the user 2026-12-17): its text, buttons and Play,
+     * while the backdrop fades in under them (`Hero.tsx`) and the ratings pill holds its place with the spinner until the values
+     * answer (`jfmod-rwait`). It waits only to know whether the ratings line is there at all, so the bottom-anchored text never moves.
      */
     private drawTogether(parts: HTMLElement[]) {
         const [hero, ...rest] = parts;
@@ -557,7 +561,8 @@ export default class ModHomeTab {
             // Chosen: the hero draws its own height, or there is none and its room closes.
             if (chosen) hero.style.minHeight = '';
             const ratings = hero.querySelector('.jfmod-metaRatings');
-            if (!heroShown && chosen && (!ratings || ratings.querySelector('[data-jfmod-rating-sources]'))) showHero();
+            const settled = layoutManager.tv ? '[data-jfmod-rating-sources], .jfmod-rwait' : '[data-jfmod-rating-sources]';
+            if (!heroShown && chosen && (!ratings || ratings.querySelector(settled))) showHero();
             if (!restShown) showRest();
             if (heroShown && restShown && chosen) stop();
             else frame = requestAnimationFrame(check);

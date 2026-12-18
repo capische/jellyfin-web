@@ -17,6 +17,7 @@ import CardGetRelease from '../integration/cardGetRelease';
 import DownloadMarks from '../integration/downloadMarks';
 import JellyfinModQueryClientEventHandler from '../integration/queryClientEventHandler';
 import WatchedHint from '../integration/watchedHint';
+import { checkHero } from '../utils/heroCheck';
 
 /**
  * The JellyfinMod interface's application root (P7.S2).
@@ -153,6 +154,10 @@ const ModApp = () => (
         persistOptions={{
             buster: __JF_BUILD_VERSION__,
             persister: quietPersister
+        }}
+        // A cold start (nothing restored) asks the hero's first read before Home mounts (ip.6); not awaited, so nothing waits on it.
+        onSuccess={() => {
+            checkHero();
         }}
     >
         <ApiProvider>
