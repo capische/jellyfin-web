@@ -1748,9 +1748,10 @@ html.jfmod-webos-legacy .jfds.layout-tv .jfmod-titleTop {
 
 /* A page without the hero (an episode's) has a ground that clips its art, and it cut an open track list off above Cast
    (2026-12-18). While a list is open the ground shows it, above the rows under the head, and the art clips itself instead: its box
-   is 116 % with 8 % over each edge, 8 ÷ 116 = 6.8966 %; 1 px more leaves no seam. */
+   is 116 % with 8 % over each edge, 8 ÷ 116 = 6.8966 %; 1 px more leaves no seam. Sideways the ground still clips, as the hero's
+   does: the art's box would widen the page, and opening the list slid it 35 px. */
 .jfds .jfmod-titleTop .ground.onart:not(.jfmod-hero):has(> .jfmod-titleHead.jfmod-listOpen) {
-    overflow: visible;
+    overflow: clip visible;
 
     > .jfmod-titleHead { z-index: 4; }
     > .art { clip-path: inset(calc(6.8966% + 1px)); }
