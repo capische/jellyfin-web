@@ -2,6 +2,7 @@ import { playbackManager } from 'components/playback/playbackmanager';
 import { readEnvironment } from '../design/Root';
 import { icons } from '../design/icons';
 import { paintFittedTitle, paintTouchControls } from './playerTouch';
+import { paintSegmentMarks } from './segmentMarks';
 
 const svg = (name: keyof typeof icons) => `<svg data-ds-icon="${name}" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
 
@@ -60,8 +61,10 @@ export const paintPlayer = (view: HTMLElement) => {
     // Before the first title: the touch and TV classes decide how it is drawn.
     const touch = paintTouchControls(view);
     title();
+    const marks = paintSegmentMarks(view);
 
     return () => {
+        marks();
         touch();
         environment.disconnect();
         titles.disconnect();

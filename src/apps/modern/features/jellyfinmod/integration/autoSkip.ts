@@ -64,6 +64,23 @@ let card: { segment: MediaSegmentDto; slot: HTMLElement; stop: () => void } | un
 /** Counts the items played, so segments fetched for an item that has since stopped are dropped. */
 let playback = 0;
 
+/** The playing item's segments, for the marks on the bar (`segmentMarks.ts`): the types whose action is not None. */
+let playing: MediaSegmentDto[] = [];
+const watchers = new Set<(segments: MediaSegmentDto[]) => void>();
+const setPlaying = (segments: MediaSegmentDto[]) => {
+    playing = segments;
+    for (const watcher of watchers) watcher(segments);
+};
+
+/** Calls back with the playing item's segments now and whenever they change. Returns its stop. */
+export const watchSegments = (watcher: (segments: MediaSegmentDto[]) => void) => {
+    watchers.add(watcher);
+    watcher(playing);
+    return () => {
+        watchers.delete(watcher);
+    };
+};
+
 /** Focus leaving a button that goes: to Pause when the controls show (upstream's Skip does the same), else nowhere. */
 const handFocusOn = (slot: HTMLElement) => {
     const focused = document.activeElement as HTMLElement | null;
@@ -91,6 +108,7 @@ export const skipAfterCancel = () => card?.slot.querySelector<HTMLElement>('.jfm
 export function noteSegments(forPlayback: number, segments: MediaSegmentDto[], skips: (type: MediaSegmentType) => boolean) {
     if (forPlayback !== playback) return;
     hideCard();
+    setPlaying(segments);
     const outro = segments.find(segment => segment.Type === MediaSegmentType.Outro);
     credits = outro && skips(MediaSegmentType.Outro) ? { segment: outro } : undefined;
     recap = undefined;
@@ -114,6 +132,7 @@ export function resetAutoSkip() {
     hideCard();
     credits = undefined;
     recap = undefined;
+    setPlaying([]);
     return ++playback;
 }
 
@@ -122,6 +141,15 @@ const creditsLeadToNext = (playbackManager: PlaybackManager, segment: MediaSegme
     && (segment.EndTicks ?? Infinity) >= runtimeTicks - TICKS_PER_SECOND
     && !!playbackManager.getNextItem()
     && userSettings.enableNextVideoInfoOverlay();
+
+const nextName = (playbackManager: PlaybackManager) =>
+    globalize.translate(playbackManager.getNextItem()?.item?.Type === 'Episode' ? 'HeaderNextEpisode' : 'HeaderNextVideo');
+
+/** The segment's name in the scrub bubble: *Credits · Next Episode* where the credits bring the next item. */
+export const segmentLabel = (playbackManager: PlaybackManager, segment: MediaSegmentDto, runtimeTicks: number) => {
+    const leads = segment.Type === MediaSegmentType.Outro && creditsLeadToNext(playbackManager, segment, runtimeTicks);
+    return leads ? `${segmentName(segment)} · ${nextName(playbackManager)}` : segmentName(segment);
+};
 
 /** For the player: true while this item's credits bring the next item, so upstream's Up Next does not open 30–40 s before the end. */
 export const creditsUpNext = (playbackManager: PlaybackManager, runtimeTicks: number) =>
@@ -328,9 +356,7 @@ export function countDownToSkip(playbackManager: PlaybackManager, player: Player
         return time >= (segment.StartTicks ?? 0) - TICKS_PER_SECOND && (segment.EndTicks === undefined || time < segment.EndTicks);
     };
     if (credits?.segment === segment && creditsLeadToNext(playbackManager, segment, playbackManager.duration(player))) {
-        const next = playbackManager.getNextItem()?.item;
-        const say = globalize.translate(next?.Type === 'Episode' ? 'HeaderNextEpisode' : 'HeaderNextVideo');
-        return showPill(playbackManager, player, segment, say, inSegment, () => playNextOrSkip(playbackManager, player, segment));
+        return showPill(playbackManager, player, segment, nextName(playbackManager), inSegment, () => playNextOrSkip(playbackManager, player, segment));
     }
     const say = globalize.translate('MediaSegmentSkipping', segmentName(segment));
     return showPill(playbackManager, player, segment, say, inSegment, () => {

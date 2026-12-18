@@ -105,6 +105,12 @@ shows a vertical level at the right, the crossed speaker when muted. Guides: pla
 Checked on local alpha (Jellyfin 12.2), bundled Chromium, TV 1920x1080 (workspace `reviews/player-remote-gate1`). Not run:
 real Chrome, the physical TV (whether the G2's wheel press arrives as Enter), 1280x720, the Codex review.
 
+**Segment marks (2026-12-18, sm.1): built (not accepted), gate 1.** Intro, recap and credits show as lighter stretches of the
+player's own bar, and the scrub bubble names the one under the thumb (design approved 2026-12-18, workspace
+`reviews/progress-segments/round7.html`, view `f`; values in `design/guides/player-controls.md`). Web only
+(`feat/player-buttons`), no upstream file patched, TV and computer; the touch player is unchanged. Checked on local charlie
+in Playwright Chromium at 1920x1080. Not run: the physical TV, real Chrome, 1280x720, other themes, the Codex review.
+
 **Recap fix (2026-12-18, idb.r1): built (not accepted), gate 1.** TheIntroDB sometimes types a "Previously on" as a second
 intro (Tulsa King S4E6: intros 11.8–65 s and 350–415 s, no recap), so the player counted down *Skipping Intro* over the recap.
 Plugin (`fix/introdb-recap`): when TheIntroDB sends two or more intros, no recap, and the first starts within the opening

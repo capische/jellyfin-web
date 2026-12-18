@@ -1,0 +1,103 @@
+/* Segment marks on the player's bar (reviews/progress-segments, round 7, approved by the user 2026-12-18; guide
+   player-controls.md). Everything hangs on `.jfmod-pcMarks`, set by segmentMarks.ts on a title with segments or chapters, on the
+   TV and the computer; any other title keeps playerTv.scss and _runtime.scss as they are. Steps sN = B × φᴺ, sh = B·φ^-½.
+   webOS 6 (Chromium 79): no :has(), flex gap, inset or min()/max() here. */
+
+.page.jfds.jfmod-dsPlayer.jfmod-pcMarks .tline .track {
+    .mdl-slider-background-flex-inner { background: var(--jfmod-segAhead, none); }
+
+    .mdl-slider-background-lower {
+        background-image: var(--jfmod-segPlayed, none);
+        background-repeat: no-repeat;
+        background-size: var(--jfmod-barWidth, 100%) 100%;
+    }
+
+    // Grows and shrinks round its centre (the TV at once, below).
+    .mdl-slider-background-flex { transition: height 0.236s cubic-bezier(0.236, 0, 0, 1), margin-top 0.236s cubic-bezier(0.236, 0, 0, 1); }
+
+    // The chapter marks over the fill, under the thumb.
+    .sliderMarkerContainer { z-index: 1; }
+}
+
+// Scrubbing: the bar grows to s-1 only while it moves.
+.page.jfds.jfmod-dsPlayer.jfmod-pcMarks.jfmod-pcSeeking {
+    .tline .track .mdl-slider-background-flex-container,
+    .tline .track .mdl-slider-background-flex { height: var(--jfmod-s-1); }
+
+    .tline .track .mdl-slider-background-flex { margin-top: calc(var(--jfmod-s-1) / -2); }
+
+    // The title (and the computer's facts) step aside for the bubble; their box stays, so the bar does not move.
+    .jfmod-osdName,
+    .player .sub { visibility: hidden; }
+
+    // The bubble: the segment's name at sh over the time at s0, its foot s0 above the bar's centre. A trickplay still stays
+    // above them; the chapter's name shows only under a resting pointer.
+    .tline .track .sliderBubbleTrack { top: 50%; }
+
+    .tline .track .sliderBubble {
+        padding: 0;
+        background: none;
+        transform: translate(-50%, calc(-100% - var(--jfmod-s0)));
+    }
+
+    .tline .track .chapterThumbContainer {
+        box-shadow: none;
+        background: none;
+    }
+
+    .tline .track .chapterThumb,
+    .tline .track .chapterThumbText-dim { display: none; }
+
+    .tline .track .chapterThumbWrapper {
+        margin: 0 auto var(--jfmod-s-2);
+        border-radius: var(--jfmod-s-2);
+        box-shadow: 0 var(--jfmod-s-2) var(--jfmod-s0) rgba(0, 0, 0, 0.618);
+    }
+
+    .tline .track .chapterThumbTextContainer {
+        position: static;
+        min-width: 0;
+        padding: 0;
+        text-align: center;
+    }
+
+    .tline .track .sliderBubbleText,
+    .tline .track .chapterThumbText {
+        margin: 0;
+        padding: 0;
+        font-size: var(--jfmod-s0);
+        font-weight: 600;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+        white-space: nowrap;
+    }
+
+    .tline .track .sliderBubbleText::before,
+    .tline .track h2.chapterThumbText::before {
+        content: var(--jfmod-segName, none);
+        display: block;
+        margin-bottom: 2px;
+        font-size: calc(var(--jfmod-s0) * 0.7861513778);
+        color: rgba(255, 255, 255, 0.854);
+    }
+}
+
+.page.jfds.jfmod-dsPlayer.layout-tv.jfmod-pcMarks {
+    // At once: no height transition, so a key press costs one layout.
+    .tline .track .mdl-slider-background-flex-container,
+    .tline .track .mdl-slider-background-flex { transition: none; }
+
+    .tline .track .sliderMarker.jfmod-onSegment { background: rgba(0, 0, 0, 0.618); }
+
+    // The marks run the bar's full height: s-2 with the rail focused, s-1 while scrubbing.
+    .tline .track:focus-within .sliderMarker {
+        height: var(--jfmod-s-2);
+        margin-top: calc(var(--jfmod-s-2) / -2);
+    }
+
+    &.jfmod-pcSeeking .tline .track .sliderMarker {
+        height: var(--jfmod-s-1);
+        margin-top: calc(var(--jfmod-s-1) / -2);
+    }
+}
