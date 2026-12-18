@@ -33,9 +33,9 @@
 & { --menu-glass: rgba(0, 0, 0, 0.66); --menu-glass-filter: blur(12px) saturate(180%); }
 &:not(html)[data-theme='light'] { --menu-glass: rgba(255, 255, 255, var(--light-glass-fill)); --menu-glass-filter: blur(var(--light-glass-blur)) saturate(var(--light-glass-saturate)) brightness(var(--light-glass-brightness)); }
 &:not(html).layout-tv, &:not(html).no-bf { --menu-glass-filter: none; }
-/* The TV's dark menus are black 78.6 % (φ^-½, √0.618; the user, 2026-12-17: "let's try 78.6"), so page text
-   behind an open menu no longer reads through it. */
-&:not(html).layout-tv { --menu-glass: rgba(0, 0, 0, 0.786); }
+/* The TV's dark menus are black 86.7 % (exc: the user's own value, 2026-12-18: "set menus to 86.7%", after "menu is too
+   transparent" at 78.6 %): the TV draws no blur, so the fill alone has to hide the page text behind an open menu. */
+&:not(html).layout-tv { --menu-glass: rgba(0, 0, 0, 0.867); }
 /* The player's lists keep black 66 % over the video (the user, 2026-12-17: "Player list 66% is fine"); ActionSheet.tsx marks the root while one is open. */
 html.jfmod-playerMenuOpen &:not(html).layout-tv { --menu-glass: rgba(0, 0, 0, 0.66); }
 &:not(html)[data-theme='light'].layout-tv, &:not(html)[data-theme='light'].no-bf { --menu-glass: rgba(255, 255, 255, 0.854); }

@@ -1,5 +1,9 @@
 # Track strip and dropdown (the custom dropdown)
 
+**The open list is whole on an episode's and a movie's page (ss.5, a bug; the user, 2026-12-18: "fix the cut-off list"; built, not
+accepted, gate 1):** the ground clips its blurred art, and cut the list off above Cast. While a list is open the ground shows what
+overflows it and the art clips itself to the same box. Code: `jfmod-listOpen` in `design/titleTop.scss`.
+
 **No placeholder among the versions (TVR26, a bug; the user: "approve the bug slice and speed fixes 2-5"; built, not accepted,
 gate 1):** the Video control and its list show an episode's files only. Jellyfin can list the placeholder the plugin holds for an
 episode with no file (a source whose path starts `jellyfinmod://`) as another version of a file's item, when the two are the same
