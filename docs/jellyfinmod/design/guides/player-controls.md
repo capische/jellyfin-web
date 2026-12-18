@@ -109,7 +109,7 @@ exactly as they are. The touch player keeps its bar.
   played, white 20.9 % over the bar's own fill (`#35b7e3` on `#00a4dc`), so it follows the theme. No edge, no name at rest, no
   amber, no size of its own.
 - **Height** — TV s-3 at rest (5.7 px), s-2 with the rail focused (9.2 px), **s-1 only while scrubbing** (15 px), each at once.
-  Computer s-3 (4.25 px) → **s-1** while scrubbing (11.1 px), over 0.236 s round the bar's own centre.
+  Computer s-3 (4.25 px) → **s-1** while scrubbing (11.1 px), over 0.236 s, centred on the thumb.
 - **Chapter marks** — over the fill. TV: 1 px, the bar's full height at all three sizes, white 61.8 %, black 61.8 % inside a
   segment. Computer: upstream's 2 × 12 px. None in the first second (the bar's own start).
 - **Scrubbing** — the bubble has no box: the time s0 600, its foot s0 above the bar's centre, and over it, 2 px apart, the name
