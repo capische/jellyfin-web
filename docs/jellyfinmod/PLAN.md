@@ -115,6 +115,10 @@ on" from 15 s before the Recap to its end; on demand, nothing stored, no migrati
 and the Skip it hands over to read *Skipping Previously On* / *Skip Previously On* when so, else *Skipping Recap* /
 *Skip Recap*; a recap's countdown waits up to 1.5 s for that answer. English only. Upstream's Ask to Skip button still reads
 *Skip Recap* (not covered). Guide: autoskip-countdown. Suite: `tests/IntroDbIntegration` passed on local charlie (12.4).
+Gate 1 on staging (28096, plugin `cc8451e`, web bundle `9826fe68b176`): after one Media Segment Scan Tulsa King S4E6 is Recap
+11.8–65 s + Intro 350–415 s and S4E8 Recap 18.9–65 s + Intro 150–213 s; their subtitles never say "Previously on" (Recap);
+Reacher S4E4 and S4E5 do (Previously On). Of 366 staging titles with a Recap, 27 have English text subtitles. Not run: the
+player in a browser (the bundled Chromium plays no H.264/HEVC), computer and phone layouts, real Chrome, the Codex review.
 
 **Title top (2026-11-06, D288–D295): built (not accepted), computer first look.** Stacked φ⁸ reading/status, Download copy, missing-state pill/line/card and watched dates. No commit or deployment; server data untouched. Phone/TV specifics, full matrix and review remain after user approval. See [title pages](design/guides/title-pages.md).
 
