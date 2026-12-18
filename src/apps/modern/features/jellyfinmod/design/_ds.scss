@@ -957,6 +957,8 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 &.layout-tv .mo .mi.sel::before { animation: none; }
 &.layout-tv .mn { transform: none !important; transition: visibility 0s; }
 &.layout-tv .mn.open { transition: opacity var(--d0) linear; }
+/* A track list is there in the frame it opens (ip.7, the user 2026-12-18). */
+&.layout-tv .mn.jfmod-trackList.open { transition: none; }
 &.layout-tv .fld .box .chev { transition-duration: var(--d0); }
 /* Reduced motion: an instant change, or a short fade for a menu. The same rules under .rm preview it on the Motion page. */
 @media (prefers-reduced-motion: reduce) {
