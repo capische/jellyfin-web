@@ -36,6 +36,8 @@
 /* The TV's dark menus are black 78.6 % (φ^-½, √0.618; the user, 2026-12-17: "let's try 78.6"), so page text
    behind an open menu no longer reads through it. */
 &:not(html).layout-tv { --menu-glass: rgba(0, 0, 0, 0.786); }
+/* The player's lists keep black 66 % over the video (the user, 2026-12-17: "Player list 66% is fine"); ActionSheet.tsx marks the root while one is open. */
+html.jfmod-playerMenuOpen &:not(html).layout-tv { --menu-glass: rgba(0, 0, 0, 0.66); }
 &:not(html)[data-theme='light'].layout-tv, &:not(html)[data-theme='light'].no-bf { --menu-glass: rgba(255, 255, 255, 0.854); }
 
 &:not(html).layout-mobile { font-size: 14.4px; }
