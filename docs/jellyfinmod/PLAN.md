@@ -3216,6 +3216,16 @@ minute after watching elsewhere draws the new hero at once (was: the old one, re
 no second fade). Not run: the computer, phone and tablet, TV 1280 × 720, the light theme, real Chrome, the LG TV, the Codex
 review.
 
+**ip.9 Opening times from the TV, 2026-12-19: built (not accepted), a diagnostic to remove once the cause of the slow openings is
+found.** The user: "I just opened Tulsa king as series page and it took 5-6 seconds to show it. Add time logs to analyze where it
+sticks". TV layout only: a title page, or Home as the app starts, that takes more than 1.5 s to stand sends one text to the server's
+log folder through Jellyfin's client log (`POST /ClientLog/Document`, files `upload_Jellyfin Web_*.log`): when the view, the title,
+the item's answer, the episodes row and the first picture came, the main thread's stalls over 200 ms, and the ten slowest requests
+(path without host, query or token; queued, wait, load). Nothing is sent for a quick opening or when the server has client logs off
+(`AllowClientLogUpload`). One module, `integration/openingLog.ts`, started in `ModApp.tsx`, with one line in `titlePage.ts` for the
+press. Checked on local beta (Jellyfin 12.4), Playwright Chromium, TV 1920 × 1080: files written for a delayed item and for a slowed
+CPU, none for quick openings or the computer layout. Not run: the LG TV.
+
 **ip.7 Speed fixes, 2026-12-18: built (not accepted), gate 1.** The user approved five fixes and a sixth if small. Web
 `feat/instant-pages`, which takes in `feat/subtitle-style` (ss.1 to ss.5) so the track lists are the ones the user tests.
 
