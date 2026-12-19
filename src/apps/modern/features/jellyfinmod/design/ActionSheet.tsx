@@ -13,8 +13,8 @@ import { menuPosition } from './menuPosition';
 import { Icon } from './Icon';
 import { titleCase } from './titleModel';
 import type { MoreMenuSection } from '../integration/moreMenuItem';
-import { createDraft, type SubtitleDraft } from '../integration/subtitleStyle';
-import { StyleColumn, type StyleKeys } from './SubtitleStyle';
+import { createDraft, secondSubtitles, type SubtitleProfile } from '../integration/subtitleStyle';
+import { SubtitleMenu, wholeRows, type SubtitleMenuHooks } from './SubtitleStyle';
 
 const aliases: Record<string, string> = {
     play_arrow: 'play', play_circle: 'play', shuffle: 'shuffle', playlist_add: 'add', add: 'add',
@@ -39,20 +39,17 @@ export type DesignSheetOptions = Omit<Options, 'items'> & {
     focusId?: string;
 };
 
-/** The Subtitles list's Style column (ss.3, SubtitleStyle.tsx): its draft, its keys (taken before the dialog's), what the gear opens,
- * and where the list opens: on the current track, or on the gear when the panel the gear opened closes. */
-type StyleHooks = { draft: SubtitleDraft; more: () => void; start: 'tracks' | 'more'; keys: StyleKeys };
-
-/** The row the list opens on. The Subtitles list opens on the current track (its Subtitle Appearance button is the Style column's
- * gear), or on the gear when the panel closes. */
-const autofocusItem = (options: DesignSheetOptions, item: DesignSheetOptions['items'][number] & { first?: boolean }, style?: StyleHooks) => {
-    if (style?.start === 'more') return false;
+/** The row the list opens on. The Subtitles menu (SubtitleStyle.tsx) opens on the current track: its title button is in its title line. */
+const autofocusItem = (options: DesignSheetOptions, item: DesignSheetOptions['items'][number] & { first?: boolean }, subtitles: boolean) => {
     if (options.focusId) return item.id === options.focusId;
-    return (item.selected && (!options.titleButton || !!style)) || !!item.first;
+    return (item.selected && (!options.titleButton || subtitles)) || !!item.first;
 };
 
-const Sheet: FC<{ options: DesignSheetOptions; tracks?: boolean;
-    choose: (id: string | null) => void; style?: StyleHooks }> = ({ options, tracks, choose, style }) => {
+const nameOf = (item: DesignSheetOptions['items'][number]) =>
+    item.keepCase ? item.name ?? '' : titleCase(item.name || item.textContent || item.innerText || '');
+
+const Sheet: FC<{ options: DesignSheetOptions; trackList?: boolean;
+    choose: (id: string | null) => void; subtitles?: SubtitleMenuHooks }> = ({ options, trackList, choose, subtitles }) => {
     const phone = useContext(DesignContext) === 'phone';
     const ref = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
@@ -61,16 +58,16 @@ const Sheet: FC<{ options: DesignSheetOptions; tracks?: boolean;
     // A mod item may carry a group heading and error ink (`integration/moreMenuItem.ts`, the title's selected-version group).
     const items: (DesignSheetOptions['items'][number] & { danger?: boolean; section?: MoreMenuSection; first?: boolean })[] = Array.from(options.items);
     const ordered = [...items.filter(item => item.id !== 'delete'), ...items.filter(item => item.id === 'delete')];
-    const rows = ordered.map((item, index) => item.divider ? <div className='mhr' key={index} /> : <React.Fragment key={index}>
+    const rowsOf = (list: typeof items, pick = choose) => list.map((item, index) => item.divider ? <div className='mhr' key={index} /> : <React.Fragment key={index}>
         {item.section && <div className='jfmod-menuSection'><span className='cap0'>{item.section.caption}</span>
             <span className='jfmod-menuContext'><span className='jfmod-menuLead'>{item.section.lead}</span>{item.section.rest && <small>{item.section.rest}</small>}</span></div>}
         <div className={`mi focusable${item.selected ? ' sel' : ''}${item.disabled ? ' dim' : ''}${item.id === 'delete' || item.danger ? ' redrow' : ''}${item.className ? ' ' + item.className : ''}`}
             role='menuitem' tabIndex={0} data-id={item.id == null || item.id === '' ? item.value : item.id} ref={node => {
-                if (autofocusItem(options, item, style)) node?.setAttribute('autofocus', '');
+                if (autofocusItem(options, item, !!subtitles)) node?.setAttribute('autofocus', '');
             }}
             aria-disabled={item.disabled} title={item.title} onClick={() => {
                 const id = item.id == null || item.id === '' ? item.value : item.id;
-                if (!item.disabled) choose(id == null ? null : String(id));
+                if (!item.disabled) pick(id == null ? null : String(id));
             }}
             onKeyDown={event => {
                 if (event.key === 'Enter' || event.key === ' ') {
@@ -79,21 +76,24 @@ const Sheet: FC<{ options: DesignSheetOptions; tracks?: boolean;
                 }
             }}>
             {(item.icon || playerIcons[item.id || '']) && !(item.icon === 'check' && item.selected) && <MenuIcon name={item.icon || playerIcons[item.id || '']} />}
-            <span className='tx0'>{item.keepCase ? item.name : titleCase(item.name || item.textContent || item.innerText || '')}{item.secondaryText && <small>{item.secondaryText}</small>}</span>
+            <span className='tx0'>{nameOf(item)}{item.secondaryText && <small>{item.secondaryText}</small>}</span>
             {item.asideText && <span className='sub'>{item.asideText}</span>}
             {['aspectratio', 'playbackrate', 'quality', 'repeatmode'].includes(item.id || '') && <Icon name='right' className='nx' />}
         </div></React.Fragment>);
-    // The Subtitles list splits in two: the tracks, which scroll on their own, and the Style column (ss.3, SubtitleStyle.tsx).
-    if (style) {
+    if (subtitles) {
+        // The stock sheet's Secondary Subtitles row is the Dual button here.
+        const tracks = ordered.filter(item => item.id !== 'secondarysubtitle');
         return <div ref={ref} className={'pmenu focuscontainer-y open jfmod-ssList ' + (phone ? 'sheet bottom msheet' : 'mn from-top')} role='menu'
             aria-label={options.title || 'Menu'} data-ds-actionsheet=''>
             {phone && <span className='sgrab' />}
-            <div className='jfmod-ssCol'><div className='jfmod-ssHead'><span className='cap0'>{options.title}</span></div><div className='jfmod-ssTracks'>{rows}</div></div>
-            <div className='jfmod-ssRule' />
-            <StyleColumn draft={style.draft} keys={style.keys} more={style.more} gearFirst={style.start === 'more'} />
+            <SubtitleMenu title={options.title ?? ''} hooks={subtitles} names={tracks.map(nameOf)} rows={rowsOf(tracks)}
+                secondRows={subtitles.second && rowsOf(subtitles.second.items, id => {
+                    subtitles.second?.pick(id);
+                    choose(null);
+                })} />
         </div>;
     }
-    return <div ref={ref} className={'pmenu focuscontainer-y ' + (phone ? 'sheet bottom msheet' : 'mn from-top') + (tracks ? ' jfmod-trackList' : '') + (options.className ? ' ' + options.className : '')} role='menu' aria-label={options.title || 'Menu'} data-ds-actionsheet=''>
+    return <div ref={ref} className={'pmenu focuscontainer-y ' + (phone ? 'sheet bottom msheet' : 'mn from-top') + (trackList ? ' jfmod-trackList' : '') + (options.className ? ' ' + options.className : '')} role='menu' aria-label={options.title || 'Menu'} data-ds-actionsheet=''>
         {phone && <span className='sgrab' />}
         {options.title && <span className='cap0'>{options.title}</span>}
         {options.titleButton && <><div className='mi focusable' role='menuitem' tabIndex={0} aria-label={options.titleButton.title}
@@ -105,7 +105,7 @@ const Sheet: FC<{ options: DesignSheetOptions; tracks?: boolean;
             }}>
             <MenuIcon name={options.titleButton.icon} /><span className='tx0'>{options.titleButton.title}</span></div><div className='mhr' /></>}
         {options.text && <p className='mnote'>{options.text}</p>}
-        {rows}
+        {rowsOf(ordered)}
         {options.showCancel && <Button onClick={() => choose(null)}>{globalize.translate('ButtonCancel')}</Button>}
     </div>;
 };
@@ -123,7 +123,6 @@ export const showDesignSheet = (options: DesignSheetOptions) => {
     const playerTracks = trackButton?.closest('.jfmod-dsPlayer')?.querySelector<HTMLElement>('.jfmod-pcTracks');
     const trackParent = trackButton?.dataset.jfmodTrackParent;
     if (trackButton) delete trackButton.dataset.jfmodTrackParent;
-    const secondary = !!trackButton && options.title === globalize.translate('SecondarySubtitles');
     const anchor = trackButton && !trackButton.getClientRects().length ? playerTracks ?? requestedAnchor : requestedAnchor;
     let selected: string | null = null;
     let closing = false;
@@ -132,52 +131,51 @@ export const showDesignSheet = (options: DesignSheetOptions) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const returnToTrackParent = () => {
         if (!backedOut || !trackButton) return;
-        if (secondary) {
-            trackButton.dataset.jfmodTrackParent = trackParent ?? 'player';
-            setTimeout(() => trackButton.click(), 0);
-        } else if (trackParent === 'combined' && playerTracks?.isConnected) {
+        if (trackParent === 'combined' && playerTracks?.isConnected) {
             // The parent comes back with the ring on the entry the viewer went into (the TV mockup's idea 4c, 2026-12-12).
             playerTracks.dataset.jfmodTrackReturn = trackButton.matches('.btnAudio') ? 'audio' : 'subtitles';
             setTimeout(() => playerTracks.click(), 0);
         }
     };
-    // The Subtitles list (its Subtitle Appearance button) draws the Style column instead, the button its gear (ss.3, SubtitleStyle.tsx).
-    const subtitleStyle = !!trackButton?.matches('.btnSubtitles') && !secondary && options.titleButton?.id === 'subtitleappearance';
-    const styleStart = trackButton?.dataset.jfmodStyleOpen === 'more' ? 'more' : 'tracks';
+    // The player's Subtitles list is one column with views (ss.6, SubtitleStyle.tsx). It opens on the current track, or on the
+    // Appearance view its More Options row opened the panel from, when the panel closes.
+    const isSubtitles = !!trackButton?.matches('.btnSubtitles') && options.titleButton?.id === 'subtitleappearance';
+    const second = isSubtitles ? secondSubtitles() : undefined;
+    const from = trackButton?.dataset.jfmodStyleOpen as SubtitleProfile | undefined;
+    const start = from === 'secondary' && !second ? 'primary' : from;
     if (trackButton) delete trackButton.dataset.jfmodStyleOpen;
     return new Promise<string | null>((resolve, reject) => {
-        const style: StyleHooks | undefined = subtitleStyle && trackButton ? { draft: createDraft(), start: styleStart, keys: {}, more: () => {
-            // The gear opens the panel through the list's own answer; the panel's Back comes back here, to the gear (playback/video/index.js).
-            style?.draft.revert();
-            trackButton.dataset.jfmodStyleReturn = 'more';
-            choose(options.titleButton?.id || null);
-        } } : undefined;
+        const subtitles: SubtitleMenuHooks | undefined = isSubtitles && trackButton ? { second, start, draft: start && createDraft(start),
+            more: profile => {
+                // More Options opens the panel through the list's own answer; the panel's Back comes back to it (playback/video/index.js).
+                trackButton.dataset.jfmodStyleReturn = profile;
+                choose(options.titleButton?.id || null);
+            } } : undefined;
         const choose = (id: string | null) => {
             if (closing) return;
             selected = id;
-            if (id === 'secondarysubtitle' && trackButton) trackButton.dataset.jfmodTrackParent = trackParent ?? 'player';
             if (id !== null && options.resolveOnClick && (!Array.isArray(options.resolveOnClick) || options.resolveOnClick.includes(id))) {
                 resolved = true;
                 resolve(id);
             }
             dialogHelper.close(dlg);
         };
-        mountDialog(dlg, <Sheet options={options} tracks={!!trackButton} choose={choose} style={style} />, () => {
+        mountDialog(dlg, <Sheet options={options} trackList={!!trackButton} choose={choose} subtitles={subtitles} />, () => {
             backedOut = true;
             dialogHelper.close(dlg);
-        }, true, style && (name => style.keys.handle?.(name) ?? false));
+        }, true, subtitles && (name => subtitles.key?.(name) ?? false));
         dlg.addEventListener('closing', () => {
             closing = true;
         });
         dlg.addEventListener('close', () => {
             clearTimeout(timer);
             // A previewed size or colour that was never confirmed goes back however the list closes.
-            style?.draft.revert();
+            subtitles?.draft?.revert();
             if (resolved) return;
             if (selected === null) {
                 if (anchor?.closest('.jfmod-dsPlayer')) {
                     if (trackButton) {
-                        // A direct one-list opener has no intermediate parent. Secondary Subtitles returns to the primary list.
+                        // A direct one-list opener has no intermediate parent.
                         returnToTrackParent();
                         const current = options.items.find(item => item.selected);
                         const unchanged = current?.id ?? current?.value;
@@ -207,8 +205,10 @@ export const showDesignSheet = (options: DesignSheetOptions) => {
                 const root = dlg.querySelector<HTMLElement>('.jfds');
                 const sheet = dlg.querySelector<HTMLElement>('.pmenu');
                 if (!root || !sheet) return;
+                if (subtitles) wholeRows(sheet);
                 if (root.classList.contains('dev-phone')) {
                     sheet.style.removeProperty('top');
+                    sheet.style.removeProperty('bottom');
                     sheet.style.removeProperty('left');
                 } else if (options.centered) {
                     // The same place every time, over the scrim: the list may open with no opener (server-list.md).
@@ -218,11 +218,17 @@ export const showDesignSheet = (options: DesignSheetOptions) => {
                     const pos = menuPosition(anchor, sheet);
                     sheet.style.top = pos.top + 'px';
                     sheet.style.left = pos.left + 'px';
+                    if (subtitles) {
+                        // Held by its foot, which then stays to the pixel when a view of another height comes in.
+                        sheet.style.top = 'auto';
+                        sheet.style.bottom = window.innerHeight - pos.top - sheet.offsetHeight + 'px';
+                    }
                 }
                 const backdrop = (dlg as HTMLElement & { backdrop?: HTMLElement }).backdrop;
                 if (backdrop) backdrop.style.opacity = root.classList.contains('dev-phone') || options.centered ? '0.618' : '0';
             };
             position();
+            if (subtitles) subtitles.place = position;
             if (anchor?.closest('.jfmod-dsPlayer')) {
                 // The player's title steps aside under every glass list, so no text shows through it (the mockup, round 2;
                 // menus.md). Counted, since a sublist opens before the list it replaces has closed.

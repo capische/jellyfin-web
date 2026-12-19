@@ -3258,3 +3258,16 @@ Measured on charlie, Chromium, TV 1920 × 1080, CPU 6×, API +250 ms, medians of
 505, 495 to 344 and 1027 to 933 ms. Moving upstream's one `emby-scroller` on Back was left alone: on charlie it is in a hidden row,
 so its cost could not be measured. Not run: real Chrome, the phone's live pass (its details text was compared), TV 1280 × 720, the LG TV,
 the full matrix, the Codex review.
+
+## ss — the player's subtitles menu and appearance (2026-12-15)
+
+The player's Subtitles list, the Size and Color of a subtitle in it, the second subtitle (Dual Subtitles) and the Subtitle
+Appearance panel. Guide [subtitle-style.md](design/guides/subtitle-style.md); mockups in the workspace's `reviews/subtitle-appearance/`
+and `reviews/second-subtitles/` (round 6). Owner: this slice, on web `feat/subtitle-style`, which also carries the menu glass (ss.2,
+ss.4, ss.5; [menus.md](design/guides/menus.md)).
+
+**Status 2026-12-18: ss.6 built, gate 1 (not accepted).** The Subtitles menu is one column with a title line and four views (the
+tracks, Dual Subtitles, and the Appearance of each with More Options) in place of ss.3's Style column; the second starts at Small
+and goes off when the first becomes its track. Checked with real playback in Playwright Chromium on the TV (1920×1080) and the
+computer (1440×900) against a local 12.4 environment. Not run: the phone and tablet matrix, 1280×720, real Chrome, the G2, German and
+Ukrainian on screen, the first-use delay of an embedded track on the Pi, the Codex review.

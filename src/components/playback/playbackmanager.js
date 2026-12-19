@@ -1574,7 +1574,9 @@ export class PlaybackManager {
 
             // Also disable secondary subtitles when disabling the primary
             // subtitles, or if it doesn't support a secondary pair
-            if (selectedTrackElementIndex === -1 || !self.trackHasSecondarySubtitleSupport(newStream)) {
+            // JellyfinMod: or if the new primary is the secondary's own track (ss.6)
+            if (selectedTrackElementIndex === -1 || !self.trackHasSecondarySubtitleSupport(newStream)
+                || index === getPlayerData(player).secondarySubtitleStreamIndex) {
                 self.setSecondarySubtitleStreamIndex(-1, player, false);
             }
 

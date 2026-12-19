@@ -39,7 +39,7 @@ const rowName = (row) => row.name || titleCase(globalize.translate(row.label));
 export default class PlayerSubtitleSettings {
     constructor(options) {
         this.options = options;
-        this.profile = 'primary';
+        this.profile = options.profile || 'primary';
         this.draft = createDraft(this.profile);
         this.open = null;
         this.element = document.createElement('div');
