@@ -17,6 +17,7 @@ import CardGetRelease from '../integration/cardGetRelease';
 import DownloadMarks from '../integration/downloadMarks';
 import JellyfinModQueryClientEventHandler from '../integration/queryClientEventHandler';
 import WatchedHint from '../integration/watchedHint';
+import { watchOpenings } from '../integration/openingLog';
 import { checkHero } from '../utils/heroCheck';
 
 /**
@@ -34,6 +35,9 @@ const supportsReactQueryDevtools = window.Proxy && !browser.tv;
 
 // Back closes an open MUI pop-up instead of leaving the page, and on the TV the remote can move inside one.
 installDpadModals();
+
+// Diagnostic: the times of slow openings on the TV go to the server's log folder (ip.9).
+watchOpenings();
 
 /**
  * The stored query cache, written when the remote is quiet (TVR14).

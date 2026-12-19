@@ -2,6 +2,7 @@ import { renderComponent } from 'utils/reactUtils';
 import { TitlePage, clearTitleSlots } from '../design/TitlePage';
 import { setTitleSources } from '../design/titleModel';
 import { openItemRead } from './sharedItemRead';
+import { titlePressed } from './openingLog';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { ItemAction } from 'constants/itemAction';
 import type { BaseItemDto, MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client';
@@ -41,6 +42,7 @@ const opensTitle = (target: Element, card: HTMLElement) => {
 /** The page's item is asked for as the click opens it, not once its view is loaded (ip.7). */
 const readOpened = (target: Element, card: HTMLElement) => {
     const id = opensTitle(target, card);
+    if (id) titlePressed(id);
     const serverId = card.getAttribute('data-serverid');
     const client = serverId ? ServerConnections.getApiClient(serverId) : ServerConnections.currentApiClient();
     if (id && client) openItemRead(client, client.getCurrentUserId(), id);
