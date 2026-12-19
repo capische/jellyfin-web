@@ -10,7 +10,8 @@ approved 2026-12-13 (`reviews/player-skip`, Decisions); built, not accepted, gat
 2026-12-15): the wheel shows the controls, OK with them hidden plays or pauses and then shows them, the Play/Pause slot keeps
 one width, the clock is back top right, the wheel turns the volume and shows its level (design C); built, not accepted, gate
 1.** **Segment marks (sm.1): approved by the user 2026-12-18 (workspace `reviews/progress-segments/round7.html`, view `f`);
-built, not accepted, gate 1, TV and computer only.**
+built, not accepted, gate 1, TV and computer only.** **Skip with the controls (pr.10), the user 2026-12-19
+on the G2: built, not accepted, gate 1.**
 
 Three families. **Touch** — iPhone and iPad in the iOS skin, Android phones and tablets in the Android skin, either way up,
 keyed on the platform (`browser.iOS`, `browser.android`), not the width: a tablet held sideways is wider than the computer's
@@ -155,8 +156,8 @@ follows the player's `volumechange`, and fades over 0.236 s (φ⁻³ s) 2.618 s 
 overlay (loaded in a browser, not in the webOS app) is not drawn on the TV player. The wheel never seeks or
 scrolls the page; over an open list (the mod's design dialogs too) or the subtitle appearance panel the wheel scrolls it and the volume stays as it is. The controls do not hide while one of the player's lists is open (Audio, Subtitles, More, the subtitle appearance lists; pr.7: they hid and left the list alone on screen); the idle timer starts again when it closes. OK on the rail toggles playback; Back cancels a countdown first, then hides the
 controls, then leaves the player. OK while a countdown runs with the controls hidden cancels it (focus is on its ×). **Up with
-the controls hidden while a cancelled countdown's Skip shows** (skp.1) shows them with focus on Skip, one press; Down from Skip
-goes to the rail, Up from the rail back to Skip (from an action, Up, Up). Skip takes no focus by itself, and loses it when the
+the controls hidden inside a segment that is not counting down** (skp.1, pr.10) shows them, and Skip with them, with focus on
+Skip, one press; Down from Skip goes to the rail, Up from the rail back to Skip (from an action, Up, Up). Skip takes no focus by itself, and loses it when the
 controls hide, so OK with them hidden plays or pauses then (pr.2); while × or Skip has focus OK presses that button. The fade is the computer's (61.8 % at the title's top). The countdown and
 Ask to Skip sit **s-1 above the title**, right edge on the gutter (option (b)'s named placement departure). webOS 6: no
 `:has()`, flex `gap`, `inset`, `:focus-visible` or `min()`/`max()` in `playerTv.scss`.

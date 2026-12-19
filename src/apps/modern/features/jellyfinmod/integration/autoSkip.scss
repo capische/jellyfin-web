@@ -140,10 +140,11 @@
     outline-offset: 0.15em;
 }
 
-/* Skip after a cancel (skp.1, reviews/player-skip, approved by the user 2026-12-13): the Skip button (skip-button.md) in the
-   pill's place, kept until the segment ends. Its values are that guide's, in rem as there: 0.9 type at 600, 3.764 high (the
-   pill's and the control bar's height), 0.888 side padding, 6.09 minimum width, a 1.26 glyph 0.27 after the label (a margin:
-   webOS 6 has no flex gap), white 85.4 % with #101010 ink, white on hover, press 0.96 in 0.146 s, the 0.15em primary ring. */
+/* Skip with the controls (skp.1, reviews/player-skip, approved by the user 2026-12-13; pr.10, the user 2026-12-19): the Skip
+   button (skip-button.md) in the pill's place, while playback is inside a segment that has counted down. Its values are that
+   guide's, in rem as there: 0.9 type at 600, 3.764 high (the pill's and the control bar's height), 0.888 side padding, 6.09
+   minimum width, a 1.26 glyph 0.27 after the label (a margin: webOS 6 has no flex gap), white 85.4 % with #101010 ink, white on
+   hover, press 0.96 in 0.146 s, the 0.15em primary ring. */
 .jfmod-capSkip {
     display: flex;
     align-items: center;
@@ -182,7 +183,13 @@
     transition-duration: 0.2s, 0.146s, 0.146s;
 }
 
-/* When the segment ends: upstream's own 0.2 s fade. */
+/* With the controls: upstream's own 0.2 s fade, in and out. */
+.jfmod-capWith .jfmod-capSkip { animation: jfmod-capSkipIn 0.2s ease-out; }
+
+@keyframes jfmod-capSkipIn {
+    from { opacity: 0; }
+}
+
 .jfmod-out .jfmod-capSkip {
     opacity: 0;
     pointer-events: none;

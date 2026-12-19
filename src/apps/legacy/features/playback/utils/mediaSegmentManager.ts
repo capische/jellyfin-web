@@ -159,6 +159,8 @@ class MediaSegmentManager extends PlaybackSubscriber {
         if (this.hasSegments && this.mediaSegments.length) {
             const time = this.playbackManager.currentTime(this.player) * TICKS_PER_MILLISECOND;
             const currentSegmentDetails = findCurrentSegment(this.mediaSegments, time, this.lastSegmentIndex);
+            // JellyfinMod (pr.10): playback has left the segment or gone back in it, so it can be entered again.
+            if (!currentSegmentDetails || time < this.lastTime - TICKS_PER_SECOND) this.isLastSegmentIgnored = false;
             if (
                 // The current time falls within a segment
                 currentSegmentDetails

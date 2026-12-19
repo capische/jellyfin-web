@@ -22,16 +22,18 @@ On the iPhone held upright (the player controls redesign, [player-controls.md](p
 **Auto-skip (IDB3, approved 2026-12-04):** this button is what **Ask to Skip** shows. **Skip**, now the default for Intro, Recap
 (pr.8, 2026-12-16) and Credits, shows no Skip button: it counts down on a filling pill instead ([autoskip-countdown.md](autoskip-countdown.md)).
 
-**After a cancelled countdown (skp.1, approved by the user 2026-12-13, workspace `reviews/player-skip`; built, not accepted, gate 1):**
-cancelling the auto-skip countdown (×, Back, Esc) turns its pill into this button in the same place: *Skip Intro*, *Skip
-Credits* (an outro), *Skip Recap* (*Skip Previously On* when the subtitles call the recap so, idb.r1, see
-[autoskip-countdown.md](autoskip-countdown.md)), *Skip Preview*. It is the mod's own button inside the countdown's slot (`.jfmod-capSkip`,
-`integration/autoSkip.ts` and `.scss`) with this guide's values, so the pill and Skip share one box and one right edge on every
-layout (TV s2 gutter, s-1 above the title; computer s2 gutter at 9.618rem; touch as the countdown). Unlike plain Ask to Skip it
-stays until the segment ends (no 8 s hide, no hide with the controls), fades out with upstream's 0.2 s when it ends or after a
-press, takes no focus, and the countdown does not run again for that segment in that playback. A press skips to the segment's
-end; focus on it then goes to Pause. The TV reaches it with Up from the hidden controls or from the rail
-([player-controls.md](player-controls.md)); OK with the controls hidden plays or pauses and shows them on Play/Pause (pr.2, the
-user 2026-12-15; it only showed them before), except while Skip itself has focus, when OK skips; its ring is the 0.15em primary ring, with a separate `.layout-tv … :focus` rule
-for webOS 6 (no `:focus-visible`). Cancelling *Next Episode* leaves nothing. The hand-over's timing is in
-[autoskip-countdown.md](autoskip-countdown.md).
+**With the controls (skp.1, approved by the user 2026-12-13, workspace `reviews/player-skip`; pr.10, the user 2026-12-19: "It
+should be visible with controls"; built, not accepted, gate 1):** inside a segment whose action is **Skip**, once its
+countdown was cancelled or after a jump into it past its start, this button shows with the player's controls and goes with
+them, in the countdown's place; a cancel while the controls show turns the pill into it: *Skip Intro*, *Skip Credits* (an
+outro), *Skip Recap* (*Skip Previously On* when the subtitles call the recap so, idb.r1, see
+[autoskip-countdown.md](autoskip-countdown.md)), *Skip Preview*. It is the mod's own button inside the countdown's slot
+(`.jfmod-capSkip`, `integration/autoSkip.ts` and `.scss`) with this guide's values, so the pill and Skip share one box and one
+right edge on every layout (TV s2 gutter, s-1 above the title; computer s2 gutter at 9.618rem; touch as the countdown). Unlike
+plain Ask to Skip it never shows without the controls. It fades in and out with upstream's 0.2 s, leaves when the segment ends
+or after a press, and takes no focus. A press skips to the segment's end; focus on it then goes to Pause. The TV reaches it
+with Up from the hidden controls or from the rail ([player-controls.md](player-controls.md)); OK with the controls hidden
+plays or pauses and shows them on Play/Pause (pr.2, the user 2026-12-15; it only showed them before), except while Skip itself
+has focus, when OK skips; its ring is the 0.15em primary ring, with a separate `.layout-tv … :focus` rule for webOS 6 (no
+`:focus-visible`). Credits that bring the next episode leave nothing (the controls have Next Episode); plain credits follow
+the rule, *Skip Credits*. The hand-over's timing is in [autoskip-countdown.md](autoskip-countdown.md).
