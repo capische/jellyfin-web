@@ -129,6 +129,12 @@ plugin and bundle (Peep Show S01E01 given two intros, TV 1920x1080, bundled Chro
 *Skipping Recap* / *Skip Recap* without subtitles, *Skipping Previously On* / *Skip Previously On* with an uploaded .srt.
 Not run: the physical TV, computer and phone layouts, real Chrome, the Linux suites, the Codex review.
 
+**Skip times at import (2026-12-19, idb.r2-3): built (not accepted).** A new file was looked up before Jellyfin had read its
+length, so credits that run to the end were dropped and the episode waited about a month (the likely cause for Tulsa King S4E9).
+Plugin (`fix/introdb-recap`): the lookup waits for the length, each answer writes one `Skip times for …` log line, and an episode
+that aired within the last week is asked again daily. Checked on local beta (12.4) with `IntroDbIntegration` and its `arrival` run,
+which fails on the code before. Not run: staging, the Codex review.
+
 **Title top (2026-11-06, D288–D295): built (not accepted), computer first look.** Stacked φ⁸ reading/status, Download copy, missing-state pill/line/card and watched dates. No commit or deployment; server data untouched. Phone/TV specifics, full matrix and review remain after user approval. See [title pages](design/guides/title-pages.md).
 
 Task list for agents. Each task is self-contained: an agent that has read the **Briefing** below
