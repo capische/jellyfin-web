@@ -72,7 +72,8 @@ const defaultSecondarySubtitleAppearanceSettings = {
     ...defaultSubtitleAppearanceSettings,
     // The secondary takes the edge of the band, under the primary, and defaults to sitting
     // right against it.
-    verticalPosition: 0
+    verticalPosition: 0,
+    textSize: 'small'
 };
 
 const defaultComicsPlayerSettings = {

@@ -1,31 +1,45 @@
-# Subtitles list with its Style column, and the Subtitle Appearance panel
+# Subtitles menu with Dual subtitles, and the Subtitle Appearance panel
 
-**Status:** the Style column is "Idea 3 refined" (design D, mockup round 5), approved by the user 2026-12-16 ("Approved with
-instead of Extra Small start with Tiniest"); it replaces ss.1's pinned Style row and Style menu (B2 with Astra's changes, approved
-2026-12-15), which the user withdrew in round 4 ("I don't like styles to be first menu on subtitles menu…"). The panel is round 1's
-redraw on glass. Built, not accepted: gate 1 (TV 1920×1080) only. Design: workspace `reviews/subtitle-appearance/`
-(`index.html?design=D`, round 1 at `round1.html`). Tasks ss.1 (panel), ss.3 (Style column).
+**Status:** the one-column menu is `reviews/second-subtitles/` round 6, approved by the user 2026-12-18 ("go with Letters, build it");
+it replaces ss.3's Style column (approved 2026-12-16), whose Size and Color rows it keeps. The Appearance icons are
+Aa First: Aa on the first list, two letters on the second (the user, 2026-12-18, "2 Aa First: this one"). The panel is round 1's
+redraw on glass (approved 2026-12-15). Built, not accepted: gate 1 (TV 1920×1080 and the computer 1440×900) only.
+Tasks ss.1 (panel), ss.3 (Size and Color), ss.6 (the menu, Dual).
 
-Code: `design/SubtitleStyle.tsx` (the Style column and the list's keys), `design/subtitleStyle.scss`, `integration/subtitleStyle.ts`
-(values, names, the draft), the split list and its `StyleHooks` in `design/ActionSheet.tsx`, the menu `intercept` of `mountDialog`
-in `design/dialogHost.tsx`; the panel in `components/playback/playerSubtitleSettings.js` / `.template.html` / `.scss`; the panel's
-way back to the list's gear in `closeSubtitleAppearanceSettings` (`apps/legacy/controllers/playback/video/index.js`).
+Code: `design/SubtitleStyle.tsx` (the views, the title line and the keys), `design/subtitleStyle.scss`, `integration/subtitleStyle.ts`
+(values, names, the draft, the second subtitle's tracks), `Letters` and `DualLetters` in `design/Icon.tsx`, the Subtitles branch of
+`design/ActionSheet.tsx`, the menu `intercept` of `mountDialog` in `design/dialogHost.tsx`; the panel in
+`components/playback/playerSubtitleSettings.js` / `.template.html` / `.scss`; the panel's way back to More Options in
+`closeSubtitleAppearanceSettings` (`apps/legacy/controllers/playback/video/index.js`). The stock entry keeps upstream's Secondary
+Subtitles row and sheet.
 
-## The Subtitles list
+## The Subtitles menu
 
-Opened by the player's Subtitles control, anchored as [menus.md](menus.md) says, focus on the **current track**. It splits in two
-on one glass: the **tracks** on the left and **Style** on the right, a 1 px hairline (`--hair`) between them, .382em (φ⁻²) clear
-either side.
+Opened by the player's Subtitles control, anchored as [menus.md](menus.md) says, focus on the **current track**. One column on the
+player's glass: a title line over the view. The left of the title line says where you are, and with an arrow it leads back one level;
+the right says where you can go.
 
-- **Tracks:** only the tracks (Secondary Subtitles, upstream's row, stays first when the player offers it), at least φ⁶ (17.944em)
-  wide; they scroll on their own (`.jfmod-ssTracks`) inside the menu's 20em TV cap, the Style column stays in view beside them.
-  Upstream's Subtitle Appearance row is not drawn: the gear is its place.
-- **Heads:** both columns open with a φ² (2.618em) head: the caption (SUBTITLES, STYLE; menus.md's `.cap0`), and at the Style
-  head's right the **gear**, a φ² round stop with a 1.4em glyph, .382em from the edge; it opens the panel.
-- **Style rows:** **Size** and **Color**, each one stop φ³ (4.236em) high, rounded φ⁻¹ (.618em), 1em in: a φ (1.618em) label line
-  (the name; the value at .854em in 61.8 % ink at the right, primary while a step is not yet kept) over a φ² (2.618em) track
-  11.326em wide (seven φ cells). The column is 13.33em (267 px on the TV); with the tracks the list is about 657 px on the TV
-  (wider when a track's name is long).
+| View | Left | Right | Rows |
+|---|---|---|---|
+| Subtitles | the caption SUBTITLES | **Dual** (a dot when a second is on), Appearance | Off and every track |
+| the second list | ‹ Dual Subtitles | Appearance | Off and the text tracks, without the first subtitle's |
+| the first's Appearance | ‹ Subtitles · Appearance | | Size, Color, More Options |
+| the second's Appearance | ‹ Dual Subtitles · Appearance | | Size, Color, More Options |
+
+- **Dual** is there only when a pair is possible: the first subtitle is a text track (not Off, an image, ASS or burned in) and there is
+  another one. Picking a track closes the menu. The second starts at size **Small**; it goes Off when the first is Off, cannot pair
+  or becomes the second's own track.
+- **Title line:** φ² (2.618em) high. Its buttons are φ² high with φ⁻¹ (.618em) sides and corners, the last .382em (φ⁻²) from the edge:
+  icon 1em, .382em, text .854em 600 at 85.4 % white, no chrome at rest; Dual's dot .382em, primary. **Appearance** is an icon alone,
+  φ² square, with its name as tooltip and label (Appearance; Dual Subtitles · Appearance): **Aa** in Inter 600's own outlines
+  (22.4 × 24, 1.187em wide), with or without a possible pair; on the second list **A Я**, a letter for each subtitle, the first
+  one's at 50 % (22.65 × 24, 1.2em wide). Both 1.272em (φ^½) high.
+- **Width:** every view takes the widest one's (title lines and track names), at least φ⁶ (17.944em). The left edge and the foot above
+  the control never change; the height is the view's own, up to the menus' 20em on the TV and 80 % elsewhere, and a list too long for
+  it ends on a whole row and scrolls (`.jfmod-ssTracks`).
+- **Size** and **Color** rows: each one stop φ³ (4.236em) high, rounded φ⁻¹, 1em in: a φ (1.618em) label line (the name; the value at
+  .854em in 61.8 % ink at the right, primary while a step is not yet kept) over a φ² track of the row's full width. **More Options**
+  is a menu row with a 1em chevron; it opens the panel on this view's profile.
 - **Size**, seven steps as A · · A · · A: the letter A (600, 85.4 % white) at the three anchors, .786 / 1.272 / 1.618em
   (φ^-½, φ^½, φ), and .382em (φ⁻²) 61.8 % dots between. The current step: a primary A or a .618em (φ⁻¹) primary dot.
 
@@ -47,24 +61,28 @@ either side.
   Magenta, Red, as 1.236em (2·φ⁻¹) dots with a 1 px 50 % white edge spread over the same track. The current one is ringed .146em
   dark and .146em white (φ⁻⁴). A colour saved in the panel (a grey, Blue, Black) reads by its name; Right steps to White.
 - While a step is not yet kept, the kept value shows as a φ⁻⁵ (.09em) 61.8 % hollow ring (a dot) or an underlined A.
-- **Focus:** the TV's 12 % fill and menus.md's .236em primary ring round the whole row or the gear's disc; off the TV the
-  keyboard's .135em ring on 8 %, none for a pointer. Named exception: off the TV a cell is 40 px wide (the pointer's target), the
-  track 280 px, the gear at least 40 px.
-- **Glass:** every menu's glass (menus.md, `--menu-glass`). While the list is open the player's title steps aside
+- **Focus:** the TV's 12 % fill and menus.md's .236em primary ring round the whole row or button; off the TV the keyboard's .135em
+  ring on 8 %, none for a pointer. Named exception: off the TV a size cell, the title line's buttons and More Options are 40 px (the
+  pointer's target), so the column is at least 280 px and the row's sides.
+- **Glass:** the player's lists, black 66 % (menus.md, `--menu-glass`). While the menu is open the player's title steps aside
   (`html.jfmod-playerMenuOpen .jfmod-osdName`, under every player list since ss.2). The Subtitles control keeps no ring of its
-  own while its list holds the focus.
+  own while its menu holds the focus.
 
 ### Keys and values
 
-- **Tracks:** Up and Down walk them (round, as every list), OK picks one and closes the list, Right crosses to **Size**, Back
-  closes the list.
-- **Style:** Up and Down move between the gear, Size and Color (and stop at the ends). **Left and Right step the row's value and
-  the subtitle shows it at once**; OK keeps it. Back drops a step not yet kept and returns to the **current track** in one press;
-  Left at a row's first step, or on the gear, does the same. Leaving a row, the gear, a track pick and any close of the list
-  (outside click, the controls timing out) also drop it. Nothing seeks.
+| On | Key | Goes to |
+|---|---|---|
+| a track | Left / Right | the title line's left button (Dual or ‹; none when no pair is possible) / Appearance |
+| the first, last row | Up, Down | the title line's left button (one loop) |
+| the title line | Left, Right; Down; Up | the other button; the current track, or Size; the last row |
+| Size, Color | Left, Right; OK | a step the subtitle shows at once; keeps it |
+| anywhere | Back, or OK on ‹ | one view back, on the button that led there; from Subtitles, Back closes the menu |
+
+- Leaving a row, a change of view and any close of the menu (outside click, the controls timing out) drop a step not yet kept.
+  Nothing seeks.
 - **Pointer:** a click on a step keeps it at once and focuses its row; hover changes nothing (no preview); the D-pad still steps
   right after a click. The wheel over the list scrolls the tracks and changes no value.
-- **The gear** opens the panel; the panel's Back (or ×) returns to the list with the focus on the gear.
+- The panel's Back (or ×) returns to the view it was opened from, with the focus on More Options.
 
 ## The Subtitle Appearance panel
 
@@ -83,5 +101,4 @@ B = the player's B (24.2 px on the TV, 18 px on a computer); sN = B·φᴺ.
   and returns. Back on the rows closes the panel. Focus: the TV's .236em inner primary ring with 12 % fill; off the TV a pointer's
   8 % grey and the keyboard's .135em.
 
-Not yet checked: the computer, phone and 1280×720 layouts (gate 2; the phone sheet stacks the Style column under the tracks,
-not yet designed), the G2, real Chrome.
+Not yet checked: the phone and 1280×720 layouts (gate 2), the G2, real Chrome.

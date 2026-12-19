@@ -33,8 +33,8 @@ export const returnFocus = (opener: HTMLElement | null) => {
 };
 
 /** Keep dialogHelper's host, history, backdrop and focus scope;
-replace only its contents. A menu's `intercept` takes keys first and answers whether it used them (the Subtitles list,
-SubtitleStyle.tsx, crosses between its tracks and Style column, steps a style row and returns to the track on Back). */
+replace only its contents. A menu's `intercept` takes keys first and answers whether it used them (the Subtitles
+menu, SubtitleStyle.tsx, moves between its title line and rows, steps a style row and goes back one view on Back). */
 export const mountDialog = (host: HTMLElement, children: ReactNode, close: () => void, menu = false, intercept?: (name: string) => boolean) => {
     host.className = 'focuscontainer hide jfmod-designDialogHost';
     host.dataset.designDialog = 'true';

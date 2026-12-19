@@ -1,25 +1,29 @@
-/* The Subtitles list's Style column (ss.3, "Idea 3 refined", approved by the user 2026-12-16; guide subtitle-style.md, mockup
-   reviews/subtitle-appearance design D). Values at the menu's own em R (menus.md: 20 px on the TV), φ steps of 1em:
-   - the list: two columns on one glass (`--menu-glass`, _ds.scss), the tracks at least φ⁶ (17.944em) and Style, a 1 px hairline
-     between them φ⁻² (.382em) clear either side; both heads φ² (2.618em) high, the gear a φ² disc at the Style head's right;
+/* The player's Subtitles menu (ss.6, approved by the user 2026-12-18; guide subtitle-style.md, mockup reviews/second-subtitles round 6;
+   the Size and Color rows are ss.3's, approved 2026-12-16). Values at the menu's own em R (menus.md: 20 px on the TV, 14.88 px on a
+   computer), φ steps of 1em:
+   - one column, at least φ⁶ (17.944em) wide, under a title line φ² (2.618em) high; every view takes the widest one's width;
+   - the title line's buttons: φ² high, φ⁻¹ (.618em) sides and corners, φ⁻² (.382em) from the edge, icon 1em, text .854em 600; the
+     Appearance button φ² square, its letters φ^½ (1.272em) high; the dot of a second that is on φ⁻²;
    - a style row: one stop φ³ (4.236em) high, a φ (1.618em) label line (the name, and the value at .854em in 61.8 % ink at the
-     right, blue while not yet kept) over a φ² (2.618em) track of equal φ (1.618em) cells, 1em in from each side;
+     right, blue while not yet kept) over a φ² (2.618em) track of equal φ (1.618em) cells over the full width, 1em in from each side;
    - Size: seven cells, the letter A at the anchors (.786 / 1.272 / 1.618em, φ^-½ … φ) and φ⁻² (.382em) dots between; the current
      a blue A or a φ⁻¹ (.618em) blue dot; Color: six 2·φ⁻¹ (1.236em) dots spread over the same width, the current ringed φ⁻⁴
      (.146em) dark and white; while a step is not yet kept the kept value shows as a φ⁻⁵ (.09em) hollow ring or an underlined A;
-   - focus: the TV's 12 % fill and .236em ring round the whole row, rounded φ⁻¹ (.618em); off the TV the keyboard's .135em.
-   Named exception: off the TV a cell is 40 px wide (the pointer's target), the track 280 px.
+   - focus: the TV's 12 % fill and .236em ring, rounded φ⁻¹ (.618em); off the TV the keyboard's .135em.
+   Named exception: off the TV a size cell, the title line's buttons and More Options are 40 px (the pointer's target), so the column
+   is at least 280 px and the row's sides.
    webOS 6 (Chromium 79): no flex gap, :has() or :focus-visible. */
 /* stylelint-disable no-descending-specificity -- the focus rings follow the rows they ring. */
 
 .jfds .pmenu.jfmod-ssList,
 .jfds.layout-tv .pmenu.jfmod-ssList {
     display: flex;
-    align-items: stretch;
+    flex-direction: column;
     overflow: hidden;
 }
 
-.jfds .pmenu.jfmod-ssList.sheet { flex-direction: column; }
+/* The menus' 20em cap on the TV and the sheet's own on a phone (menus.md); a long list on a computer stays on the screen. */
+.jfds:not(.layout-tv) .pmenu.jfmod-ssList:not(.sheet) { max-height: 80%; }
 
 .jfmod-ssCol {
     display: flex;
@@ -28,25 +32,85 @@
     min-height: 0;
 }
 
-.jfmod-ssStyleCol {
-    flex: none;
-    min-width: 0;
-}
-
 .jfmod-ssHead {
     display: flex;
     flex: none;
     align-items: center;
     justify-content: space-between;
     min-height: 2.618em;
+}
 
-    > .cap0 {
-        padding-top: 0;
-        padding-bottom: 0;
+/* Short of room the caption gives way first; the buttons stay whole. */
+.jfds .pmenu .jfmod-ssHead > .cap0 {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-right: 0.382em;
+    padding: 0 0 0 1.389em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jfmod-ssBtn {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 2.618em;
+    padding: 0 0.618em;
+    border-radius: 0.618em;
+    box-sizing: border-box;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+
+    svg {
+        flex: none;
+        width: 1em;
+        height: 1em;
+        margin-right: 0.382em;
+        fill: currentColor;
+        opacity: 0.854;
+    }
+
+    span {
+        font-size: 0.854em;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.854);
+    }
+
+    i {
+        flex: none;
+        width: 0.382em;
+        height: 0.382em;
+        margin-left: 0.382em;
+        border-radius: 50%;
+        background: var(--primary, #00a4dc);
     }
 }
 
-/* Only the tracks scroll: the Style column stays in view beside a long list. */
+.jfmod-ssBtn-back { margin-right: auto; }
+.jfmod-ssBtn-dual { margin-left: auto; }
+
+.jfmod-ssBtn-look {
+    justify-content: center;
+    width: 2.618em;
+    margin-right: 0.382em;
+    padding: 0;
+
+    svg {
+        height: 1.272em;
+        margin: 0;
+    }
+}
+
+.jfmod-ssSizer {
+    flex: none;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+}
+
+/* Only the tracks scroll: the title line stays in view over a long list. */
 .jfmod-ssTracks {
     flex: 0 1 auto;
     min-height: 0;
@@ -56,38 +120,23 @@
     &::-webkit-scrollbar { display: none; }
 }
 
-.jfmod-ssRule {
+.jfds .mi.jfmod-ssMore {
     flex: none;
-    width: 1px;
-    margin: 0.382em;
-    background: var(--hair, rgba(255, 255, 255, 0.12));
-}
 
-.jfmod-ssList.sheet > .jfmod-ssRule {
-    width: auto;
-    height: 1px;
-}
-
-.jfmod-ssGear {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 2.618em;
-    height: 2.618em;
-    margin-right: 0.382em;
-    border-radius: 50%;
-    cursor: pointer;
-    outline: none;
+    .tx0 { flex: 1 1 auto; }
 
     svg {
-        width: 1.4em;
-        height: 1.4em;
-        fill: currentColor;
+        flex: none;
+        width: 1em;
+        height: 1em;
+        margin-right: -0.236em;
+        opacity: 0.7;
     }
 }
 
 .jfmod-ssRow {
     display: flex;
+    flex: none;
     flex-direction: column;
     justify-content: center;
     height: 4.236em;
@@ -116,7 +165,6 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    width: 11.326em;
     height: 2.618em;
 }
 
@@ -173,35 +221,35 @@
 
 .jfmod-ssCell.on .jfmod-ssDot { box-shadow: 0 0 0 0.146em #101010, 0 0 0 0.292em #fff; }
 
-/* The TV ring: menus.md's .236em primary with the 12 % fill, round the whole row (and the gear's disc). */
+/* The TV ring: menus.md's .236em primary with the 12 % fill, round the whole row or button. */
 .jfds.layout-tv .jfmod-ssRow:focus,
-.jfds.layout-tv .jfmod-ssGear:focus {
+.jfds.layout-tv .jfmod-ssBtn:focus {
     background: rgba(255, 255, 255, 0.12);
     box-shadow: inset 0 0 0 0.236em var(--primary, #00a4dc);
 }
 
 .jfds:not(.layout-tv) {
-    .jfmod-ssGear {
-        min-width: 40px;
-        min-height: 40px;
-    }
+    .jfmod-ssCol { min-width: calc(280px + 2em); }
 
-    .jfmod-ssTrack { width: 280px; }
+    .jfmod-ssHead,
+    .jfmod-ssMore { min-height: 40px; }
+    .jfmod-ssBtn { height: 40px; }
+    .jfmod-ssBtn-look { width: 40px; }
     .jfmod-ssCell { width: 40px; }
 
     .jfmod-ssCell:hover b,
     .jfmod-ssCell:hover i { opacity: 0.7; }
-    .jfmod-ssGear:hover { background: rgba(255, 255, 255, 0.08); }
+    .jfmod-ssBtn:hover { background: rgba(255, 255, 255, 0.08); }
 
     .jfmod-ssRow:focus,
-    .jfmod-ssGear:focus {
+    .jfmod-ssBtn:focus {
         background: rgba(255, 255, 255, 0.08);
         box-shadow: inset 0 0 0 0.135em var(--primary, #00a4dc);
     }
 }
 
 html.ds-pointer .jfds:not(.layout-tv) .jfmod-ssRow:focus,
-html.ds-pointer .jfds:not(.layout-tv) .jfmod-ssGear:focus {
+html.ds-pointer .jfds:not(.layout-tv) .jfmod-ssBtn:focus {
     background: transparent;
     box-shadow: none;
 }

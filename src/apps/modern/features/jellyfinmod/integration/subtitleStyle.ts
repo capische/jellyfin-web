@@ -1,8 +1,8 @@
-/* The subtitle style's values and its draft (ss.1, approved by the user 2026-12-15; the Style column ss.3, "Idea 3 refined",
-   approved 2026-12-16; guide subtitle-style.md). Shared by the Subtitles list's Style column (design/SubtitleStyle.tsx) and the
-   Subtitle Appearance panel
+/* The subtitle style's values and its draft (ss.1, approved by the user 2026-12-15), and the second subtitle's tracks (ss.6, approved
+   2026-12-18; guide subtitle-style.md). Shared by the Subtitles menu (design/SubtitleStyle.tsx) and the Subtitle Appearance panel
    (components/playback/playerSubtitleSettings.js). The values are upstream's subtitle appearance settings, stored on the device
    (userSettings), and the player draws them through its own updateSubtitleAppearance. */
+import type { MediaStream } from '@jellyfin/sdk/lib/generated-client/models/media-stream';
 import globalize from 'lib/globalize';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { currentSettings as userSettings, SECONDARY_SUBTITLE_APPEARANCE_KEY } from 'scripts/settings/userSettings';
@@ -28,7 +28,7 @@ export const SHADOWS: Choice[] = [['none', 'None'], ['raised', 'Raised'], ['depr
 export const POSITIONS: Choice[] = [['top', 'PositionTop'], ['bottom', 'PositionBottom'], ['bottom-left', 'PositionBottomLeft'],
     ['bottom-right', 'PositionBottomRight']];
 
-/** The Style column's steps (ss.3): seven sizes as A · · A · · A, Tiniest first (the user's change), Normal on the middle A and
+/** The Size and Color rows' steps (ss.3): seven sizes as A · · A · · A, Tiniest first (the user's change), Normal on the middle A and
  * Extra Large on the last; the six caption colours (CEA-608's less Blue and Black). The full lists stay in the panel. */
 export const QUICK_SIZES = ['tiniest', 'tiny', 'small', '', 'large', 'larger', 'extralarge'];
 export const QUICK_COLOURS = ['#ffffff', '#ffff00', '#00ffff', '#00ff00', '#ff00ff', '#ff0000'];
@@ -86,6 +86,27 @@ export const createDraft = (profile: SubtitleProfile = 'primary') => {
 };
 
 export type SubtitleDraft = ReturnType<typeof createDraft>;
+
+/** The second subtitle's list, or nothing when no pair is possible: the player cannot draw one, the first subtitle is Off or cannot
+ * pair (an image, ASS or burned-in track), or there is no other text track. */
+export const secondSubtitles = () => {
+    const player = playbackManager.getCurrentPlayer();
+    if (!player || !playbackManager.playerHasSecondarySubtitleSupport(player)) return;
+    const first = playbackManager.getSubtitleStreamIndex(player);
+    if (!playbackManager.trackHasSecondarySubtitleSupport(playbackManager.getSubtitleStream(player, first), player)) return;
+    const tracks: MediaStream[] = playbackManager.secondarySubtitleTracks(player).filter((track: MediaStream) => track.Index !== first);
+    if (!tracks.length) return;
+    const current = playbackManager.getSecondarySubtitleStreamIndex(player) ?? -1;
+    return {
+        on: current !== -1,
+        items: [{ Index: -1, DisplayTitle: globalize.translate('Off') }, ...tracks].map(track => ({
+            id: String(track.Index), name: track.DisplayTitle ?? '', selected: track.Index === current
+        })),
+        pick: (id: string | null) => {
+            if (id !== null && Number(id) !== current) playbackManager.setSecondarySubtitleStreamIndex(Number(id), player);
+        }
+    };
+};
 
 // The last input, for the preview: a key previews, a pointer's hover does not. Not `ds-pointer` (design/Root.tsx), which the player
 // keeps after a click until Tab, so one Magic Remote click would end the D-pad preview for the rest of the session.

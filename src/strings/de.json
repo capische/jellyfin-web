@@ -1947,5 +1947,10 @@
     "LabelBitmapSubtitleAspectMode": "Bitmap Untertitel Seitenverhältnismodus",
     "MessageItemMetadataLocked": "Die Metadaten des Elements sind gesperrt. Entsperre sie, bevor die Identifitätsfunktion genutzt wird.",
     "ManageMetadata": "Metadaten verwalten",
-    "ManageServer": "Server verwalten"
+    "ManageServer": "Server verwalten",
+    "Color": "Farbe",
+    "Appearance": "Darstellung",
+    "Dual": "Dual",
+    "DualSubtitles": "Duale Untertitel",
+    "MoreOptions": "Weitere Optionen"
 }

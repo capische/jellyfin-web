@@ -1049,6 +1049,7 @@ export default function (view) {
             subtitleAppearanceOverlay = new PlayerSubtitleSettings({
                 container: view,
                 player: currentPlayer,
+                profile: view.querySelector('.btnSubtitles')?.dataset.jfmodStyleReturn,
                 onClose: closeSubtitleAppearanceSettings
             });
         }).catch((error) => {
@@ -1063,16 +1064,16 @@ export default function (view) {
             subtitleAppearanceOverlay = null;
         }
 
-        // JellyfinMod: the panel opened from the Subtitles list's gear goes back to the list, on the gear (design/SubtitleStyle.tsx).
+        // JellyfinMod: the panel opened from the Subtitles menu's More Options goes back to that row, primary or secondary (design/SubtitleStyle.tsx).
         const styleButton = view.querySelector('.btnSubtitles');
-        const fromStyle = styleButton?.dataset.jfmodStyleReturn === 'more';
+        const fromStyle = styleButton?.dataset.jfmodStyleReturn;
         if (styleButton) delete styleButton.dataset.jfmodStyleReturn;
 
         if (currentVisibleMenu === 'subtitleappearance') {
             currentVisibleMenu = null;
             if (restoreOsd && fromStyle) {
                 showOsd(styleButton);
-                styleButton.dataset.jfmodStyleOpen = 'more';
+                styleButton.dataset.jfmodStyleOpen = fromStyle;
                 setTimeout(() => styleButton.click(), 0);
             } else if (restoreOsd) {
                 showOsd(view.querySelector('.btnVideoOsdSettings'));
