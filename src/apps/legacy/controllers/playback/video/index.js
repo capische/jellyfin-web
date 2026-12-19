@@ -595,6 +595,7 @@ export default function (view) {
     let loadingTimeout;
 
     function onWaiting() {
+        clearTimeout(loadingTimeout);
         loadingTimeout = setTimeout(() => {
             loading.show();
         }, 500);
@@ -639,10 +640,8 @@ export default function (view) {
     }
 
     function releaseCurrentPlayer() {
-        if (loadingTimeout) {
-            clearTimeout(loadingTimeout);
-            loadingTimeout = null;
-        }
+        // JellyfinMod: leaving while the video buffers takes its spinner along; nothing hears the player's canplay after this.
+        if (loadingTimeout) onCanPlay();
 
         destroyStats();
         destroySubtitleSync();
