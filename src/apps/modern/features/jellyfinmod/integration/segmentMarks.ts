@@ -1,5 +1,6 @@
 import type { MediaSegmentDto } from '@jellyfin/sdk/lib/generated-client/models/media-segment-dto';
 
+import layoutManager from 'components/layoutManager';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { TICKS_PER_SECOND } from 'constants/time';
 import { segmentLabel, watchSegments } from './autoSkip';
@@ -13,6 +14,13 @@ import './segmentMarks.scss';
 type Slider = HTMLInputElement & { getMarkerInfo?: () => { progress: number }[] };
 
 const MARKS = 'jfmod-pcMarks';
+
+/**
+ * How much white a segment adds: to the 30 % track, where it is still to play, and to the theme's fill, where it is played.
+ * Computer: 38.2 % in all and 20.9 % (#35b7e3 on #00a4dc). The TV, seen from the couch, one step lighter: 61.8 % (φ⁻¹) in all and
+ * 38.2 % (φ⁻², #61c7e9) (sm.2, the user 2026-12-19: "on tv it's barely visible").
+ */
+const { ahead, played } = layoutManager.tv ? { ahead: 0.454, played: 0.382 } : { ahead: 0.117, played: 0.209 };
 
 /** Stretches `[start, end]` in percent of the bar as one hard-edged gradient of white at `alpha`. */
 const stretches = (ranges: [number, number][], alpha: number) => {
@@ -43,9 +51,8 @@ export const paintSegmentMarks = (view: HTMLElement) => {
                 .sort((x, y) => x[0] - y[0])
                 .map(([a, b]): [number, number] => [a / total * 100, b / total * 100]) :
             [];
-        // White 38.2 % in all on the 30 % track; on the fill, the theme's colour lifted by white 20.9 % (#35b7e3 on #00a4dc).
-        track.style.setProperty('--jfmod-segAhead', stretches(ranges, 0.117));
-        track.style.setProperty('--jfmod-segPlayed', stretches(ranges, 0.209));
+        track.style.setProperty('--jfmod-segAhead', stretches(ranges, ahead));
+        track.style.setProperty('--jfmod-segPlayed', stretches(ranges, played));
 
         // Upstream builds one mark per chapter, in getMarkerInfo's order. One at 0:00 (files often start it a few
         // milliseconds in) marks nothing: the bar's own start.

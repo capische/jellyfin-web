@@ -12,7 +12,7 @@ import { getKeyName } from 'scripts/keyboardNavigation';
 import * as userSettings from 'scripts/settings/userSettings';
 import Events from 'utils/events';
 import { icons } from '../design/icons';
-import { skipAfterCancel } from './autoSkip';
+import { shownSkip, skipIsDue } from './autoSkip';
 import './playerTouch.scss';
 import './playerTv.scss';
 import './subtitleLight.scss';
@@ -321,8 +321,8 @@ const paintTv = (view: HTMLElement) => {
     // the controls are shown through upstream's own path for a navigation key (Up), then Play/Pause takes focus. A button
     // outside the controls (the countdown's ×, Skip) keeps its OK. Left / Right already seek on
     // the first press upstream (the rail steps by the skip lengths and commits after 1 s), so they are left alone.
-    // Up with the controls hidden while a cancelled countdown's Skip shows (skp.1, the user 2026-12-13) shows them the same way
-    // with focus on Skip, one press, where it would land on the rail. The OK path's own synthetic Up is not a press: skipped.
+    // Up with the controls hidden where they bring a Skip (skp.1, the user 2026-12-13; pr.10) shows them the same way with focus
+    // on Skip, one press, where it would land on the rail. The OK path's own synthetic Up is not a press: skipped.
     const low = view.querySelector<HTMLElement>('.videoOsdBottom');
     const onOk = (e: KeyboardEvent) => {
         if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
@@ -331,8 +331,7 @@ const paintTv = (view: HTMLElement) => {
         if (key !== 'Enter' && !(up && e.isTrusted)) return;
         if (!low || !pause || view.classList.contains('hide') || !playbackManager.getCurrentPlayer()) return;
         if (!low.classList.contains('videoOsdBottom-hidden') && !low.classList.contains('hide')) return;
-        const skip = up ? skipAfterCancel() : undefined;
-        if (up && !skip) return;
+        if (up && !skipIsDue()) return;
         const target = e.target as Element | null;
         if (target?.closest?.('button') && !low.contains(target)) return;
         // A form field or the subtitle appearance panel keeps its own OK (a select opens its options).
@@ -343,7 +342,8 @@ const paintTv = (view: HTMLElement) => {
         e.stopImmediatePropagation();
         if (!up) playbackManager.playPause(playbackManager.getCurrentPlayer());
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true, cancelable: true }));
-        focusManager.focus(skip ?? pause);
+        // The controls just shown bring Skip with them (pr.10).
+        focusManager.focus((up && shownSkip()) || pause);
     };
     window.addEventListener('keydown', onOk, true);
 

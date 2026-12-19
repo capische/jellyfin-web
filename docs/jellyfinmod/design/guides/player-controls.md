@@ -10,7 +10,8 @@ approved 2026-12-13 (`reviews/player-skip`, Decisions); built, not accepted, gat
 2026-12-15): the wheel shows the controls, OK with them hidden plays or pauses and then shows them, the Play/Pause slot keeps
 one width, the clock is back top right, the wheel turns the volume and shows its level (design C); built, not accepted, gate
 1.** **Segment marks (sm.1): approved by the user 2026-12-18 (workspace `reviews/progress-segments/round7.html`, view `f`);
-built, not accepted, gate 1, TV and computer only.**
+built, not accepted, gate 1, TV and computer only.** **Lighter marks on the TV (sm.2) and Skip with the controls (pr.10), the user
+2026-12-19 on the G2: built, not accepted, gate 1.**
 
 Three families. **Touch** — iPhone and iPad in the iOS skin, Android phones and tablets in the Android skin, either way up,
 keyed on the platform (`browser.iOS`, `browser.android`), not the width: a tablet held sideways is wider than the computer's
@@ -105,9 +106,16 @@ On a title with segments or chapters the bar itself shows its intro, recap and c
 the types the user has not set to do nothing). A title with neither keeps the bar, the thumb and the bubble above and below
 exactly as they are. The touch player keeps its bar.
 
-- **A segment** is a lighter stretch of the bar: still to play, white 11.7 % on the white 30 % track (38.2 %, φ⁻², in all);
-  played, white 20.9 % over the bar's own fill (`#35b7e3` on `#00a4dc`), so it follows the theme. No edge, no name at rest, no
-  amber, no size of its own.
+- **A segment** is a lighter stretch of the bar, over the 30 % white track where it is still to play and over the bar's own fill
+  where it is played, so it follows the theme. The TV is one step lighter (sm.2, the user 2026-12-19: "on tv it's barely visible"):
+
+  | Layout | Still to play | Contrast with the track | Played | Contrast with the fill |
+  | --- | --- | --- | --- | --- |
+  | Computer | white 11.7 %, 38.2 % (φ⁻²) in all | 1.38 (1.16) | white 20.9 %, `#35b7e3` | 1.23 |
+  | TV | white 45.4 %, 61.8 % (φ⁻¹) in all | 3.16 (2.24) | white 38.2 % (φ⁻²), `#61c7e9` | 1.48 |
+
+  The track is see-through, so its contrast follows the picture behind: the first figure is over black, the one in brackets is read
+  off the player over a dark grey frame (track `#6f6e6e`). Before sm.2 the TV had the computer's values. No edge, no name at rest, no amber, no size of its own.
 - **Height** — TV s-3 at rest (5.7 px), s-2 with the rail focused (9.2 px), **s-1 only while scrubbing** (15 px), each at once.
   Computer s-3 (4.25 px) → **s-1** while scrubbing (11.1 px), over 0.236 s, centred on the thumb.
 - **Chapter marks** — over the fill. TV: 1 px, the bar's full height at all three sizes, white 61.8 %, black 61.8 % inside a
@@ -155,8 +163,8 @@ follows the player's `volumechange`, and fades over 0.236 s (φ⁻³ s) 2.618 s 
 overlay (loaded in a browser, not in the webOS app) is not drawn on the TV player. The wheel never seeks or
 scrolls the page; over an open list (the mod's design dialogs too) or the subtitle appearance panel the wheel scrolls it and the volume stays as it is. The controls do not hide while one of the player's lists is open (Audio, Subtitles, More, the subtitle appearance lists; pr.7: they hid and left the list alone on screen); the idle timer starts again when it closes. OK on the rail toggles playback; Back cancels a countdown first, then hides the
 controls, then leaves the player. OK while a countdown runs with the controls hidden cancels it (focus is on its ×). **Up with
-the controls hidden while a cancelled countdown's Skip shows** (skp.1) shows them with focus on Skip, one press; Down from Skip
-goes to the rail, Up from the rail back to Skip (from an action, Up, Up). Skip takes no focus by itself, and loses it when the
+the controls hidden inside a segment that is not counting down** (skp.1, pr.10) shows them, and Skip with them, with focus on
+Skip, one press; Down from Skip goes to the rail, Up from the rail back to Skip (from an action, Up, Up). Skip takes no focus by itself, and loses it when the
 controls hide, so OK with them hidden plays or pauses then (pr.2); while × or Skip has focus OK presses that button. The fade is the computer's (61.8 % at the title's top). The countdown and
 Ask to Skip sit **s-1 above the title**, right edge on the gutter (option (b)'s named placement departure). webOS 6: no
 `:has()`, flex `gap`, `inset`, `:focus-visible` or `min()`/`max()` in `playerTv.scss`.
