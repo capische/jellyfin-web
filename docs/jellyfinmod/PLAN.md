@@ -145,6 +145,11 @@ them. Plain credits follow the same rule; credits that bring the next episode le
 browser (workspace `reviews/tv-feedback-20261219`). Not run: the physical TV, phone and tablet, TV 1280 × 720, real Chrome, the
 Codex review. Found, not changed: on the TV, Back with the controls showing hides them before it cancels a countdown.
 
+**Lighter segment marks on the TV (2026-12-19, sm.2): built (not accepted), gate 1.** The user on the LG G2: "id like to lighter
+blue and grey as on tv it's barely visible". One φ step up on the TV only: 61.8 % white in all ahead, and the fill lifted by 38.2 %
+(were 38.2 % and 20.9 %; the computer keeps them). Values and contrasts: player-controls guide. Chosen on local beta by setting them
+on the running page at rest and while scrubbing, Playwright Chromium 1920 × 1080. Not run: the physical TV, which decides.
+
 **Title top (2026-11-06, D288–D295): built (not accepted), computer first look.** Stacked φ⁸ reading/status, Download copy, missing-state pill/line/card and watched dates. No commit or deployment; server data untouched. Phone/TV specifics, full matrix and review remain after user approval. See [title pages](design/guides/title-pages.md).
 
 Task list for agents. Each task is self-contained: an agent that has read the **Briefing** below
