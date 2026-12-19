@@ -81,6 +81,13 @@ export const mountDialog = (host: HTMLElement, children: ReactNode, close: () =>
         }
     };
     flushSync(() => root.render(<Root className={'dialogportal' + (menu ? ' sheetportal' : '')}>{children}</Root>));
+    // OK on a menu's row is the menu's alone: with its controls hidden behind the menu, the TV player takes Enter on anything but a
+    // button as Play / Pause (playback/video/index.js, onKeyDown). React's handlers run first, on the same host.
+    if (menu) {
+        host.addEventListener('keydown', event => {
+            if (['Enter', ' '].includes(event.key)) event.stopPropagation();
+        });
+    }
     host.addEventListener('open', () => {
         document.addEventListener('keydown', key, true);
     }, { once: true });
