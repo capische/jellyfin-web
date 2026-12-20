@@ -3251,6 +3251,41 @@ to 146 ms, in the first card's frame 174 to 208 ms, Search 82 to 102 ms, Movies 
 after its card. `card-progress.mjs` fails the same five checks on the old build and the new (beta's Season 1 card and the queue count)
 and passes the same others. Not run: as ip.10, and a live download.
 
+**ip.12 Title, text and picture first, 2026-12-20: built (not accepted), gate 1.** The user: "spit them first including text when you
+open a show or movie and only then the rest of the stuff"; the order approved on the mockup workspace `reviews/title-first/index.html`.
+On a computer and the TV a press on a movie or a series draws the page's first frame at once (`integration/titleFirst.tsx`): backdrop,
+title, facts, description and people, with flat shapes for the rest. The mod's page and upstream's controller start only once that
+frame has been painted, after at most 0.236 s more for a picture on its way. Found on the way and fixed, since they moved the
+page: on a computer a movie's track line fell away for a frame, and the ratings pill glided in from the width of its stand-in. The
+opening log tells the first frame's text and picture apart from the last part, and no longer takes Home's loading cards for its first
+row. No upstream file is changed. Look and rules: `design/guides/title-pages.md`, First frame and preload.
+
+**ip.13 Preload the selected title, 2026-12-20: built (not accepted), gate 1.** The user: "Can you preload when selected? And keep
+let's say 50 recent ones?" (`integration/titlePreload.ts`). A card selected for 0.382 s reads the title it opens and its backdrop; the
+last 50 selected or opened stay in memory, for one user and server.
+
+Measured for both on beta's server with a copy of each build in front of it, Chromium, one browser at a time, builds alternated, a
+fresh profile per run, medians of 9 runs, in ms before to after: from the press to the first frame with title, text and picture, and
+to the last part (buttons, tracks, ratings, row). 20× is nearest the user's TV.
+
+| | first frame, TV 20× | last part, TV 20× | first frame, TV 6× | last part, TV 6× | first frame, computer 6× | last part, computer 6× | first frame, computer 20× | last part, computer 20× |
+|---|---|---|---|---|---|---|---|---|
+| Show, selected 1 s | 1684 to 216 | 1957 to 1950 | 498 to 61 | 529 to 579 | 769 to 65 | 769 to 764 | 2202 to 222 | 2501 to 2492 |
+| Movie, selected 1 s | 1170 to 195 | 1428 to 1454 | 346 to 57 | 433 to 476 | 393 to 62 | 411 to 499 | 1283 to 214 | 1391 to 1665 |
+| Show, pressed at once | 1666 to 505 | 1884 to 2005 | 525 to 149 | 533 to 581 | 778 to 172 | 778 to 768 | 1840 to 622 | 2487 to 2655 |
+| Movie, pressed at once | 1125 to 502 | 1431 to 1509 | 340 to 144 | 422 to 460 | 408 to 172 | 411 to 503 | 1313 to 622 | 1411 to 1771 |
+| Show, cold link | 5674 to 4436 | 5881 to 6034 | 1687 to 1324 | 1731 to 1828 | 2035 to 1377 | 2036 to 2026 | 6196 to 4737 | 6925 to 6957 |
+
+**The last part is up to 6 % later on the TV at 20×** (a show selected first is not; 4 to 10 % at 6×), and more on the computer's movie, whose tracks
+now show once, with their final labels. The buttons alone are 309 ms later on a show pressed at once (1666 to 1975, TV 20×).
+Passed on TV 1920 × 1080 and computer 1440 × 900, dark: every box of the first frame keeps its place in the finished page (under
+0.6 px; widths of shapes change), also with a tagline, no backdrop, no text and a late picture (answers changed in the browser); moving past cards reads nothing; the opened page takes the kept picture without a request; the 51st title
+drops the oldest; Back to the same card and scroll; arrows, Back and OK before the buttons; sign out and in empties the store; a
+failed read ends as before; a show opened again, Back to it from a cast member and to a movie from the player; a season's card and a
+Movies grid card; the phone's loading row keeps its height. A movie without a file was only simulated: it has no track shapes, but the
+text under its buttons moved up 17 px on the TV (13 px on the computer), since that page came with no main button. Not run: real Chrome, the phone and tablet, TV 1280 × 720, the light theme, a switch to another user, a
+real title without a file, the LG TV, the Codex review.
+
 **ip.9 Opening times from the TV, 2026-12-19: built (not accepted), a diagnostic to remove once the cause of the slow openings is
 found.** The user: "I just opened Tulsa king as series page and it took 5-6 seconds to show it. Add time logs to analyze where it
 sticks". TV layout only: a title page, or Home as the app starts, that takes more than 1.5 s to stand sends one text to the server's

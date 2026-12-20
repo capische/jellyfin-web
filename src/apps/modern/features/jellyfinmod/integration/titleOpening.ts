@@ -1,3 +1,5 @@
+import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
+import type { ApiClient } from 'jellyfin-apiclient';
 import { ItemAction } from 'constants/itemAction';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 
@@ -22,15 +24,15 @@ export const TITLE_STOCK = 'jfmod-dsTitleStock';
  * (Instant pages, ip.5). Enter on the TV clicks the card too.
  */
 let opened: { id: string; type: string; series: string } | null = null;
-const compact = (id: string | null | undefined) => (id ?? '').replace(/-/g, '').toLowerCase();
-/** A Home episode card opens its series' page (poster-card.md, What a Home card opens). */
+export const compactId = (id: string | null | undefined) => (id ?? '').replace(/-/g, '').toLowerCase();
+/** A Home episode or season card opens its series' page (poster-card.md, What a Home card opens). */
 const seriesOf = (card: HTMLElement) => card.getAttribute('data-jfmod-series-id');
 export const TITLE_TYPES = ['Movie', 'Series', 'Season', 'Episode', 'Person'];
 /**
  * The title page a click on this card opens, or null when the click does something else (play, a menu, Watched): a link names it
  * (an episode's name on Home), and the card itself opens its own title, or on Home an episode's series.
  */
-const opensTitle = (target: Element, card: HTMLElement) => {
+export const opensTitle = (target: Element, card: HTMLElement) => {
     const control = target.closest<HTMLElement>('[data-action], a, button, [role="button"]');
     const href = control?.getAttribute('href');
     if (href?.includes('/details?')) return new URLSearchParams(href.slice(href.indexOf('?'))).get('id');
@@ -38,23 +40,32 @@ const opensTitle = (target: Element, card: HTMLElement) => {
     if (card.getAttribute('data-action') === ItemAction.Link) return card.getAttribute('data-id');
     return card.getAttribute('data-action') === ItemAction.None ? seriesOf(card) : null;
 };
+/** Draws the page's first frame at the press (`titleFirst.tsx`, loaded with the title page's code once Home stands). */
+let drawFirst: ((id: string, type: string | undefined, client: ApiClient, read: Promise<BaseItemDto>) => void) | undefined;
+export const onTitlePressed = (draw: typeof drawFirst) => {
+    drawFirst = draw;
+};
 /** The page's item is asked for as the click opens it, not once its view is loaded (ip.7). */
 const readOpened = (target: Element, card: HTMLElement) => {
     const id = opensTitle(target, card);
     if (id) titlePressed(id);
     const serverId = card.getAttribute('data-serverid');
     const client = serverId ? ServerConnections.getApiClient(serverId) : ServerConnections.currentApiClient();
-    if (id && client) openItemRead(client, client.getCurrentUserId(), id);
+    if (!id || !client) return;
+    const read: Promise<BaseItemDto> = openItemRead(client, client.getCurrentUserId(), id);
+    drawFirst?.(id, openedType(id), client, read);
 };
 document.addEventListener('click', event => {
     const card = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-id][data-type]') : null;
-    if (card) readOpened(event.target as Element, card);
-    if (card) opened = { id: compact(card.getAttribute('data-id')), type: card.getAttribute('data-type') ?? '', series: compact(seriesOf(card)) };
+    if (!card) return;
+    opened = { id: compactId(card.getAttribute('data-id')), type: card.getAttribute('data-type') ?? '', series: compactId(seriesOf(card)) };
+    // A click with a modifier opens another tab: this page stays.
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey) readOpened(event.target as Element, card);
 }, true);
 export const openedType = (id: string) => {
     if (!opened) return undefined;
-    if (opened.id === compact(id)) return opened.type;
-    return opened.series && opened.series === compact(id) ? 'Series' : undefined;
+    if (opened.id === compactId(id)) return opened.type;
+    return opened.series && opened.series === compactId(id) ? 'Series' : undefined;
 };
 
 export const holdTitleTemplate = (view: HTMLElement) => {

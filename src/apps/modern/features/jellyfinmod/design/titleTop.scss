@@ -1756,3 +1756,85 @@ html.jfmod-webos-legacy .jfds.layout-tv .jfmod-titleTop {
     > .jfmod-titleHead { z-index: 4; }
     > .art { clip-path: inset(calc(6.8966% + 1px)); }
 }
+
+/* The first frame of a movie's or a series' page (ip.12, title-pages.md), over the page and under the bar until the page is drawn.
+   Flat shapes: paper at 65 %, the loading cell's look (`.post.sk`), in the page's own layout; no shimmer, blur or animation. */
+.jfmod-titleFirst {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    overflow: hidden;
+
+    /* The page's own place, under the bar. */
+    .jfmod-dsTitleHost { padding-top: var(--jfmod-barh); }
+
+    .jfds { pointer-events: none; }
+}
+
+.jfmod-titleFirstOn .jfds.loadingportal { display: none; }
+
+.jfds .jfmod-titleTop .jfmod-ph {
+    display: block;
+    border-radius: 999em;
+    background: var(--paper);
+    opacity: 0.65;
+}
+
+.jfds .jfmod-titleTop .jfmod-phRatings {
+    width: var(--jfmod-s4);
+    height: var(--jfmod-s2);
+}
+
+/* Until the ratings answer, the finished page keeps the same shape over the hidden stand-in, which is as wide as they can get. */
+.jfds .jfmod-titleTop .jfmod-heroFade .rgwrap.jfmod-rwait::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--jfmod-s4);
+    height: var(--jfmod-s2);
+    border-radius: 999em;
+    background: var(--paper);
+    opacity: 0.65;
+}
+
+/* As high as Play's glass (the split row above), with no line box's descent under it: it has no text. */
+.jfds .jfmod-titleTop .jfmod-phActions { vertical-align: top; }
+
+.jfds .jfmod-titleTop .jfmod-phActions > .jfmod-ph {
+    width: var(--jfmod-s7);
+    height: calc(3.333 * var(--jfmod-s0) + 2 * var(--jfmod-s-2));
+}
+
+.jfds .jfmod-titleTop .gpk.jfmod-trackPh .jfmod-ph.seg:not(.focusable) {
+    width: var(--jfmod-s4);
+    border-radius: 999em;
+    background: var(--paper);
+
+    &.a { width: var(--jfmod-s5); }
+}
+
+.jfds .jfmod-titleTop .jfmod-phSeason { min-width: var(--jfmod-s4); }
+
+/* The caption's room, so the row keeps its height; no glass over the flat still. */
+.jfds .jfmod-phCapt { visibility: hidden; }
+
+.jfds .jfmod-titleTop .jfmod-phLine {
+    position: relative;
+    width: var(--jfmod-s8);
+    max-width: 100%;
+
+    > .jfmod-ph {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        width: 100%;
+        height: var(--jfmod-s-1);
+        margin-top: calc(var(--jfmod-s-1) / -2);
+    }
+
+    &:last-child > .jfmod-ph { width: 61.8%; }
+}

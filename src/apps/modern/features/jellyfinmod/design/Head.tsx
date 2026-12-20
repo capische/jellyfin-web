@@ -10,9 +10,16 @@ import { Poster } from './Poster';
  * the poster is the blurred ground and stands whole on the right, as tall as the column. The column's upper block and its
  * reading block each carry a plate (`jfmod-up`, `jfmod-rd`, titleTop.scss).
  */
+const isHeld = (url: string) => {
+    const image = new Image();
+    image.src = url;
+    return image.complete;
+};
+
 /** Whether a picture has loaded (or failed), for a backdrop that fades in when it arrives (Instant pages, ip.5; Home's hero, ip.6). */
 export const useLoaded = (url: string | undefined, on: boolean) => {
-    const [loaded, setLoaded] = useState<string>();
+    // A picture the browser holds already (the preload's, or the first frame's) shows with the first paint.
+    const [loaded, setLoaded] = useState(() => (on && url && isHeld(url) ? url : undefined));
     useEffect(() => {
         if (!on || !url) return;
         const image = new Image();

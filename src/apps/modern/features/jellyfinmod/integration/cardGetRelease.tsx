@@ -7,6 +7,7 @@ import React, { type FC, useEffect, useLayoutEffect, useMemo, useRef, useState }
 
 import layoutManager from 'components/layoutManager';
 
+import { queryClient } from 'utils/query/queryClient';
 import { useApi } from 'hooks/useApi';
 
 import { getEntries, getEntry } from '../api/modApi';
@@ -533,6 +534,10 @@ export const useNoFileIds = () => {
     const ids = useMemo(() => (data ? new Set(data) : undefined), [data]);
     return { ids, failed: !data && isError };
 };
+
+/** The same outside React, from what is already read. */
+export const knownWithoutFile = (api: Api | undefined, userId: string | undefined, itemId: string) =>
+    !!queryClient.getQueryData<string[]>(emptyFoldersQuery(api, userId).queryKey)?.includes(itemId);
 
 /** Whether the item has no file; `unknown` is the answer until the list is read (or when it cannot be). */
 export const useCardHasNoFile = (itemId?: string | null, unknown = false) => {
