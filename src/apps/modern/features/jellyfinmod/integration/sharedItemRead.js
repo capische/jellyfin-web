@@ -24,7 +24,8 @@ const start = (key, apiClient, userId, itemId, keepMs) => {
     return read;
 };
 
-export const sharedItemRead = (apiClient, userId, itemId) => {
+/** The mod's own page: the item as soon as it is there. */
+export const itemRead = (apiClient, userId, itemId) => {
     const key = keyOf(apiClient, userId, itemId);
     const read = reads.get(key) ?? start(key, apiClient, userId, itemId);
     read.taken = true;
@@ -33,13 +34,23 @@ export const sharedItemRead = (apiClient, userId, itemId) => {
     return read.request;
 };
 
+/** @type {((itemId: string) => Promise<void> | undefined) | undefined} */
+let held;
+/** `until(itemId)` gives the promise upstream's controller waits for before it builds its page (`titleFirst.tsx`, ip.12). */
+export const holdStockRead = until => {
+    held = until;
+};
+
+/** Upstream's item detail controller: the same read, once the page's first frame has been painted. */
+export const sharedItemRead = (apiClient, userId, itemId) => itemRead(apiClient, userId, itemId)
+    .then(item => Promise.resolve(held?.(itemId)).then(() => item));
+
 /** The item as it is now, never an earlier read's answer: a kept page shown again, or its user data changed. */
 export const freshItemRead = (apiClient, userId, itemId) => {
     reads.delete(keyOf(apiClient, userId, itemId));
-    return sharedItemRead(apiClient, userId, itemId);
+    return itemRead(apiClient, userId, itemId);
 };
 
 /** A click that opens the item's page. Always a new read, so what was changed since the last one shows. */
-export const openItemRead = (apiClient, userId, itemId) => {
-    start(keyOf(apiClient, userId, itemId), apiClient, userId, itemId, KEEP_MS);
-};
+export const openItemRead = (apiClient, userId, itemId) =>
+    start(keyOf(apiClient, userId, itemId), apiClient, userId, itemId, KEEP_MS).request;

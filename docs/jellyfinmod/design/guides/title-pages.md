@@ -249,22 +249,43 @@ are `env(safe-area-inset-left/right)` (the page is `viewport-fit=cover`).
 
 Code: the last block of `design/_golden.scss`, `heroHeight` in `design/Hero.tsx`.
 
+## First frame and preload (ip.12–ip.13, 2026-12-20)
+
+**Status: approved by the user 2026-12-20 (the order on the mockup workspace `reviews/title-first/index.html`; "Can you preload when
+selected? And keep let's say 50 recent ones?"); built, not accepted, gate 1 (TV 1920 × 1080 and computer 1440 × 900, dark). A
+movie's and a series' page on a computer and the TV; the phone, the tablet and the season, episode and person pages keep theirs.**
+
+- **Title, text and picture first.** The press draws the page's first frame: the backdrop, title, facts, tagline, description and the
+  Starring and Directed by line, all real, with flat shapes where the ratings, the buttons, the tracks and the episodes or the cast
+  will be. The rest of the page is built only after that frame has been painted, and the two change places in one frame with no
+  fade; nothing moves, only the shapes' widths become the controls' own. No big spinner shows over it.
+- **A picture that is late** does not hold the text: the text shows, the rest of the page waits φ⁻³ s (0.236 s) more for the picture,
+  and after that the picture fades in whenever it comes (`.jfmod-heroFade`). Text not known yet is bars, one per line.
+- **The shapes:** paper at 65 % (`.post.sk`'s look), no shimmer, blur or animation, round ends, in the page's own layout, so their
+  places need no table of boxes. Ratings Bφ⁴ × Bφ²; the buttons one pill Bφ⁷ wide and as high as Play's glass; tracks Bφ⁴, Bφ⁵
+  and Bφ⁴; the season pill at least Bφ⁴; text bars Bφ⁻¹ high, Bφ⁸ wide, the last line's 61.8 %. A title without a file has no track
+  shapes. The finished page keeps the ratings' and the tracks' shapes until those two know what they show.
+- **Differs from the mockup:** the season pill has no "Season 1" text (the season is not known yet), and a series has track shapes too.
+- **Keys meanwhile (TV).** Arrows do nothing. A second OK is remembered and presses Play or Resume when it is there, never Download.
+  Back returns to the card. The focus then lands on the main button, as before. On a computer a click on a shape does nothing.
+- **The episode row's loading shapes** are shared: the phone's and the tablet's are flat too, with no "Season 1" text, at the same height.
+- **Preload.** A card focused on the TV, or under the mouse on a computer, for φ⁻² s (0.382 s) reads the title it would open and that
+  page's backdrop at the page's own address; moving past cards reads nothing. An episode's or a season's card on Home reads its
+  series; a card whose press plays reads nothing. The 50 titles last selected or opened are kept, text and compressed picture, in
+  memory only. Signing out, or another user or server, empties it. Nothing is decoded before it is drawn.
+- **Kept text can be old:** the visit's own read corrects it. Watched, progress and files are never kept.
+- Code: `integration/titleFirst.tsx` (when it stands and goes), `design/TitleFirst.tsx`, `design/TitlePlaceholder.tsx`,
+  `integration/titlePreload.ts`, the foot of `design/titleTop.scss`. Upstream's controller waits through `sharedItemRead.js`.
+
 ## Instant pages on the TV (ip.4–ip.5, 2026-12-16)
 
 **Status: approved by the user 2026-12-16 ("Instant pages mockup and the 5 decisions — approved", mockup
 `reviews/instant-pages/index.html`); built, not accepted, gate 1 (TV 1920 × 1080). Replaces the one paint below on the TV's movie
-and series pages; the computer, phone, tablet and the TV's season, episode and person pages keep it.**
+and series pages; the computer, phone, tablet and the TV's season, episode and person pages keep it. Its placeholders and its
+swap are replaced by the first frame above (ip.12), on the computer too; the fade, the track line and Back stand.**
 
-- **Placeholders at once.** The page stands from its first frame as flat placeholders in the final boxes of the settled page
-  (`TitlePlaceholder.tsx`): the loading cell's look, paper boxes at 65 % (`.post.sk`) and paper bars Bφ⁻¹ high with half-height
-  corners, the second 61.8 % wide (`.sk1`); no shimmer, blur or animation. Boxes are the measured boxes of each control at 1920 × 1080
-  (a named exception to the φ steps), written in em of B (24.2 px). The name is drawn when the item is known from its last read;
-  otherwise a bar. The type comes from the item as last read, the page's facts, or the card it was opened from (`openedType` in
-  `integration/titleOpening.ts`); with none the page waits as before.
-- **One swap.** The real page replaces the placeholders when its item and name are in. It no longer waits for the backdrop, the
-  stills or the ratings, whose boxes are fixed; until the item is read the one-second cap does not show it either.
 - **The backdrop fades in** over the ground in φ⁻³ s (0.236 s), behind the fixed scrim (`.jfmod-heroFade`, `Head.tsx`).
-- **The track line is drawn once.** A playable movie's line keeps its room from the first frame (an empty `.gpk.jfmod-gpkEmpty`) and
+- **The track line is drawn once.** A playable movie's line keeps its room from the first frame (flat shapes, `TrackPlaceholder`) and
   shows once its labels are final (`data-ds-tracks-final`: the strip's sources and language names are read, or no strip will come),
   a second at most; it is not drawn from upstream's first render and then again (`.jfmod-trackWait`, `tvResponse.scss`).
 - **Back keeps the page.** A title page in the view cache is not torn down when it is hidden: Back from the player shows it as it was
@@ -281,7 +302,7 @@ and series pages; the computer, phone, tablet and the TV's season, episode and p
   (`nativeEntryDetails.js`). Season, episode, person and entry pages keep it.
 - **The item is asked for on the click.** OK or a click on a card that opens a title page starts the page's own read in that frame
   (`readOpened` in `integration/titleOpening.ts`; a click that plays, opens a menu or marks Watched starts none, and resting on a card
-  reads nothing). The answer waits for the page for two seconds at most and is forgotten once the page has taken it. Every click
+  reads only its title's text and picture, ip.13). The answer waits for the page for two seconds at most and is forgotten once the page has taken it. Every click
   asks anew, and Back or a change of the item's user data never takes an earlier answer (`sharedItemRead.js`), so no page is old.
 
 ## Home hero piece by piece on the TV (ip.6, 2026-12-17)
@@ -325,7 +346,7 @@ waits for the right one"); built, not accepted, gate 1 (TV 1920 × 1080, dark). 
   2026-11-26: a full-width grey bar flashed on a reload, upstream's `.detailRibbon`): the template is hidden from the moment the
   view is inserted until the item's type says who paints the page (`titleOpening.ts` `TITLE_STOCK`, three seconds at most),
   and a season's or an episode list's still on its way leaves its room empty instead of grey.
-- **A title seen before** draws from the item as last read (`nativeEntryDetails.js`, the `Seen` query key), so it never shows the
+- **A title seen before** (a season, an episode, a person, and every title on the phone) draws from the item as last read (`nativeEntryDetails.js`, the `Seen` query key), so it never shows the
   page without an item (the poster head and the Seasons row) first; this visit's read then updates it.
 - **Home keeps every place from the start** (`integration/homeTab.ts` `drawTogether`, `utils/homeHold.ts`; placeholders allowed,
   the user 2026-11-25): the hero's room is reserved at once (its height comes from the window) and the hero is shown in it when

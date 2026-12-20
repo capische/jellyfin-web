@@ -1,5 +1,7 @@
+import DOMPurify from 'dompurify';
 import globalize from 'lib/globalize';
 import type { BaseItemDto, MediaSourceInfo, MediaStream, NameGuidPair } from '@jellyfin/sdk/lib/generated-client';
+import markdownIt from 'markdown-it';
 import { appRouter } from 'components/router/appRouter';
 import type { IconName } from './Icon';
 import { describeDownload, type DownloadProgress } from '../constants/queue';
@@ -200,6 +202,27 @@ const itemDetails = (item: BaseItemDto): InlinePart[][] => {
     ].filter(parts => parts.length);
 };
 
+const labelOf = (parts: InlinePart[] | undefined) => parts?.[0]?.text.replace(/: $/, '') ?? '';
+/** The creators' or directors' line of the details, and its words: Created by, Directed by. */
+const byLine = (details: InlinePart[][]) => {
+    const byWords: Record<string, string> = Object.fromEntries([['Director', 'Directed by'], ['Directors', 'Directed by'], ['Creator', 'Created by'], ['Creators', 'Created by']].map(([key, words]) => [globalize.translate(key), words]));
+    const line = details.find(parts => byWords[labelOf(parts)]);
+    return { line, by: line?.slice(1) ?? [], byWords: byWords[labelOf(line)] ?? '' };
+};
+
+/**
+ * A movie's or a series' reading text from the item alone, for the page's first frame (ip.12): upstream's own words and Markdown
+ * path (`renderName`, `renderOverview`, `renderTagline`), so the finished page, which reads upstream's hidden copy, has the same.
+ */
+export const itemText = (item: BaseItemDto) => {
+    const { by, byWords } = byLine(itemDetails(item));
+    // eslint-disable-next-line sonarjs/disabled-auto-escaping -- upstream's own sanitized path, in a document that runs and loads nothing
+    const overview = new DOMParser().parseFromString(DOMPurify.sanitize(markdownIt({ html: true }).render(item.Overview ?? '')), 'text/html').body;
+    return { title: item.Name ?? '', originalTitle: item.OriginalTitle && item.OriginalTitle !== item.Name ? item.OriginalTitle : '',
+        tagline: item.Taglines?.[0] ?? '', overview: inlineOf(overview), by, byWords };
+};
+export type TitleText = ReturnType<typeof itemText>;
+
 export const readTitle = (view: HTMLElement, item?: BaseItemDto) => {
     const host = view.querySelector('.detailPageWrapperContainer');
     const name = host?.querySelector('.nameContainer');
@@ -222,14 +245,12 @@ export const readTitle = (view: HTMLElement, item?: BaseItemDto) => {
     const fromSeason = (key: string) => (key.includes('moreFromSeasonSection') ? 1 : 0);
     sections.sort((a, b) => fromSeason(a.key) - fromSeason(b.key));
     const details = item && hasItemDetails(item.Type) ? itemDetails(item) : Array.from(host?.querySelectorAll('.detailsGroupItem') ?? []).map(inlineOf);
-    const byWords: Record<string, string> = Object.fromEntries([['Director', 'Directed by'], ['Directors', 'Directed by'], ['Creator', 'Created by'], ['Creators', 'Created by']].map(([key, words]) => [globalize.translate(key), words]));
-    const labelOf = (parts: InlinePart[] | undefined) => parts?.[0]?.text.replace(/: $/, '') ?? '';
-    const by = details.find(parts => byWords[labelOf(parts)]);
-    return { downloadKind: view.dataset.jfmodDownloadState, noDownload: view.hasAttribute('data-jfmod-no-download'), title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by: by?.slice(1) ?? [], byWords: byWords[labelOf(by)] ?? '', tracks: readTracks(view, host ?? null), image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
+    const { line, by, byWords } = byLine(details);
+    return { downloadKind: view.dataset.jfmodDownloadState, noDownload: view.hasAttribute('data-jfmod-no-download'), title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by, byWords, tracks: readTracks(view, host ?? null), image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
         overview: inlineOf(host?.querySelector('.overview')), genres: inlineOf(host?.querySelector('.itemGenres')),
         tagline: text(host?.querySelector('.tagline')),
         tags: inlineOf(host?.querySelector('.itemTags')),
-        details: [...details.filter(parts => parts !== by), ...Array.from(host?.querySelectorAll('#seriesAirTime:not(.hide), .itemMiscInfo-secondary:not(.hide)') ?? []).map(inlineOf)].filter(parts => parts.length),
+        details: [...details.filter(parts => parts !== line), ...Array.from(host?.querySelectorAll('#seriesAirTime:not(.hide), .itemMiscInfo-secondary:not(.hide)') ?? []).map(inlineOf)].filter(parts => parts.length),
         links: Array.from(host?.querySelectorAll<HTMLAnchorElement>('.itemExternalLinks a') ?? []).map(node => ({ label: text(node), href: node.getAttribute('href')!, command: node.classList.contains('itemAction') ? node : undefined })),
         commands: Array.from(host?.querySelectorAll<HTMLElement>('.mainDetailButtons > button, .jfmod-entryActions > button, .jfmod-entryActions > a') ?? []).filter(shown).map(commandOf), sections };
 };

@@ -100,6 +100,9 @@ export const DesignEnvironment: FC<PropsWithChildren> = ({ children }) => {
 // eslint-disable-next-line compat/compat -- capability detection: an engine without it is no touch tablet.
 const asComputer = (device: Device) => (device === 'tablet' && navigator.maxTouchPoints > 0 ? 'computer' : device);
 
+/** The layout the title page takes now, outside React. */
+export const pageDevice = () => asComputer(readEnvironment().device);
+
 export const Root: FC<PropsWithChildren<{ className?: string; tabletAsComputer?: boolean }>> = ({ children, className = '', tabletAsComputer }) => {
     const ref = useRef<HTMLDivElement>(null);
     const [raw, setEnv] = useState(readEnvironment);

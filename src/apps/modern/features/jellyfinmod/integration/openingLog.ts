@@ -34,14 +34,18 @@ interface Opening {
 }
 
 const has = (selector: string): Look => view => !!view.querySelector(selector);
-const pictureLoaded: Look = view => !!view.querySelector('.jfmod-heroIn')
-    || Array.from(view.querySelectorAll<HTMLImageElement>('.post img')).some(image => image.complete && image.naturalWidth > 0);
+// The head's picture. A page without a hero (an episode's) has its first card's.
+const pictureLoaded: Look = view => !!view.querySelector('.jfmod-heroIn, .jfmod-hero.jfmod-heroPlain')
+    || !view.querySelector('.jfmod-hero') && Array.from(view.querySelectorAll<HTMLImageElement>('.post img')).some(image => image.complete && image.naturalWidth > 0);
 // The page is laid out unseen, behind its placeholder, until it is ready (`TitlePage.tsx`).
 const titleDrawn: Look = view => {
     const name = view.querySelector('.jfmod-dsTitleHost .itemName');
     return !!name?.textContent && !name.closest('[style*="opacity: 0"]');
 };
 const TITLE_DRAWN = 'title drawn';
+/** A movie's or a series' first frame (`titleFirst.tsx`, ip.12), which stands before the page itself. */
+export const FIRST_TEXT = 'first frame, title and text';
+export const FIRST_PICTURE = 'first frame, picture';
 const EPISODES_DRAWN = 'episodes row drawn';
 const PICTURE = 'first picture loaded';
 const TITLE: Record<string, Look> = {
@@ -51,7 +55,7 @@ const TITLE: Record<string, Look> = {
 };
 const HOME: Record<string, Look> = {
     [TITLE_DRAWN]: has('#jfmod-homeHero-title'),
-    'first row drawn': has('.sections .card, .sections .cell:not(.sk)'),
+    'first row drawn': has('.sections .card, .sections .cell:not(.jfmod-loadingCell)'),
     [PICTURE]: pictureLoaded
 };
 /** Every part is there. A page with no episodes row under way a second after its title stands has none to wait for. */
@@ -104,10 +108,12 @@ const finish = (why?: string) => {
     const note = why ? ` (${why})` : '';
     const chromium = /Chrom\w+\/(\d+)/.exec(navigator.userAgent)?.[1] ?? '?';
     const stalls = opening.stalls.filter(([at]) => at < end);
+    const firstFrame = [FIRST_TEXT, FIRST_PICTURE].filter(part => marks.has(part)).map(part => `${Math.round(marks.get(part)! - start)} ms to the ${part}`);
     const text = [
         `JellyfinMod slow opening (TV diagnostic): ${opening.what}`,
         `${new Date().toISOString()}, ${window.innerWidth}x${window.innerHeight}, Chromium ${chromium}`,
         `${Math.round(end - start)} ms from ${from} to the last part${note}`,
+        ...firstFrame,
         ...[...marks].sort((a, b) => a[1] - b[1]).map(([part, at]) => row([Math.round(at - start)]) + '  ' + part),
         ...Object.keys(opening.parts).filter(part => !marks.has(part)).map(part => row(['-']) + '  ' + part),
         `Main thread stalls over ${STALL_MS} ms`,
@@ -122,6 +128,11 @@ const mark = (opening: Opening, part: string) => {
     requestAnimationFrame(() => setTimeout(() => {
         if (!opening.marks.has(part)) opening.marks.set(part, performance.now());
     }));
+};
+
+/** A part painted outside the page's view, told by the code that painted it. */
+export const openingMark = (part: string) => {
+    if (current?.parts === TITLE && !current.marks.has(part)) current.marks.set(part, performance.now());
 };
 
 const look = () => {

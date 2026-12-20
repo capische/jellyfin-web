@@ -38,7 +38,8 @@ export const useFlowWindow = () => useMedia('(max-aspect-ratio: 3999/3000)');
  */
 export const useFitLines = (base: number, text: React.RefObject<HTMLElement>, enabled: boolean) => {
     const [lines, setLines] = useState(base);
-    useEffect(() => {
+    // Before the paint: a page's first frame has its final lines (ip.12).
+    useLayoutEffect(() => {
         const node = text.current;
         const top = node?.closest<HTMLElement>('.jfmod-titleTop');
         if (!enabled || !node || !top) return;
@@ -47,7 +48,9 @@ export const useFitLines = (base: number, text: React.RefObject<HTMLElement>, en
             const head = top.querySelector<HTMLElement>('.jfmod-hero .jfmod-titleHead');
             if (!rail || !head) return;
             const base0 = parseFloat(getComputedStyle(rail).fontSize);
-            const foot = rail.getBoundingClientRect().bottom + 0.236 * base0 + window.scrollY;
+            // The first frame stands over the page left behind, whose scroll is not its own (ip.12).
+            const scrolled = top.closest('.jfmod-titleFirst') ? 0 : window.scrollY;
+            const foot = rail.getBoundingClientRect().bottom + 0.236 * base0 + scrolled;
             const over = foot - (window.innerHeight - 2.6180339887 * base0);
             // The room the hero leaves under the head (Align Top: between the credits and the season pill).
             const hero = head.parentElement;

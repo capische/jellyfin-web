@@ -546,12 +546,12 @@ export const EpisodeStrip: FC<{ series: SeriesModel }> = ({ series }) => {
     return device === 'tv' ? <EpisodeRow series={series} /> : <EpisodeStripRow series={series} />;
 };
 
-/** The row while the series' episodes are on their way: the season pill's and the cards' room, the row's own size. */
-const LoadingRow: FC<{ row: boolean }> = ({ row }) => <div className={'sect plain estrip' + (row ? ' jfmod-epRow' : '') + ' jfmod-epLoading'}
+/** The row while the series' episodes are on their way: the season pill's and the cards' flat shapes, the row's own size. */
+export const LoadingRow: FC<{ row: boolean }> = ({ row }) => <div className={'sect plain estrip' + (row ? ' jfmod-epRow' : '') + ' jfmod-epLoading'}
     data-ds-section='episodes' aria-busy='true'>
-    <div className='etop'><span className='spill glassy' aria-hidden='true'>Season 1</span></div>
+    <div className='etop'><span className='spill jfmod-ph jfmod-phSeason' aria-hidden='true'>&nbsp;</span></div>
     <div className='erail' aria-hidden='true'>{Array.from({ length: 8 }, (_, index) => <div key={index} className={'cell w ecard' + (row && !index ? ' sel' : '')}>
-        <div className='tile'><Poster icon='tv' /><div className='capt'><div className='ln t'>&nbsp;</div><div className='ln d'>&nbsp;</div></div></div></div>)}</div>
+        <div className='tile'><span className='post sk' /><div className='capt jfmod-phCapt'><div className='ln t'>&nbsp;</div><div className='ln d'>&nbsp;</div></div></div></div>)}</div>
 </div>;
 
 const PHI = 1.6180339887;

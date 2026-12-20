@@ -127,7 +127,8 @@ const useGlide = (button: RefObject<HTMLButtonElement>, shape: string, arriving:
         const box = node.getBoundingClientRect();
         const now = { width: box.width, at: new Map(movers.map(mover => [keyOf(mover), mover.getBoundingClientRect().left - box.left])) };
         const before = was.current;
-        was.current = now;
+        // The space kept for the first answer is no width to glide from.
+        was.current = off ? null : now;
         if (off || !before || reducedMotion() || Math.abs(before.width - now.width) < 0.5) return;
         const ms = now.width > before.width ? ARRIVE_MS + Math.max(0, arriving - 1) * STAGGER_MS : LEAVE_MS;
         const moved = movers.filter(mover => before.at.has(keyOf(mover)));
