@@ -1,14 +1,15 @@
 # Skip button
 
 **Status — approved by the user, 2026-11-07 ("It should be the same" as Play); height matched to the control bar by the user,
-2026-12-04 ("Match the controls"); lifted on the phone by the user, 2026-12-04 ("Fine"); built, not accepted.** Computer first look; phone and TV follow at gate 2.
+2026-12-04 ("Match the controls"), then made Small by the user, 2026-12-20 (pr.11, workspace `reviews/skip-size`: "so big
+why?"; gate 1); lifted on the phone by the user, 2026-12-04 ("Fine"); built, not accepted.** Computer first look; phone and TV follow at gate 2.
 
 Upstream's player button for media segments (Skip Intro, Skip Outro, Skip Recap and the rest: `.skip-button` in
 `components/playback/skipsegment.ts`) is drawn as the title page's Play button ([title-pages.md](title-pages.md)). The player
-sits outside `.jfds`, so the values are in rem: 0.9rem type at 600 in the mod font, 3.764rem high (the control bar's height: its 3rem button and 0.382rem padding each side, so
-every pill at the bottom of the player is one height: 56 px computer, 75.3 px TV, 54.2 px phone), 0.888rem side padding (Hφ⁻³), fully
-round, white 85.4 % with `#101010` ink, white on hover, a 1.26rem glyph after the label with a 0.27rem gap, minimum width
-6.09rem (Hφ¹), press 0.96 in 0.146 s (none with reduced motion), and the shared 0.15em primary keyboard ring 0.15em off it. The
+sits outside `.jfds`, so the values are in rem: 0.951rem type at 600 (Bφ^-½) in the mod font, 2.49rem high (Bφ^1.5, as the countdown pill: 37 px computer, 50 px TV; 40 px on
+touch, the finger minimum), 0.747rem side padding, fully
+round, white 85.4 % with `#101010` ink, white on hover, a 0.834rem glyph after the label with a 0.179rem gap, no minimum
+width, press 0.96 in 0.146 s (none with reduced motion), and the shared 0.15em primary keyboard ring 0.15em off it. The
 player is always dark, so there is no light variant. Placement: its right edge lines up with the control pills on the computer's s2 gutter (18 px · φ², 47.1 px; skp.1, the user
 2026-12-13: lined up with the countdown, which already sat there; it was 3.3 % in; a phone keeps 3.3 %), and
 it sits at 9.618rem from the bottom (upstream's 8rem + φ), clear of the remaining time. On a phone held upright (`layout-mobile`,

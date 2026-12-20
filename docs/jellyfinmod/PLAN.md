@@ -140,6 +140,10 @@ for each of its 22 episodes the access check listed every series in the library.
 episode's own series first, and the old listing stays as the fallback, so who may see a row does not change. Phase Two to Five
 suites pass. Live on staging: 0.3 s (0.9 s for the first read after a restart), the same rows. Not run: the Codex review.
 
+**Small Skip button (2026-12-20, pr.11): built (not accepted), gate 1.** The user on the LG G2: "so big why?"; chose Small in
+workspace `reviews/skip-size`. The Skip button and the countdown are Bφ^1.5 high: 50 px on the TV, 37 px on a computer, 40 px on
+touch. Guides: skip-button, autoskip-countdown. Not yet checked in a built app.
+
 **Skip with the controls (2026-12-19, pr.10): built (not accepted), gate 1.** From the user on the LG G2. Upstream left a segment
 for good once it was cancelled or jumped back into, and upstream's skip ignored a jump back, so going back to a recap, or to zero
 and playing into it, did nothing; and the Skip left by a cancelled countdown stayed when the controls had gone. Now a segment counts
