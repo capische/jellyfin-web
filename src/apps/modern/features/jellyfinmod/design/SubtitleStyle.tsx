@@ -1,9 +1,9 @@
 /* eslint-disable react/no-array-index-key -- the views and the one open list of tracks never change order. */
 /* The player's Subtitles menu (ss.6, approved by the user 2026-12-18; guide subtitle-style.md, mockup reviews/second-subtitles round 6):
    one column under a title line, with four views: the tracks, the second subtitle's tracks (Dual), and the Appearance of each
-   (Size, Color and More Options, which opens the Subtitle Appearance panel). A style row is one stop: Left and Right step its value
-   and the subtitle shows it at once, OK keeps it, and leaving the row or closing the menu drops it. The pointer keeps what it
-   clicks; hover changes nothing. */
+   (Size, Color and More Options, which opens the Subtitle Appearance panel). A style row is one stop: Left and Right step its value,
+   which the subtitle shows and the device keeps at once (ss.7, the user 2026-12-19: there is no Save, and Back is the way out). The
+   pointer keeps what it clicks; hover changes nothing. */
 import React, { type FC, type ReactNode, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import focusManager from 'components/focusManager';
 import globalize from 'lib/globalize';
@@ -113,31 +113,18 @@ const arrowTo = (name: string, look: boolean, bar: HTMLElement[], stops: HTMLEle
 
 export const SubtitleMenu: FC<{ title: string; hooks: SubtitleMenuHooks; names: string[]; rows: ReactNode; secondRows?: ReactNode }> = ({ title, hooks, names, rows, secondRows }) => {
     const [view, setView] = useState<View>({ second: hooks.start === 'secondary', look: !!hooks.start });
-    const [pend, setPend] = useState<{ row: Row; value: string } | null>(null);
     const [, update] = useReducer((n: number) => n + 1, 0);
     const column = useRef<HTMLDivElement>(null);
     // The stop a change of view leaves the focus on: a title button, or the view's first place (its current track, or Size).
     const focusOn = useRef<string>();
     const { draft, second } = hooks;
     const profile = profileOf(view);
-    const keptOf = (row: Row) => String(draft?.get()[ROWS[row].key] ?? '');
-    const valueOf = (row: Row) => pend?.row === row ? pend.value : keptOf(row);
-    const drop = () => {
-        draft?.revert();
-        setPend(null);
-    };
-    const step = (row: Row, value: string) => {
-        if (value === keptOf(row)) return drop();
-        draft?.preview(ROWS[row].key, value);
-        setPend({ row, value });
-    };
+    const valueOf = (row: Row) => String(draft?.get()[ROWS[row].key] ?? '');
     const keep = (row: Row, value: string) => {
         draft?.commit(ROWS[row].key, value);
-        setPend(null);
         update();
     };
     const open = (next: View, stop = 'first') => {
-        drop();
         hooks.draft = next.look ? createDraft(profileOf(next)) : undefined;
         focusOn.current = stop;
         setView(next);
@@ -170,10 +157,9 @@ export const SubtitleMenu: FC<{ title: string; hooks: SubtitleMenuHooks; names: 
         const row = (document.activeElement as HTMLElement).dataset.row as Row | undefined;
         if (row && (name === 'ArrowLeft' || name === 'ArrowRight')) {
             const next = neighbour(row, valueOf(row), name === 'ArrowRight');
-            if (next !== undefined) step(row, next);
+            if (next !== undefined) keep(row, next);
             return true;
         }
-        drop();
         focus(arrowTo(name, view.look, all('.jfmod-ssHead .focusable'), all('.jfmod-ssTracks .mi, .jfmod-ssRow, .jfmod-ssMore'), first()));
         return true;
     };
@@ -192,26 +178,18 @@ export const SubtitleMenu: FC<{ title: string; hooks: SubtitleMenuHooks; names: 
             if (cell) keep(row, cell.dataset.v ?? '');
             focusManager.focus(event.currentTarget);
         };
-        return <div className={'focusable jfmod-ssRow' + (pend?.row === row ? ' jfmod-ssPend' : '')} role='slider' tabIndex={0} data-row={row}
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- Left and Right step it through `hooks.key`.
+        return <div className='focusable jfmod-ssRow' role='slider' tabIndex={0} data-row={row}
             aria-label={name} aria-valuemin={1} aria-valuemax={list.length} aria-valuenow={list.indexOf(value) + 1}
-            aria-valuetext={choiceName(choices, value)} onClick={click} onKeyDown={event => {
-                // OK keeps the step.
-                if (event.key === 'Enter' && pend?.row === row) {
-                    event.preventDefault();
-                    keep(row, pend.value);
-                }
-            }}>
+            aria-valuetext={choiceName(choices, value)} onClick={click}>
             <span className='jfmod-ssLabel'><span>{name}</span><span className='jfmod-ssValue'>{choiceName(choices, value)}</span></span>
             <span className='jfmod-ssTrack'>{list.map((v, i) =>
-                <span key={v} className={'jfmod-ssCell' + (v === value ? ' on' : '') + (pend?.row === row && v === keptOf(row) ? ' kept' : '')}
+                <span key={v} className={'jfmod-ssCell' + (v === value ? ' on' : '')}
                     data-v={v} aria-label={choiceName(choices, v)}>{mark(row, v, i)}</span>)}</span>
         </div>;
     };
 
-    const more = () => {
-        drop();
-        hooks.more(profile);
-    };
+    const more = () => hooks.more(profile);
 
     const tracks = <div key={profile} className='jfmod-ssTracks'>{view.second ? secondRows : rows}</div>;
     return <div ref={column} className='jfmod-ssCol'>
