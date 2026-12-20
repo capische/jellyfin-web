@@ -119,8 +119,9 @@ const devicePreference = (): DevicePreference => {
 };
 
 /** The page item's media sources with their streams: the Video, Audio and Subtitles rows draw their marks from them (P7.FU6). */
+export const mediaSourcesKey = (api: Api, userId: string, itemId: string) => ['JellyfinMod', api.basePath, userId, 'MediaSources', itemId];
 const useMediaSources = (api: Api, userId: string, itemId: string, enabled: boolean) => useQuery({
-    queryKey: ['JellyfinMod', api.basePath, userId, 'MediaSources', itemId],
+    queryKey: mediaSourcesKey(api, userId, itemId),
     queryFn: ({ signal }) => getMediaSources(api, userId, itemId, { signal }),
     enabled,
     retry: false

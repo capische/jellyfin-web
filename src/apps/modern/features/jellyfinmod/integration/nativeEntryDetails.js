@@ -7,7 +7,7 @@ import { renderComponent } from 'utils/reactUtils';
 
 import { getEntries } from '../api/modApi';
 import { nativeItemFacts, nativeItemKey, prefetchNativeChildren, prefetchNativeEntry } from '../hooks/useEntries';
-import NativeEntryDetails from '../components/NativeEntryDetails';
+import NativeEntryDetails, { mediaSourcesKey } from '../components/NativeEntryDetails';
 import { hasItemDetails } from '../design/titleModel';
 import { clearTitleFirst, firstFrame, hasFirstFrame, titleFirst } from './titleFirst';
 import { keepTitle } from './titlePreload';
@@ -256,6 +256,8 @@ export default function initializeNativeEntryDetails(view, params) {
             if (currentGeneration === generation && fresh) paint(fresh);
             const facts = nativeItemFacts(fresh);
             queryClient.setQueryData(itemKey, facts);
+            // The files' streams are in this visit's read: the file chooser takes them instead of reading the item again (ip.15).
+            if (fresh?.MediaSources) queryClient.setQueryData(mediaSourcesKey(api, userId, params.id), fresh.MediaSources);
             if (fresh) remember(client, fresh);
             return facts;
         });
