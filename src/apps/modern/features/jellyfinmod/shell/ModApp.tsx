@@ -19,6 +19,7 @@ import JellyfinModQueryClientEventHandler from '../integration/queryClientEventH
 import WatchedHint from '../integration/watchedHint';
 import { watchOpenings } from '../integration/openingLog';
 import { checkHero } from '../utils/heroCheck';
+import { watchHomeStands } from '../utils/homeStands';
 
 /**
  * The JellyfinMod interface's application root (P7.S2).
@@ -38,6 +39,7 @@ installDpadModals();
 
 // Diagnostic: the times of slow openings on the TV go to the server's log folder (ip.9).
 watchOpenings();
+watchHomeStands();
 
 /**
  * The stored query cache, written when the remote is quiet (TVR14).

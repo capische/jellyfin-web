@@ -22,7 +22,7 @@ import { useShownUserData } from './useShownUserData';
 import { usePlayedAction } from '../hooks/usePlayedAction';
 import { Icon } from './Icon';
 import { useLoaded } from './Head';
-import { episodeCode, PlayFill, PlaySmall, PlayTime, playPercent, playWord, resumeTicks, useInsideFit } from './SeriesEpisodes';
+import { episodeCode, PlayFill, PlaySmall, PlayTime, playPercent, playWord, resumeTicks, useInsideFit } from './playParts';
 
 interface Props {
     item: BaseItemDto | ItemDto;

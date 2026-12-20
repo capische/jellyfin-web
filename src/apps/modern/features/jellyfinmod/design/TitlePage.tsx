@@ -37,7 +37,8 @@ import { deviceMediaSource } from '../integration/deviceSource';
 import { PLAYBACK_FAILED, type PlaybackFailure } from '../integration/playbackStart';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
 import { createFocusOwnership, type FocusOwnership } from '../utils/focusOwnership';
-import { useSeriesEpisodes, useLiveEpisode, useInsideFit, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, GuestStars, PlayFill, PlaySmall, PlayTime, PillLines, usePlayTime, runtimeText, partWay, episodeWords, episodeLabel, playPercent, playWord, resumeTicks, episodeItemQuery, type SeriesModel } from './SeriesEpisodes';
+import { useSeriesEpisodes, useLiveEpisode, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, GuestStars, episodeWords, episodeLabel, episodeItemQuery, type SeriesModel } from './SeriesEpisodes';
+import { useInsideFit, PlayFill, PlaySmall, PlayTime, PillLines, usePlayTime, runtimeText, partWay, playPercent, playWord, resumeTicks } from './playParts';
 import { About, Credits, FactsLine, useFlowWindow, useNarrowComputer, useFitLines, type AboutFile } from './TitleAbout';
 
 const slots = new WeakMap<HTMLElement, Map<string, HTMLDivElement>>();

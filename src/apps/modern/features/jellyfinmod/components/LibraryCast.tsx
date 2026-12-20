@@ -9,6 +9,7 @@ import type { ItemDto } from 'types/base/models/item-dto';
 
 import { getCast } from '../api/modApi';
 import type { BrowseRow } from '../types/browse';
+import { useHomeStands } from '../utils/homeStands';
 
 /** Ids in one request. */
 const CHUNK = 100;
@@ -18,11 +19,26 @@ const CHUNK = 100;
  * title's two lead actors, as Jellyfin's People read gives them, without building whole items (about 0.3 s for 100 titles on the
  * Pi, against 1.3 to 1.8 s for the People read).
  */
-const fetchCast = async (api: Api, ids: string[], signal: AbortSignal) => {
+const readCast = async (api: Api, ids: string[]) => {
     const chunks: string[][] = [];
     for (let start = 0; start < ids.length; start += CHUNK) chunks.push(ids.slice(start, start + CHUNK));
-    const answers = await Promise.all(chunks.map(chunk => getCast(api, chunk, { signal })));
+    const answers = await Promise.all(chunks.map(chunk => getCast(api, chunk)));
     return Object.assign({}, ...answers) as Record<string, string>;
+};
+
+/** Rows that ask within `TOGETHER_MS`, as Home's do once it stands, share one request (ip.11). */
+const TOGETHER_MS = 50;
+let asking: { ids: Set<string>; cast: Promise<Record<string, string>> } | null = null;
+const fetchCast = (api: Api, ids: string[]) => {
+    if (!asking) {
+        const together = new Set<string>();
+        asking = { ids: together, cast: new Promise(resolve => setTimeout(resolve, TOGETHER_MS)).then(() => {
+            asking = null;
+            return readCast(api, [...together]);
+        }) };
+    }
+    for (const id of ids) asking.ids.add(id);
+    return asking.cast;
 };
 
 interface LibraryCastProps {
@@ -42,6 +58,7 @@ interface LibraryCastProps {
 const LibraryCast: FC<LibraryCastProps> = ({ items, rows }) => {
     const { api, user } = useApi();
     const { libraryPageSize } = useUserSettings();
+    const stands = useHomeStands();
     const anchor = useRef<HTMLSpanElement>(null);
     const [targets, setTargets] = useState<{ key: string; node: Element }[]>([]);
 
@@ -50,8 +67,8 @@ const LibraryCast: FC<LibraryCastProps> = ({ items, rows }) => {
     const idsKey = nativeIds.join();
     const { data: cast } = useQuery({
         queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'LibraryCast', idsKey],
-        queryFn: ({ signal }) => fetchCast(api!, nativeIds, signal),
-        enabled: !!api && !!user?.Id && !!libraryPageSize && nativeIds.length > 0,
+        queryFn: () => fetchCast(api!, nativeIds),
+        enabled: stands && !!api && !!user?.Id && !!libraryPageSize && nativeIds.length > 0,
         staleTime: 5 * 60 * 1000
     });
 

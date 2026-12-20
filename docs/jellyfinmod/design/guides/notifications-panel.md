@@ -77,6 +77,7 @@ B is the surface's base (18 px computer and tablet, 17.4 px phone, 24.2 px TV); 
   unread while its date is later than both its own read time (`NotificationReads`) and the user's Mark All time
   (`NotificationsSeen`); reads older than 30 days are pruned. No dismiss. A stored row (Available, Ready to Watch, System) drops off after
   30 days; a New Release row 30 days after its air date, or sooner when it leaves New Releases. The list holds at most 50, newest first.
+- **The app's start.** The count is asked for once Home stands (ip.11), so a start with nothing kept draws the bell a moment after the rows.
 - **Closing.** Close, Esc, a click outside (the phone's scrim) or Back slide it out and give the bell its focus back; a row's
   own target (a page, playback, the picker) goes first.
 - **Section notices.** Settings › Download Client, Indexers and Trakt (the refused app) repeat their System row (its server

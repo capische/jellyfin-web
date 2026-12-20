@@ -1,5 +1,5 @@
 import { ThemeProvider } from '@mui/material/styles';
-import React from 'react';
+import React, { type ComponentType } from 'react';
 import { Outlet, RouterProvider, createHashRouter, useLocation, type RouteObject, useSearchParams } from 'react-router-dom';
 
 import { DASHBOARD_APP_PATHS, DASHBOARD_APP_ROUTES } from 'apps/dashboard/routes/routes';
@@ -15,23 +15,17 @@ import BangRedirect from 'components/router/BangRedirect';
 import ErrorBoundary from 'components/router/ErrorBoundary';
 import { history as sharedHistory } from 'RootAppRouter';
 import ViewManagerPage from 'components/viewManager/ViewManagerPage';
-import { PrefsMenu } from '../design/PrefsMenu';
 import type { RouterHistory } from 'components/router/routerHistory';
 import appTheme from 'themes';
 import { ThemeStorageManager } from 'themes/themeStorageManager';
 
 import HomePage from '../routes/HomePage';
-import SignInPage from '../routes/SignInPage';
-import DetailsPage from '../routes/DetailsPage';
-import LibraryGridPage from '../routes/LibraryGridPage';
-import SearchPage from '../routes/SearchPage';
-import RatingsPreferencesPage from '../routes/RatingsPreferencesPage';
-import TraktPage from '../routes/TraktPage';
-import SettingsPage from '../settings/SettingsPage';
-import SetupWizardPage from '../settings/SetupWizardPage';
+import DetailsPage, { loadController, loadTemplate } from '../routes/DetailsPage';
 
 import ModAppLayout from './ModAppLayout';
 import { FavoritesPage } from '../design/FavoritesPage';
+import { loadPicker } from '../integration/openPicker';
+import { onceHomeStands } from '../utils/homeStands';
 
 const HomeRoute = () => {
     const [params] = useSearchParams();
@@ -63,6 +57,34 @@ const HomeRoute = () => {
  */
 const LegacyDisplayPreferences = () => <ViewManagerPage controller='user/display/index' view='user/display/index.html' />;
 
+/**
+ * Every page but Home loads on its own (ip.10), as upstream's own pages do, so the app's start runs only Home's code. The
+ * router keeps the page shown until the next one is loaded; the pages opened most are loaded once Home stands (`preloadPages`).
+ */
+const page = (load: () => Promise<{ default: ComponentType }>): Pick<RouteObject, 'lazy'> =>
+    ({ lazy: async () => ({ Component: (await load()).default }) });
+const loadLibraryGrid = () => import('../routes/LibraryGridPage');
+const loadSearch = () => import('../routes/SearchPage');
+
+/** One at a time, each when the browser is idle, the title page first: it is what Home opens. */
+const preloadPages = () => {
+    const loads: (() => Promise<unknown>)[] = [loadController, loadTemplate, loadLibraryGrid, loadSearch, loadPicker];
+    // Safari has no idle callback.
+    // eslint-disable-next-line compat/compat
+    const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200));
+    const next = () => {
+        const load = loads.shift();
+        // A load that fails is tried again when its page is opened.
+        if (load) {
+            idle(() => {
+                load().then(next, next);
+            });
+        }
+    };
+    next();
+};
+onceHomeStands(preloadPages);
+
 const MOD_ROUTES: RouteObject[] = [
     // Every layout (P7 TV shell). The page is upstream's legacy Home shape — `mainTabsManager` tabs in the header,
     // `homesections` rows, `focusManager` autofocus — so the TV layout's d-pad rules apply to it unchanged, and the
@@ -71,31 +93,31 @@ const MOD_ROUTES: RouteObject[] = [
     { path: 'home', Component: HomeRoute },
     // Every layout: both upstream route tables resolve `search` to the same React component, so there is no
     // legacy-view or focus difference to hold this one back (P7.S6).
-    { path: 'search', Component: SearchPage },
+    { path: 'search', ...page(loadSearch) },
     // Every layout: `details` is a legacy view in both tables, and the mod route loads the same view through the
     // same view manager, so nothing about the page changes with the layout (P7.S6).
     { path: 'details', Component: DetailsPage },
     // Every layout: the administrator settings area (P7.S8). It is a mod route rather than an upstream one, so no
     // upstream route table is edited; the page itself refuses ordinary users (UX §14).
-    { path: 'catalog/settings', Component: SettingsPage },
+    { path: 'catalog/settings', ...page(() => import('../settings/SettingsPage')) },
     // The first-run wizard (P7.S10): the settings sections in setup order, gated on the server's readiness checks.
-    { path: 'catalog/settings/setup', Component: SetupWizardPage },
+    { path: 'catalog/settings/setup', ...page(() => import('../settings/SetupWizardPage')) },
     // Every layout: Ratings display, every signed-in user's choice of rating sources (Phase 9, plan decision 8). A mod route,
     // so upstream's legacy display preferences page stays unedited.
-    { path: 'catalog/preferences', Component: RatingsPreferencesPage },
+    { path: 'catalog/preferences', ...page(() => import('../routes/RatingsPreferencesPage')) },
     // The approved Preferences pages. Display always loads the legacy controller, which both layouts share, because the painted
     // page drives a controller's own native fields; every other page keeps its upstream route.
-    { path: 'mypreferencesmenu', Component: PrefsMenu },
+    { path: 'mypreferencesmenu', ...page(() => import('../design/PrefsMenu').then(({ PrefsMenu }) => ({ default: PrefsMenu }))) },
     { path: 'mypreferencesdisplay', Component: LegacyDisplayPreferences },
     // Trakt for everyone who is not an administrator (Phase 14, D189): the person's own Trakt account.
-    { path: 'catalog/trakt', Component: TraktPage },
+    { path: 'catalog/trakt', ...page(() => import('../routes/TraktPage')) },
     // The legacy layouts — the TV above all — browse Movies and TV on the modern React grid, the same grid the
     // modern layout reaches through upstream's own routes (PHASE7 decision 13). One grid means every grid feature
     // is built once, and upstream's legacy `movies.js` and `tvshows.js` controllers stay unedited. The modern layout
     // keeps upstream's routes, whose app bar already carries the toolbar this page renders itself.
     ...[
-        { path: 'movies', Component: LibraryGridPage },
-        { path: 'tv', Component: LibraryGridPage }
+        { path: 'movies', ...page(loadLibraryGrid) },
+        { path: 'tv', ...page(loadLibraryGrid) }
     ]
 ];
 
@@ -119,7 +141,7 @@ const embedUpstreamApp = (routes: RouteObject[]): RouteObject => {
         Component: ModAppLayout,
         children: [
             { Component: ConnectionRequired, children: MOD_ROUTES, ErrorBoundary },
-            { element: <ConnectionRequired level='public' />, children: [{ path: 'login', Component: SignInPage }], ErrorBoundary },
+            { element: <ConnectionRequired level='public' />, children: [{ path: 'login', ...page(() => import('../routes/SignInPage')) }], ErrorBoundary },
             ...table.children
         ]
     };

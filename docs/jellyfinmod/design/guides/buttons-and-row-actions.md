@@ -34,8 +34,8 @@ label then Bφ⁻³ then one small line, *5m left · Ends 11:21 PM* (*40m · End
 the label's ink at 85.4 % (#101010 on the grey and on the fill), stepping down to Bφ⁻¹ (10.75 px) where the row does not fit at
 13.7 px; its widest form (digits as 8s, *Ends 88:88 PM*) holds the width; the pill is max(44 px, the two lines + 2 Bφ⁻²) and
 keeps its fill. Play grows in its glass; ♥ and ⋮ stand in a second glass Bφ⁰ after it, as tall; Play from Start, the trailer
-(Home: More Info) and Mark Played go to the top of More ([menus.md](menus.md)). No file: Download, one line, no time. Code: `PlayTime`, `SeriesPlayTime`, `resumeTicks` in `design/SeriesEpisodes.tsx`,
-`PlaySmall` (the phone's line), `useInsideFit` in `SeriesEpisodes.tsx`, `TitlePill` in `TitlePage.tsx`, `Hero.tsx`; styles `.jfmod-split`, `.jfmod-inside`,
+(Home: More Info) and Mark Played go to the top of More ([menus.md](menus.md)). No file: Download, one line, no time. Code: `PlayTime`, `resumeTicks` in `design/playParts.tsx`, `SeriesPlayTime` in `design/SeriesEpisodes.tsx`,
+`PlaySmall` (the phone's line), `useInsideFit` in `playParts.tsx`, `TitlePill` in `TitlePage.tsx`, `Hero.tsx`; styles `.jfmod-split`, `.jfmod-inside`,
 `.jfmod-glP`, `.jfmod-glA` (`titleTop.scss`, `_golden.scss`), `.jfmod-playTime`, `.jfmod-pin` (`_golden.scss`). It brings the time back beside the button, not in it: *Play in one line* below stands.
 
 **The TV's pill keeps one footprint (TVR20; approved by the user 2026-12-12, "approve", on the mockup `reviews/tv-response/ux-mockup`, idea 2, with its departures 1 and 2; built, not accepted, gate 1, TV only).** On the TV's movie and series title pages Play's glass is the same size in every state of the page, so the actions' glass after it never moves: on its way, Play, Resume, Download, not aired, a file on its way, Retry ([title-pages.md](title-pages.md), TVR23). This replaces "Download alone in its glass, no time" on the TV; the computer, a tablet and the phone keep it.
@@ -45,7 +45,7 @@ keeps its fill. Play grows in its glass; ♥ and ⋮ stand in a second glass Bφ
 - **A label that is not a button** stands in the same place, outlined: a **Bφ⁻⁶ line of white at φ⁻² (38.2 %)**, ink at **φ⁻¹ (61.8 %)**, not a focus stop: **Airs 19 Dec** for an episode not aired (a button with `aria-disabled` before), and, beyond the mockup's drawn states, the download block's own word while a movie's file is on its way (**Downloading**, **Queued**, **Stalled**, **Importing**, **Failed**, **Unaired**) and **Not Downloaded** for a viewer who cannot download.
 - A movie with no file whose page has no download at all keeps the one pill, as before.
 
-Code: `TvPill`, `TvMainPlace`, `seriesPillState`, `moviePillState` in `TitlePage.tsx`; `PillLines` in `SeriesEpisodes.tsx`; `.jfmod-pillT`, `.jfmod-slot`, `.jfmod-quiet`, `.jfmod-mi` in `tvResponse.scss`; `data-jfmod-no-download` set by `NativeEntryDetails.tsx` ends the slot when no download will come.
+Code: `TvPill`, `TvMainPlace`, `seriesPillState`, `moviePillState` in `TitlePage.tsx`; `PillLines` in `playParts.tsx`; `.jfmod-pillT`, `.jfmod-slot`, `.jfmod-quiet`, `.jfmod-mi` in `tvResponse.scss`; `data-jfmod-no-download` set by `NativeEntryDetails.tsx` ends the slot when no download will come.
 
 **Play in one line (ds.t20): the user's review of the production copy, 2026-11-26, built, not accepted.** "The length in buttons -
 remove it, movies have in details and episode got in the bottom part": Play and Resume carry no second line any more (no time
