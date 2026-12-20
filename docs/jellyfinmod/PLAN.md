@@ -3232,6 +3232,25 @@ first card's own frame 173 to 197 ms, Search 82 to 103 ms, Movies 64 to 79 ms. L
 dashboard's routes, a few ms each. Computed styles of every element and screenshots of 18 pages are the same in both builds, TV and
 computer 1440 × 900, also after other pages had loaded their styles; only Settings differs, in the text of the bundle's own id. Not run: real Chrome, the phone and tablet, TV 1280 × 720, the light theme, the LG TV, the Codex review.
 
+**ip.11 Requests that wait for Home, 2026-12-20: built (not accepted), gate 1.** The same approval. Until Home stands (ip.10's
+signal) these are held: the notifications, the download queue, Quick Connect and the SyncPlay groups (the closed menus of the bar are
+drawn then, or when pressed) and the three reads of titles without a file, unless this browser has no kept answer to draw from. Health
+is asked once (`usePluginHealth` takes the capabilities' read), and the cast lines of Home's rows share one request. While the queue is
+unread the Not Downloaded marks stay hidden, as before, so none shows and then changes; at a start this now lasts until Home stands
+plus the read (1.5 s at most). Everything the hero and the rows draw from leaves when it did. Health drives which features show; the
+"Reload the page" notice after a server update reads the settings overview, not Health. No upstream file is changed.
+
+Measured as ip.10. This change alone, against ip.10, TV, CPU 6×, 12 runs each: text 1088 to 1046 ms, first card 1223 to 1158 ms.
+ip.10 and ip.11 together against before: 28 to 26 requests, 21 to 13 of them before the hero's text. TV, CPU 6×, 12
+runs each: text 1102 to 1030 ms, first card 1230 to 1135 ms, Home still 1228 to 1132 ms, script to the text 540 to 488 ms, first
+request 682 to 639 ms. With 250 ms added to every answer, 9 runs: text 2314 to 2246 ms, first card 2648 to 2566 ms. With no slowing:
+text 354 to 342 ms, first card 382 to 342 ms. No kept answers, CPU 6×: text 1119 to 1053 ms, first card 1259 to 1166 ms. The computer
+1440 × 900, CPU 6×: text 1125 to 1070 ms, first card 1293 to 1218 ms. Openings, TV, CPU 6×: a title page three seconds after Home 211
+to 146 ms, in the first card's frame 174 to 208 ms, Search 82 to 102 ms, Movies 62 to 77 ms. A start with a download on a Home card
+(queue answer given in the browser, not a live download), CPU 6×: the mark shows 1448 to 1349 ms after the start on the TV, about 0.1 s
+after its card. `card-progress.mjs` fails the same five checks on the old build and the new (beta's Season 1 card and the queue count)
+and passes the same others. Not run: as ip.10, and a live download.
+
 **ip.9 Opening times from the TV, 2026-12-19: built (not accepted), a diagnostic to remove once the cause of the slow openings is
 found.** The user: "I just opened Tulsa king as series page and it took 5-6 seconds to show it. Add time logs to analyze where it
 sticks". TV layout only: a title page, or Home as the app starts, that takes more than 1.5 s to stand sends one text to the server's

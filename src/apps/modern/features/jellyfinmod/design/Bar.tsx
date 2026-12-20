@@ -12,8 +12,11 @@ import { playbackManager } from 'components/playback/playbackmanager';
 import { pluginManager } from 'components/pluginManager';
 import { PluginType } from 'constants/pluginType';
 import Events from 'utils/events';
-import { useSyncPlayGroups, QUERY_KEY } from 'apps/modern/features/syncPlay/hooks/api/useSyncPlayGroups';
+import { QUERY_KEY } from 'apps/modern/features/syncPlay/hooks/api/useSyncPlayGroups';
+import { useQuery } from '@tanstack/react-query';
+import type { GroupInfoDto } from '@jellyfin/sdk/lib/generated-client';
 import { queryClient } from 'utils/query/queryClient';
+import { useHomeStands } from '../utils/homeStands';
 import RemotePlayMenu from 'apps/modern/components/AppToolbar/menus/RemotePlayMenu';
 import RemotePlayActiveMenu from 'apps/modern/components/AppToolbar/menus/RemotePlayActiveMenu';
 import SyncPlayMenu from 'apps/modern/components/AppToolbar/menus/SyncPlayMenu';
@@ -126,7 +129,9 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
     const [scrolled, setScrolled] = useState(false);
     const [fit, setFit] = useState('');
     const barRef = useRef<HTMLDivElement>(null);
-    const { data: groups } = useSyncPlayGroups();
+    // The closed menus, and what they ask the server for, wait for Home to stand (ip.11); the SyncPlay one reads its groups for the label.
+    const stands = useHomeStands();
+    const { data: groups } = useQuery<GroupInfoDto[]>({ queryKey: QUERY_KEY, enabled: false });
     useLayoutEffect(() => {
         const measure = () => {
             const bar = barRef.current;
@@ -250,9 +255,9 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
                 {tv && <span className='clock'>{clock.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>}
             </div>
         </Root>
-        <DesignMenus.Provider value><SyncPlayMenu open={anchor?.kind === 'sync'} anchorEl={anchor?.el} onMenuClose={close} />
+        {(stands || anchor) && <DesignMenus.Provider value><SyncPlayMenu open={anchor?.kind === 'sync'} anchorEl={anchor?.el} onMenuClose={close} />
             {playerInfo && !playerInfo.isLocalPlayer ? <RemotePlayActiveMenu open={anchor?.kind === 'cast'} anchorEl={anchor?.el} onMenuClose={close} playerInfo={playerInfo} /> :
                 <RemotePlayMenu open={anchor?.kind === 'cast'} anchorEl={anchor?.el} onMenuClose={close} />}
-            <AppUserMenu open={anchor?.kind === 'user'} anchorEl={anchor?.el} onMenuClose={close} /></DesignMenus.Provider>
+            <AppUserMenu open={anchor?.kind === 'user'} anchorEl={anchor?.el} onMenuClose={close} /></DesignMenus.Provider>}
     </>;
 };

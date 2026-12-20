@@ -11,6 +11,7 @@ import { type EntryDetail, getEntries, GRAB_EVENT } from '../api/modApi';
 import { entryDetailQuery } from '../hooks/useEntries';
 import { aggregateProgress, asNewVersion, batchProgress, describeDownload, downloadProgress, type DownloadProgress, isUnderWay } from '../constants/queue';
 import { batchEpisodes, currentRowFor, finishedRow, packEpisodeView, packHolds, useQueue, useQueueCapability } from '../hooks/useQueue';
+import { useHomeStands } from '../utils/homeStands';
 import type { QueueRow } from '../types/queue';
 
 import { type DownloadMarkLink, paintDownloadMark, ringLink } from '../components/DownloadStateMark';
@@ -636,7 +637,9 @@ const DownloadMarks: FC = () => {
     const [grabbed, setGrabbed] = useState(false);
     // Nothing on its way on the page: still read once a minute, so a grab made on another device shows without a navigation
     // (P4.FU10). Opening a page, a reload and coming back to the tab read at once.
-    const queue = useQueue({ enabled: capability.available, poll: watching || grabbed ? 'cards' : 'slow' });
+    // At the app's start the read waits for Home to stand (ip.11).
+    const stands = useHomeStands();
+    const queue = useQueue({ enabled: capability.available && stands, poll: watching || grabbed ? 'cards' : 'slow' });
     const [placed, setPlaced] = useState(0);
     const onPlaced = useCallback(() => setPlaced(value => value + 1), []);
     const { placements, seriesEntries, place } = usePlacements(api, user?.Id, onPlaced);
@@ -691,6 +694,7 @@ const DownloadMarks: FC = () => {
         const onPage = () => {
             readingSince.current = Date.now();
             document.documentElement.classList.add(READING_CLASS);
+            if (!stands) return;
             window.clearTimeout(cap);
             cap = window.setTimeout(endReading, READING_MS);
             refetch({ cancelRefetch: false }).catch(() => undefined);
@@ -707,7 +711,7 @@ const DownloadMarks: FC = () => {
             window.clearTimeout(cap);
             endReading();
         };
-    }, [readable, refetch]);
+    }, [readable, refetch, stands]);
 
     useEffect(() => {
         let timer: number | undefined;

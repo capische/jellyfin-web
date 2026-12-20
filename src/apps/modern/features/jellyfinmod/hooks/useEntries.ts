@@ -6,8 +6,9 @@ import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 import { useApi } from 'hooks/useApi';
 import { queryClient } from 'utils/query/queryClient';
 
-import { type EntryDetail, type EntryQuery, getEntries, getEntry, getPluginHealth } from '../api/modApi';
+import { type EntryDetail, type EntryQuery, getEntries, getEntry } from '../api/modApi';
 import { QUEUE_POLL_MS } from '../constants/queue';
+import { pluginHealthQuery } from './useAcquisition';
 
 /**
  * Entries for the current scope.
@@ -31,12 +32,15 @@ export const useEntries = (params: EntryQuery = {}) => {
     return useQuery(getEntriesQuery(api, params, user?.Id));
 };
 
-/** Whether the plugin is installed and answering. Drives graceful degradation. */
+/**
+ * Whether the plugin is installed and answering. Drives graceful degradation. It takes the capabilities' own read when that is under
+ * way or has just answered, so the start asks Health once (ip.11).
+ */
 export const usePluginHealth = () => {
     const { api, user } = useApi();
     return useQuery({
         queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'Health'],
-        queryFn: ({ signal }) => getPluginHealth(api!, { signal }),
+        queryFn: () => queryClient.fetchQuery({ ...pluginHealthQuery(api), staleTime: 10_000 }),
         enabled: !!api && !!user?.Id,
         retry: false,
         staleTime: 5 * 60 * 1000

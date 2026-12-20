@@ -9,6 +9,7 @@ import { getKeyName } from 'scripts/keyboardNavigation';
 
 import { airedLabel, cardPath, daysAgo, missesEarlier, type NewReleaseCard, seasonsLine, stillOf } from '../hooks/useNewReleases';
 import { openReleasePickerForEntry } from '../integration/openPicker';
+import { useHomeStands } from '../utils/homeStands';
 import { isBackKey } from '../shell/dpadModals';
 import { getEntryPath, seriesEpisodePath } from '../utils/entryLinks';
 import { Cloud, Icon, type IconName } from './Icon';
@@ -74,12 +75,14 @@ const SLIDE_MS = 382;
 
 export const useNotifications = () => {
     const { api, user } = useApi();
+    const stands = useHomeStands();
     return useQuery({
         queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'Notifications'],
         queryFn: async ({ signal }) => (await api!.axiosInstance.get<NotificationList>(api!.basePath + '/JellyfinMod/Notifications', {
             signal, headers: api!.authorizationHeader ? { Authorization: api!.authorizationHeader } : undefined
         })).data,
-        enabled: !!api && !!user?.Id,
+        // At the app's start the bell waits for Home (ip.11).
+        enabled: !!api && !!user?.Id && stands,
         // An older plugin answers 404: no bell, and it is not asked again.
         retry: false,
         refetchInterval: 5 * 60 * 1000,

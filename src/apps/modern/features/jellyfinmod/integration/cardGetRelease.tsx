@@ -13,6 +13,7 @@ import { getEntries, getEntry } from '../api/modApi';
 import { isEpisodeItem, sameItemId } from '../constants/versions';
 import { PACKS_CAPABILITY, RELEASES_CAPABILITY, usePluginCapabilities } from '../hooks/useAcquisition';
 import { FileState } from '../types/entry';
+import { homeStands, useHomeStands } from '../utils/homeStands';
 import { lastKnown } from '../utils/lastKnown';
 import { announce } from './announce';
 import { DOWNLOAD_ANCHORS, registerCardMenuItem } from './moreMenuItem';
@@ -226,7 +227,7 @@ const placeAll = (root: ParentNode, packs: boolean) => {
  * grouping), so series and seasons are read apart, each by its own count. Kept in this browser between starts; the
  * catalog's refresh on library changes (`queryClientEventHandler`) reads it again.
  */
-const emptyFoldersQuery = (api: Api | undefined, userId: string | undefined) => {
+const emptyFoldersQuery = (api: Api | undefined, userId: string | undefined, stands = homeStands()) => {
     const kept = lastKnown<string[]>(`jfmod-emptyFolders:${api?.basePath}:${userId}`);
     return queryOptions({
         queryKey: ['JellyfinMod', api?.basePath, userId, 'EmptyFolders'],
@@ -261,7 +262,8 @@ const emptyFoldersQuery = (api: Api | undefined, userId: string | undefined) => 
         },
         initialData: () => (api && userId ? kept.read() : undefined),
         initialDataUpdatedAt: 0,
-        enabled: !!api && !!userId,
+        // With the last start's answer to draw from, it is read again once Home stands (ip.11).
+        enabled: query => !!api && !!userId && (stands || !query.state.data),
         staleTime: 5 * 60 * 1000,
         retry: false
     });
@@ -316,7 +318,7 @@ const placeholderMark = (card: Element, on: boolean) => {
 
 /** Keeps `data-jfmod-empty` on the cards of every user, from the first frame each card is drawn in. */
 const useEmptyMarks = (api: Api | undefined, userId: string | undefined) => {
-    const ids = useQuery(emptyFoldersQuery(api, userId)).data;
+    const ids = useQuery(emptyFoldersQuery(api, userId, useHomeStands())).data;
     useLayoutEffect(() => {
         if (!ids) return;
         const empty = new Set(ids);

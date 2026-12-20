@@ -1,5 +1,5 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import { getPluginHealth } from '../api/modApi';
 import { lastKnown } from '../utils/lastKnown';
@@ -27,12 +27,7 @@ type Health = Awaited<ReturnType<typeof getPluginHealth>>;
 
 const keptHealth = (api: Api | undefined) => lastKnown<Health>('jfmod-health:' + (api?.basePath ?? ''));
 
-/**
- * The whole Health answer behind {@link usePluginCapabilities}, one shared read per server (P7.Q16 reads `traktInstalled`).
- * The last answer this browser had is drawn from at once and read again at the start (P1.FU23): every Download waits
- * on it, and without it a page drawn before the read answered had no cloud. A failed read forgets it.
- */
-export const usePluginHealthSummary = (api: Api | undefined, enabled = true) => useQuery({
+export const pluginHealthQuery = (api: Api | undefined) => queryOptions({
     queryKey: ['JellyfinMod', api?.basePath, 'HealthCapabilities'],
     queryFn: async ({ signal }) => {
         try {
@@ -46,10 +41,16 @@ export const usePluginHealthSummary = (api: Api | undefined, enabled = true) => 
     },
     initialData: () => (api ? keptHealth(api).read() : undefined),
     initialDataUpdatedAt: 0,
-    enabled: !!api && enabled,
     retry: false,
     staleTime: 5 * 60 * 1000
 });
+
+/**
+ * The whole Health answer behind {@link usePluginCapabilities}, one shared read per server (P7.Q16 reads `traktInstalled`).
+ * The last answer this browser had is drawn from at once and read again at the start (P1.FU23): every Download waits
+ * on it, and without it a page drawn before the read answered had no cloud. A failed read forgets it.
+ */
+export const usePluginHealthSummary = (api: Api | undefined, enabled = true) => useQuery({ ...pluginHealthQuery(api), enabled: !!api && enabled });
 
 /** Whether this server's plugin can search releases (administrators only). */
 export const useAcquisitionAvailable = (api: Api | undefined, enabled: boolean) =>
