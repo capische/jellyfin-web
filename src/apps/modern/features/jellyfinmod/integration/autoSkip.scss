@@ -1,9 +1,9 @@
 /* Auto-skip countdown (IDB3; design C chosen by the user 2026-12-04, "C, keep white text, white ring on TV, remove in X"; sized
    as the player's own controls, the user 2026-12-04, "Same as controls"; guide autoskip-countdown.md). One glass pill that
    fills primary blue over 5 s, a round × at its right end.
-   In em of the player's type (14.88px computer, 20px TV, 14.4px phone), as the control bar: the pill is `.actbar` (0.382em
-   padding, 3em corners, so 3.764em high around a 3em button) and × is `.dbtn` (3em round, 1.6em glyph). The sentence keeps
-   mockup C's step: B = 0.6875em, the sentence and its side padding Bφ¹ = 1.1124em. No inset, gap, min() or max(): webOS 6. */
+   Size Small (pr.11, the user 2026-12-20, reviews/skip-size): Bφ^1.5 high, 2.49rem of the player's type (37 px computer, 50 px
+   TV), 40 px on touch. The pill keeps the control bar's proportions (0.382em padding round a 3em ×, 1.6em glyph, 3.764em in all)
+   at its own em; the sentence and its side padding are Bφ^-½ = 0.951rem. No inset, gap, min() or max(): webOS 6. */
 .jfmod-capSlot {
     position: fixed;
     z-index: 4;
@@ -23,8 +23,9 @@
     position: relative;
     display: flex;
     align-items: center;
-    padding: 0.382em 0.382em 0.382em 1.1124em;
+    padding: 0.382em 0.382em 0.382em 0.951rem;
     border-radius: 3em;
+    font-size: 0.6615rem;
     color: #fff;
 
     /* The player's glass: the card-glass dark recipe; black 66 % without blur on the TV and where blur is missing. */
@@ -34,6 +35,8 @@
     transition: opacity 0.236s ease, transform 0.236s ease;
 }
 
+/* 40 px high, the touch minimum. */
+.layout-mobile .jfmod-cap { font-size: 10.627px; }
 .dev-phone .jfmod-cap { flex: 1 1 auto; }
 
 /* Rises Bφ¹ in, sinks B out. */
@@ -56,9 +59,9 @@
     }
 }
 
-/* The sentence at Bφ¹ / 600 in the mod font, white over the glass and over the blue. */
+/* The sentence at Bφ^-½ / 600 in the mod font, white over the glass and over the blue. */
 .jfmod-capSay {
-    font: 600 1.1124em/1 'jfmod-inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+    font: 600 0.951rem/1 'jfmod-inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
     white-space: nowrap;
 }
 
@@ -85,7 +88,7 @@
     transition: width 0.1s linear;
 }
 
-/* left 1em of its Bφ¹ type = the pill's Bφ¹ padding, so both copies of the label line up. */
+/* left 1em of its type = the pill's side padding, so both copies of the label line up. */
 .jfmod-capClip .jfmod-capSay {
     position: absolute;
     top: 50%;
@@ -93,7 +96,7 @@
     transform: translateY(-50%);
 }
 
-/* × : the controls' round button (`.dbtn`: 3em, glyph 1.6em), Bφ¹ from the sentence; bare at rest like every other × (the
+/* × : the controls' round button (`.dbtn`: 3em, glyph 1.6em) at the pill's em; bare at rest like every other × (the
    user 2026-12-05: "let's be consistent"), a white 14.6 % (φ⁻⁴) disc on hover. */
 .jfmod-capX {
     position: relative;
@@ -128,6 +131,16 @@
 
 .dev-phone .jfmod-capX { margin-left: auto; }
 
+/* A finger gets the pill's whole 40 px height. */
+.layout-mobile .jfmod-capX::after {
+    content: '';
+    position: absolute;
+    top: -0.382em;
+    right: -0.382em;
+    bottom: -0.382em;
+    left: -0.382em;
+}
+
 /* A white ring (the user's choice over the shared primary one), so it stays visible over the blue fill. Two rules: webOS 6
    (Chromium 79) has no :focus-visible and would drop a selector list holding it, the TV's :focus with it. */
 .jfmod-capX:focus-visible {
@@ -142,18 +155,17 @@
 
 /* Skip with the controls (skp.1, reviews/player-skip, approved by the user 2026-12-13; pr.10, the user 2026-12-19): the Skip
    button (skip-button.md) in the pill's place, while playback is inside a segment that has counted down. Its values are that
-   guide's, in rem as there: 0.9 type at 600, 3.764 high (the pill's and the control bar's height), 0.888 side padding, 6.09
-   minimum width, a 1.26 glyph 0.27 after the label (a margin: webOS 6 has no flex gap), white 85.4 % with #101010 ink, white on
+   guide's, in rem as there: 0.951 type at 600, 2.49 high (the pill's height; 40 px on touch), 0.747 side padding, a 0.834
+   glyph 0.179 after the label (a margin: webOS 6 has no flex gap), white 85.4 % with #101010 ink, white on
    hover, press 0.96 in 0.146 s, the 0.15em primary ring. */
 .jfmod-capSkip {
     display: flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    min-width: 6.09rem;
-    height: 3.764rem;
+    height: 2.49rem;
     margin: 0;
-    padding: 0 0.888rem;
+    padding: 0 0.747rem;
     border: 0;
     border-radius: 3rem;
     background: rgba(255, 255, 255, 0.854);
@@ -165,16 +177,18 @@
 /* Over the design system's `button { font: inherit; color: inherit }` of the player page. */
 .jfmod-capSlot .jfmod-capSkip {
     color: #101010;
-    font: 600 0.9rem/1 'jfmod-inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+    font: 600 0.951rem/1 'jfmod-inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
 }
 
 .jfmod-capSkip svg {
     flex: none;
-    width: 1.26rem;
-    height: 1.26rem;
-    margin-left: 0.27rem;
+    width: 0.834rem;
+    height: 0.834rem;
+    margin-left: 0.179rem;
     fill: currentColor;
 }
+
+.layout-mobile .jfmod-capSkip { height: 40px; }
 
 .jfmod-capSkip:hover { background: #fff; }
 

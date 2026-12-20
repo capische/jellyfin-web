@@ -726,10 +726,9 @@ html.jfmod-chrome.jfmod-chromePlayer {
     --jfmod-chrome-error: #ff7b72;
 
     /* Skip Intro, Skip Outro and Skip Recap (upstream `.skip-button`, the user 2026-11-07: "It should be the same" as Play): the title
- * page's Play button's look, in rem because the player sits outside `.jfds`: 0.9 type at 600, round, white 85.4% with #101010
- * ink, white on hover, glyph 1.26 with a 0.27 gap, press 0.96 in 0.146s. Its height is the control bar's (the user 2026-12-04,
- * "Match the controls"): 3.764, a 3 button and 0.382 padding each side, as the countdown pill; its side padding Hφ⁻³ 0.888 and
- * minimum width Hφ¹ 6.09 follow from that height H. Its right edge lines up with the control pills (the s2 gutter) and it sits 1.618 (φ) above
+ * page's Play button's look, in rem because the player sits outside `.jfds`: 0.951 type at 600, round, white 85.4% with #101010
+ * ink, white on hover, glyph 0.834 with a 0.179 gap, press 0.96 in 0.146s. Size Small (pr.11, the
+ * user 2026-12-20): Bφ^1.5 high, 2.49, as the countdown pill, 40 px on touch; side padding 0.747. Its right edge lines up with the control pills (the s2 gutter) and it sits 1.618 (φ) above
  * upstream's 8rem, clear of the remaining time. On a phone held upright (the user 2026-12-04, "Fine": clear of the remaining
  * time and seek bar), where the control pills wrap to two rows, it sits at 12rem, the top of the time row and the countdown
  * pill's phone place, plus a φ⁻² 0.382 gap; held sideways the pills share one row and 9.618 is already clear. */
@@ -752,16 +751,16 @@ html.jfmod-chrome.jfmod-chromePlayer {
     .skip-button {
         box-sizing: border-box;
         justify-content: center;
-        gap: 0.27rem;
-        min-width: 6.09rem;
-        height: 3.764rem;
+        gap: 0.179rem;
+        min-width: 0;
+        height: 2.49rem;
         margin-right: calc(18px * 2.6180339887 * var(--jfmod-scale, 1));
-        padding: 0 0.888rem;
+        padding: 0 0.747rem;
         border-radius: 3rem;
         background: rgba(255, 255, 255, 0.854);
         color: #101010;
         font-family: 'jfmod-inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
-        font-size: 0.9rem;
+        font-size: 0.951rem;
         font-weight: 600;
         white-space: nowrap;
         transition: opacity 0.2s ease-out, background-color 0.236s $ease, transform 0.236s $ease;
@@ -769,9 +768,12 @@ html.jfmod-chrome.jfmod-chromePlayer {
 
     /* The computer's right edge on the s2 gutter (18 px · φ²), lined up with the countdown and the pills (skp.1, the user
        2026-12-13); a phone keeps 3.3 %, the touch layouts and the TV set their own. */
-    &.layout-mobile .skip-button { margin-right: 3.3%; }
+    &.layout-mobile .skip-button {
+        height: 40px;
+        margin-right: 3.3%;
+    }
 
-    .skip-button .material-icons { font-size: 1.26rem; }
+    .skip-button .material-icons { font-size: 0.834rem; }
     .skip-button:hover { background: #fff; }
 
     .skip-button:active {

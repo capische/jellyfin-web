@@ -3,7 +3,7 @@
 **Status — design C approved by the user, 2026-12-04 ("C, keep white text, white ring on TV, remove in X", mockup
 `reviews/introdb-native/autoskip-v2/index.html?d=C`; it replaces the first approved card of the same day, with Skip still the
 default for Intro and Credits); gate 1 look approved, then sized as the player's own controls (user, 2026-12-04: "all those
-should be the same or used golden ratio", chose "Same as controls"); built, not accepted (IDB3).** Phone, TV and real Chrome follow at gate 2.
+should be the same or used golden ratio", chose "Same as controls"), then Small (pr.11, the user 2026-12-20, workspace `reviews/skip-size`); built, not accepted (IDB3).** Phone, TV and real Chrome follow at gate 2.
 
 Upstream's per-user *Settings › Playback › Media Segment Actions* keeps its three choices; **Skip** now counts down 5 s before
 it skips, **Ask to Skip** is the plain [Skip button](skip-button.md) as before, **None** is off. Intro, Recap (pr.8, the user
@@ -28,7 +28,7 @@ says *Recap* without an answer. English only; image subtitles are not read. Upst
 - **The fill** — the whole pill fills primary `#00a4dc` from the left over the 5 s, in 0.1 s linear steps, inside the pill's
   round shape. The sentence is drawn twice, once on the glass and once inside the fill, clipped with it (the Resume
   technique), so it stays white over both.
-- **×** — the controls' round button (`.dbtn` values: 3em, 1.6em glyph, the size of Play/Pause), white glyph, bare at rest like every other × in the app (`.rb`, the notifications bar's ×; the user 2026-12-05), white 14.6 % (φ⁻⁴) on hover, pressed to 96 %. Its `aria-label`, `title` and
+- **×** — the controls' round button (`.dbtn` proportions: 3em, 1.6em glyph, at the pill's em), white glyph, bare at rest like every other × in the app (`.rb`, the notifications bar's ×; the user 2026-12-05), white 14.6 % (φ⁻⁴) on hover, pressed to 96 %. Its `aria-label`, `title` and
   `data-tip` read *Cancel*. TV: × takes focus and shows a white ring, 0.15em wide at 0.15em offset (the user's choice over
   the shared primary ring, so it shows over the blue); a keyboard focus on a computer shows the same ring.
 - **Phone** — the pill spans the width with Up Next's 5 % margins (12em up); × sits at the right end. On the iPhone held upright ([player-controls.md](player-controls.md), gate 1 built, not accepted) it spans the s0 gutters and sits s-1 above the bottom block.
@@ -61,9 +61,8 @@ says *Recap* without an answer. English only; image subtitles are not read. Upst
 
 ## Sizes
 
-In em of the player's type (14.88px computer, 20px TV, 14.4px phone), the em of the control bar, so the pill and the control
-bar are one height and × is the size of Play/Pause on every layout (user, 2026-12-04, "Same as controls"; the
-[Skip button](skip-button.md) has the same height):
+Small (pr.11, the user 2026-12-20): the pill is Bφ^1.5 high, as the [Skip button](skip-button.md). Its em is 0.6615rem (9.84px
+computer, 13.23px TV) and 10.627px on touch, where it stays 40 px high and × answers a finger over the whole height:
 
 | Value | em | From |
 | --- | --- | --- |
@@ -71,18 +70,19 @@ bar are one height and × is the size of Play/Pause on every layout (user, 2026-
 | Pill corners | 3 | `.actbar` |
 | × size | 3 | `.dbtn`, as Play/Pause |
 | × glyph | 1.6 | `.dbtn` |
-| Pill height (0.382 + 3 + 0.382) | 3.764 | the control bar's |
-| Sentence (600, Inter), its left padding, × to sentence | 1.1124 | mockup C's step Bφ¹, B = 0.6875em |
+| Pill height (0.382 + 3 + 0.382) | 3.764 | Bφ^1.5; 40 px on touch |
+| × to sentence | 1.1124 | mockup C's step |
+| Sentence (600, Inter) and its left padding | 0.951rem | Bφ^-½ |
 
 | Layout | Pill | × | Sentence |
 | --- | --- | --- | --- |
-| Computer | 56px | 44.6px | 16.6px |
-| TV | 75.3px | 60px | 22.2px |
-| Phone | 54.2px | 43.2px | 16px |
+| Computer | 37px | 29.5px | 14.2px |
+| TV | 49.8px | 39.7px | 19px |
+| Phone | 40px | 31.9px (40px to touch) | 13.7px |
 
 Exceptions: the place (9.618em up, the right edge on the computer's s2 gutter, the TV's s-1 above the title; the phone's 5 % and
 12em, the touch layouts' s-1 above the bottom block); the TV ring's 0.15em. Mockup C
-drew the pill at 60.2px with a 46.6px × on a computer; the controls' sizes replace those.
+drew the pill at 60.2px with a 46.6px × on a computer; Small replaces that.
 
 Code: `integration/autoSkip.ts` (`showPill`, `countDownToSkip`, `followControls`, `creditsUpNext`), `integration/autoSkip.scss`; thin adapters
 in `mediaSegmentManager.ts`, `mediaSegmentSettings.ts` and `video/index.js` (PHASE7 §3.2).
