@@ -5,10 +5,10 @@
    - the title line's buttons: φ² high, φ⁻¹ (.618em) sides and corners, φ⁻² (.382em) from the edge, icon 1em, text .854em 600; the
      Appearance button φ² square, its letters φ^½ (1.272em) high; the dot of a second that is on φ⁻²;
    - a style row: one stop φ³ (4.236em) high, a φ (1.618em) label line (the name, and the value at .854em in 61.8 % ink at the
-     right, blue while not yet kept) over a φ² (2.618em) track of equal φ (1.618em) cells over the full width, 1em in from each side;
+     right) over a φ² (2.618em) track of equal φ (1.618em) cells over the full width, 1em in from each side;
    - Size: seven cells, the letter A at the anchors (.786 / 1.272 / 1.618em, φ^-½ … φ) and φ⁻² (.382em) dots between; the current
      a blue A or a φ⁻¹ (.618em) blue dot; Color: six 2·φ⁻¹ (1.236em) dots spread over the same width, the current ringed φ⁻⁴
-     (.146em) dark and white; while a step is not yet kept the kept value shows as a φ⁻⁵ (.09em) hollow ring or an underlined A;
+     (.146em) dark and white;
    - focus: the TV's 12 % fill and .236em ring, rounded φ⁻¹ (.618em); off the TV the keyboard's .135em.
    Named exception: off the TV a size cell, the title line's buttons and More Options are 40 px (the pointer's target), so the column
    is at least 280 px and the row's sides.
@@ -159,8 +159,6 @@
     color: rgba(255, 255, 255, 0.618);
 }
 
-.jfmod-ssRow.jfmod-ssPend .jfmod-ssValue { color: var(--primary, #00a4dc); }
-
 .jfmod-ssTrack {
     display: flex;
     align-items: center;
@@ -196,20 +194,6 @@
         height: 0.618em;
         background: var(--primary, #00a4dc);
     }
-
-    &.kept b {
-        text-decoration: underline;
-        text-underline-offset: 0.236em;
-    }
-
-    &.kept i {
-        width: 0.618em;
-        height: 0.618em;
-        background: transparent;
-    }
-
-    &.kept i,
-    &.kept .jfmod-ssDot { box-shadow: 0 0 0 0.09em rgba(255, 255, 255, 0.618); }
 }
 
 .jfmod-ssDot {

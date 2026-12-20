@@ -169,8 +169,6 @@ export const showDesignSheet = (options: DesignSheetOptions) => {
         });
         dlg.addEventListener('close', () => {
             clearTimeout(timer);
-            // A previewed size or colour that was never confirmed goes back however the list closes.
-            subtitles?.draft?.revert();
             if (resolved) return;
             if (selected === null) {
                 if (anchor?.closest('.jfmod-dsPlayer')) {

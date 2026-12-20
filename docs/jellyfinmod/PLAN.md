@@ -3337,3 +3337,7 @@ tracks, Dual Subtitles, and the Appearance of each with More Options) in place o
 and goes off when the first becomes its track. Checked with real playback in Playwright Chromium on the TV (1920×1080) and the
 computer (1440×900) against a local 12.4 environment. Not run: the phone and tablet matrix, 1280×720, real Chrome, the G2, German and
 Ukrainian on screen, the first-use delay of an embedded track on the Pi, the Codex review.
+
+**Status 2026-12-20: ss.7 built, gate 1 (not accepted).** The user on the G2: a size changed with Left and Right was lost on Back, and
+there is no Save. A step in the menu's Size and Color rows is now saved at once; the not-yet-kept marks are gone. The panel's value
+lists still keep with OK and go back with Back.

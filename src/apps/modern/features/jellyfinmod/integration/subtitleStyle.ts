@@ -55,7 +55,7 @@ export const writeAppearance = (settings: Appearance, profile: SubtitleProfile =
     (playbackManager.getCurrentPlayer() as { updateSubtitleAppearance?: () => void } | null)?.updateSubtitleAppearance?.();
 };
 
-/** Preview on focus, commit on OK, revert on Back or close (Astra's change): one value at a time differs from the committed set,
+/** The menu commits every step (ss.7). The panel previews on focus, commits on OK and reverts on Back: one value at a time differs from the committed set,
  * so moving to another row previews only that row's value. Pointer hover never previews (the caller asks only for remote focus). */
 export const createDraft = (profile: SubtitleProfile = 'primary') => {
     let committed = readAppearance(profile);

@@ -4,7 +4,8 @@
 it replaces ss.3's Style column (approved 2026-12-16), whose Size and Color rows it keeps. The Appearance icons are
 Aa First: Aa on the first list, two letters on the second (the user, 2026-12-18, "2 Aa First: this one"). The panel is round 1's
 redraw on glass (approved 2026-12-15). Built, not accepted: gate 1 (TV 1920×1080 and the computer 1440×900) only.
-Tasks ss.1 (panel), ss.3 (Size and Color), ss.6 (the menu, Dual).
+Tasks ss.1 (panel), ss.3 (Size and Color), ss.6 (the menu, Dual), ss.7 (a step saves at once; the user, 2026-12-19: "we don't have save
+button").
 
 Code: `design/SubtitleStyle.tsx` (the views, the title line and the keys), `design/subtitleStyle.scss`, `integration/subtitleStyle.ts`
 (values, names, the draft, the second subtitle's tracks), `Letters` and `DualLetters` in `design/Icon.tsx`, the Subtitles branch of
@@ -38,7 +39,7 @@ the right says where you can go.
   the control never change; the height is the view's own, up to the menus' 20em on the TV and 80 % elsewhere, and a list too long for
   it ends on a whole row and scrolls (`.jfmod-ssTracks`).
 - **Size** and **Color** rows: each one stop φ³ (4.236em) high, rounded φ⁻¹, 1em in: a φ (1.618em) label line (the name; the value at
-  .854em in 61.8 % ink at the right, primary while a step is not yet kept) over a φ² track of the row's full width. **More Options**
+  .854em in 61.8 % ink at the right) over a φ² track of the row's full width. **More Options**
   is a menu row with a 1em chevron; it opens the panel on this view's profile.
 - **Size**, seven steps as A · · A · · A: the letter A (600, 85.4 % white) at the three anchors, .786 / 1.272 / 1.618em
   (φ^-½, φ^½, φ), and .382em (φ⁻²) 61.8 % dots between. The current step: a primary A or a .618em (φ⁻¹) primary dot.
@@ -60,7 +61,6 @@ the right says where you can go.
   **Green #00ff00** (608's full green; the panel's Green is the same since ss.3, upstream's #008000 was too dark on video),
   Magenta, Red, as 1.236em (2·φ⁻¹) dots with a 1 px 50 % white edge spread over the same track. The current one is ringed .146em
   dark and .146em white (φ⁻⁴). A colour saved in the panel (a grey, Blue, Black) reads by its name; Right steps to White.
-- While a step is not yet kept, the kept value shows as a φ⁻⁵ (.09em) 61.8 % hollow ring (a dot) or an underlined A.
 - **Focus:** the TV's 12 % fill and menus.md's .236em primary ring round the whole row or button; off the TV the keyboard's .135em
   ring on 8 %, none for a pointer. Named exception: off the TV a size cell, the title line's buttons and More Options are 40 px (the
   pointer's target), so the column is at least 280 px and the row's sides.
@@ -75,12 +75,11 @@ the right says where you can go.
 | a track | Left / Right | the title line's left button (Dual or ‹; none when no pair is possible) / Appearance |
 | the first, last row | Up, Down | the title line's left button (one loop) |
 | the title line | Left, Right; Down; Up | the other button; the current track, or Size; the last row |
-| Size, Color | Left, Right; OK | a step the subtitle shows at once; keeps it |
+| Size, Color | Left, Right | a step the subtitle shows and the device keeps at once |
 | anywhere | Back, or OK on ‹ | one view back, on the button that led there; from Subtitles, Back closes the menu |
 
-- Leaving a row, a change of view and any close of the menu (outside click, the controls timing out) drop a step not yet kept.
-  Nothing seeks.
-- **Pointer:** a click on a step keeps it at once and focuses its row; hover changes nothing (no preview); the D-pad still steps
+- There is nothing to confirm: Back, a change of view and any close of the menu leave the value as it was last stepped. Nothing seeks.
+- **Pointer:** a click on a step keeps it at once and focuses its row; hover changes nothing; the D-pad still steps
   right after a click. The wheel over the list scrolls the tracks and changes no value.
 - The panel's Back (or ×) returns to the view it was opened from, with the focus on More Options.
 
