@@ -1,5 +1,7 @@
 import React, { type FC, type PropsWithChildren, useLayoutEffect, useState, createContext, useRef } from 'react';
 import browser from 'scripts/browser';
+import { ApiContext, type JellyfinApiContext, useApi } from 'hooks/useApi';
+import { ServerConnections } from 'lib/jellyfin-apiclient';
 import './design.scss';
 import './cardRatings.scss';
 import './titleTop.scss';
@@ -103,7 +105,25 @@ const asComputer = (device: Device) => (device === 'tablet' && navigator.maxTouc
 /** The layout the title page takes now, outside React. */
 export const pageDevice = () => asComputer(readEnvironment().device);
 
+/**
+ * The server, user and api the app's own root already knows. A root drawn into a page (`renderComponent`) starts with none: its
+ * provider reads the user from a promise and the api in a later effect, so under load a title page's own reads (its episodes, its
+ * language names) waited a second behind other work at 20x (Instant pages, ip.14). A mod root takes the last full context while
+ * it is the same server and the same signed-in user, and its provider's own once that is in.
+ */
+let known: Required<JellyfinApiContext> | undefined;
+const useKnownApi = () => {
+    const outer = useApi();
+    if (outer.api && outer.user && outer.serverId) {
+        if (known?.api !== outer.api || known.user !== outer.user || known.serverId !== outer.serverId) known = { api: outer.api, user: outer.user, serverId: outer.serverId };
+        return known;
+    }
+    const client = ServerConnections.currentApiClient();
+    return known && client?.serverId() === known.serverId && client.getCurrentUserId() === known.user.Id && client.accessToken() === known.api.accessToken ? known : outer;
+};
+
 export const Root: FC<PropsWithChildren<{ className?: string; tabletAsComputer?: boolean }>> = ({ children, className = '', tabletAsComputer }) => {
+    const api = useKnownApi();
     const ref = useRef<HTMLDivElement>(null);
     const [raw, setEnv] = useState(readEnvironment);
     const env = tabletAsComputer ? { ...raw, device: asComputer(raw.device) } : raw;
@@ -126,6 +146,6 @@ export const Root: FC<PropsWithChildren<{ className?: string; tabletAsComputer?:
     useLayoutEffect(() => {
         if (ref.current?.contains(document.activeElement)) buttonFocus(document.activeElement, env.device);
     }, [env.device]);
-    return <DesignContext.Provider value={env.device}><div ref={ref} className={`jfds jfmod-tvResponse dev-${env.device} layout-${env.layout}${env.noBlur ? ' no-bf' : ''} ${className}`} data-theme={env.theme}
-        onFocusCapture={event => buttonFocus(event.target, env.device)} onBlurCapture={event => buttonFocus(event.target)}>{children}</div></DesignContext.Provider>;
+    return <ApiContext.Provider value={api}><DesignContext.Provider value={env.device}><div ref={ref} className={`jfds jfmod-tvResponse dev-${env.device} layout-${env.layout}${env.noBlur ? ' no-bf' : ''} ${className}`} data-theme={env.theme}
+        onFocusCapture={event => buttonFocus(event.target, env.device)} onBlurCapture={event => buttonFocus(event.target)}>{children}</div></DesignContext.Provider></ApiContext.Provider>;
 };

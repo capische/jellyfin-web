@@ -83,7 +83,15 @@ export const useQueue = ({ enabled, poll }: UseQueueOptions) => {
     // A queue made private since the last read answers 403; what was read before is not shown any more, until a read succeeds
     // again (Codex review of the upgrade status, P2 4, and its re-review, P2 3).
     const adminOnly = isQueueAdminOnly(query.error) || denied.has(key);
-    return { ...query, data: adminOnly ? undefined : query.data, adminOnly };
+    // Read through, never spread: a spread reads every field of the answer, so each caller was drawn again whenever the queue
+    // was read, and every card on Home asks (`useQueueVisible`; the hidden Home redrew at a title's press, ip.14).
+    return new Proxy(query, {
+        get: (target, prop) => {
+            if (prop === 'adminOnly') return adminOnly;
+            if (prop === 'data') return adminOnly ? undefined : target.data;
+            return Reflect.get(target, prop);
+        }
+    }) as typeof query & { adminOnly: boolean };
 };
 
 const IMPORT_FINISHED = new Set(['seeding']);

@@ -1,7 +1,8 @@
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 import { useQuery } from '@tanstack/react-query';
 import { useApi } from 'hooks/useApi';
-import React, { type FC, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { type FC, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { appHost } from 'components/apphost';
 import globalize from 'lib/globalize';
 import layoutManager from 'components/layoutManager';
@@ -24,7 +25,7 @@ import { Button } from './Controls';
 import { DownloadMark } from './StateMark';
 import { TitleRow as Section } from './TitleRow';
 import { TrackField, ChooseRow } from './TrackField';
-import { readTitle, runTitleCommand, type TitleCard, type TitleCommand, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
+import { readSections, readTitle, runTitleCommand, type TitleCard, type TitleCommand, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
 import { DesignMediaMarks, QuietTrack, videoQuiet } from './MediaMarks';
 import { fileSources, findSource, linesOfSize, sameItemId, streamMarks } from '../constants/versions';
 import { DOWNLOAD_ANCHORS, type MoreMenuItem, registerMoreMenuItem } from '../integration/moreMenuItem';
@@ -174,7 +175,7 @@ const castCards = (cards: TitleCard[]) => {
     const actors = cards.filter(card => card.attributes['data-type'] === 'Actor');
     return actors.length ? actors : cards;
 };
-type Sections = ReturnType<typeof readTitle>['sections'];
+type Sections = ReturnType<typeof readSections>;
 const footSections = (sections: Sections, seriesMain: boolean, type: string) => sections.filter(section => !(seriesMain && section.cards.some(isSeasonCard)))
     .map(section => (sectionRank(section.key) === 0 && type !== 'Person' ? { ...section, cards: castCards(section.cards) } : section))
     .sort((a, b) => sectionRank(a.key) - sectionRank(b.key));
@@ -1116,6 +1117,74 @@ const useRatingsSettled = (view: HTMLElement, shown: boolean) => {
 /** A button of the head's action pill (the episode row's pager is an `.actbar.static`). */
 const HEAD_ACTION = '.actbar:not(.static) button';
 
+/** The controller's rows under the head, and anything inside them. */
+const SECTIONS = '.detailVerticalSection, #childrenContent';
+const touchesSections = (records: MutationRecord[]) => records.some(record => {
+    const target = record.target instanceof Element ? record.target : record.target.parentElement;
+    return !!target?.closest(SECTIONS) || [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)]
+        .some(node => node instanceof Element && (node.matches(SECTIONS) || !!node.querySelector(SECTIONS)));
+});
+
+interface FootState {
+    dirty: boolean; deferred: boolean; held: boolean; timer: number | undefined;
+    /** The rows last read, and the rows the page shows: a transition read but not drawn yet is drawn at once by a key. */
+    next: Sections | null; committed: Sections | null;
+}
+/** The rows read and drawn in a task of their own, a transition React can interrupt, so a key press is served first. */
+const buildLater = (view: HTMLElement, state: FootState, set: (sections: Sections) => void) => {
+    if (state.timer !== undefined) return;
+    state.timer = window.setTimeout(() => {
+        state.timer = undefined;
+        if (!state.dirty) return;
+        state.dirty = false;
+        const next = readSections(view);
+        state.next = next;
+        startTransition(() => set(next));
+    });
+};
+
+/**
+ * A series' page on the TV and a computer is shown with its head and episode row first (Instant pages, ip.14): Cast, Guest Stars,
+ * More Like This, chapters, extras and About, all below the fold, are built after it is shown, in a later task.
+ * Their place below the fold is held meanwhile (`jfmod-footWait`), so nothing moves and the page keeps its scrollbar; a key
+ * pressed before they are in builds them at once, so Down still finds Cast. Every other page draws its rows with its head.
+ * Returns whether the rows may draw before their first build (no rows yet is not the same as rows on their way).
+ */
+interface FootRowsOptions {
+    root: React.RefObject<HTMLDivElement>; view: HTMLElement; state: FootState; placeheld: boolean; type: string; drawn: boolean;
+    built: Sections | null; set: (sections: Sections) => void;
+}
+const useFootRows = ({ root, view, state, placeheld, type, drawn, built, set }: FootRowsOptions) => {
+    // A series' rows sit under its episodes row, below the fold; a movie's first row is in its first screen and comes with the head.
+    const deferred = placeheld && type === 'Series';
+    state.deferred = deferred;
+    state.held = deferred && !drawn;
+    useLayoutEffect(() => {
+        state.committed = built;
+    }, [state, built]);
+    useEffect(() => {
+        if (deferred && drawn && state.dirty) buildLater(view, state, set);
+    }, [view, state, deferred, drawn, set]);
+    useEffect(() => {
+        const node = root.current;
+        if (!node || !deferred) return;
+        const now = () => {
+            if (state.held) return;
+            clearTimeout(state.timer);
+            state.timer = undefined;
+            const next = state.dirty ? readSections(view) : state.next;
+            state.dirty = false;
+            if (!next || next === state.committed) return;
+            state.next = next;
+            flushSync(() => set(next));
+        };
+        // Before the page's own keys and the app's navigation, which then find the rows in place.
+        node.addEventListener('keydown', now, true);
+        return () => node.removeEventListener('keydown', now, true);
+    }, [root, view, state, deferred, set]);
+    return !deferred;
+};
+
 interface TitlePageProps {
     view: HTMLElement;
     type: string;
@@ -1128,7 +1197,10 @@ interface TitlePageProps {
 /** ds.js head/actbar/sect/season and ds2.js title pages. No controller-owned element is painted here. */
 const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt, item: initialItem, onDrawn }) => {
     const [environment, setEnvironment] = useState<{ type: string; art: string; item?: BaseItemDto }>({ type: initialType, art: initialArt, item: initialItem });
-    const [model, setModel] = useState(() => readTitle(view, initialItem));
+    const [model, setModel] = useState(() => readTitle(view, initialItem, false));
+    // The rows under the head, read apart from it: null until first built (`useFootRows`).
+    const [built, setBuilt] = useState<Sections | null>(null);
+    const foot = useRef<FootState>({ dirty: true, deferred: false, held: true, timer: undefined, next: null, committed: null });
     const shownItem = useRef(initialItem);
     const ref = useRef<HTMLDivElement>(null);
     const focused = useRef(false);
@@ -1142,8 +1214,31 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
         return () => ownership.release();
     }, [view, device]);
     useLayoutEffect(() => {
-        const read = () => setModel(readTitle(view, shownItem.current));
-        const observer = new MutationObserver(read);
+        const state = foot.current;
+        const read = (rows: boolean) => {
+            state.dirty ||= rows;
+            setModel(readTitle(view, shownItem.current, false));
+            if (!state.dirty) return;
+            if (!state.deferred) {
+                state.dirty = false;
+                setBuilt(readSections(view));
+            } else if (!state.held) {
+                buildLater(view, state, setBuilt);
+            }
+        };
+        // The controller builds its hidden page in many steps (a read each): one read of it a frame, and its rows only when they
+        // changed. It read the whole page, every card, and drew the page again on each step (29 times opening a series, ip.14).
+        let frame = 0;
+        let rows = false;
+        const observer = new MutationObserver(records => {
+            rows ||= touchesSections(records);
+            frame ||= requestAnimationFrame(() => {
+                frame = 0;
+                const changed = rows;
+                rows = false;
+                read(changed);
+            });
+        });
         const source = view.querySelector('.detailPageWrapperContainer');
         if (source) observer.observe(source, { childList: true, subtree: true, attributes: true, characterData: true });
         observer.observe(view, { attributes: true, attributeFilter: ['class', 'data-jfmod-placeholder', 'data-ds-tracks-mounted', 'data-jfmod-download-state', 'data-jfmod-no-download'] });
@@ -1151,15 +1246,18 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
             const { detail } = event as CustomEvent<{ type: string; art: string; item?: BaseItemDto }>;
             shownItem.current = detail.item;
             setEnvironment(detail);
-            read();
+            read(true);
         };
+        const change = () => read(false);
         view.addEventListener('ds-title-update', update);
-        view.addEventListener('change', read, true);
-        read();
+        view.addEventListener('change', change, true);
+        read(true);
         return () => {
             observer.disconnect();
+            cancelAnimationFrame(frame);
+            clearTimeout(state.timer);
             view.removeEventListener('ds-title-update', update);
-            view.removeEventListener('change', read, true);
+            view.removeEventListener('change', change, true);
         };
     }, [view]);
     const item = environment.item;
@@ -1188,6 +1286,7 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
     const known = !!model.title && !series.pending && !series.loading && stillsLoaded && (redesign || ratingsSettled);
     const { drawn, waitClass, trackHold } = usePlaceheld(view, placeheld, known, headArt, item, !!model.title);
     useEffect(() => setShown(drawn), [drawn]);
+    const footReady = useFootRows({ root: ref, view, state: foot.current, placeheld, type: environment.type, drawn, built, set: setBuilt }) || built !== null;
     useEffect(() => {
         // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
         if (device !== 'tv' || !drawn || !focusOwnership.current?.owned()
@@ -1259,7 +1358,7 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
     const pill = commands.length > 0 && <TitlePill view={view} item={item} commands={commands} series={series} split={splitKind(device, environment.type)}
         redesign={redesign} download={download} state={model} />;
     // A series' seasons are the slider's now: no season row (ds.t14).
-    const sections = footSections(model.sections, seriesPage, environment.type);
+    const sections = footSections(built ?? [], seriesPage, environment.type);
     const reading = <TitleReading type={environment.type} model={model} item={item} redesign={redesign}
         facts={<TitleFacts view={view} type={environment.type} model={model} />} />;
     // A person's page takes the golden title head and rows on a computer (ds.t15); phone, tablet and TV keep its old head.
@@ -1283,8 +1382,9 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
             {!redesign && reading}
             <Slot view={view} name='augment' />
         </Head></Screen1>
-        <div className='plain titlefoot'><Slot view={view} name='sections' /><FootRows view={view} sections={sections} series={series} serverId={item?.ServerId} strip={!redesign} />
-            {redesign && item && <AboutFoot view={view} model={model} item={item} series={series} />}</div>
+        <div className={'plain titlefoot' + (footReady ? '' : ' jfmod-footWait')}><Slot view={view} name='sections' />
+            {footReady && <FootRows view={view} sections={sections} series={series} serverId={item?.ServerId} strip={!redesign} />}
+            {footReady && redesign && item && <AboutFoot view={view} model={model} item={item} series={series} />}</div>
     </div>;
 };
 export const TitlePage: FC<TitlePageProps> = props => <Root tabletAsComputer><Content {...props} /></Root>;
