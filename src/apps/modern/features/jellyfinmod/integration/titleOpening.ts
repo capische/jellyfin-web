@@ -2,6 +2,8 @@ import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 import type { ApiClient } from 'jellyfin-apiclient';
 import { ItemAction } from 'constants/itemAction';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
+import { getItemQuery } from 'hooks/useItem';
+import { queryClient } from 'utils/query/queryClient';
 
 import { titlePressed } from './openingLog';
 import { openItemRead } from './sharedItemRead';
@@ -54,6 +56,9 @@ const readOpened = (target: Element, card: HTMLElement) => {
     if (!id || !client) return;
     const read: Promise<BaseItemDto> = openItemRead(client, client.getCurrentUserId(), id);
     drawFirst?.(id, openedType(id), client, read);
+    // Upstream's theme music asks for the same item as the page shows (`themeMediaPlayer.js`): it takes this read (ip.15).
+    queryClient.query({ ...getItemQuery(ServerConnections.getApi(client.serverId()), id, client.getCurrentUserId()), queryFn: () => read })
+        .catch(() => undefined);
 };
 document.addEventListener('click', event => {
     const card = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-id][data-type]') : null;

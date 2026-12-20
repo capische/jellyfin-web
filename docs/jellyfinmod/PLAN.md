@@ -3340,6 +3340,78 @@ Movies grid card; the phone's loading row keeps its height. A movie without a fi
 text under its buttons moved up 17 px on the TV (13 px on the computer), since that page came with no main button. Not run: real Chrome, the phone and tablet, TV 1280 × 720, the light theme, a switch to another user, a
 real title without a file, the LG TV, the Codex review.
 
+**ip.14 A series' head first, its rows after, 2026-12-20: built (not accepted), gate 1.** The user: "yes, build the page code and
+repeated calls fixes". A profile with source maps (Chromium, TV 1920 × 1080, CPU 20×, staging 28096 read through a proxy that drops
+writes) showed the page never idle and its time spread over work done more than once: the mod re-read upstream's hidden page 29
+times while the controller filled it (290–325 ms of script on a series), the hidden Home redrew every card at the press (the queue
+hook handed each card a new object on every fetch state), and each new React root of the page waited a render or two for the
+signed-in user before its first read (1–1.3 s). On a computer and the TV a series' page now builds the buttons, tracks, ratings and
+episodes row first and the rows under them (Cast, Guest Stars, Next Up, More Like This, extras, About's foot) after it is shown, in a
+task a key press is served before; their place is held a screen high, so nothing moves, and a key pressed before they come builds
+them before the page's own key handler runs, so Down reaches Cast. A movie's first row is in its first screen (its top at 723 of
+1080 px on the TV), so a movie builds its rows with its head as before. On every page the hidden page is read once a frame and its
+rows only when they changed; the page's roots take the app's known server, user and token at once; Home's cards keep their answer.
+Look and rules: `design/guides/title-pages.md`, The head first. No upstream file is changed.
+
+**ip.15 One read each, 2026-12-20: built (not accepted), gate 1.** The user, on the wasted reads ("title details and seasons are each
+read twice, and Live TV is checked although this show has nothing there"): "fix these". One read of the item (upstream's theme
+music takes the press's read; a movie's file chooser takes the streams from the visit's read), of the seasons (upstream's
+controller takes the page's read, asked with both sets of fields) and of the entry (the watched refresh no longer takes upstream's
+first binding for a toggle) per opening. A series' Upcoming schedule is not read for a user without the Live TV permission, nor when
+the user's views have no Live TV, which the server lists exactly when Live TV is on for the user (the permission, and a tuner or a
+second service); a user who hid any view from My Media, or views not read yet, count as yes. The opening's entry reads go out at
+once with `fetch` (axios sent its request 0.5 s after it was asked, at CPU 20×, behind the page being built; a series' row waits
+for it), with axios as the fallback. Freshness unchanged: watched, progress and files come from the visit's own read. Upstream
+patch: `itemDetails/index.js`, two adapters (PHASE7.md §3.2). Rules: the guide, One read each.
+
+Measured for both together on beta's server with a copy of each build in front of it (before: `feat/instant-pages` at 199438e9c9),
+Chromium, one browser at a time, builds alternated, a fresh profile per run, medians of 9, in ms from the press, before to after:
+first frame (title, text and picture), the main button focused (the computer focuses nothing: buttons shown), the row (a series:
+the episodes row; a movie: its first row in view), the last part, and requests from the press to 4 s after the page stands. **The
+Mac was loaded** (load average 7–9: indexing and a second agent's builds) during the final run; at TV 20× its spread was 1–1.5 s,
+so TV 20× is also given from the run before the last fixes (movie rows still deferred, the item seed before the first frame), taken
+under a lighter load; the series' path did not change between them.
+
+| | first frame | main button | row | last part | requests |
+|---|---|---|---|---|---|
+| TV 6×, show selected 1 s | 73 to 76 | 681 to 575 | 681 to 575 | 691 to 575 | 16 to 13 |
+| TV 6×, show pressed at once | 194 to 200 | 689 to 567 | 689 to 566 | 696 to 581 | 16 to 13 |
+| TV 6×, movie selected 1 s | 66 to 65 | 437 to 431 | 452 to 440 | 542 to 506 | 11 to 9 |
+| TV 6×, movie pressed at once | 182 to **189** | 476 to 462 | 469 to 457 | 544 to 495 | 11 to 9 |
+| computer 6×, show selected 1 s | 88 to **93** | 929 to 823 | 929 to 823 | 948 to 823 | 16 to 13 |
+| computer 6×, show pressed at once | 223 to 223 | 918 to 816 | 918 to 816 | 936 to 816 | 17 to 14 |
+| computer 6×, movie selected 1 s | 79 to **83** | 480 to 479 | 514 to 486 | 581 to 548 | 11 to 9 |
+| computer 6×, movie pressed at once | 211 to **217** | 512 to **526** | 512 to **527** | 599 to 575 | 12 to 10 |
+| TV 20×, show selected 1 s (lighter load) | 230 to 240 | 1881 to 1820 | 1939 to 1820 | 2108 to 1820 | 16 to 13 |
+| TV 20×, show pressed at once (lighter load) | 593 to 571 | 2224 to 1900 | 2224 to 1900 | 2282 to 1952 | 16 to 13 |
+| TV 20×, show selected 1 s (loaded) | 323 to 306 | 2416 to **2728** | 2785 to 2728 | 3042 to 2728 | 16 to 13 |
+| TV 20×, show pressed at once (loaded) | 1179 to 748 | 2736 to 2486 | 2847 to 2486 | 2969 to 2604 | 16 to 13 |
+| TV 20×, movie selected 1 s (loaded) | 258 to **303** | 1897 to 1879 | 1928 to 1914 | 2080 to 1993 | 11 to 9 |
+| TV 20×, movie pressed at once (loaded) | 712 to 720 | 1899 to 1828 | 1963 to 1852 | 2190 to 2018 | 11 to 9 |
+
+**Slower:** the first frame by 3–7 ms at 6× in four of eight cases (the item seed was moved after the first frame's start, which did
+not remove it); a movie pressed at once on the computer shows its buttons 14 ms later; at TV 20× under load a show selected first shows
+its buttons later (the page now shows buttons and row together; the spread there is over a second, the lighter run had them 61 ms
+sooner). Requests gone: the second item read (show and movie), the second seasons read and the Live TV programs (show), the movie's
+third item read and its second entry read; `config.json` is still read once per React root.
+
+Passed on local beta (Playwright Chromium): TV 1920 × 1080 and computer 1440 × 900, a series' rows held at "shown" and no box of the
+head moved when they came, layout shift 0, and a movie has no hold; one key while the rows are held builds them before the key's
+handler (3 of 3 at CPU 20×); Down from the main button through every section the same pressed at once and after the rows came (movie:
+tracks, Cast, About; series: episodes, Cast, Guest Stars, Next Up, About); reads per opening on a movie, a series and a season's
+card; a Live TV view in the user's views still reads the schedule (views answered in the browser), none without it; an episode's
+page; marking watched (one entry read at the opening, a toggle reads it again; restored); Get Another Quality opens the release
+dialog from the page's More (closed, nothing grabbed); played for real 72 s, Back and opened again: the page showed the server's
+fresh state (beta's server marked the 180 s test file played, so Resume itself was not reached; restored); ip.13's behaviour checks
+(preload, Back to the same card and scroll, early OK and arrows, a cast member's page and Back, Play, the season card, opening again,
+sign out and in, no spinner); the phone's row and foot in the same place as before. During those checks beta's Jellyfin stopped once
+on its own `WebSocketController.DisposeAsync` exception while many browsers closed at once; it was started again. Not run: real
+Chrome, the LG TV, tablet, TV 1280 × 720, the light theme, a movie and a series without a file (beta has none; staging's entry list
+could not be read through the test's read-only proxy), a server with real Live TV, the Codex review. A series' held place starts 52 px
+above the bottom of the TV's screen (47 px on the computer), so that strip is briefly empty where Cast's heading begins. Left alone:
+upstream's hidden controller still builds its own cards and cast (about 300 ms at 20×), each React root reads `config.json`, and a
+season's page reads its episodes twice.
+
 **ip.9 Opening times from the TV, 2026-12-19: built (not accepted), a diagnostic to remove once the cause of the slow openings is
 found.** The user: "I just opened Tulsa king as series page and it took 5-6 seconds to show it. Add time logs to analyze where it
 sticks". TV layout only: a title page, or Home as the app starts, that takes more than 1.5 s to stand sends one text to the server's

@@ -1,9 +1,12 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import type { Api } from '@jellyfin/sdk/lib/api';
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
+import type { UserDto } from '@jellyfin/sdk/lib/generated-client/models/user-dto';
 import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 
 import { useApi } from 'hooks/useApi';
+import { getUserViewsQuery } from 'hooks/api/useUserViews';
+import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { queryClient } from 'utils/query/queryClient';
 
 import { type EntryDetail, type EntryQuery, getEntries, getEntry } from '../api/modApi';
@@ -122,7 +125,9 @@ const keepItemFacts = (api: Api, userId: string, items: NativeItem[]) => {
 export const nativeSeasonsQuery = (api: Api, userId: string, seriesId: string) => queryOptions({
     queryKey: ['JellyfinMod', api.basePath, userId, 'NativeSeasons', seriesId],
     queryFn: async ({ signal }) => {
-        const items = (await getShowApi(api).getSeasons({ seriesId, userId, fields: [ItemFields.ChildCount] }, { signal })).data.Items ?? [];
+        // Upstream's controller draws its season cards from the same read (`sharedSeasons`): both fields' sets, one request (ip.15).
+        const fields = [ItemFields.ChildCount, ItemFields.ItemCounts, ItemFields.PrimaryImageAspectRatio, ItemFields.CanDelete, ItemFields.MediaSourceCount];
+        const items = (await getShowApi(api).getSeasons({ seriesId, userId, fields }, { signal })).data.Items ?? [];
         keepItemFacts(api, userId, items);
         return items;
     },
@@ -131,6 +136,29 @@ export const nativeSeasonsQuery = (api: Api, userId: string, seriesId: string) =
     staleTime: 2000,
     retry: false
 });
+
+/**
+ * A series' seasons for upstream's item detail controller (`renderChildren`), as its `apiClient.getSeasons` answered: the page's
+ * own read when it is in flight or just answered, so one opening reads the seasons once (ip.15). None without the server's api.
+ */
+export const sharedSeasons = (serverId: string, userId: string, seriesId: string) => {
+    const api = ServerConnections.getApi(serverId);
+    return api && queryClient.query(nativeSeasonsQuery(api, userId, seriesId)).then(items => ({ Items: items, TotalRecordCount: items.length }));
+};
+
+/**
+ * Whether this user can have Live TV programs. Not without the Live TV permission. Otherwise the server lists a Live TV view exactly
+ * when Live TV is on for the user (Jellyfin's `LiveTvManager.IsEnabledForUser`: the permission, and a tuner or a second service), and
+ * programs exist only then; but a view the user hid from My Media is left out of the list, so a user who hid any view, or views not
+ * read yet, count as yes and a server with Live TV never loses a series' schedule (ip.15).
+ */
+export const mayHaveLivePrograms = async (client: { serverId: () => string; getCurrentUser: () => Promise<UserDto> }) => {
+    const user = await client.getCurrentUser();
+    if (user.Policy && !user.Policy.EnableLiveTvAccess) return false;
+    if (!user.Id || user.Configuration?.MyMediaExcludes?.length) return true;
+    const views = queryClient.getQueryData(getUserViewsQuery(ServerConnections.getApi(client.serverId()), { userId: user.Id }).queryKey);
+    return !views?.Items || views.Items.some(view => view.CollectionType === 'livetv');
+};
 
 /** A season's Jellyfin episodes. */
 export const nativeEpisodesQuery = (api: Api, userId: string, seriesId: string, seasonId: string) => queryOptions({
@@ -142,9 +170,29 @@ export const nativeEpisodesQuery = (api: Api, userId: string, seriesId: string, 
 });
 
 /** Starts reading the entry of a native page's item (for a season, its series'), unless it is fresh already. */
+/**
+ * A GET of the plugin's API that leaves at once. Axios sends its request a few promise turns after it is asked, and at an opening
+ * those turns queue behind the page being built: the entry's read left 0.5 s after it was asked (CPU 20x), and a series' episodes
+ * row waits for it (ip.15). Any failure goes the usual way, through axios.
+ */
+const getNow = async <T>(api: Api, path: string, signal: AbortSignal): Promise<T> => {
+    const response = await fetch(api.basePath + path, { headers: api.authorizationHeader ? { Authorization: api.authorizationHeader } : {}, signal });
+    if (!response.ok) throw new Error(String(response.status));
+    return response.json() as Promise<T>;
+};
+
 export const prefetchNativeEntry = (api: Api, userId: string, jellyfinItemId: string) => {
-    queryClient.fetchQuery(entryIdQuery(api, userId, jellyfinItemId)).then(entryId => (entryId ?
-        queryClient.prefetchQuery(entryDetailQuery(api, userId, entryId)) : undefined)).catch(() => undefined);
+    queryClient.query({
+        ...entryIdQuery(api, userId, jellyfinItemId),
+        queryFn: ({ signal }) => getNow<{ items: { id: string }[] }>(api, '/JellyfinMod/Entries?jellyfinItemId=' + encodeURIComponent(jellyfinItemId) + '&limit=1', signal)
+            .catch(() => getEntries(api, { jellyfinItemId, limit: 1 }, { signal }))
+            .then(result => result.items[0]?.id ?? null)
+    }).then(entryId => (entryId ?
+        queryClient.query({
+            ...entryDetailQuery(api, userId, entryId),
+            queryFn: ({ signal }) => getNow<EntryDetail>(api, '/JellyfinMod/Entries/' + encodeURIComponent(entryId), signal)
+                .catch(() => getEntry(api, entryId, { signal }))
+        }) : undefined)).catch(() => undefined);
 };
 
 /** Starts the reads a native series or season page draws its missing seasons or episodes from (P1.FU11). */

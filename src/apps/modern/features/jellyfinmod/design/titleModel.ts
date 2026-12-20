@@ -223,7 +223,20 @@ export const itemText = (item: BaseItemDto) => {
 };
 export type TitleText = ReturnType<typeof itemText>;
 
-export const readTitle = (view: HTMLElement, item?: BaseItemDto) => {
+/** The controller's rows under the head (Cast, More Like This, chapters, extras, seasons), each with its cards. */
+export const readSections = (view: HTMLElement) => {
+    const host = view.querySelector('.detailPageWrapperContainer');
+    const sections = Array.from(host?.querySelectorAll<HTMLElement>('.detailVerticalSection, #childrenContent > .verticalSection') ?? []).filter(section => shown(section) && !section.querySelector('#childrenContent > .verticalSection')).flatMap(section => {
+        const cards = Array.from(section.querySelectorAll<HTMLElement>('.card, .listItem, .jfmod-missingSlot')).filter(node => !node.parentElement?.closest('.card, .listItem, .jfmod-missingSlot')).map(cardOf);
+        return cards.length ? [{ key: section.id || section.getAttribute('data-type') || section.className, title: text(section.querySelector('h2')), cards }] : [];
+    });
+    // The template has More from Season above the cast; the mockup's episode page has it below.
+    const fromSeason = (key: string) => (key.includes('moreFromSeasonSection') ? 1 : 0);
+    sections.sort((a, b) => fromSeason(a.key) - fromSeason(b.key));
+    return sections;
+};
+
+export const readTitle = (view: HTMLElement, item?: BaseItemDto, withSections = true) => {
     const host = view.querySelector('.detailPageWrapperContainer');
     const name = host?.querySelector('.nameContainer');
     const primaryName = name?.querySelector('.itemName, h3') ?? name?.querySelector('h1');
@@ -237,13 +250,6 @@ export const readTitle = (view: HTMLElement, item?: BaseItemDto) => {
         const node = host?.querySelector(selector);
         return node && shown(node) && text(node) ? [{ text: text(node), href: node.querySelector('a')?.getAttribute('href') }] : [];
     });
-    const sections = Array.from(host?.querySelectorAll<HTMLElement>('.detailVerticalSection, #childrenContent > .verticalSection') ?? []).filter(section => shown(section) && !section.querySelector('#childrenContent > .verticalSection')).flatMap(section => {
-        const cards = Array.from(section.querySelectorAll<HTMLElement>('.card, .listItem, .jfmod-missingSlot')).filter(node => !node.parentElement?.closest('.card, .listItem, .jfmod-missingSlot')).map(cardOf);
-        return cards.length ? [{ key: section.id || section.getAttribute('data-type') || section.className, title: text(section.querySelector('h2')), cards }] : [];
-    });
-    // The template has More from Season above the cast; the mockup's episode page has it below.
-    const fromSeason = (key: string) => (key.includes('moreFromSeasonSection') ? 1 : 0);
-    sections.sort((a, b) => fromSeason(a.key) - fromSeason(b.key));
     const details = item && hasItemDetails(item.Type) ? itemDetails(item) : Array.from(host?.querySelectorAll('.detailsGroupItem') ?? []).map(inlineOf);
     const { line, by, byWords } = byLine(details);
     return { downloadKind: view.dataset.jfmodDownloadState, noDownload: view.hasAttribute('data-jfmod-no-download'), title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by, byWords, tracks: readTracks(view, host ?? null), image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
@@ -252,7 +258,8 @@ export const readTitle = (view: HTMLElement, item?: BaseItemDto) => {
         tags: inlineOf(host?.querySelector('.itemTags')),
         details: [...details.filter(parts => parts !== line), ...Array.from(host?.querySelectorAll('#seriesAirTime:not(.hide), .itemMiscInfo-secondary:not(.hide)') ?? []).map(inlineOf)].filter(parts => parts.length),
         links: Array.from(host?.querySelectorAll<HTMLAnchorElement>('.itemExternalLinks a') ?? []).map(node => ({ label: text(node), href: node.getAttribute('href')!, command: node.classList.contains('itemAction') ? node : undefined })),
-        commands: Array.from(host?.querySelectorAll<HTMLElement>('.mainDetailButtons > button, .jfmod-entryActions > button, .jfmod-entryActions > a') ?? []).filter(shown).map(commandOf), sections };
+        commands: Array.from(host?.querySelectorAll<HTMLElement>('.mainDetailButtons > button, .jfmod-entryActions > button, .jfmod-entryActions > a') ?? []).filter(shown).map(commandOf),
+        sections: withSections ? readSections(view) : [] };
 };
 
 /** Native handlers receive the real painted opener; custom-element toggles keep their original element/state. */

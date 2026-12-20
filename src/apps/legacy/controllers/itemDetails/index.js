@@ -54,6 +54,7 @@ import 'elements/emby-select/emby-select';
 
 import 'styles/scrollstyles.scss';
 import { sharedItemRead } from 'apps/modern/features/jellyfinmod/integration/sharedItemRead';
+import { mayHaveLivePrograms, sharedSeasons } from 'apps/modern/features/jellyfinmod/hooks/useEntries';
 
 /** Item types that use a list view for their children. */
 const LIST_VIEW_TYPES = [
@@ -1376,7 +1377,8 @@ function renderChildren(page, item) {
     const userId = apiClient.getCurrentUserId();
 
     if (item.Type == 'Series') {
-        promise = apiClient.getSeasons(item.Id, {
+        // JellyfinMod (ip.15): the title page's own read of the seasons, with these fields too.
+        promise = sharedSeasons(apiClient.serverId(), userId, item.Id) ?? apiClient.getSeasons(item.Id, {
             userId: userId,
             Fields: fields
         });
@@ -1632,7 +1634,8 @@ function renderChannelGuide(page, apiClient, item) {
 
 function renderSeriesSchedule(page, item) {
     const apiClient = ServerConnections.getApiClient(item.ServerId);
-    apiClient.getLiveTvPrograms({
+    // JellyfinMod (ip.15): no programs to read for a user without Live TV.
+    mayHaveLivePrograms(apiClient).then(may => (may ? apiClient.getLiveTvPrograms({
         UserId: apiClient.getCurrentUserId(),
         ImageTypeLimit: 1,
         HasAired: false,
@@ -1642,7 +1645,7 @@ function renderSeriesSchedule(page, item) {
         EnableUserData: false,
         Fields: 'ChannelInfo,ChannelImage',
         LibrarySeriesId: item.Id
-    }).then(function (result) {
+    }) : { Items: [] })).then(function (result) {
         if (result.Items.length) {
             page.querySelector('#seriesScheduleSection').classList.remove('hide');
         } else {

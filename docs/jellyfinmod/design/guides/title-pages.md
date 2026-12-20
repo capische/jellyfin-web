@@ -277,6 +277,46 @@ movie's and a series' page on a computer and the TV; the phone, the tablet and t
 - Code: `integration/titleFirst.tsx` (when it stands and goes), `design/TitleFirst.tsx`, `design/TitlePlaceholder.tsx`,
   `integration/titlePreload.ts`, the foot of `design/titleTop.scss`. Upstream's controller waits through `sharedItemRead.js`.
 
+## The head first, the rows after (ip.14, 2026-12-20)
+
+**Status: approved by the user 2026-12-20 ("yes, build the page code and repeated calls fixes"); built, not accepted, gate 1. Nothing
+looks different. A series' page on a computer and the TV; a movie's first row is in its first screen, so a movie, the phone, the
+tablet and the season, episode and person pages build their rows with their head, as before.**
+
+- **Order.** The buttons, the tracks, the ratings and the episodes row are built first. The rows under them (Cast, Guest Stars, Next
+  Up, More Like This, extras, collections and About's foot) are built after the page is shown, in a task of their own that a key
+  press is served before.
+- **Their place is held** a screen high (`.jfmod-footWait`, `tvResponse.scss`), so the page keeps its height and its scrollbar and
+  nothing on screen moves when they come. Their place starts just above the bottom edge (52 px on the TV, 47 px on the
+  computer), so for a moment that strip is empty where the first row's heading begins. A key pressed before they come builds them
+  at once, before the page's own key handler runs, so Down from the head reaches Cast as before. A page kept for Back keeps its rows.
+- **The hidden page is read once a frame.** Upstream's controller fills its hidden page in many steps; the page takes them once per
+  frame and reads the rows only when one of them changed (it read the whole page and drew it again at every step, 29 times on a series).
+- **No wait for the signed-in user.** The page's React roots take the app's known server and user from their first render
+  (`design/Root.tsx`), so their reads leave at mount; a new root used to find them a render or two later, about a second at CPU 20×.
+- **The hidden Home stays still.** Opening a title no longer draws every Home card again (`useQueue` hands each card the same answer).
+- Code: `design/TitlePage.tsx` (`useFootRows`, the read in `Content`), `design/titleModel.ts` (`readSections`), `design/Root.tsx`,
+  `hooks/useQueue.ts`.
+
+## One read each (ip.15, 2026-12-20)
+
+**Status: approved by the user 2026-12-20 (about the wasted reads: "fix these"); built, not accepted, gate 1. Nothing looks
+different; every layout.**
+
+- **The item once.** Upstream's theme music takes the read the press started (`readOpened` seeds its query); a movie's file chooser
+  takes the files' streams from the visit's fresh read instead of reading the item again (`mediaSourcesKey`).
+- **The seasons once.** Upstream's controller draws its season cards from the page's own read of a series' seasons, which asks for
+  both sets of fields (`sharedSeasons`, `hooks/useEntries.ts`).
+- **The entry once.** The watched mark's refresh starts from the button's state once upstream has bound it, so binding it is not
+  taken for a change (`usePlayedRefresh`); a real toggle still reads the entry again. The opening's entry reads go out on the press
+  (`fetch`, not axios, whose request left 0.5 s later behind the page being built), with axios as the fallback.
+- **No Live TV read where none can be.** A series' Upcoming schedule is not read for a user without the Live TV permission, nor
+  when the user's views have no Live TV: the server lists that view exactly when Live TV is on for the user (the permission, and a
+  tuner or a second service), and programs exist only then. A user who hid any view from My Media, or views not read yet, count as
+  Live TV, since a hidden view is left out of the list; a server that uses Live TV keeps the schedule (`mayHaveLivePrograms`).
+- Freshness stands: watched state, progress and files come from the visit's own read, never from the preload or an older answer.
+- Upstream patch: two lines in `itemDetails/index.js` (`renderChildren`, `renderSeriesSchedule`), PHASE7.md §3.2.
+
 ## Instant pages on the TV (ip.4–ip.5, 2026-12-16)
 
 **Status: approved by the user 2026-12-16 ("Instant pages mockup and the 5 decisions — approved", mockup

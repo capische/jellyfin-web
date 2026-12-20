@@ -45,16 +45,24 @@ export const usePlayedRefresh = (view: HTMLElement, refresh: () => void) => {
     useEffect(() => {
         const button = view.querySelector('.mainDetailButtons .btnPlaystate');
         if (!button) return;
-        let played = button.classList.contains('playstatebutton-played');
+        // Upstream's first `setItem` binds the button and sets its state after the page is mounted: that is the baseline, not a
+        // toggle (it read the entry again 2.5 s after every movie page opened, ip.15).
+        const state = () => (button.hasAttribute('data-id') ? button.classList.contains('playstatebutton-played') : undefined);
+        let played = state();
         let timer: number | undefined;
         const observer = new MutationObserver(() => {
-            const now = button.classList.contains('playstatebutton-played');
+            const now = state();
+            if (now === undefined) return;
+            if (played === undefined) {
+                played = now;
+                return;
+            }
             if (now === played) return;
             played = now;
             window.clearTimeout(timer);
             timer = window.setTimeout(() => refreshRef.current(), PLAYED_SETTLE_MS);
         });
-        observer.observe(button, { attributes: true, attributeFilter: ['class'] });
+        observer.observe(button, { attributes: true, attributeFilter: ['class', 'data-id'] });
         return () => {
             observer.disconnect();
             window.clearTimeout(timer);

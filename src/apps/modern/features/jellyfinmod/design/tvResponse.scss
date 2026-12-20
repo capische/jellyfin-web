@@ -221,6 +221,11 @@ html:not(.jfmod-startingPlayback) .jfds.jfmod-tvResponse.layout-tv.loadingportal
     }
 }
 
+// A movie's or a series' rows below the fold are built after the page is shown (Instant pages, ip.14): their place is held a
+// screen high meanwhile, so the page keeps its height and scrollbar and nothing moves when they come.
+.jfds.dev-tv .jfmod-footWait,
+.jfds.dev-computer .jfmod-footWait { min-height: 100vh; }
+
 // The backdrop fades in over the ground when it arrives, behind the fixed scrim; nothing else waits for it (Instant pages, ip.5;
 // the computer's too, ip.12).
 .jfds.dev-tv .jfmod-hero.jfmod-heroFade,
