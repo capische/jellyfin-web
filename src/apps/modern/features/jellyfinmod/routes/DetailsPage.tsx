@@ -6,7 +6,7 @@ import viewManager from 'components/viewManager/viewManager';
 import globalize from 'lib/globalize';
 import type { RestoreViewFailResponse } from 'types/viewManager';
 
-import { holdTitleTemplate } from '../integration/titlePage';
+import { holdTitleTemplate } from '../integration/titleOpening';
 
 /**
  * Mod detail dispatcher. Movie, series, season, episode and person pages paint the approved design's React markup.
@@ -29,7 +29,7 @@ type ControllerFactory = (view: HTMLElement, params: Record<string, string>) => 
  * shell had rendered a header, and the whole bundle died on `null.querySelector` before the first screen —
  * which is exactly what upstream's own route table avoids by loading every legacy controller lazily.
  */
-const loadController = async (): Promise<ControllerFactory> => {
+export const loadController = async (): Promise<ControllerFactory> => {
     const [{ default: initializeEntryDetails }, { default: initializeNativeEntryDetails }, { default: upstreamItemDetails },
         { default: initializeTmdbDetails }] = await Promise.all([
         import('../integration/entryDetails'),
@@ -61,7 +61,7 @@ const loadController = async (): Promise<ControllerFactory> => {
     };
 };
 
-const loadTemplate = () => import(/* webpackChunkName: "itemDetails" */ 'apps/legacy/controllers/itemDetails/index.html')
+export const loadTemplate = () => import(/* webpackChunkName: "itemDetails" */ 'apps/legacy/controllers/itemDetails/index.html')
     .then(html => globalize.translateHtml(html));
 
 const DetailsPage: FC = () => {

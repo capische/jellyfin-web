@@ -10,7 +10,7 @@ import { useApi } from 'hooks/useApi';
 
 import { airDateLong, airDateShort, daysUntilReclaim, FILE_STATE_LABEL, MARK_CLICKABLE, type MarkState, retentionDeadline } from '../constants/fileState';
 import { RELEASES_CAPABILITY, usePluginCapabilities } from '../hooks/useAcquisition';
-import { openReleasePickerForEntry } from '../integration/releasePicker';
+import { openReleasePickerForEntry } from '../integration/openPicker';
 import { restoreFocusTo } from '../integration/stockHeaderButton';
 import { type Entry, FileState, type RetentionSummary } from '../types/entry';
 

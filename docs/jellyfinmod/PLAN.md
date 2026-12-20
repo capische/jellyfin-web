@@ -3216,6 +3216,22 @@ minute after watching elsewhere draws the new hero at once (was: the old one, re
 no second fade). Not run: the computer, phone and tablet, TV 1280 × 720, the light theme, real Chrome, the LG TV, the Codex
 review.
 
+**ip.10 Less script before Home, 2026-12-20: built (not accepted), gate 1.** The user approved two changes to the app's start that
+change nothing in how Home looks. Every page but Home, the title page's frame and Favorites now loads on its own, as upstream's pages
+do (`shell/ModAppRouter.tsx`): Movies and TV, Search, Settings, Setup, the preferences pages, Trakt and Sign In. The title page's own
+drawing and the release picker load apart too (`integration/titlePage.ts`, `integration/openPicker.ts`); what a title page needs from
+the press stays at the start (`integration/titleOpening.ts`), and Home's hero takes the Play button's parts from `design/playParts.tsx`
+instead of the whole series page. Once Home stands (`utils/homeStands.ts`: the hero chosen, a card painted; three seconds at most) and
+the browser is idle, the title page, Movies and TV, Search and the picker are loaded one at a time. No upstream file is changed.
+
+Measured on beta's server with a copy of each build in front of it, Chromium, TV 1920 × 1080, CPU 6×, one browser at a time, a fresh
+profile per block, medians of 9 runs each: script before the first card 6458 to 5483 KB unpacked (1502 to 1253 KB sent, 98 to 90 files),
+script time to the hero's text 549 to 515 ms, first request 685 to 659 ms, text 1114 to 1084 ms, first card 1249 to 1211 ms. The first
+title page opened three seconds after Home 204 to 141 ms (the computer 226 to 156 ms). Slower, CPU 6×: a title page pressed in the
+first card's own frame 173 to 197 ms, Search 82 to 103 ms, Movies 64 to 79 ms. Left alone: upstream's library toolbar and the
+dashboard's routes, a few ms each. Computed styles of every element and screenshots of 18 pages are the same in both builds, TV and
+computer 1440 × 900, also after other pages had loaded their styles; only Settings differs, in the text of the bundle's own id. Not run: real Chrome, the phone and tablet, TV 1280 × 720, the light theme, the LG TV, the Codex review.
+
 **ip.9 Opening times from the TV, 2026-12-19: built (not accepted), a diagnostic to remove once the cause of the slow openings is
 found.** The user: "I just opened Tulsa king as series page and it took 5-6 seconds to show it. Add time logs to analyze where it
 sticks". TV layout only: a title page, or Home as the app starts, that takes more than 1.5 s to stand sends one text to the server's

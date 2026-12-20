@@ -16,7 +16,7 @@ import { FileState } from '../types/entry';
 import { lastKnown } from '../utils/lastKnown';
 import { announce } from './announce';
 import { DOWNLOAD_ANCHORS, registerCardMenuItem } from './moreMenuItem';
-import { openReleasePickerForEntry } from './releasePicker';
+import { openReleasePickerForEntry } from './openPicker';
 import { restoreFocusTo } from './stockHeaderButton';
 
 import '../components/fileStateMark.scss';

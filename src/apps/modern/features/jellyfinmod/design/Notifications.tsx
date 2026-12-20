@@ -8,7 +8,7 @@ import { useApi } from 'hooks/useApi';
 import { getKeyName } from 'scripts/keyboardNavigation';
 
 import { airedLabel, cardPath, daysAgo, missesEarlier, type NewReleaseCard, seasonsLine, stillOf } from '../hooks/useNewReleases';
-import { openReleasePickerForEntry } from '../integration/releasePicker';
+import { openReleasePickerForEntry } from '../integration/openPicker';
 import { isBackKey } from '../shell/dpadModals';
 import { getEntryPath, seriesEpisodePath } from '../utils/entryLinks';
 import { Cloud, Icon, type IconName } from './Icon';

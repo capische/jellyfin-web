@@ -260,7 +260,7 @@ and series pages; the computer, phone, tablet and the TV's season, episode and p
   corners, the second 61.8 % wide (`.sk1`); no shimmer, blur or animation. Boxes are the measured boxes of each control at 1920 × 1080
   (a named exception to the φ steps), written in em of B (24.2 px). The name is drawn when the item is known from its last read;
   otherwise a bar. The type comes from the item as last read, the page's facts, or the card it was opened from (`openedType` in
-  `integration/titlePage.ts`); with none the page waits as before.
+  `integration/titleOpening.ts`); with none the page waits as before.
 - **One swap.** The real page replaces the placeholders when its item and name are in. It no longer waits for the backdrop, the
   stills or the ratings, whose boxes are fixed; until the item is read the one-second cap does not show it either.
 - **The backdrop fades in** over the ground in φ⁻³ s (0.236 s), behind the fixed scrim (`.jfmod-heroFade`, `Head.tsx`).
@@ -280,7 +280,7 @@ and series pages; the computer, phone, tablet and the TV's season, episode and p
   layout). Upstream's hidden copy of them, `.itemDetailsGroup`, is taken off these two pages before its controller fills it
   (`nativeEntryDetails.js`). Season, episode, person and entry pages keep it.
 - **The item is asked for on the click.** OK or a click on a card that opens a title page starts the page's own read in that frame
-  (`readOpened` in `integration/titlePage.ts`; a click that plays, opens a menu or marks Watched starts none, and resting on a card
+  (`readOpened` in `integration/titleOpening.ts`; a click that plays, opens a menu or marks Watched starts none, and resting on a card
   reads nothing). The answer waits for the page for two seconds at most and is forgotten once the page has taken it. Every click
   asks anew, and Back or a change of the item's user data never takes an earlier answer (`sharedItemRead.js`), so no page is old.
 
@@ -323,7 +323,7 @@ waits for the right one"); built, not accepted, gate 1 (TV 1920 × 1080, dark). 
   a picture still on its way when the second is up leaves its card's room empty instead of grey (`.jfmod-postWait`; a card with
   no picture keeps its grey and glyph). The settled page is unchanged. **Nothing of upstream's template paints first** (the user,
   2026-11-26: a full-width grey bar flashed on a reload, upstream's `.detailRibbon`): the template is hidden from the moment the
-  view is inserted until the item's type says who paints the page (`titlePage.ts` `TITLE_STOCK`, three seconds at most),
+  view is inserted until the item's type says who paints the page (`titleOpening.ts` `TITLE_STOCK`, three seconds at most),
   and a season's or an episode list's still on its way leaves its room empty instead of grey.
 - **A title seen before** draws from the item as last read (`nativeEntryDetails.js`, the `Seen` query key), so it never shows the
   page without an item (the poster head and the Seasons row) first; this visit's read then updates it.
