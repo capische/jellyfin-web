@@ -12,6 +12,7 @@ import Events from 'utils/events';
 
 import { invalidateCatalog } from './invalidateCatalog';
 import { useEntryFallbackPoll } from '../hooks/useEntryFallbackPoll';
+import { useQueuePush } from '../hooks/useQueue';
 import type { QueueList } from '../types/queue';
 
 /** Keeps JellyfinMod catalog surfaces current without changing upstream query ownership. */
@@ -22,6 +23,8 @@ const JellyfinModQueryClientEventHandler: FC = () => {
     const reconciliationTaskRunning = useRef(false);
     // The one fallback for a push that does not come (P4.FU12).
     useEntryFallbackPoll();
+    // The queue as the plugin pushes it, in place of polling while the socket is open (P5.FU12).
+    useQueuePush();
 
     const invalidateCatalogQueries = useCallback(() => {
         if (api) invalidateCatalog(api, user?.Id);

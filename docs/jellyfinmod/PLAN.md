@@ -3457,3 +3457,45 @@ Ukrainian on screen, the first-use delay of an embedded track on the Pi, the Cod
 **Status 2026-12-20: ss.7 built, gate 1 (not accepted).** The user on the G2: a size changed with Left and Right was lost on Back, and
 there is no Save. A step in the menu's Size and Color rows is now saved at once; the not-yet-kept marks are gone. The panel's value
 lists still keep with OK and go back with Back.
+
+## qs — the queue read, pictures made at import and the queue over the socket (2026-12-20)
+
+Three server-side speed changes the user approved on 2026-12-20 ("can this be done async during import? ideally we need all those
+tasks to be done during import"; "push queue updates over the websocket instead of polling, can progress also be reported back
+through websockets so no extra requests needed?"). Plugin branch `perf/queue-push` (from `fix/queue-speed`), web branch
+`perf/queue-push` (from `feat/instant-pages` at 8a567ae191). No migration, no setting, plugin version 0.1.0.0.
+
+**P5.FU10 The queue read judges each title once, 2026-12-20: built (not accepted), gate 1.** `GET /JellyfinMod/Queue` with 4 rows
+took about 190 ms on staging (200 ms alone, 360 ms beside the title page's other reads). The cost was the access check: each row's
+title and each of a pack's episodes was judged on its own, and every judgement listed the whole library through Jellyfin
+(25 library listings and 3 episode listings for 4 rows on charlie). The rows are now built by one `QueueReader` that judges each
+title once per read and checks an episode against its own series' episode ids only (`ILibraryManager.GetItemIds` by the series'
+presentation key, which applies the user's restrictions as the library listing does). Same rows and the same access rules: on
+charlie an administrator's and a tag-restricted user's rows were identical before and after, and an episode tagged with the user's
+blocked tag left only that user's queue. Handler time on charlie 45 to 80 ms before, 8 to 14 ms after; staging `GET /Queue`
+(4 rows, ten reads) median 186 ms before, 59 ms after.
+
+**P5.FU11 A title's first-look pictures are made in the background, 2026-12-20: built (not accepted), gate 1.** When a movie's,
+series' or episode's pictures land or change (Jellyfin's `ItemUpdated` with `ImageUpdate`, which an import's refresh raises), the
+sizes its title page asks for are made through Jellyfin's own image processor with the same options its image controller builds
+(webp, as a Chromium browser's `Accept` asks), one at a time, idling as long as each picture took. A daily task, "Prepare JellyfinMod
+title pictures" (first run an hour after start), does the same for every title and its episodes and makes only what is missing, so
+the pictures Jellyfin's cache cleanup removes 30 days after they were made come back. Sizes, as captured from Chromium at TV
+1920 × 1080 and computer 1440 × 900: backdrop `maxWidth=1920&quality=80`, posters `298 × 447` and `320 × 480` at 96, the first 8
+cast pictures `fillWidth=240&quality=90`, a series' backdrop `fillWidth=640&quality=90`, episode stills `fillWidth=448` (TV) and
+`640` (computer) at 90. Not prepared: the computer's backdrop and card posters, whose sizes follow the window width × devicePixelRatio
+(1440 at 1×, 2880 at 2×), and logos, which are served as the original file. On staging the first pass made 6326 pictures for 163 titles
+in 19 min 41 s and added 212 MB (502 to 714 MB, 10 126 to 16 452 files); the server answered `/System/Info` in 13 to 27 ms meanwhile.
+After it every title's 1920 backdrop came from the cache (median 22 ms, was about 320 ms when made), as did the posters and stills
+(17 ms), with no new file. On charlie a stand-in import's episode stills were in the cache within 5 s.
+
+**P5.FU12 The queue over Jellyfin's socket, 2026-12-20: built (not accepted), gate 1.** Every 3 s, when anything a queue row is read
+from has moved (an operation's state or time, the queue settings, a client read), the plugin sends each user with a connected session
+the rows `GET /JellyfinMod/Queue` would answer them, with the same visibility, only when they differ from what that user was sent
+last; a seeding copy's ratio and time alone go at most once a minute. It is Jellyfin's `RefreshProgress` message with
+`JellyfinModQueue` (or `private`), which stock clients ignore; Health advertises `queue.push`. The web takes the rows into the
+shared queue query and stops polling while the socket is open; it reads once on opening, once when the socket closes (polling
+resumes) and once when it opens again. An older plugin, a stock client or a closed socket polls as before. On charlie the Queue page
+read the queue once and showed 31, 62 and 93 % from pushes; 140 s with no change brought no read. Staging runs the plugin with the
+old web, which still polls every 3 s and takes no harm from the pushes. Not run: real Chrome, the TV and phone layouts, the LG TV,
+the Codex review.

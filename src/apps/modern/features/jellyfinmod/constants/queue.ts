@@ -13,7 +13,13 @@ export const QUEUE_ROUTE = '/catalog/queue';
 /** The Health capability a plugin build advertises when it runs scheduled searches (P6.M3). */
 export const AUTOMATION_CAPABILITY = 'automation';
 
-/** Polling interval while the queue or an in-flight mark is on screen; no websocket (UX §10). */
+/** The Health capability of a plugin that pushes the queue over Jellyfin's socket (P5.FU12). */
+export const QUEUE_PUSH_CAPABILITY = 'queue.push';
+
+/**
+ * Polling interval while the queue or an in-flight mark is on screen (UX §10), when the plugin does not push the queue or the
+ * socket is closed (P5.FU12).
+ */
 export const QUEUE_POLL_MS = 3000;
 
 export const QUEUE_STATE_LABEL: Record<QueueState, string> = {

@@ -1,9 +1,12 @@
-import { type Query, useQuery } from '@tanstack/react-query';
+import type { Api } from '@jellyfin/sdk';
+import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
+import { type Query, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
 import { useApi } from 'hooks/useApi';
 
 import { getQueue } from '../api/modApi';
-import { type BatchEpisode, packProblem, QUEUE_CAPABILITY, QUEUE_POLL_MS, reasonMessage } from '../constants/queue';
+import { type BatchEpisode, packProblem, QUEUE_CAPABILITY, QUEUE_POLL_MS, QUEUE_PUSH_CAPABILITY, reasonMessage } from '../constants/queue';
 import type { QueueList, QueueRow, QueueState } from '../types/queue';
 import { usePluginHealth } from './useEntries';
 
@@ -51,6 +54,61 @@ interface UseQueueOptions {
  */
 const denied = new Set<string>();
 
+type PushSocket = { socketStatus?: number | string; onStatusChange?: (listener: (status: number | string) => void) => () => void };
+/** The SDK socket `api.subscribe` uses; the SDK keeps it private, so it is read from there (as `useEntryFallbackPoll` does). */
+const pushSocket = (api: Api | undefined) => (api as unknown as { webSocket?: PushSocket } | undefined)?.webSocket;
+const socketOpen = (api: Api | undefined) => pushSocket(api)?.socketStatus === WebSocket.OPEN;
+
+/** The value a plugin pushes for a user whose queue is private (`queue_admin_only`). */
+const PRIVATE_QUEUE = 'private';
+
+/**
+ * Takes the queue the plugin pushes over Jellyfin's socket (P5.FU12; the user, 2026-12-20: "push queue updates over the websocket
+ * instead of polling"): each `RefreshProgress` message that carries `JellyfinModQueue` holds this user's whole queue, the rows
+ * `GET /JellyfinMod/Queue` would answer, and is sent only when they changed. While the socket is open no consumer polls
+ * (`useQueue`); when it closes, the queue is read and polling starts again, and when it opens again the queue is read once. Mounted
+ * once, by the mod's event handler.
+ */
+export const useQueuePush = () => {
+    const queryClient = useQueryClient();
+    const { api, user } = useApi();
+
+    useEffect(() => {
+        if (!api || !user?.Id) return;
+        const queryKey = ['JellyfinMod', api.basePath, user.Id, 'Queue'];
+        const key = JSON.stringify(queryKey);
+        const unsubscribe = api.subscribe([OutboundWebSocketMessageType.RefreshProgress], ({ Data }) => {
+            const pushed = Data?.JellyfinModQueue;
+            if (!pushed) return;
+            if (pushed === PRIVATE_QUEUE) {
+                // The read answers 403 and hides the rows, as a poll would.
+                void queryClient.invalidateQueries({ queryKey });
+                return;
+            }
+            denied.delete(key);
+            queryClient.setQueryData<QueueList>(queryKey, JSON.parse(pushed) as QueueList);
+        });
+        // A close reads the queue, whose answer turns polling back on; a socket open again reads it once, for what it missed.
+        let opened = socketOpen(api);
+        let open = opened;
+        const stopListening = pushSocket(api)?.onStatusChange?.(status => {
+            const now = status === WebSocket.OPEN;
+            if (now === open) return;
+            open = now;
+            if (now && !opened) {
+                // The first open: the next poll sees it and stops.
+                opened = true;
+                return;
+            }
+            void queryClient.invalidateQueries({ queryKey });
+        });
+        return () => {
+            unsubscribe();
+            stopListening?.();
+        };
+    }, [api, queryClient, user?.Id]);
+};
+
 /**
  * The queue, shared by the route, the user menu probe and every in-flight mark through one query key, so any
  * number of consumers cost one request per tick. Previous rows stay while a poll is in flight, so the list is
@@ -60,6 +118,9 @@ export const useQueue = ({ enabled, poll }: UseQueueOptions) => {
     const { api, user } = useApi();
     const queryKey = ['JellyfinMod', api?.basePath, user?.Id, 'Queue'];
     const key = JSON.stringify(queryKey);
+    const health = usePluginHealth();
+    // A plugin that pushes the queue sends every change while the socket is open; an older plugin, or a closed socket, is polled.
+    const pushed = health.data?.ok === true && health.data.capabilities.includes(QUEUE_PUSH_CAPABILITY);
     const query = useQuery({
         queryKey,
         queryFn: ({ signal }) => getQueue(api!, {}, { signal }).then(list => {
@@ -76,7 +137,8 @@ export const useQueue = ({ enabled, poll }: UseQueueOptions) => {
         staleTime: poll === true ? 0 : QUEUE_SLOW_POLL_MS,
         refetchOnWindowFocus: poll === true,
         // A private queue answers 403 until an administrator changes the setting; asking every 3 s changes nothing.
-        refetchInterval: (current: Query<QueueList>) => (!poll || isQueueAdminOnly(current.state.error) ? false : intervalOf(poll)),
+        refetchInterval: (current: Query<QueueList>) => (!poll || isQueueAdminOnly(current.state.error) || (pushed && socketOpen(api)) ?
+            false : intervalOf(poll)),
         // A queue that answered 403 is not asked again on every page that mounts a probe; polling consumers still recover.
         retryOnMount: false
     });
