@@ -975,8 +975,9 @@ library. Add takes one (another file of that quality, user 2026-10-29, D108); on
 `held_quality`. An unknown `intent` is 400 `invalid_intent`.
 `grab.modes` is `["add","replace"]` for an episode's or a movie's another version while `episodeUpgradesEnabled`
 (Settings › Automation, "Upgrade episodes and allow Replace") is on, `["add"]` while it is off; a grab with
-`"mode":"replace"` then answers 409 `episode_replace_disabled`. For a movie, `grab.heldFiles` counts the files it holds: once
-the new file is bound and playable, Replace removes every file the movie held when the import completed (user, 2026-10-28).
+`"mode":"replace"` then answers 409 `episode_replace_disabled`. For a movie or an episode, `grab.heldFiles` counts the files it
+holds (the same bound files the grab fixes as its Replace targets; for an episode since hc.2): once the new file is bound and
+playable, Replace removes every file the title held when the import completed (user, 2026-10-28).
 
 Entry detail adds `versions` and, for administrators, `upgrade`; episodes add `versions`:
 

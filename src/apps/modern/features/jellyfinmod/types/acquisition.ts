@@ -171,7 +171,7 @@ export interface ReleaseSearch {
          * older plugins, whose rows offer what they did before.
          */
         modes?: GrabMode[];
-        /** For a movie's another version, how many files it holds: what Replace removes (user, 2026-10-28). */
+        /** For a movie's or an episode's another version, how many files it holds: what Replace removes (user, 2026-10-28). */
         heldFiles?: number | null;
         /** This search, on the quality profile for phones, adds the copy phones play to a title that has none (Phase 12): Add only. */
         forPhones?: boolean;

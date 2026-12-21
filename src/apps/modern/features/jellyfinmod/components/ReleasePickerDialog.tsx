@@ -394,14 +394,15 @@ const ProgressFigure: FC<{ progress: DownloadProgress }> = ({ progress }) =>
  * How a row grabs (user decision 2, 2026-10-08). `first` is what Enter or a click on the row does: fill where the scope holds
  * nothing, add where it holds files; undefined sends no mode, as before packs. `choices` is true where the scope holds files:
  * the row then ends with Add, and with Replace where the search offers it (only while “Upgrade episodes and allow Replace” is on,
- * user 2026-10-09). `held` counts the episodes whose files Replace would remove, or a movie's files.
+ * user 2026-10-09). `held` counts the episodes whose files Replace would remove (a pack), or the files of the movie or the
+ * episode, as the plugin counts its Replace targets (`grab.heldFiles`); null when an older plugin does not say.
  */
 interface RowPlan {
     first: GrabMode | undefined;
     choices: boolean;
     /** Replace follows Add; false while “Upgrade episodes and allow Replace” is off. */
     replace: boolean;
-    held: number;
+    held: number | null;
     /** A pack row: Replace names how many episodes, not "this episode". */
     pack: boolean;
 }
@@ -495,7 +496,7 @@ const RowActions: FC<ReleaseRowProps & { rejected: boolean }> = ({ candidate, di
             <ReleaseGlyph name={actionIcon(addState, 'plus')} />
         </button>
         {showReplace ? <button type='button' className={actionClass('red', replaceState)}
-            title={actionTitle(plan.held > 1 ? `Replace ${plan.held} Files` : 'Replace File', replaceState)}
+            title={actionTitle(replaceLabel(plan), replaceState)}
             aria-label={'Replace the files held with ' + (rejected ? 'the rejected release ' : '') + candidate.rawTitle} aria-disabled={replaceOff}
             data-jfmod-release-replace={candidate.releaseId} onClick={replace}>
             <ReleaseGlyph name={actionIcon(replaceState, 'swap')} />
@@ -569,16 +570,22 @@ const ReleaseRow: FC<ReleaseRowProps & { rejected?: boolean }> = props => {
 };
 const RejectedRow: FC<ReleaseRowProps> = props => <ReleaseRow {...props} rejected />;
 
+/** Replace's name on its button and its question: how many files go, as the plugin counts them; no number when it does not say. */
+const replaceLabel = (plan: RowPlan) => {
+    if (plan.held === null) return 'Replace';
+    return plan.held > 1 ? `Replace ${plan.held} Files` : 'Replace File';
+};
+
 /** Replace's confirmation (user decision 2): what goes, and that nothing goes before the new files are in the library. */
 const replaceText = (plan: RowPlan, mediaType: 'movie' | 'series') => {
-    if (plan.held > 1 && mediaType === 'movie') {
-        return `Replace the ${plan.held} files of this movie? They are removed once the new one is in the library.`;
+    if (plan.pack) {
+        return (plan.held ?? 0) > 1 ?
+            `Replace the files of ${plan.held} episodes? Their current files are removed once the new ones are in the library.` :
+            'Replace the file of one episode? Its current file is removed once the new one is in the library.';
     }
-    if (plan.held > 1) {
-        return `Replace the files of ${plan.held} episodes? Their current files are removed once the new ones are in the library.`;
-    }
-    let target = mediaType === 'movie' ? 'this movie' : 'this episode';
-    if (plan.pack) target = 'one episode';
+    const target = mediaType === 'movie' ? 'this movie' : 'this episode';
+    if (plan.held === null) return `Replace the files of ${target}? They are removed once the new one is in the library.`;
+    if (plan.held > 1) return `Replace the ${plan.held} files of ${target}? They are removed once the new one is in the library.`;
     return `Replace the file of ${target}? Its current file is removed once the new one is in the library.`;
 };
 
@@ -594,7 +601,7 @@ const confirmationFor = (candidate: ReleaseCandidate, mode: GrabMode | undefined
             primary: replacing ? 'delete' as const : undefined
         };
     }
-    const label = plan.held > 1 ? `Replace ${plan.held} Files` : 'Replace File';
+    const label = replaceLabel(plan);
     return { title: label, text: replaceText(plan, mediaType) + ' ' + escapeHtml(candidate.rawTitle), confirmText: label,
         primary: 'delete' as const };
 };
@@ -899,14 +906,14 @@ const rowPlanFor = (candidate: ReleaseCandidate, search: ReleaseSearch, packs: b
         if (held > 0) return { first: 'add', choices: true, replace, held, pack: true };
         return { first: 'fill', choices: false, replace: false, held: 0, pack: true };
     }
-    // Another version of an episode or a movie is added on Enter and may replace what is held (plugin GrabService modes); a
-    // movie's Replace removes every file it holds, which the plugin counts (user, 2026-10-28).
+    // Another version of an episode or a movie is added on Enter and may replace what is held (plugin GrabService modes); its
+    // Replace removes every file the episode or the movie holds, which the plugin counts (user, 2026-10-28).
     if (addVersion && mediaType === 'series' && search.target.episodeId) {
-        return { first: 'add', choices: true, replace, held: 1, pack: false };
+        return { first: 'add', choices: true, replace, held: search.grab.heldFiles ?? null, pack: false };
     }
     // Only where the plugin offers it: with the switch off, or from an older plugin, a movie's rows add as before.
     if (addVersion && mediaType === 'movie' && search.grab.modes?.includes('replace')) {
-        return { first: 'add', choices: true, replace: true, held: search.grab.heldFiles ?? 1, pack: false };
+        return { first: 'add', choices: true, replace: true, held: search.grab.heldFiles ?? null, pack: false };
     }
     return PLAIN_ROW;
 };
@@ -935,7 +942,8 @@ const noticeText = (choices: boolean, replace: boolean, scope: string | undefine
     // The copy phones play, on a title whose files are all 4K (Phase 12, D57): only Add, and the 4K stays.
     if (forPhones) return 'Adds a 1080p copy for phones. The 4K stays.';
     const pack = scope === 'season' || scope === 'series';
-    if (choices && replace && !pack && (heldFiles ?? 1) > 1) {
+    // More than one file, or a count an older plugin does not send: Replace removes them all.
+    if (choices && replace && !pack && heldFiles !== 1) {
         return 'Add puts the release beside the files you have; Replace removes all of them once the new one is in the library.';
     }
     if (choices && replace) {
