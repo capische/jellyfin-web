@@ -3533,3 +3533,24 @@ the read still on its way; a `private` push hides the rows at once, as a 403; a 
 `fix/astra-review-web`. Checked on local beta (Jellyfin 12.4, plugin `preview/staging-20261218`), Playwright Chromium, failing before the fix
 and passing after; the pushes were test messages added on the routed socket and the failed read an injected 500 (no ordinary test
 user can sign in). Not run: a change made before the first socket open, the TV and phone layouts, real Chrome.
+
+## sr — search speed (2026-12-21)
+
+**sr.1 Library results first, 2026-12-21: built (not accepted), gate 1.** The user: "the search bar is freaking slow on tv and I would
+expect local media to pop out fast". The grid waited for TMDB before it drew a card, and every term also ran upstream's whole search
+(artists, people, studios, videos, two item reads, then a sequential 800-item read), nine requests at once against the browser's six
+connections. Now the library is read 0.2 s after the last key and drawn when it answers; TMDB and the People and Episodes rows are
+read once the term has rested 1 s, and TMDB's cards follow the library's below them (the shown cards keep their places). A page reads
+two screens of cards per kind, measured on the grid; the cast line uses the plugin's cast read (23–32 ms) instead of Jellyfin's
+People read (0.1–1.7 s). Upstream's full search runs only when the plugin is down or its browse failed; artists, albums, songs,
+studios, collections, videos, programs, photos and books are no longer read on this page (a decision for the user). Guide:
+[search card](design/guides/search-card.md). No plugin change: on staging one Browse takes 75–190 ms, warm or after 5 and 10 quiet
+minutes; the full-library read it does per key is a finding, not built. Measured on staging (read-only, real Chrome, the bundle
+served to the browser by interception, one sample per cell, each on a fresh term), last key to the first library card: computer 1×
+979 and 1162 ms before, 394 and 389 ms after; TV CPU 6× 797 → 411 ms; TV CPU 20× 2433 → 511 ms. Letter by letter on the TV at 6×,
+0.8 s apart: before, 7–12 requests a letter and a card for 3 of 6 letters (1.1–1.3 s); after, 2–4 requests a letter and a card for
+every letter (0.39–0.51 s), TMDB once. 1.2 s apart (longer than the rest) TMDB is read per letter too, a newer letter cancelling it.
+Back a letter: 265 ms, no request. TMDB's first card now comes 1.1–2.7 s after the last key (the rest plus TMDB). Web
+`fix/search-fast`. Checked on local beta with Playwright Chromium: library before TMDB, add from search and Undo keep the card's
+place, TV Down and Right, browse-failed fallback. Not run: phone, TV 1280×720, the LG TV, repeated samples; the plugin-down
+fallback (Health answering 503) stays on skeletons, before and after alike; its cause is not investigated.
