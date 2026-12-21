@@ -5,6 +5,37 @@
     border-radius: 0.236em;
 }
 
+// Shows and Movies carry their names (the user, 2026-12-21: "Labels approved"): the computer bar's pills, a Bφ² row padded
+// Bφ⁻¹ before the glyph and B after the name, glyph Bφ¹, name B 600, Bφ⁻² between them; the current library primary blue.
+.jfmod-tvResponse.dev-tv .tvbar {
+    button.lib {
+        width: auto;
+        gap: var(--jfmod-s-2);
+        padding: 0 var(--jfmod-s0) 0 var(--jfmod-s-1);
+        border-radius: calc(var(--jfmod-s2) / 2);
+        font-size: 1em;
+        font-weight: 600;
+        white-space: nowrap;
+        color: inherit;
+    }
+
+    button.lib.on:not(:focus) { color: var(--primary); }
+
+    // With the names the centred field would meet Movies, so at every TV width it fills the gap between the controls, B clear of
+    // each (TVR7's rule, until now only below 1440).
+    .barsearch {
+        position: static;
+        transform: none;
+        flex: 1 1 auto;
+        width: auto;
+        max-width: none;
+        min-width: 0;
+        margin: 0 var(--jfmod-s0);
+    }
+
+    .spacer { display: none; }
+}
+
 @media (max-width: 1439.98px) {
     .jfmod-tvResponse.dev-tv .tvbar {
         .barsearch {

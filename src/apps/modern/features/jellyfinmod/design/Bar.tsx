@@ -49,11 +49,14 @@ const activate = (event: KeyboardEvent<HTMLElement>) => {
     event.currentTarget.click();
 };
 
-/** The TV has no other way to Shows and Movies now that Home draws no My Media row. */
-const TvLibraries: FC = () => {
+/** The TV has no other way to Shows and Movies now that Home draws no My Media row. Each carries its name beside the icon, the
+ * computer bar's pill (the user, 2026-12-21: "Labels approved"; top-bar.md), the current library in primary blue. */
+const TvLibraries: FC<{ pathname: string }> = ({ pathname }) => {
     const { data: views } = useUserViews();
     const primary = ['tvshows', 'movies'].map(type => views?.Items?.find(view => view.CollectionType === type)).filter(view => !!view);
-    return <>{primary.map(view => <button className='focusable' key={view.Id} aria-label={view.Name ?? ''}
+    const libraryPath = (type?: string | null) => (type === 'tvshows' ? '/tv' : '/movies');
+    return <>{primary.map(view => <button className={'focusable lib' + (pathname === libraryPath(view.CollectionType) ? ' on' : '')}
+        key={view.Id} aria-label={view.Name ?? ''}
         onClick={event => {
             const from = window.location.hash;
             beginNavigationFocus(event.currentTarget);
@@ -62,7 +65,7 @@ const TvLibraries: FC = () => {
             // change (review 2026-12-12, P3-7); the address itself says whether it moved, whatever its parameters.
             if (window.location.hash === from) cancelNavigationFocus();
         }}>
-        <Icon name={view.CollectionType === 'tvshows' ? 'tv' : 'movie'} /></button>)}</>;
+        <Icon name={view.CollectionType === 'tvshows' ? 'tv' : 'movie'} /><span className='lbl'>{view.Name}</span></button>)}</>;
 };
 
 const ComputerNavigation: FC = () => {
@@ -225,8 +228,9 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
                 if (window.location.hash !== '#/home?tab=1') beginNavigationFocus(event.currentTarget);
                 window.location.hash = '#/home?tab=1';
             }}><Icon name='heart' /></button>
-            <TvLibraries />
-            {title && <span className='ttl'>{title}</span>}
+            <TvLibraries pathname={pathname} />
+            {/* A library's own page has its name on its pill already. */}
+            {title && !['/tv', '/movies'].includes(pathname) && <span className='ttl'>{title}</span>}
         </>;
     } else if (phone) {
         leading = <span className='focusable' role='button' tabIndex={0} aria-label='Open Menu' onClick={onDrawer}
