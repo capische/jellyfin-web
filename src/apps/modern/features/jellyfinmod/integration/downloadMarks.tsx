@@ -1,6 +1,7 @@
 import { paintCellDownload } from '../design/downloadMark';
 import type { Api } from '@jellyfin/sdk/lib/api';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
+import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FC, useCallback, useEffect, useRef, useState } from 'react';
@@ -457,42 +458,60 @@ const usePlacements = (api: Api | undefined, userId: string | undefined, onPlace
 /**
  * The Jellyfin items of a title the queue names without one (`entry.jellyfinItemId` is null): a series or movie with no file
  * yet whose Jellyfin item already exists (season folders, a reclaimed title) still has a native card, which the plugin binds to
- * the entry. Found once per entry: Jellyfin's items with the title's name, each confirmed by the plugin's own lookup
- * (`GET /Entries?jellyfinItemId=`), one entry at a time.
+ * the entry. Found once per entry, one entry at a time, by the entry's identity (Astra re-review of the web, P2 6): the items its
+ * detail names (its placeholder, its playable item), else Jellyfin's items with the title's name whose TMDB id is the entry's
+ * (or, on a page with none of those, that carry none), each confirmed by the plugin's own lookup (`GET /Entries?jellyfinItemId=`). A same-named item of another
+ * TMDB title is never asked about, and a look whose entry the queue no longer names stops at its next page.
  */
-/** How many same-named items one look reads before asking the plugin about each. */
-const CANDIDATE_PAGE = 5;
+/** How many same-named items one look reads; only those of the entry's TMDB id, or of none, are asked about. */
+const CANDIDATE_PAGE = 50;
 
 /** The item's id when the plugin finds this very entry for it, else null. */
 const boundTo = (api: Api, entryId: string, itemId: string) => getEntries(api, { jellyfinItemId: itemId, limit: 1 })
     .then(found => (found.items[0]?.id === entryId ? normalId(itemId) : null), () => null);
 
 const useBoundItems = (api: Api | undefined, userId: string | undefined, onBound: () => void) => {
+    const queryClient = useQueryClient();
     const bound = useRef(new Map<string, string[]>());
     const asking = useRef(false);
+    // The entries the queue names without an item now: a look for one that left the queue is obsolete.
+    const wanted = useRef(new Set<string>());
     const bind = useCallback((rows: QueueRow[]) => {
+        wanted.current = new Set(rows.flatMap(row => (row.entry && !row.entry.jellyfinItemId ? [row.entry.id] : [])));
         const entry = rows.map(row => row.entry).find(candidate => candidate && !candidate.jellyfinItemId && !bound.current.has(candidate.id));
         if (!api || !userId || asking.current || !entry) return;
         asking.current = true;
         const kind = entry.mediaType === 'movie' ? BaseItemKind.Movie : BaseItemKind.Series;
         // A page of same-named items at a time, until one is this entry's or none are left (remakes, several libraries).
-        const find = async (startIndex: number): Promise<string[]> => {
+        const find = async (tmdbId: string, startIndex: number): Promise<string[]> => {
+            if (!wanted.current.has(entry.id)) return [];
             const { data } = await getLibraryApi(api).getItems({ userId, searchTerm: entry.title, includeItemTypes: [kind], recursive: true,
-                startIndex, limit: CANDIDATE_PAGE, enableImages: false, enableUserData: false, enableTotalRecordCount: true });
+                startIndex, limit: CANDIDATE_PAGE, fields: [ItemFields.ProviderIds], enableImages: false, enableUserData: false,
+                enableTotalRecordCount: true });
             const items = data.Items ?? [];
-            const ids = (await Promise.all(items.flatMap(item => (item.Id ? [boundTo(api, entry.id, item.Id)] : []))))
+            // Items of the entry's TMDB id are asked about; items Jellyfin has not identified only on a page with none of those.
+            const own = items.filter(item => !!item.Id && item.ProviderIds?.Tmdb === tmdbId);
+            const ask = own.length ? own : items.filter(item => !!item.Id && !item.ProviderIds?.Tmdb);
+            const ids = (await Promise.all(ask.map(item => boundTo(api, entry.id, item.Id ?? ''))))
                 .filter((id): id is string => !!id);
             const next = startIndex + items.length;
-            return ids.length || !items.length || next >= (data.TotalRecordCount ?? 0) ? ids : find(next);
+            return ids.length || !items.length || next >= (data.TotalRecordCount ?? 0) ? ids : find(tmdbId, next);
         };
-        find(0)
-            .then(ids => bound.current.set(entry.id, ids),
-                () => bound.current.set(entry.id, []))
+        // The entry's detail, shared with every page that reads it, names its own items and its TMDB id.
+        queryClient.query(entryDetailQuery(api, userId, entry.id))
+            .then(async ({ entry: detail }) => {
+                const named = [detail.jellyfinItemId, detail.placeholderItemId, detail.playableItemId].flatMap(id => (id ? [normalId(id)] : []));
+                return named.length ? Array.from(new Set(named)) : find(String(detail.tmdbId), 0);
+            })
+            .then(ids => {
+                // A look stopped because the queue no longer names the entry finds nothing for it; it is looked for again if it returns.
+                if (wanted.current.has(entry.id)) bound.current.set(entry.id, ids);
+            }, () => bound.current.set(entry.id, []))
             .finally(() => {
                 asking.current = false;
                 onBound();
             });
-    }, [api, userId, onBound]);
+    }, [api, userId, onBound, queryClient]);
     return { bound: bound.current, bind };
 };
 
