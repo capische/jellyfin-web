@@ -1,0 +1,140 @@
+import type { BaseItemDto, UserItemDataDto } from '@jellyfin/sdk/lib/generated-client';
+import globalize from 'lib/globalize';
+import itemHelper from 'components/itemHelper';
+import itemContextMenu from 'components/itemContextMenu';
+import { playbackManager } from 'components/playback/playbackmanager';
+import { appRouter } from 'components/router/appRouter';
+import { ServerConnections } from 'lib/jellyfin-apiclient';
+
+import { fileSources } from '../constants/versions';
+import { deviceMediaSource } from '../integration/deviceSource';
+import { shufflesInHeader } from '../integration/shuffleMenu';
+import { commandOf, TITLE_REFRESH, type TitleCommand } from './titleModel';
+
+/**
+ * A movie's and a series' head actions from the item itself (ip.17, the first slice of the page taking over upstream's item detail
+ * controller; the user, 2026-12-21: "draw all buttons … why do I need old jellyfin code there?"). The same buttons upstream's
+ * controller shows, by its own rules (`reloadPlayButtons`, `reloadUserDataButtons`, `setTrailerButtonVisibility`, the More
+ * menu), and each runs what the controller's click runs, with no controller: so the page's first frame draws them working and the
+ * finished page keeps them. Each command is named by upstream's button class, which the pill, the More menu's items and the focus
+ * memory already know it by.
+ */
+
+/** The user data a command of the head changed, for the page to show before the server's own change comes (`useOwnUserData`). */
+export const TITLE_OWN_USERDATA = 'ds-title-own-userdata';
+export interface OwnUserData { itemId: string; userData: Partial<UserItemDataDto> }
+/** From the pressed button; a first frame's button is gone once the page has taken over, and the page's head gets it then. */
+export const shareUserData = (from: Element, detail: OwnUserData) => (from.isConnected ? from : document.querySelector('.page:not(.hide) .jfmod-dsTitleHost .actbar'))
+    ?.dispatchEvent(new CustomEvent(TITLE_OWN_USERDATA, { bubbles: true, detail }));
+
+/**
+ * The file and tracks chosen on the page, as upstream's own hidden selects hold them; in a first frame, which has none, the ones its
+ * track line shows (`TitleFirst.tsx`): the file this device starts and that file's default tracks, as those selects start.
+ */
+const choiceIn = (item: BaseItemDto, view?: HTMLElement) => {
+    const select = (name: string) => view?.querySelector<HTMLSelectElement>(name)?.value || undefined;
+    if (select('.selectSource')) return { mediaSourceId: select('.selectSource'), audioStreamIndex: select('.selectAudio'), subtitleStreamIndex: select('.selectSubtitles') };
+    const source = shownSource(item);
+    if (!source) return {};
+    return { mediaSourceId: source.Id ?? undefined, audioStreamIndex: source.DefaultAudioStreamIndex ?? undefined,
+        subtitleStreamIndex: source.DefaultSubtitleStreamIndex ?? -1 };
+};
+
+/** The file a movie's head shows before its page has chosen one: the one this device starts. */
+export const shownSource = (item: BaseItemDto) => {
+    const sources = fileSources(item.MediaSources ?? []);
+    return deviceMediaSource(sources, null, { startPosition: item.UserData?.PlaybackPositionTicks ?? 0 }) ?? sources[0];
+};
+
+const make = (name: string, label: string, run: (opener: HTMLElement) => void, pressed?: boolean): TitleCommand => {
+    const node = document.createElement('button');
+    node.className = name;
+    node.title = label;
+    if (pressed !== undefined) node.setAttribute('aria-pressed', String(pressed));
+    return { ...commandOf(node), key: name, run };
+};
+
+/** Upstream's `getPlayOptions` and `playItem`: the shown item (the chosen version's when one is), with the page's choices. */
+const play = (item: BaseItemDto, fromStart: boolean, view?: HTMLElement) => {
+    const chosen = choiceIn(item, view);
+    const start = (target: BaseItemDto) => {
+        playbackManager.play({ items: [target], startPositionTicks: fromStart ? 0 : target.UserData?.PlaybackPositionTicks || 0, ...chosen })
+            .catch(() => undefined);
+    };
+    // Upstream holds the chosen version's own item, with its own resume point.
+    const client = ServerConnections.getApiClient(item.ServerId!);
+    if (!client || !chosen.mediaSourceId || chosen.mediaSourceId === item.Id) {
+        start(item);
+        return;
+    }
+    client.getItem(client.getCurrentUserId(), chosen.mediaSourceId).then(start, () => start(item));
+};
+
+/** Upstream's `onMoreCommandsClick` and `getContextMenuOptions`: the shown version read again, its menu, and what follows. */
+const showMore = (item: BaseItemDto, opener: HTMLElement, view?: HTMLElement) => {
+    const client = ServerConnections.getApiClient(item.ServerId!);
+    if (!client) return;
+    const shown = choiceIn(item, view).mediaSourceId || item.Id!;
+    Promise.all([client.getItem(client.getCurrentUserId(), shown), client.getCurrentUser()]).then(([selected, user]) => itemContextMenu.show({
+        item: selected, open: false, play: false, playAllFromHere: false, queueAllFromHere: false, positionTo: opener, cancelTimer: false,
+        record: false, deleteItem: selected.CanDelete === true, shuffle: false, instantMix: false, user, share: true
+    }).then((result: { deleted?: boolean; updated?: boolean }) => {
+        if (result?.deleted) {
+            const parentId = selected.SeasonId || selected.SeriesId || selected.ParentId;
+            const gone = parentId ? appRouter.showItem(parentId, selected.ServerId) : appRouter.goHome();
+            Promise.resolve(gone).catch(() => undefined);
+        } else if (result?.updated) {
+            view?.dispatchEvent(new Event(TITLE_REFRESH));
+        }
+    })).catch(() => undefined);
+};
+
+const playCommands = (item: BaseItemDto, view?: HTMLElement) => {
+    // A title the plugin holds a place for has no file to play (the page's placeholder state).
+    if (!playbackManager.canPlay(item) || item.IsPlaceHolder) return [];
+    const resumable = (item.UserData?.PlaybackPositionTicks || 0) > 0;
+    return [
+        make('btnPlay', globalize.translate(resumable ? 'ButtonResume' : 'Play'), () => play(item, false, view)),
+        ...(resumable ? [make('btnReplay', globalize.translate('Play'), () => play(item, true, view))] : [])
+    ];
+};
+
+const userDataCommands = (item: BaseItemDto) => {
+    const commands: TitleCommand[] = [];
+    if (itemHelper.canMarkPlayed(item)) {
+        // Run by the page (`useTitleCommand`): the watched toggle with its confirmation.
+        const played = !!item.UserData?.Played;
+        commands.push(make('btnPlaystate', globalize.translate(played ? 'Watched' : 'MarkPlayed'), () => undefined, played));
+    }
+    if (itemHelper.canRate(item)) {
+        const favorite = !!item.UserData?.IsFavorite;
+        commands.push(make('btnUserRating', globalize.translate(favorite ? 'Favorite' : 'AddToFavorites'), opener => {
+            const client = ServerConnections.getApiClient(item.ServerId!);
+            client?.updateFavoriteStatus(client.getCurrentUserId(), item.Id!, !favorite)
+                .then((userData: UserItemDataDto) => shareUserData(opener, { itemId: item.Id!, userData }), () => undefined);
+        }, favorite));
+    }
+    return commands;
+};
+
+/**
+ * The head's commands for a movie or a series, in upstream's order: Play, Play from Start (resumable), Trailer, Shuffle (a series
+ * watched in any order), Watched, Favourite, More. `view` is the page whose choices Play sends; a first frame has none.
+ */
+export const itemCommands = (item: BaseItemDto, view?: HTMLElement): TitleCommand[] => {
+    const commands = playCommands(item, view);
+    if ((item.LocalTrailerCount || item.RemoteTrailers?.length) && playbackManager.getSupportedCommands().includes('PlayTrailers')) {
+        commands.push(make('btnPlayTrailer', globalize.translate('ButtonTrailer'), () => {
+            playbackManager.playTrailers(item).catch(() => undefined);
+        }));
+    }
+    // Any other show has Shuffle in More (P1.FU12, `shuffleMenu.ts`).
+    if (commands.length && item.IsFolder && shufflesInHeader(item.Genres ?? [])) {
+        commands.push(make('btnShuffle', globalize.translate('Shuffle'), () => {
+            Promise.resolve(playbackManager.shuffle(item)).catch(() => undefined);
+        }));
+    }
+    commands.push(...userDataCommands(item));
+    commands.push(make('btnMoreCommands', globalize.translate('ButtonMore'), opener => showMore(item, opener, view)));
+    return commands;
+};

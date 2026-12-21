@@ -1,7 +1,8 @@
-import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
-import { useQuery } from '@tanstack/react-query';
+import type { BaseItemDto, MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client';
+import type { Api } from '@jellyfin/sdk/lib/api';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useApi } from 'hooks/useApi';
-import React, { type FC, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, { type FC, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { appHost } from 'components/apphost';
 import globalize from 'lib/globalize';
@@ -26,6 +27,7 @@ import { DownloadMark } from './StateMark';
 import { TitleRow as Section } from './TitleRow';
 import { TrackField, ChooseRow } from './TrackField';
 import { readSections, readTitle, runTitleCommand, type TitleCard, type TitleCommand, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
+import { itemCommands, shareUserData, TITLE_OWN_USERDATA, type OwnUserData } from './titleCommands';
 import { DesignMediaMarks, QuietTrack, videoQuiet } from './MediaMarks';
 import { fileSources, findSource, linesOfSize, sameItemId, streamMarks } from '../constants/versions';
 import { mainVideoStream } from '../constants/videoRange';
@@ -190,6 +192,16 @@ const splitPill = (all: TitleCommand[], seriesMain: boolean, seriesPlay: boolean
     const anotherQuality = !download && hasPlay ? listed.find(command => command.icon === 'cloud') : undefined;
     return { commands: listed.filter(command => command !== anotherQuality), anotherQuality };
 };
+/** The head's pill commands in their order, the cloud that goes to More, and whether the main button is Download. */
+export const headPill = (all: TitleCommand[], series: SeriesModel, downloadKind: string | undefined) => {
+    const download = !series.active && !all.some(command => command.play) && downloadKind === 'none';
+    // A series page's main button follows the selected episode.
+    const { commands, anotherQuality } = splitPill(all, series.active, series.showsPlay, downloadKind, download);
+    if (download) commands.sort((a, b) => Number(b.icon === 'cloud') - Number(a.icon === 'cloud'));
+    // With something to play, Download gets another quality: the rarer action goes last, before More (the user, 2026-11-07).
+    else commands.sort((a, b) => rankLast(a) - rankLast(b));
+    return { commands, anotherQuality, download };
+};
 const factClass = (fact: { badge: boolean; star: boolean; critic: boolean }) => {
     if (fact.badge) return 'badge';
     if (fact.star) return 'star';
@@ -204,19 +216,26 @@ const useTitleCommand = (view: HTMLElement, item?: PlayedItem) => {
         if (command.disabled) return;
         const host = command.node.closest<HTMLElement>('[data-id][data-type]');
         const target = item || { Id: host?.dataset.id, Type: host?.dataset.type };
+        // A command of the page's own has no controller button that could have gone, and its first frame's button goes when the page
+        // takes over, while a series' Watched still waits for its confirmation (ip.17).
+        const live = () => !!command.run || (command.node.isConnected && opener.isConnected);
         const run = () => {
-            if (command.node.isConnected && opener.isConnected) runTitleCommand(view, command, opener);
+            if (live()) runTitleCommand(view, command, opener);
         };
         if (command.icon === 'check') {
             const itemId = target.Id;
             const isPlayed = !!command.pressed;
             void runPlayed({ ...target, UserData: { Played: isPlayed } }, async () => {
-                if (!itemId || !command.node.isConnected || !opener.isConnected) return;
+                if (!itemId || !live()) return;
                 const state = await played.mutateAsync({ itemId, isPlayed });
-                // Native header controls own their state; card controls refresh through their query keys.
-                const button = command.node as HTMLElement & { setItem?: (value: PlayedItem & { ServerId?: string }) => void };
-                button.setItem?.({ Id: itemId, ServerId: button.dataset.serverid,
+                // Native header controls own their state; card controls refresh through their query keys. A page that draws
+                // upstream's Watched from the item still sets upstream's hidden one, whose change the retention countdown follows
+                // (`usePlayedRefresh`).
+                const button = (command.run ? view.querySelector<HTMLElement>('.mainDetailButtons > .btnPlaystate') : command.node) as
+                    (HTMLElement & { setItem?: (value: PlayedItem & { ServerId?: string }) => void }) | null;
+                button?.setItem?.({ Id: itemId, ServerId: button.dataset.serverid ?? (item as { ServerId?: string | null } | undefined)?.ServerId ?? undefined,
                     Type: target.Type, UserData: { Played: state } });
+                if (command.run) shareUserData(opener, { itemId, userData: { Played: state } });
                 Events.trigger(document, EventType.REFRESH_NEEDED);
             }).catch(console.error);
         } else {
@@ -476,7 +495,7 @@ const TvPill: FC<TitlePillProps & { item: BaseItemDto }> = ({ view, item, comman
     </div>;
 };
 
-const TitlePill: FC<TitlePillProps> = props => {
+export const TitlePill: FC<TitlePillProps> = props => {
     const tv = useContext(DesignContext) === 'tv';
     return tv && props.split === 'stack' && props.item ? <TvPill {...props} item={props.item} /> : <SplitPill {...props} />;
 };
@@ -563,53 +582,42 @@ const useEpisodeSource = (series: SeriesModel) => {
     return { episode, itemId, names, sources, source, chosen, set, isPlaceholderData };
 };
 
+/** The server's language names for the track lists, read once (a title's card selected reads it ahead, `titlePreload.ts`). */
+export const languageNamesQuery = (api?: Api) => queryOptions({
+    queryKey: ['JellyfinMod', api?.basePath, 'LanguageNames'],
+    queryFn: ({ signal }) => getLanguageNames(api!, { signal }),
+    enabled: !!api, staleTime: Infinity, retry: false
+});
 const useLanguageNames = () => {
     const { api } = useApi();
-    return useQuery({
-        queryKey: ['JellyfinMod', api?.basePath, 'LanguageNames'],
-        queryFn: ({ signal }) => getLanguageNames(api!, { signal }),
-        enabled: !!api, staleTime: Infinity, retry: false
-    }).data;
+    return useQuery(languageNamesQuery(api)).data;
 };
 
+interface TrackSet { source?: string; audio?: number; subtitle?: number }
+
 /**
- * The selected episode's Video, Audio and Subtitles on a series page (ds.t19; phone, tablet and TV too, the user, 2026-11-10): the
- * title page's controls and chooser over the episode's own media sources; Play sends the choices (`useSeriesEpisodes`).
+ * A file's Video, Audio and Subtitles controls and their lists: a series' selected episode's (`EpisodeTrackFields`), and a movie's in
+ * its page's first frame (`TitleFirst.tsx`, ip.17), where it is `inert` until the page takes over.
  */
-const EpisodeTrackFields: FC<{ series: SeriesModel }> = ({ series }) => {
-    const device = useContext(DesignContext);
-    const { itemId, names, sources, source, chosen, set, isPlaceholderData } = useEpisodeSource(series);
-    // On the TV's row the remote runs ahead of the page (`createLiveSelection`): until it rests and the episode's details are
-    // read, the values here are another episode's. They stay in place, dimmed, keep the focus and do not open (TVR21).
-    const page = series.selected?.key;
-    const ahead = useSyncExternalStore(series.live.subscribe, () => {
-        const key = series.live.get();
-        return key !== undefined && key !== page;
-    });
-    const waiting = device === 'tv' && (ahead || !!isPlaceholderData);
+export const SourceTracks: FC<{ id: string; sources: MediaSourceInfo[]; source: MediaSourceInfo; audio?: number; subtitle?: number;
+    names?: Record<string, string>; waiting?: boolean; busy?: boolean; inert?: boolean; set: (next: TrackSet) => void; }> = ({ id, sources, source, audio: chosenAudio, subtitle: chosenSubtitle, names, waiting = false, busy = false, inert = false, set }) => {
     // The quiet controls never stack, on any layout (2026-11-18).
     const stacked = false;
-    // An episode with no file keeps the controls' room on a series with files, so a selection never moves the row or Cast (7d).
-    if (!sources || !source || !chosen || !set) {
-        // Only the computer's and the TV's fitted first screen need it; a phone or tablet leaves no gap (the user, 2026-11-23).
-        const keep = (device === 'computer' || device === 'tv') && series.episodes.some(candidate => candidate.hasFile);
-        return keep ? <div className='gpk jfmod-gpkEmpty' aria-hidden='true'><span className='seg'>&nbsp;</span></div> : null;
-    }
     const streams = source.MediaStreams ?? [];
     const audios = streams.filter(stream => stream.Type === 'Audio');
     const subtitles = streams.filter(stream => stream.Type === 'Subtitle');
-    const audio = chosen.audio ?? source.DefaultAudioStreamIndex ?? audios[0]?.Index;
-    const subtitle = chosen.subtitle ?? source.DefaultSubtitleStreamIndex ?? -1;
-    const option = (candidate: typeof source, index: number) => {
+    const audio = chosenAudio ?? source.DefaultAudioStreamIndex ?? audios[0]?.Index;
+    const subtitle = chosenSubtitle ?? source.DefaultSubtitleStreamIndex ?? -1;
+    const option = (candidate: MediaSourceInfo, index: number) => {
         const video = mainVideoStream(candidate.MediaStreams);
         const lines = video && linesOfSize(video.Width, video.Height);
         return { value: candidate.Id ?? '', text: lines ? lines + 'p' : 'Video ' + (index + 1), video, size: candidate.Size };
     };
     const current = audios.find(stream => stream.Index === audio);
     const subtitleNow = subtitles.find(stream => stream.Index === subtitle);
-    // A new episode closes the old chooser; its retained controls cannot change the new episode while loading.
-    return <div key={itemId} className='gpk' aria-busy={waiting || isPlaceholderData} data-jfmod-wait={waiting ? '' : undefined}
-        ref={node => node?.toggleAttribute('inert', !!isPlaceholderData && device !== 'tv')}>
+    // A new file closes the old chooser; its retained controls cannot change the new one while loading.
+    return <div key={id} className='gpk' aria-busy={waiting || busy} data-jfmod-wait={waiting ? '' : undefined}
+        ref={node => node?.toggleAttribute('inert', inert)}>
         <TrackField kind='v' name='Video' waiting={waiting} value={<TrackValue closed option={option(source, sources.indexOf(source))} />}
             enabled={sources.length > 1}
             stacked={stacked}>
@@ -620,16 +628,43 @@ const EpisodeTrackFields: FC<{ series: SeriesModel }> = ({ series }) => {
             value={current ? <TrackText stream={current} names={names} closed /> : <TrackLanguage language='None' />}
             quietValue={current ? undefined : <TrackLanguage language='No Audio' />}>
             {audios.map(stream => <ChooseRow key={stream.Index} trackValue={String(stream.Index)} selected={stream === current} title={stream.DisplayTitle ?? undefined}
-                onChoose={() => set({ source: source.Id ?? undefined, audio: stream.Index })}><TrackText stream={stream} names={names} /></ChooseRow>)}
+                onChoose={() => set({ source: source.Id ?? undefined, audio: stream.Index ?? undefined })}><TrackText stream={stream} names={names} /></ChooseRow>)}
         </TrackField>
         <TrackField kind='s' name='Subtitles' waiting={waiting} enabled={subtitles.length > 0} stacked={stacked} title={subtitleNow?.DisplayTitle ?? undefined}
             value={subtitleNow ? <TrackText stream={subtitleNow} names={names} closed /> : <TrackLanguage language={subtitles.length ? 'Off' : 'None'} />}
             quietValue={subtitleNow ? undefined : <TrackLanguage language={subtitles.length ? 'Subtitles Off' : 'No Subtitles'} />}>
             <ChooseRow trackValue='-1' selected={!subtitleNow} onChoose={() => set({ source: source.Id ?? undefined, subtitle: -1 })}><TrackLanguage language='Off' /></ChooseRow>
             {subtitles.map(stream => <ChooseRow key={stream.Index} trackValue={String(stream.Index)} selected={stream === subtitleNow} title={stream.DisplayTitle ?? undefined}
-                onChoose={() => set({ source: source.Id ?? undefined, subtitle: stream.Index })}><TrackText stream={stream} names={names} /></ChooseRow>)}
+                onChoose={() => set({ source: source.Id ?? undefined, subtitle: stream.Index ?? undefined })}><TrackText stream={stream} names={names} /></ChooseRow>)}
         </TrackField>
     </div>;
+};
+
+/**
+ * The selected episode's Video, Audio and Subtitles on a series page (ds.t19; phone, tablet and TV too, the user, 2026-11-10): the
+ * title page's controls and chooser over the episode's own media sources; Play sends the choices (`useSeriesEpisodes`). The first
+ * frame (ip.17) draws them only once they and the language names are known, `placeholder` until then, and `inert`.
+ */
+export const EpisodeTrackFields: FC<{ series: SeriesModel; placeholder?: React.ReactElement; inert?: boolean }> = ({ series, placeholder, inert }) => {
+    const device = useContext(DesignContext);
+    const { itemId, names, sources, source, chosen, set, isPlaceholderData } = useEpisodeSource(series);
+    // On the TV's row the remote runs ahead of the page (`createLiveSelection`): until it rests and the episode's details are
+    // read, the values here are another episode's. They stay in place, dimmed, keep the focus and do not open (TVR21).
+    const page = series.selected?.key;
+    const ahead = useSyncExternalStore(series.live.subscribe, () => {
+        const key = series.live.get();
+        return key !== undefined && key !== page;
+    });
+    const waiting = device === 'tv' && (ahead || !!isPlaceholderData);
+    if (placeholder && (!sources || !source || !names)) return placeholder;
+    // An episode with no file keeps the controls' room on a series with files, so a selection never moves the row or Cast (7d).
+    if (!sources || !source || !chosen || !set) {
+        // Only the computer's and the TV's fitted first screen need it; a phone or tablet leaves no gap (the user, 2026-11-23).
+        const keep = (device === 'computer' || device === 'tv') && series.episodes.some(candidate => candidate.hasFile);
+        return keep ? <div className='gpk jfmod-gpkEmpty' aria-hidden='true'><span className='seg'>&nbsp;</span></div> : null;
+    }
+    return <SourceTracks id={itemId} sources={sources} source={source} audio={chosen.audio} subtitle={chosen.subtitle} names={names} waiting={waiting}
+        busy={!!isPlaceholderData} inert={!!inert || (!!isPlaceholderData && device !== 'tv')} set={set} />;
 };
 
 /** The source cell's disc and foot pill, forwarding the original card commands. */
@@ -1196,6 +1231,40 @@ interface TitlePageProps {
 }
 
 /** ds.js head/actbar/sect/season and ds2.js title pages. No controller-owned element is painted here. */
+/**
+ * The item with the user data its own head just changed (Favourite, Watched), until the server's change brings the item again
+ * (`titleCommands.ts`): the head shows the press at once, as upstream's own buttons did.
+ */
+export const useOwnUserData = (root: React.RefObject<HTMLElement>, item: BaseItemDto | undefined) => {
+    const [own, setOwn] = useState<{ of: BaseItemDto; userData: OwnUserData['userData'] }>();
+    const latest = useRef(item);
+    latest.current = item;
+    useEffect(() => {
+        const node = root.current;
+        const changed = (event: Event) => {
+            const { itemId, userData } = (event as CustomEvent<OwnUserData>).detail;
+            const shown = latest.current;
+            if (!shown || !sameItemId(shown.Id, itemId)) return;
+            setOwn(current => ({ of: shown, userData: { ...(current?.of === shown ? current.userData : shown.UserData), ...userData } }));
+        };
+        node?.addEventListener(TITLE_OWN_USERDATA, changed);
+        return () => node?.removeEventListener(TITLE_OWN_USERDATA, changed);
+    }, [root]);
+    return useMemo(() => (item && own?.of === item ? { ...item, UserData: { ...item.UserData, ...own.userData } as BaseItemDto['UserData'] } : item), [item, own]);
+};
+
+/**
+ * A movie's and a series' head commands are the page's own, from the item (ip.17); the mod's own buttons in upstream's row
+ * (Download) and the retention countdown on Watched still come from it. Every other page keeps upstream's buttons.
+ */
+export const useHeadCommands = (view: HTMLElement | undefined, item: BaseItemDto | undefined, type: string, model?: Pick<TitleModel, 'commands' | 'modCommands' | 'playedBadge'>) => {
+    const own = useMemo(() => (item && (type === 'Movie' || type === 'Series') ? itemCommands(item, view) : undefined), [item, type, view]);
+    const badge = model?.playedBadge;
+    const mod = model?.modCommands;
+    return useMemo(() => (own ? [...own.map(command => (badge && command.icon === 'check' ? { ...command, badge } : command)), ...(mod ?? [])] :
+        model?.commands ?? []), [own, badge, mod, model?.commands]);
+};
+
 const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt, item: initialItem, onDrawn }) => {
     const [environment, setEnvironment] = useState<{ type: string; art: string; item?: BaseItemDto }>({ type: initialType, art: initialArt, item: initialItem });
     const [model, setModel] = useState(() => readTitle(view, initialItem, false));
@@ -1261,7 +1330,8 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
             view.removeEventListener('change', change, true);
         };
     }, [view]);
-    const item = environment.item;
+    const item = useOwnUserData(ref, environment.item);
+    const headCommands = useHeadCommands(view, item, environment.type, model);
     const series = useSeriesEpisodes(environment.type === 'Series' ? item : undefined);
     const seriesMain = series.active;
     // Upstream's plain track line stands only until the page's own takes its place: a list opened on it would close by itself (ip.7).
@@ -1291,9 +1361,15 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
     useEffect(() => {
         // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
         if (device !== 'tv' || !drawn || !focusOwnership.current?.owned()
-            || !model.commands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;
+            || !headCommands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;
         const active = document.activeElement;
         const lost = !active || active === document.body;
+        // The first frame gave its focus to the same button here as it went (ip.17): the viewer's place is kept.
+        if (!focused.current && active && ref.current.contains(active) && active.matches(HEAD_ACTION)) {
+            focused.current = true;
+            hadMain.current = !!ref.current.querySelector('.actbar button.play');
+            return;
+        }
         // The main button, when it is a button: its place may hold a slot or a label, which are not stops (TVR20).
         const main = ref.current.querySelector<HTMLElement>('.actbar button.play');
         const arrived = !!main && !hadMain.current;
@@ -1307,7 +1383,7 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
         const first = main ?? ref.current.querySelector<HTMLElement>('.actbar button');
         if (first) focusManager.focus(first);
         focused.current = true;
-    }, [device, drawn, model.commands, model.downloadKind, view]);
+    }, [device, drawn, headCommands, model.downloadKind, view]);
     // The head's action the viewer is on, by the controller's own command, kept so it can be found again: the pill is drawn anew
     // when its primary action arrives (Download on a movie with no file), which removes the focused button. The page's own first
     // placement moves forward only while nobody has pressed anything (above); after a press the viewer's own choice is kept, on
@@ -1349,13 +1425,8 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
     }, [drawn, onDrawn]);
     const lines = redesign && item ? <FactsLine item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings' /></FactsLine> :
         <TitleLines view={view} model={model} type={environment.type} item={item} />;
-    const download = !seriesMain && !model.commands.some(command => command.play) && model.downloadKind === 'none';
-    // A series page's main button follows the selected episode.
-    const { commands, anotherQuality } = splitPill(model.commands, seriesMain, series.showsPlay, model.downloadKind, download);
+    const { commands, anotherQuality, download } = headPill(headCommands, series, model.downloadKind);
     usePillMenuItem(view, anotherQuality, item, ANOTHER_QUALITY);
-    if (download) commands.sort((a, b) => Number(b.icon === 'cloud') - Number(a.icon === 'cloud'));
-    // With something to play, Download gets another quality: the rarer action goes last, before More (the user, 2026-11-07).
-    else commands.sort((a, b) => rankLast(a) - rankLast(b));
     const pill = commands.length > 0 && <TitlePill view={view} item={item} commands={commands} series={series} split={splitKind(device, environment.type)}
         redesign={redesign} download={download} state={model} />;
     // A series' seasons are the slider's now: no season row (ds.t14).

@@ -9,6 +9,9 @@ import { findSource, linesOfSize } from '../constants/versions';
 import { mainVideoStream } from '../constants/videoRange';
 import { rememberCommandOpener } from '../integration/commandOpener';
 
+/** A title page's event asking its visit to read the item again in place (`nativeEntryDetails.js`), after its More changed it. */
+export const TITLE_REFRESH = 'ds-title-refresh';
+
 /** The controller remains the source of localized facts, permissions, commands and ordered lists. */
 export interface TitleCommand {
     key: string;
@@ -19,6 +22,8 @@ export interface TitleCommand {
     pressed: boolean;
     disabled: boolean;
     badge?: { text: string; title: string; kept: boolean };
+    /** A command of the page's own (`titleCommands.ts`, ip.17): what it does, with no controller button to click. */
+    run?: (opener: HTMLElement) => void;
 }
 export interface TitleCard {
     node: HTMLElement;
@@ -73,6 +78,7 @@ export const commandOf = (node: HTMLElement): TitleCommand => {
         disabled: node.hasAttribute('disabled') || node.getAttribute('aria-disabled') === 'true',
         badge: badge ? { text: text(badge), title: badge.title, kept: badge.classList.contains('jfmod-playedBadge--kept') } : undefined };
 };
+const playedBadgeOf = (node: HTMLElement | null | undefined) => (node ? commandOf(node).badge : undefined);
 const imageOf = (node: Element | null): string | undefined => {
     const img = node?.querySelector<HTMLImageElement>('img');
     if (img) return img.getAttribute('data-src') || img.getAttribute('src') || undefined;
@@ -238,14 +244,35 @@ const byLine = (details: InlinePart[][], item?: BaseItemDto) => {
  * A movie's or a series' reading text from the item alone, for the page's first frame (ip.12): upstream's own words and Markdown
  * path (`renderName`, `renderOverview`, `renderTagline`), so the finished page, which reads upstream's hidden copy, has the same.
  */
-export const itemText = (item: BaseItemDto) => {
+let markdown: ReturnType<typeof markdownIt> | undefined;
+const texts = new Map<string, TitleText>();
+/** As many as the kept titles (`titlePreload.ts`). */
+const TEXTS = 50;
+/** What the text is made of: a fresh read of the same title with the same words finds the text worked out before. */
+const textKey = (item: BaseItemDto) => JSON.stringify([item.Id, item.ServerId, item.Name, item.OriginalTitle, item.Taglines?.[0], item.Overview,
+    item.People?.filter(person => person.Type === 'Creator' || person.Type === 'Director').map(person => [person.Type, person.Name, person.Id])]);
+const readText = (item: BaseItemDto) => {
     const { by, byWords } = byLine(itemDetails(item), item);
+    // One renderer for every overview: making one per call built its rules each time (ip.17, 13 ms of a 141 ms first frame at 20×).
     // eslint-disable-next-line sonarjs/disabled-auto-escaping -- upstream's own sanitized path, in a document that runs and loads nothing
-    const overview = new DOMParser().parseFromString(DOMPurify.sanitize(markdownIt({ html: true }).render(item.Overview ?? '')), 'text/html').body;
+    markdown ??= markdownIt({ html: true });
+    const overview = new DOMParser().parseFromString(DOMPurify.sanitize(markdown.render(item.Overview ?? '')), 'text/html').body;
     return { title: item.Name ?? '', originalTitle: item.OriginalTitle && item.OriginalTitle !== item.Name ? item.OriginalTitle : '',
         tagline: item.Taglines?.[0] ?? '', overview: inlineOf(overview), by, byWords };
 };
-export type TitleText = ReturnType<typeof itemText>;
+export type TitleText = ReturnType<typeof readText>;
+/**
+ * The item's own title, taglines, overview and credits for the page's head. Worked out once per title and words: a kept title has it
+ * worked out while its card is selected (`titlePreload.ts`), so the press does no markdown work (ip.17).
+ */
+export const itemText = (item: BaseItemDto): TitleText => {
+    const key = textKey(item);
+    const found = texts.get(key) ?? readText(item);
+    texts.delete(key);
+    texts.set(key, found);
+    if (texts.size > TEXTS) texts.delete(texts.keys().next().value!);
+    return found;
+};
 
 /** The controller's rows under the head (Cast, More Like This, chapters, extras, seasons), each with its cards. */
 export const readSections = (view: HTMLElement) => {
@@ -282,7 +309,11 @@ export const readTitle = (view: HTMLElement, item?: BaseItemDto, withSections = 
         tags: inlineOf(host?.querySelector('.itemTags')),
         details: [...details.filter(parts => parts !== line), ...Array.from(host?.querySelectorAll('#seriesAirTime:not(.hide), .itemMiscInfo-secondary:not(.hide)') ?? []).map(inlineOf)].filter(parts => parts.length),
         links: Array.from(host?.querySelectorAll<HTMLAnchorElement>('.itemExternalLinks a') ?? []).map(node => ({ label: text(node), href: node.getAttribute('href')!, command: node.classList.contains('itemAction') ? node : undefined })),
-        commands: Array.from(host?.querySelectorAll<HTMLElement>('.mainDetailButtons > button, .jfmod-entryActions > button, .jfmod-entryActions > a') ?? []).filter(shown).map(commandOf),
+        commands: Array.from(host?.querySelectorAll<HTMLElement>('.mainDetailButtons > button') ?? []).filter(shown).map(commandOf),
+        // The mod's own buttons in that row (Download, `useStockHeaderButton`) and the retention countdown on its Watched, for a
+        // page that draws upstream's buttons from the item (ip.17).
+        modCommands: Array.from(host?.querySelectorAll<HTMLElement>('.mainDetailButtons > button[class*="jfmod-"]') ?? []).filter(shown).map(commandOf),
+        playedBadge: playedBadgeOf(host?.querySelector<HTMLElement>('.mainDetailButtons > .btnPlaystate')),
         sections: withSections ? readSections(view) : [] };
 };
 
@@ -290,6 +321,7 @@ export const readTitle = (view: HTMLElement, item?: BaseItemDto, withSections = 
 export const runTitleCommand = (view: HTMLElement, command: TitleCommand, opener: HTMLElement) => {
     if (command.disabled) return;
     rememberCommandOpener(command.node, opener);
+    if (command.run) return command.run(opener);
     const event = new CustomEvent('ds-title-command', { cancelable: true, detail: { source: command.node, opener } });
     if (view.dispatchEvent(event)) command.node.click();
 };

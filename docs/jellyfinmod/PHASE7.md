@@ -3186,6 +3186,74 @@ them.
 | D8 | On a phone the settings area hid its link list, so after setup there was no way to the setup wizard or the Dashboard from it | web `5ced2c7f2a` (found by the sweep) — **not yet verified in a browser** |
 | D9 | On a TV at 1280×720, Right from the first settings-rail steps and Left from a section's *Next* jumped into the header | web `518830b551` (found by the sweep, verification run 1) — re-probed by keys; awaiting verification re-run 2 |
 
+### S6.T — the title page takes over upstream's item detail controller (ip.17 onward, 2026-12-21)
+
+The user, on a title page that showed only its picture and text first ("why can't you display buttons, play time and episode
+information besides images? … One request can give all information"), then "Can jellyfin code be improved or rewritten for
+performance?", chose **option 3**: the mod's title page takes over every duty upstream's `itemDetails` controller has on a movie's
+and a series' page, slice by slice, until the controller no longer runs there; and, on the first profile ("12% is a tiny part of
+2 sec, I expected ms"), the page's own costs are targets as much as the controller's. The episode page, the season page, the
+person page and the phone keep theirs unless a slice says otherwise. Owner: this section; each slice is an `ip.` task in PLAN.md.
+
+**Where the time goes (profile, before slice 1).** Playwright Chromium, TV 1920 × 1080, CPU 20×, local charlie, a series (Peep
+Show) selected 1 s then opened: page shown at 1767 ms, the main thread busy 1261 ms of it. By source (inclusive, overlapping):
+React's own work 844 ms, the mod's design code 457 ms, the mod's integration code 374 ms (of it `nativeEntryDetails` 201 ms,
+`titlePage` 81 ms), upstream's controller about 150 ms (`reload` 71, `reloadFromItem` 66, the people row 36, `cardBuilder` 35,
+`scroller` 20), emotion's style insertion 50–58 ms self, style recalculation 164 ms, layout 81 ms, paint and layers about 80 ms;
+timers 602 ms; long tasks of 255, 438, 845, 1224 and 1589 ms starts. A movie at 20×: shown at 1169 ms, busy 900 ms, controller
+about 100 ms. At 6× a series is shown at 487 ms, busy 335 ms, controller about 30 ms. The first frame at the press cost 141 ms at
+20×: the head's words 54 ms (Markdown 21, of it a new renderer per call 13; linkify 13; DOMPurify 11; DOMParser 7), the facts
+line's fit 40 ms (the first frame's first layout, forced early), React 59 ms.
+
+So the controller is a tenth of the cost; the rest is the page's: its React roots, the controller's hidden page that the title page
+reads back (a MutationObserver re-reading it once a frame, `getComputedStyle` per button), several roots each with the full
+provider stack (`renderComponent`: query client, API, user settings, web config, MUI theme with emotion, each mounted with
+`flushSync`), the waits that hold the page (the picture's φ⁻³ s, double frames), and style and layout over a page plus its hidden
+twin.
+
+**The three ways each part could go** (asked by the user 2026-12-21; option 3 chosen for the whole):
+
+| Part | 1 · thin adapters in upstream | 2 · a generic upstream PR | 3 · the mod's page does it (chosen) |
+|---|---|---|---|
+| Head buttons and their rules | keeps the hidden buttons and the DOM read; no TV gain | upstream has no reason to expose button state; months | the page's own commands from the item; the first frame is real (slice 1) |
+| Text, facts, overview | an adapter per render function, each a merge conflict | a render-free controller is a rewrite upstream would review for long | the page draws from the item it already holds |
+| Tracks and versions | the selects stay upstream's; the page keeps writing them | possible but large (selects are public API for plugins) | page state, as a series' episode already has |
+| Rows (cast, similar, seasons, collections, theme media, next up) | the hidden cards stay: the largest style and layout cost | upstream's card builder is shared by every page; no | the page's own rows from its own queries |
+| Route, view cache, Back | — | — | stays upstream's: the router, the view cache and `viewshow` are the adapter |
+
+Option 1 keeps every cost that matters on the TV (the hidden twin, the DOM read, the double render) and adds a merge conflict per
+adapter. Option 2 is right for upstream but no sooner than months, and none of these duties is something upstream wants changed for
+everyone. Option 3 costs a one-time build per slice and then removes upstream's code from the path: **merges get simpler**, because
+every slice removes an adapter from §3.2 instead of adding one, and once slice 5 lands the `itemDetails` row of §3.2 serves only the
+pages the mod does not draw (albums, artists, books, photos, live TV), with no mod adapter in it.
+
+**The slices, by TV gain.** Each is its own `ip.` task with a gate 1 first look, its acceptance check, and its numbers before and
+after at CPU 6× and 20×.
+
+| Slice | Duty taken over | What stops running | Acceptance check | Expected TV gain |
+|---|---|---|---|---|
+| 1 · ip.17 (built) | The head's commands from the item (Play or Resume with progress and time, Play from Start, Trailer, Shuffle, Watched, Favourite, More, by upstream's own rules) and the first frame drawing them working, with a series' episode to watch and the track line; the head's words worked out at selection | Nothing of the controller yet (its hidden buttons are no longer read for these pages); the press's Markdown work | The first frame's controls are the page's in the same boxes; Play, early OK and each action work from the first frame; same playback options as before | Working Play at the press instead of at the page: TV 6× 609 → 63 ms (series), 379 → 51 ms (movie); 20× 1607 → 204 and 1420 → 171 ms (PLAN.md ip.17) |
+| 2 · Text and facts | Name, original title, tagline, overview, details lines, external links, the misc info row from the item (the first frame already does) | `renderName`, `renderOverview`, `renderDetails`, `renderMiscInfo`, `ItemDetailsMetadataList`, the head's DOM read and the per-frame MutationObserver for the head | The finished head reads nothing from the hidden page; words identical in every language the page shows | Most of `reload`/`reloadFromItem` (≈ 70 ms at 20×) and the page's re-renders per controller step |
+| 3 · Rows | Cast, Guest Stars, More Like This, collections, extras and chapters, theme media, Next Up, from the page's own queries (one per row, cached), drawn by `TitleRow` | The hidden template's cards, `cardBuilder`, `scroller`, `renderCast`, `renderSimilarItems`, the controller's second request wave (NextUp, Similar, ThemeMedia, Collections, Ancestors) | Same rows, same order and cards; each read once per opening | The hidden twin's style and layout (a large share of 164 + 81 ms at 20×) and ≈ 90 ms of controller script; 5–6 requests the page itself asks for when needed |
+| 4 · Tracks and versions (movie) | A movie's file, audio and subtitle choice as page state (as a series' episode already is), Play and More reading it | `renderTrackSelections` and the selects' change handlers, the file chooser writing upstream's selects, the `keepArtwork` adapter | Choosing a file, an audio track or subtitles plays exactly that; a version's own resume point | The track line's mount-and-wait (`useTracksFinal`), one React root fewer |
+| 5 · The controller is not started | User data follow-up, the More menu's result, backdrop and logo, theme music, `getPromise` — the page owns the route for a movie and a series; the dispatcher no longer starts `itemDetails` for them | The controller on these pages; the adapters `ds-title-userdata`, the dispatch adapter, `renderOverview`'s `p.overview`, `sharedItemRead` in `getPromise`, `sharedSeasons`, `mayHaveLivePrograms` | §3.2 lists no mod change to `itemDetails` for movies and series; every page action works | The controller's remaining script, its template's parse and style |
+
+**The page's own costs** (first-class, the user 2026-12-21; each goes with the slice named or on its own):
+
+| Cost (20×, before) | How it comes down | Expected |
+|---|---|---|
+| The first frame's own draw, 141 ms | Slice 1: the words worked out while the card is selected and kept with the item, one Markdown renderer (done); the fit's forced layout stays (it is the frame's first layout). The frame now draws the whole head, so it costs 166 ms at 20× (React 156 ms of it) | Next: profile the head's React draw by component (not yet split) and cut what is not on the first frame's screen; target under 100 ms at 20× |
+| The page's React roots: each `renderComponent` mounts query client, API, user settings, web config, the MUI theme and emotion, with `flushSync` | One root for the title page (the mod's `Root` and the query client only); the entry details, ratings line and Trakt mark become its children | One provider stack instead of four or five; emotion's 50 ms goes where no MUI control is drawn |
+| The title page re-reading the controller's hidden page | Goes with slices 2–5; until then, read only the parts not yet taken over | The per-frame reads and the re-renders they cause |
+| Waits: the picture's φ⁻³ s, double frames, the controller waiting for the first frame | Kept while they buy a stable frame; the controller's wait goes with slice 5 | The page stands as soon as its parts are drawn |
+| Style and layout over the page and its hidden twin | Goes with slices 2–3 (the twin shrinks), then 5 | Most of the 164 + 81 ms at 20× |
+| The first frame drawn again when Favourite or Watched answers: 132 ms at 6× for one changed button (the whole head re-renders) | Memoise the head's parts on what each shows, so a changed button redraws only itself | Most of the 132 ms |
+| A Play pressed in the first frame competes with the page being built (its request waits ≈ 0.5 s at 6×) | Hold the page's build while the player starts from the first frame (the page is behind the player anyway) | The player's request as soon as Play is pressed |
+
+**What stays upstream's** (the adapter): the router and the `details` route, the view cache and Back, `viewshow`/`viewbeforehide`,
+the player (`playbackManager`), the item menu (`itemContextMenu`), the action sheet, the image and backdrop helpers, globalize. The
+page calls these services directly, never through the controller's buttons.
+
 ### S7 — one settings contract behind every form
 
 Add the migration and typed endpoints of the API contract; import the XML-held discovery and

@@ -4,6 +4,7 @@ import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-field
 import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryClient } from 'utils/query/queryClient';
 import React, { type FC, type MutableRefObject, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import ResizeObserver from 'resize-observer-polyfill';
 import { playbackManager } from 'components/playback/playbackmanager';
@@ -287,17 +288,42 @@ const createLiveSelection = () => {
 };
 type LiveSelection = ReturnType<typeof createLiveSelection>;
 
+/**
+ * How long a series' episodes and an episode's files stay current with no event: the server's user data and library events mark
+ * them stale at once (`queryClientEventHandler.tsx`), so a card selected a while before its page opens is not read twice (ip.17);
+ * this bounds only a missed event.
+ */
+const EVENTED_MS = 60_000;
+
+/** A series' episodes as Jellyfin has them; a series' card selected reads them ahead (`titlePreload.ts`, ip.17). */
+export const seriesEpisodesQuery = (api: Api | undefined, userId: string, seriesId: string) => queryOptions({
+    queryKey: ['JellyfinMod', api?.basePath, userId, 'SeriesEpisodes', seriesId],
+    queryFn: async ({ signal }) => (await getShowApi(api!).getEpisodes({ seriesId, userId, fields: [ItemFields.PrimaryImageAspectRatio] }, { signal })).data.Items ?? [],
+    staleTime: EVENTED_MS, retry: false
+});
+
+/**
+ * A series' card selected (`titlePreload.ts`, ip.17): its episodes, and the files of the episode its page will start on (by the
+ * page's own choice over Jellyfin's episodes), so its first frame draws the main button and the track line at once.
+ */
+export const prefetchSeries = (api: Api, userId: string, seriesId: string) => {
+    const episodes = seriesEpisodesQuery(api, userId, seriesId);
+    // Read once: the user data events keep what is held current (`titlePreload.ts`), and the page reads it again as it opens.
+    if (queryClient.getQueryData(episodes.queryKey)) return;
+    queryClient.query(episodes).then(items => {
+        const merged = mergeEpisodes(api.basePath, items, undefined);
+        const episode = merged[lastOpened(merged)];
+        return episode?.hasFile && episode.item?.Id ? queryClient.query(episodeItemQuery(api, userId, episode.item.Id)) : undefined;
+    }).catch(() => undefined);
+};
+
 /** The series page's episodes, the selected one, and what its main button does (title-pages.md, ds.t14). */
 export const useSeriesEpisodes = (series?: BaseItemDto) => {
     const { api, user } = useApi();
     const userId = user?.Id ?? '';
     const seriesId = series?.Type === 'Series' ? series.Id ?? '' : '';
     const enabled = !!api && !!userId && !!seriesId;
-    const natives = useQuery({
-        queryKey: ['JellyfinMod', api?.basePath, userId, 'SeriesEpisodes', seriesId],
-        queryFn: async ({ signal }) => (await getShowApi(api!).getEpisodes({ seriesId, userId, fields: [ItemFields.PrimaryImageAspectRatio] }, { signal })).data.Items ?? [],
-        enabled, staleTime: 2000, retry: false
-    });
+    const natives = useQuery({ ...seriesEpisodesQuery(api, userId, seriesId), enabled });
     // useApi has no api for a moment after sign-in: the queries wait (`enabled`), keyed on a stand-in until then.
     const keyApi = api ?? ({ basePath: '' } as Api);
     const entry = useQuery({ ...entryIdQuery(keyApi, userId, seriesId), enabled });
@@ -1577,7 +1603,7 @@ const coveredEpisodeItemsQuery = (api: Api | undefined, userId: string, seriesId
 export const episodeItemQuery = (api: Api | undefined, userId: string, itemId: string) => queryOptions({
     queryKey: ['JellyfinMod', api?.basePath, userId, 'EpisodeItem', itemId],
     queryFn: async ({ signal }) => (await getLibraryApi(api!).getItem({ itemId, userId }, { signal })).data,
-    enabled: !!api && !!userId && !!itemId, staleTime: 2000, retry: false
+    enabled: !!api && !!userId && !!itemId, staleTime: EVENTED_MS, retry: false
 });
 
 /** The selected episode's guest stars: Jellyfin's people when it has the episode, else the plugin's TMDB credits. */

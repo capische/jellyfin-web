@@ -1,23 +1,30 @@
-import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
+import type { BaseItemDto, UserItemDataDto } from '@jellyfin/sdk/lib/generated-client';
 import type { ApiClient } from 'jellyfin-apiclient';
 import layoutManager from 'components/layoutManager';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { getItemBackdropImageUrl } from 'lib/jellyfin-apiclient/utils/backdropImage';
 import Events from 'utils/events';
 
+import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
+import { queryClient } from 'utils/query/queryClient';
+
+import { prefetchNativeEntry } from '../hooks/useEntries';
+import { prefetchSeries } from '../design/SeriesEpisodes';
+import { languageNamesQuery } from '../design/TitlePage';
+import { itemText } from '../design/titleModel';
 import { compactId, opensTitle } from './titleOpening';
 
 /**
- * What a title page draws first, its text and its backdrop, kept for the 50 titles most recently selected or opened (ip.13; the
- * user, 2026-12-20: "preload when selected … keep let's say 50 recent ones"). In memory only, for one server and user at a time.
- * Never the watched state, the progress or the files: those come from the page's own fresh read.
+ * A title page's item as its own read has it, kept for the 50 titles most recently selected or opened (ip.13; the user, 2026-12-20:
+ * "preload when selected … keep let's say 50 recent ones"), with its backdrop and its head's text worked out. Its first frame draws
+ * the whole head from it at the press: the text, Play or Resume with the time, the actions and the tracks (ip.17; the user,
+ * 2026-12-21: "Can this info be prepared ahead?"). A series' card also reads its episodes and its entry ahead, which its main
+ * button needs. In memory only, for one server and user at a time; the server's user data events are written into what is kept, so a
+ * kept title is never one whose progress has moved since, and the page's own fresh read draws over it anyway.
  */
 const LIMIT = 50;
 /** How long a card stays selected before its title is read: φ⁻² s, more than a step of a held arrow key. */
 const SELECTED_MS = 382;
-
-const TEXT = ['Id', 'ServerId', 'Type', 'Name', 'OriginalTitle', 'Taglines', 'Overview', 'Genres', 'ProductionYear', 'RunTimeTicks', 'ChildCount',
-    'OfficialRating', 'Status', 'People', 'BackdropImageTags', 'ParentBackdropItemId', 'ParentBackdropImageTags'] as const;
 
 /** The image element holds the picture's compressed bytes in the browser's memory; it is decoded only where it is drawn. */
 interface Kept { item: BaseItemDto; picture?: HTMLImageElement }
@@ -47,8 +54,11 @@ export const keepTitle = (client: ApiClient, item: BaseItemDto) => {
     }
     // Last in the map is the most recent.
     kept.delete(id);
-    kept.set(id, { item: Object.fromEntries(TEXT.map(field => [field, item[field]])), picture: art ? picture : undefined });
+    kept.set(id, { item, picture: art ? picture : undefined });
     if (kept.size > LIMIT) kept.delete(kept.keys().next().value!);
+    // The head's words, so the press does no Markdown work.
+    itemText(item);
+    watchUserData(client);
 };
 
 export const keptTitle = (client: ApiClient, id: string) => {
@@ -56,16 +66,61 @@ export const keptTitle = (client: ApiClient, id: string) => {
     return kept.get(compactId(id))?.item;
 };
 
+/** What a series' main button and a title's track line read besides the item, read ahead once per title (their own caches keep them). */
+const readAround = (client: ApiClient, item: BaseItemDto) => {
+    const api = ServerConnections.getApi(client.serverId());
+    if (!api) return;
+    queryClient.query(languageNamesQuery(api)).catch(() => undefined);
+    if (item.Type !== 'Series' || !item.Id) return;
+    const userId = client.getCurrentUserId();
+    prefetchSeries(api, userId, item.Id);
+    prefetchNativeEntry(api, userId, item.Id);
+};
+
 const preload = async (client: ApiClient, id: string) => {
     const known = keptTitle(client, id);
+    // Kept already, with what it reads around it: the user data events keep both current.
     if (known) {
         keepTitle(client, known);
         return;
     }
     const asked = ownerOf(client);
     const item = await client.getItem(client.getCurrentUserId(), id);
-    if (ownerOf(client) === asked) keepTitle(client, item);
+    if (ownerOf(client) !== asked) return;
+    keepTitle(client, item);
+    if (selected === id) readAround(client, item);
 };
+
+/**
+ * A change to the user's watched state, progress or favourites (the server sends each item's whole user data) is written into the
+ * kept titles, the series episodes and the episodes' files it names, so a kept title is never one whose progress has moved since it was read.
+ */
+let watching = '';
+let unwatch: (() => void) | undefined;
+type Changed = Map<string, UserItemDataDto>;
+const withUserData = (item: BaseItemDto, changed: Changed) => {
+    const userData = changed.get(compactId(item.Id));
+    return userData ? { ...item, UserData: userData } : item;
+};
+function watchUserData(client: ApiClient) {
+    if (watching === owner) return;
+    unwatch?.();
+    watching = owner;
+    unwatch = ServerConnections.getApi(client.serverId())?.subscribe([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
+        if (compactId(Data?.UserId) !== compactId(client.getCurrentUserId())) return;
+        const changed: Changed = new Map((Data?.UserDataList ?? []).map(userData => [compactId(userData.ItemId), userData]));
+        for (const [id, entry] of kept) if (changed.has(id)) entry.item = withUserData(entry.item, changed);
+        for (const query of queryClient.getQueryCache().findAll({ predicate: candidate => candidate.queryKey[0] === 'JellyfinMod' && candidate.queryKey[3] === 'SeriesEpisodes' })) {
+            const episodes = query.state.data as BaseItemDto[] | undefined;
+            if (episodes?.some(episode => changed.has(compactId(episode.Id)))) queryClient.setQueryData(query.queryKey, episodes.map(episode => withUserData(episode, changed)));
+        }
+        for (const query of queryClient.getQueryCache().findAll({ predicate: candidate => candidate.queryKey[0] === 'JellyfinMod' && candidate.queryKey[3] === 'EpisodeItem'
+            && changed.has(compactId(String(candidate.queryKey[4]))) })) {
+            const episode = query.state.data as BaseItemDto | undefined;
+            if (episode) queryClient.setQueryData(query.queryKey, withUserData(episode, changed));
+        }
+    });
+}
 
 let selected: string | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -99,4 +154,7 @@ document.addEventListener('pointerover', event => {
 Events.on(ServerConnections, 'localusersignedout', () => {
     endSelection();
     kept.clear();
+    unwatch?.();
+    unwatch = undefined;
+    watching = '';
 });

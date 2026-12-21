@@ -4,6 +4,7 @@ import React from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 
+import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { getKeyName } from 'scripts/keyboardNavigation';
@@ -34,11 +35,16 @@ interface First {
     painted?: Promise<void>;
     /** OK was pressed before there was a button to press. */
     pressed?: boolean;
+    /** The first frame's button the remote was last on, for the page's same button to take over (ip.17). */
+    focused?: string;
+    /** More was pressed: the page's own More opens as it takes over, with the page's own items (ip.17). */
+    more?: boolean;
     timer: ReturnType<typeof setTimeout>;
 }
 let first: First | undefined;
 
 const ON = 'jfmod-titleFirstOn';
+const MAIN = 'main';
 /** A press that opened nothing after all gives the page back. */
 const OPENS_MS = 1500;
 /** The longest the rest of the page waits for the picture, φ⁻³ s. */
@@ -64,7 +70,7 @@ const draw = (item?: BaseItemDto) => {
     const { host, root, type, client, id } = first!;
     const art = item && titleArt(client, item);
     const noFile = item?.IsPlaceHolder || knownWithoutFile(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), id);
-    flushSync(() => root.render(<TitleFirst type={type} item={item} art={art} tracks={!noFile} />));
+    flushSync(() => root.render(<TitleFirst type={type} item={item} art={art} tracks={!noFile} host={host} takePress={takePress} pressMore={pressMore} />));
     if (!item || first!.painted) return;
     const text = nextPaint().then(() => openingMark(FIRST_TEXT));
     if (!art) {
@@ -83,10 +89,27 @@ const leave = () => {
     if (first && !opensHere(first.id)) clearTitleFirst();
 };
 
-/** The remote while there is nothing to focus: an arrow would move on the page left behind, and OK open its card again. */
+/** OK pressed early, once: the first frame's controls press it when they are drawn (`TitleFirst.tsx`). */
+const takePress = () => {
+    const pressed = !!first?.pressed;
+    if (first) first.pressed = false;
+    return pressed;
+};
+
+/** More pressed on the first frame: its menu holds items only the page adds (Play from Start, versions, ratings), so the page's opens. */
+const pressMore = () => {
+    if (first) first.more = true;
+};
+
+/**
+ * The remote over the first frame: on its controls OK presses the focused one (once, not while held) and Left and Right move along
+ * them (ip.17); anything else, or before there are controls, would move on the page left behind or open its card again.
+ */
 const key = (event: KeyboardEvent) => {
     const name = getKeyName(event);
     if (!first || !layoutManager.tv || !['Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(name)) return;
+    const onControls = !!document.activeElement && first.host.contains(document.activeElement) && !!document.activeElement.closest('.actbar');
+    if (onControls && (name === 'ArrowLeft' || name === 'ArrowRight' || (name === 'Enter' && !event.repeat))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (name === 'Enter' && !event.repeat) first.pressed = true;
@@ -95,7 +118,7 @@ const key = (event: KeyboardEvent) => {
 /** Takes the first frame away: that title's only, when one is named. */
 export function clearTitleFirst(title?: string | null) {
     if (!first || title && compactId(title) !== first.id) return;
-    const { id, host, root, timer, pressed } = first;
+    const { id, host, root, timer, pressed, focused, more } = first;
     first = undefined;
     clearTimeout(timer);
     window.removeEventListener('keydown', key, true);
@@ -103,12 +126,17 @@ export function clearTitleFirst(title?: string | null) {
     window.removeEventListener('hashchange', leave);
     document.removeEventListener('viewbeforeshow', leave);
     document.body.classList.remove(ON);
+    // The page's same button takes the focus the first frame's had, before the frame goes, so the ring never leaves the screen.
+    const page = document.querySelector('.page:not(.hide) .jfmod-dsTitleHost .actbar');
+    const same = focused && page ? Array.from(page.querySelectorAll<HTMLElement>('button')).find(button => button.dataset.dsCommand === focused || (focused === MAIN && button.matches('button.play'))) : undefined;
+    if (same && opensHere(id)) focusManager.focus(same);
     host.remove();
     // Not while the page's React, which calls this as it commits, is rendering.
     setTimeout(() => root.unmount());
     // OK pressed early plays, as it would have on the button that takes the focus now; it never starts a download nobody has seen
     // offered.
     if (pressed && opensHere(id)) document.querySelector<HTMLElement>('.page:not(.hide) .jfmod-dsTitleHost .actbar button.play:not(.mainb):not(.off)')?.click();
+    if (more && opensHere(id)) page?.querySelector<HTMLElement>('button[data-ds-command="btnMoreCommands"]')?.click();
 }
 
 const open = (id: string, type: string | null | undefined, client: ApiClient) => {
@@ -119,7 +147,11 @@ const open = (id: string, type: string | null | undefined, client: ApiClient) =>
     const host = document.createElement('div');
     // The page's own classes give it the page's own place under the bar (`_runtime.scss`).
     host.className = 'jfmod-titleFirst jfmod-dsTitle';
-    host.setAttribute('aria-hidden', 'true');
+    // Which of its buttons the remote is on (the main button has no command of its own on a series).
+    host.addEventListener('focusin', event => {
+        const button = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('.actbar button') : null;
+        if (first?.host === host && button) first.focused = button.matches('button.play') ? MAIN : button.dataset.dsCommand;
+    });
     const page = document.createElement('div');
     page.className = 'jfmod-dsTitleHost';
     host.appendChild(page);
