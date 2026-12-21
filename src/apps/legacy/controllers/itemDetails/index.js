@@ -2152,11 +2152,12 @@ export default function (view, params) {
         };
         view.addEventListener('ds-title-command', designCommand);
         view.addEventListener('viewdestroy', () => view.removeEventListener('ds-title-command', designCommand), { once: true });
-        // JellyfinMod: a kept page shown again hands over the item's user data it missed while hidden.
+        // JellyfinMod: a kept page shown again hands over the item's user data it missed while hidden, by item id as onUserDataChanged.
         const designUserData = function (event) {
-            if (!currentItem || !event.detail) return;
-            currentItem.UserData = event.detail;
+            if (!currentItem || !event.detail?.userData || event.detail.itemId != currentItem.Id) return;
+            currentItem.UserData = event.detail.userData;
             reloadPlayButtons(view, currentItem);
+            reloadUserDataButtons(view, currentItem);
         };
         view.addEventListener('ds-title-userdata', designUserData);
         view.addEventListener('viewdestroy', () => view.removeEventListener('ds-title-userdata', designUserData), { once: true });

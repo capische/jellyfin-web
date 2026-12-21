@@ -167,6 +167,7 @@ export default function initializeNativeEntryDetails(view, params) {
         if (hasFirstFrame(item.Type)) keepTitle(client, item);
         else queryClient.setQueryData([...nativeItemKey(ServerConnections.getApi(client.serverId()), userId, params.id), 'Seen'], item);
     };
+    const compactId = id => String(id ?? '').replace(/-/g, '').toLowerCase();
     /**
      * Back to a title page the view cache kept (Instant pages, ip.4; the user's decision, 2026-12-16): the page is shown as it was
      * left, with its focus, and only the item is read again, in place, so Resume, the time left and the watched mark are current.
@@ -189,13 +190,23 @@ export default function initializeNativeEntryDetails(view, params) {
                     queryClient.invalidateQueries({ queryKey: [...own, ...surface] }).catch(() => undefined);
                 }
             }
-            if (fresh.UserData) view.dispatchEvent(new CustomEvent('ds-title-userdata', { detail: fresh.UserData }));
+            // Upstream's controller takes the user data of the copy it holds, matched by item id as its own onUserDataChanged does:
+            // with another version chosen in the Video list, that version's own is read (Codex Astra review of the web, P2 4).
+            const handOver = item => {
+                if (item?.UserData) view.dispatchEvent(new CustomEvent('ds-title-userdata', { detail: { itemId: item.Id, userData: item.UserData } }));
+            };
+            handOver(fresh);
+            const chosen = view.querySelector('.selectSource')?.value;
+            if (chosen && compactId(chosen) !== compactId(fresh.Id)) {
+                client.getItem(userId, chosen).then(version => {
+                    if (visit === generation && stillSignedIn(client, userId)) handOver(version);
+                }, () => undefined);
+            }
         }, () => undefined);
     };
     // The server may save the player's last position after Back has read the item: while the kept page is shown, a change to its
     // item's user data reads it again.
     let unwatch;
-    const compactId = id => String(id ?? '').replace(/-/g, '').toLowerCase();
     const watchUserData = () => {
         unwatch?.();
         const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
