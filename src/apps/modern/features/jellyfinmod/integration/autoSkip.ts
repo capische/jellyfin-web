@@ -192,7 +192,10 @@ export function noteSegments(forPlayback: number, segments: MediaSegmentDto[], s
     if (forPlayback !== playback) return;
     hideCard();
     setPlaying(segments);
-    const outro = segments.find(segment => segment.Type === MediaSegmentType.Outro);
+    // The credits that may bring Up Next are the ones that end last: an item with credits before and after a post-credits scene
+    // has two Outros, and only the closing one can reach the end.
+    const outro = segments.filter(segment => segment.Type === MediaSegmentType.Outro)
+        .reduce<MediaSegmentDto | undefined>((last, segment) => (!last || (segment.EndTicks ?? 0) > (last.EndTicks ?? 0) ? segment : last), undefined);
     credits = outro && skips(MediaSegmentType.Outro) ? { segment: outro } : undefined;
     recap = undefined;
     const recapSegment = segments.find(segment => segment.Type === MediaSegmentType.Recap);
