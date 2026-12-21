@@ -134,6 +134,8 @@ export const Credits: FC<{ by: ReactNode; byWords: string; item: BaseItemDto }> 
 const AUDIO: Record<string, string> = { ac3: 'Dolby Digital', eac3: 'Dolby Digital+', truehd: 'Dolby TrueHD', dts: 'DTS', aac: 'AAC', opus: 'Opus', flac: 'FLAC', mp3: 'MP3', vorbis: 'Vorbis' };
 const audioFormat = (stream: MediaStream) => {
     const profile = stream.Profile ?? '';
+    // Jellyfin's structured spatial format first, as the track marks read it: a DTS:X stream's profile still says DTS-HD MA.
+    if (spatialAudio(stream).dtsX) return 'DTS:X';
     if (/DTS-HD MA/i.test(profile)) return 'DTS-HD MA';
     if (spatialAudio(stream).atmos) return (AUDIO[stream.Codec?.toLowerCase() ?? ''] ?? 'Dolby') + ' Atmos';
     return AUDIO[stream.Codec?.toLowerCase() ?? ''] ?? stream.Codec?.toUpperCase() ?? '';
