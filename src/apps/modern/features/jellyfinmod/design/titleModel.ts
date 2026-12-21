@@ -167,7 +167,11 @@ const readTracks = (view: HTMLElement, host: Element | null): TitleTrack[] => {
     });
 };
 
-export interface InlinePart { key: string; text: string; href?: string; target?: string; command?: HTMLElement }
+export interface InlinePart {
+    key: string; text: string; href?: string; target?: string; command?: HTMLElement;
+    /** On a details line's label, the line's `Person.Type` (Creator, Director, ...) when it was built from the item. */
+    kind?: string;
+}
 /** Keep upstream's metadata and synopsis links without copying any upstream elements. */
 const inlineOf = (node: Element | null | undefined): InlinePart[] => {
     if (!node) return [];
@@ -192,7 +196,7 @@ export const hasItemDetails = (type: string | null | undefined) => type === 'Mov
 const itemDetails = (item: BaseItemDto): InlinePart[][] => {
     const context = item.Type === 'Movie' ? 'movies' : 'tvshows';
     const line = (label: string, type: string, names: NameGuidPair[]): InlinePart[] => (names.length ? [
-        { key: 'label', text: globalize.translate(names.length > 1 ? label + 's' : label) + ': ' },
+        { key: 'label', text: globalize.translate(names.length > 1 ? label + 's' : label) + ': ', kind: label },
         ...names.flatMap((name, index) => [...(index ? [{ key: 'gap' + index, text: ', ' }] : []), { key: String(index), text: name.Name ?? '',
             href: appRouter.getRouteUrl({ Id: name.Id, Name: name.Name, Type: type, ServerId: item.ServerId }, { context }) as string }])
     ] : []);
@@ -203,11 +207,30 @@ const itemDetails = (item: BaseItemDto): InlinePart[][] => {
 };
 
 const labelOf = (parts: InlinePart[] | undefined) => parts?.[0]?.text.replace(/: $/, '') ?? '';
-/** The creators' or directors' line of the details, and its words: Created by, Directed by. */
-const byLine = (details: InlinePart[][]) => {
-    const byWords: Record<string, string> = Object.fromEntries([['Director', 'Directed by'], ['Directors', 'Directed by'], ['Creator', 'Created by'], ['Creators', 'Created by']].map(([key, words]) => [globalize.translate(key), words]));
-    const line = details.find(parts => byWords[labelOf(parts)]);
-    return { line, by: line?.slice(1) ?? [], byWords: byWords[labelOf(line)] ?? '' };
+/** The credits a by line names, in upstream's order of its details lines, and their words. */
+const BY_KINDS = [['Creator', 'Created by'], ['Director', 'Directed by']];
+/**
+ * The creators' or directors' line of the details, and its words: Created by, Directed by. A line built from the item carries its
+ * `Person.Type`; one read from upstream's page is the line whose label is that kind's word and whose links are exactly the item's
+ * people of that kind, so two credits one language names alike (Icelandic Creator and Writer) are told apart by who they are.
+ */
+const byLine = (details: InlinePart[][], item?: BaseItemDto) => {
+    const people = item?.People;
+    for (const [kind, words] of BY_KINDS) {
+        const names = (people ?? []).filter(person => person.Type === kind).map(person => person.Name ?? '');
+        const label = globalize.translate(names.length > 1 ? kind + 's' : kind);
+        const sameNames = (parts: InlinePart[]) => {
+            const linked = parts.slice(1).filter(part => part.href).map(part => part.text);
+            return linked.length === names.length && linked.every((name, index) => name === names[index]);
+        };
+        const pageLine = (parts: InlinePart[]) => !parts[0]?.kind && (people ?
+            names.length > 0 && labelOf(parts) === label && sameNames(parts) :
+            // No people to tell them apart: the line whose label is this kind's word, as before.
+            [globalize.translate(kind), globalize.translate(kind + 's')].includes(labelOf(parts)));
+        const line = details.find(parts => parts[0]?.kind === kind) ?? details.find(pageLine);
+        if (line) return { line, by: line.slice(1), byWords: words };
+    }
+    return { line: undefined, by: [], byWords: '' };
 };
 
 /**
@@ -215,7 +238,7 @@ const byLine = (details: InlinePart[][]) => {
  * path (`renderName`, `renderOverview`, `renderTagline`), so the finished page, which reads upstream's hidden copy, has the same.
  */
 export const itemText = (item: BaseItemDto) => {
-    const { by, byWords } = byLine(itemDetails(item));
+    const { by, byWords } = byLine(itemDetails(item), item);
     // eslint-disable-next-line sonarjs/disabled-auto-escaping -- upstream's own sanitized path, in a document that runs and loads nothing
     const overview = new DOMParser().parseFromString(DOMPurify.sanitize(markdownIt({ html: true }).render(item.Overview ?? '')), 'text/html').body;
     return { title: item.Name ?? '', originalTitle: item.OriginalTitle && item.OriginalTitle !== item.Name ? item.OriginalTitle : '',
@@ -251,7 +274,7 @@ export const readTitle = (view: HTMLElement, item?: BaseItemDto, withSections = 
         return node && shown(node) && text(node) ? [{ text: text(node), href: node.querySelector('a')?.getAttribute('href') }] : [];
     });
     const details = item && hasItemDetails(item.Type) ? itemDetails(item) : Array.from(host?.querySelectorAll('.detailsGroupItem') ?? []).map(inlineOf);
-    const { line, by, byWords } = byLine(details);
+    const { line, by, byWords } = byLine(details, item);
     return { downloadKind: view.dataset.jfmodDownloadState, noDownload: view.hasAttribute('data-jfmod-no-download'), title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by, byWords, tracks: readTracks(view, host ?? null), image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
         overview: inlineOf(host?.querySelector('.overview')), genres: inlineOf(host?.querySelector('.itemGenres')),
         tagline: text(host?.querySelector('.tagline')),
