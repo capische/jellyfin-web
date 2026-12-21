@@ -96,8 +96,8 @@ B = the player's B (24.2 px on the TV, 18 px on a computer); sN = B·φᴺ.
   or its arrows, shown on focus). A row's value .854em at 70 %, a s-1 chevron s-2 after it. A divider (1 px, s-2 above and below,
   s-1 in) and **Reset to Defaults** (the profile's saved values go) last. No Save or Reset buttons: a kept value saves at once.
 - OK on a row shows its **values in place** of the rows (no title or tabs above): **‹ Setting**, a divider, the values with a
-  primary tick on the kept one, focus on it. Remote focus previews; OK keeps and returns to the rows on that setting; Back reverts
-  and returns. Back on the rows closes the panel. Focus: the TV's .236em inner primary ring with 12 % fill; off the TV a pointer's
+  primary tick on the kept one, focus on it. Remote focus previews (drawn on the picture, not stored, so an app closed before OK
+  keeps the kept value; ss.7); OK keeps and returns to the rows on that setting; Back reverts and returns. Back on the rows closes the panel. Focus: the TV's .236em inner primary ring with 12 % fill; off the TV a pointer's
   8 % grey and the keyboard's .135em.
 
 Not yet checked: the phone and 1280×720 layouts (gate 2), the G2, real Chrome.

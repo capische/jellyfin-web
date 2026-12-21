@@ -50,13 +50,24 @@ export const readAppearance = (profile: SubtitleProfile = 'primary'): Appearance
         textWeight: settings.textWeight || 'normal', textBackground: settings.textBackground || 'transparent' };
 };
 
+const redraw = () => (playbackManager.getCurrentPlayer() as { updateSubtitleAppearance?: () => void } | null)?.updateSubtitleAppearance?.();
+
+/** Stores the values (a preview of the same profile ends) and draws them. */
 export const writeAppearance = (settings: Appearance, profile: SubtitleProfile = 'primary') => {
+    userSettings.previewSubtitleAppearance(null, keyOf(profile));
     userSettings.setSubtitleAppearanceSettings(settings, keyOf(profile));
-    (playbackManager.getCurrentPlayer() as { updateSubtitleAppearance?: () => void } | null)?.updateSubtitleAppearance?.();
+    redraw();
+};
+
+/** Draws the values without storing them, or (null) the stored ones again (ss.7). */
+const showPreview = (settings: Appearance | null, profile: SubtitleProfile) => {
+    userSettings.previewSubtitleAppearance(settings, keyOf(profile));
+    redraw();
 };
 
 /** The menu commits every step (ss.7). The panel previews on focus, commits on OK and reverts on Back: one value at a time differs from the committed set,
- * so moving to another row previews only that row's value. Pointer hover never previews (the caller asks only for remote focus). */
+ * so moving to another row previews only that row's value. Pointer hover never previews (the caller asks only for remote focus). A preview
+ * is only drawn, never stored, so an app closed before OK keeps the value that was kept (Codex Astra review of the web, P2 11; ss.7). */
 export const createDraft = (profile: SubtitleProfile = 'primary') => {
     let committed = readAppearance(profile);
     let dirty = false;
@@ -64,7 +75,7 @@ export const createDraft = (profile: SubtitleProfile = 'primary') => {
         get: () => committed,
         preview(key: string, value: string | number) {
             dirty = true;
-            writeAppearance({ ...committed, [key]: value }, profile);
+            showPreview({ ...committed, [key]: value }, profile);
         },
         commit(key: string, value: string | number) {
             committed = { ...committed, [key]: value };
@@ -74,7 +85,7 @@ export const createDraft = (profile: SubtitleProfile = 'primary') => {
         revert() {
             if (!dirty) return;
             dirty = false;
-            writeAppearance(committed, profile);
+            showPreview(null, profile);
         },
         /** Reset to Defaults: the profile's saved values go, as upstream's Reset did. */
         reset() {

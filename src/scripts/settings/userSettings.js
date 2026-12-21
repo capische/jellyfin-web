@@ -675,6 +675,9 @@ export class UserSettings {
         const defaults = isSecondary ?
             defaultSecondarySubtitleAppearanceSettings :
             defaultSubtitleAppearanceSettings;
+        // JellyfinMod (ss.7): what the player's appearance panel previews is drawn, never stored, until it is kept.
+        const preview = this.subtitleAppearancePreview?.[key];
+        if (preview) return Object.assign({}, defaults, preview);
         // Migrate before merging: the defaults always carry a 'position', which would
         // otherwise make settings saved before that field look already-migrated.
         const saved = migratePlacement(JSON.parse(this.get(key, false) || '{}'), isSecondary);
@@ -689,6 +692,16 @@ export class UserSettings {
     setSubtitleAppearanceSettings(value, key) {
         key = key || 'localplayersubtitleappearance3';
         return this.set(key, JSON.stringify(value), false);
+    }
+
+    /**
+     * JellyfinMod (ss.7): show subtitle appearance settings without storing them; null ends the preview.
+     * @param {Object|null} value - Subtitle appearance settings to draw, or null for the stored ones.
+     * @param {string|undefined} key - Settings key.
+     */
+    previewSubtitleAppearance(value, key) {
+        key = key || 'localplayersubtitleappearance3';
+        this.subtitleAppearancePreview = { ...this.subtitleAppearancePreview, [key]: value };
     }
 
     /**
