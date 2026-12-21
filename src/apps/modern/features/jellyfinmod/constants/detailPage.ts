@@ -110,8 +110,10 @@ const eventDetail = (event: HistoryRecord): string | null => {
         return rest || null;
     }
     if (event.eventType === 'imported') {
+        // The plugin writes `Imported [SxxEyy ]<version label> from <release title>`: the label is a quality, never holding
+        // " from ", so the first one ends it and a release named "Escape from New York" stays whole.
         const rest = summary.replace(/^Imported\s+(S\d+E\d+\s+)?/, '');
-        const from = rest.lastIndexOf(' from ');
+        const from = rest.startsWith('from ') ? -1 : rest.indexOf(' from ');
         if (from < 0) return null;
         const label = rest.slice(0, from).trim();
         const group = releaseGroup(rest.slice(from + ' from '.length));
