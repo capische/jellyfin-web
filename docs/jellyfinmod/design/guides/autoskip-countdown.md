@@ -53,7 +53,9 @@ says *Recap* without an answer. English only; image subtitles are not read. Upst
   automatically* on; with it off the credits are skipped to their end and upstream's end of playback applies. Only ×, Back
   (the remote's Back) or Escape cancel; the segment then plays, the player stays, and Skip is there with the controls (above).
   A press on the pill's body does nothing and never pauses the video. The count holds while playback is paused; moving the
-  mouse or opening the controls changes nothing. Seeking out of the segment ends the count without a skip. A segment counts
+  mouse or opening the controls changes nothing. Seeking out of the segment ends the count without a skip, and so does seeking
+  back while it counts and staying past the segment's first 3 s: the segment plays and Skip is there with the controls (Codex
+  Astra review of the web, 2026-12-20); back to its first 3 s it counts down again. A segment counts
   down every time playback comes to its start (its first 3 s), however often in one playback; an item resumed inside one
   counts down too. Jumping into a segment past its start, ahead or back, does not: Skip with the controls instead. *Next
   Episode* leaves nothing; jumped ahead into, its credits still count down, and jumped back into, upstream's Up Next has them.

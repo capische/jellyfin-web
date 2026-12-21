@@ -390,6 +390,18 @@ function playNextOrSkip(playbackManager: PlaybackManager, player: Player, segmen
 }
 
 /**
+ * Whether the pill counting for this segment stays. The manager asks again for it only when playback went back inside it: a seek
+ * back past its first seconds ends the count and the segment plays, with Skip offered as for one jumped into; back to its start it
+ * counts down again (Codex Astra review of the web, P2 9).
+ */
+const keepsCounting = (segment: MediaSegmentDto, now: number, lastTime: number, jumpedIn: boolean) => {
+    if (!card?.counting || card.segment !== segment) return false;
+    if (!(lastTime > 0 && now < lastTime - TICKS_PER_SECOND)) return true;
+    if (jumpedIn) hideCard();
+    return false;
+};
+
+/**
  * Upstream's Skip action for a segment playback has just entered. Returns false when upstream's own skip should run instead: it
  * ignores a segment shorter than a second. Otherwise it counts down on the pill: *Next Episode* for credits that lead to the next
  * item, else *Skipping Intro* (Recap, Preview, Credits). One that playback jumped into past its start only offers Skip with the
@@ -397,10 +409,11 @@ function playNextOrSkip(playbackManager: PlaybackManager, player: Player, segmen
  */
 export function countDownToSkip(playbackManager: PlaybackManager, player: Player, segment: MediaSegmentDto, lastTime: number): boolean {
     if (segment.StartTicks && segment.EndTicks && segment.EndTicks - segment.StartTicks < TICKS_PER_SECOND) return false;
-    // A pill for this segment is counting already, or its skip is still landing. One for another segment gives way to this one.
-    if ((card?.counting && card.segment === segment) || offers.get(segment)?.leaving) return true;
     const start = segment.StartTicks ?? 0;
-    const jumpedIn = lastTime > 0 && playbackManager.currentTime(player) * TICKS_PER_MILLISECOND > start + START_TICKS;
+    const now = playbackManager.currentTime(player) * TICKS_PER_MILLISECOND;
+    const jumpedIn = lastTime > 0 && now > start + START_TICKS;
+    // Its pill is counting and stays, or its skip is still landing. A pill for another segment gives way to this one.
+    if (keepsCounting(segment, now, lastTime, jumpedIn) || offers.get(segment)?.leaving) return true;
     // The recap's name is on its way: the countdown waits for it, at most RECAP_WAIT_MS (idb.r1).
     if (recap?.segment === segment && !recap.settled) {
         const forPlayback = playback;
