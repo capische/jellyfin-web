@@ -460,6 +460,9 @@ const usePlacements = (api: Api | undefined, userId: string | undefined, onPlace
  * the entry. Found once per entry: Jellyfin's items with the title's name, each confirmed by the plugin's own lookup
  * (`GET /Entries?jellyfinItemId=`), one entry at a time.
  */
+/** How many same-named items one look reads before asking the plugin about each. */
+const CANDIDATE_PAGE = 5;
+
 /** The item's id when the plugin finds this very entry for it, else null. */
 const boundTo = (api: Api, entryId: string, itemId: string) => getEntries(api, { jellyfinItemId: itemId, limit: 1 })
     .then(found => (found.items[0]?.id === entryId ? normalId(itemId) : null), () => null);
@@ -472,10 +475,18 @@ const useBoundItems = (api: Api | undefined, userId: string | undefined, onBound
         if (!api || !userId || asking.current || !entry) return;
         asking.current = true;
         const kind = entry.mediaType === 'movie' ? BaseItemKind.Movie : BaseItemKind.Series;
-        getLibraryApi(api).getItems({ userId, searchTerm: entry.title, includeItemTypes: [kind], recursive: true, limit: 5,
-            enableImages: false, enableUserData: false })
-            .then(({ data }) => Promise.all((data.Items ?? []).flatMap(item => (item.Id ? [boundTo(api, entry.id, item.Id)] : []))))
-            .then(ids => bound.current.set(entry.id, ids.filter((id): id is string => !!id)),
+        // A page of same-named items at a time, until one is this entry's or none are left (remakes, several libraries).
+        const find = async (startIndex: number): Promise<string[]> => {
+            const { data } = await getLibraryApi(api).getItems({ userId, searchTerm: entry.title, includeItemTypes: [kind], recursive: true,
+                startIndex, limit: CANDIDATE_PAGE, enableImages: false, enableUserData: false, enableTotalRecordCount: true });
+            const items = data.Items ?? [];
+            const ids = (await Promise.all(items.flatMap(item => (item.Id ? [boundTo(api, entry.id, item.Id)] : []))))
+                .filter((id): id is string => !!id);
+            const next = startIndex + items.length;
+            return ids.length || !items.length || next >= (data.TotalRecordCount ?? 0) ? ids : find(next);
+        };
+        find(0)
+            .then(ids => bound.current.set(entry.id, ids),
                 () => bound.current.set(entry.id, []))
             .finally(() => {
                 asking.current = false;
