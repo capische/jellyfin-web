@@ -606,13 +606,32 @@ const useOpenWhenRead = (ready: boolean, gone: boolean, open: (button: HTMLEleme
     }, [open, ready]);
 };
 
+/** Whether the page is the one on screen: a page kept for Back (ip.4) is hidden, with its React tree still mounted. */
+const useViewShown = (view: HTMLElement) => {
+    const [shown, setShown] = useState(() => !view.classList.contains('hide'));
+    useEffect(() => {
+        const show = () => setShown(true);
+        const hide = () => setShown(false);
+        view.addEventListener('viewshow', show);
+        view.addEventListener('viewbeforehide', hide);
+        return () => {
+            view.removeEventListener('viewshow', show);
+            view.removeEventListener('viewbeforehide', hide);
+        };
+    }, [view]);
+    return shown;
+};
+
 /**
  * On a placeholder's page (P1.FU24) its entry and episode are remembered; once its import swaps the placeholder for the file
  * (P1.FU25) and the entry is read again, Jellyfin's page for the file opens, as the mod's own episode page does (P1.FU20). The
  * placeholder's item is gone by then, so the page can no longer find its entry or episode by it: the entry is read by its id.
+ * Only while the page is on screen and the address is still its own: a page kept for Back never takes the viewer away from
+ * another page, and opens the file's page when it is shown again (Codex Astra review of the web, P1 1).
  */
 const usePlaceholderSwap = (api: Api, userId: string, data: EntryDetail | null | undefined, episode: EntryEpisode | undefined,
-    itemId: string, serverId: string) => {
+    itemId: string, serverId: string, view: HTMLElement) => {
+    const shown = useViewShown(view);
     const [remembered, setRemembered] = useState<{ entryId: string; episodeId: string | null } | null>(null);
     const isPlaceholder = !!data && !!episode && episode.availability !== 'onDisk' && sameItemId(episode.placeholderItemId, itemId);
     // A placeholder movie's page follows its import the same way (P1.FU26).
@@ -630,8 +649,9 @@ const usePlaceholderSwap = (api: Api, userId: string, data: EntryDetail | null |
     const file = episodeFile ?? movieFile;
     const fileItem = file && !sameItemId(file, itemId) ? file : null;
     useEffect(() => {
-        if (fileItem) window.location.replace('#/details?id=' + encodeURIComponent(fileItem) + '&serverId=' + encodeURIComponent(serverId));
-    }, [fileItem, serverId]);
+        if (!fileItem || !shown || pageOf(window.location.href) !== pageOf('#/details?id=' + itemId)) return;
+        window.location.replace('#/details?id=' + encodeURIComponent(fileItem) + '&serverId=' + encodeURIComponent(serverId));
+    }, [fileItem, serverId, shown, itemId]);
 };
 
 /**
@@ -710,7 +730,7 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
     const { data } = detail;
     const refetch = detail.refetch;
     const { episode, isSeasonPage, isSeriesPage, isFilePage } = pageKind(data, itemId, seasonOf);
-    usePlaceholderSwap(api, userId, data, episode, itemId, serverId);
+    usePlaceholderSwap(api, userId, data, episode, itemId, serverId, view);
     usePlaceholderSeries(view, data, isSeriesPage, itemId);
     // Anyone opening a series or season page of a series whose TMDB list was never loaded loads it (P1.FU9), quietly; its
     // answer is the entry's new detail, drawn straight away.
