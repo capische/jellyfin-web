@@ -1,5 +1,16 @@
 # Search card
 
+**Library first (sr.1), the user 2026-12-21 ("I would expect local media to pop out fast"), built, not accepted.** The library's
+cards draw as soon as the library answers, 0.2 s after the last key; they no longer wait for TMDB. TMDB, and the People and Episodes
+rows under the grid, are read once the term has rested 1 s, so letters chosen less than a second apart on the TV read only the
+library for each letter (slower, each letter reads TMDB too, and a newer letter cancels it). TMDB's cards follow the library's, below them, as they arrive; the cards already shown keep their places
+(the skeletons after them say more is coming). The D253 order (full matches with enough votes by date, then by votes) now orders
+each half on its own: the library half when it draws, TMDB's half after it. A page reads the cards of two screens per kind (the
+grid's columns times the rows of two screens), more as the grid scrolls. The rows under the grid are People and Episodes only (up to
+100 each, upstream's page for a kind; Episodes was part of one 800-item read);
+upstream's other kinds (artists, albums, songs, studios, collections, videos, programs, photos, books) are not read on this page.
+No visual change. Code: `components/CatalogSearchResults.tsx`, `routes/SearchPage.tsx`.
+
 **A TMDB result's disc is Download (ds.t17), the user 2026-11-07 ("Yes, + with download disc that adds and opens the picker"),
 built, not accepted.** On a computer the hover/focus disc of a result not in the library is the **Download** cloud (`Cloud`, as a
 library title without a file, but drawn `<Cloud add />`: a filled plus badge on the cloud's top right, r = 4.4 of the 24 box, cut out of the cloud by a 5.5 ring, its plus knocked out at stroke 1.9, so it says "adds something new" (the user's variant 1, 2026-11-07); accessible name `Add <title> to Library & Download`, tip **Add to Library & Download** (the user, 2026-11-07)), no longer the +. One click adds the title, exactly

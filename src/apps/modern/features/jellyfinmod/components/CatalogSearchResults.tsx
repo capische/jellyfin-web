@@ -1,12 +1,16 @@
 import { CollectionType } from '@jellyfin/sdk/lib/generated-client/models/collection-type';
-import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
-import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
-import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
-import { type InfiniteData, useInfiniteQuery, useQueries } from '@tanstack/react-query';
+import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
+import { PersonKind } from '@jellyfin/sdk/lib/generated-client/models/person-kind';
+import { getPersonApi } from '@jellyfin/sdk/lib/utils/api/person-api';
+import { type InfiniteData, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import React, { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import actionsheet from 'components/actionSheet/actionSheet';
 import { useSearchItems } from 'apps/legacy/features/search/api/useSearchItems';
+import { fetchItemsByType } from 'apps/legacy/features/search/api/fetchItemsByType';
+import { QUERY_OPTIONS } from 'apps/legacy/features/search/constants/queryOptions';
+import type { Section as SearchSection } from 'apps/legacy/features/search/types';
+import { addSection, getCardOptionsFromType, getItemTypesFromCollectionType, getTitleFromType, isMovies, isTVShows, sortSections } from 'apps/legacy/features/search/utils/search';
 import layoutManager from 'components/layoutManager';
 import toast from 'components/toast/toast';
 import { useUserViews } from 'hooks/api/useUserViews';
@@ -15,7 +19,7 @@ import { useApi } from 'hooks/useApi';
 import type { ItemDto } from 'types/base/models/item-dto';
 import { queryClient } from 'utils/query/queryClient';
 
-import { browseEntries, type BrowseResult, createEntry, DISCOVER_TITLE_CAPABILITY, removeEntry } from '../api/modApi';
+import { browseEntries, type BrowseResult, createEntry, DISCOVER_TITLE_CAPABILITY, getCast, removeEntry } from '../api/modApi';
 import { usePluginCapabilities } from '../hooks/useAcquisition';
 import { isDiscoveryExhausted, useDiscovery } from '../hooks/useDiscovery';
 import { usePluginHealth } from '../hooks/useEntries';
@@ -35,16 +39,73 @@ interface Props {
     parentId?: string;
     collectionType?: CollectionType;
     query: string;
+    /** The term has rested (sr.1): TMDB and the People and Episodes rows may be read. The library is read at once. */
+    rested?: boolean;
 }
 
 type MediaType = 'movie' | 'series';
 
 /** The search grid shows both kinds wherever it was opened from (D201: "Library limit on search - A"). */
 const TYPES: MediaType[] = ['movie', 'series'];
-/** How many of the library's matches one page reads, per kind. */
+/** A page of the library's matches, per kind, when the grid cannot be measured (a hidden page). */
 const LIBRARY_PAGE = 200;
-/** Every page's people read, as one list (a stable function, so the list only changes when a read does). */
-const allPeople = (results: { data?: BaseItemDto[] }[]) => results.flatMap(result => result.data ?? []);
+/** Every page's cast read, as one map (a stable function, so the map only changes when a read does). */
+const allCast = (results: { data?: Record<string, string> }[]) => Object.assign({}, ...results.map(result => result.data ?? {})) as Record<string, string>;
+
+/**
+ * How many cards one page reads, per kind (sr.1): the grid's columns times the rows that fill two screens, the one in view and the
+ * one the load-more observer looks ahead to, so the first page draws the screen and does not ask for the second at once. Measured
+ * on the grid's first cell (a skeleton while the first page loads), so the same code fits the computer, the TV and the phone. A grid
+ * of skeletons alone is laid out narrower than the results (it has no content of its own), so the columns come from it and the
+ * cell's width from the results; the poster grows with the width at its own aspect, the caption keeps its height.
+ */
+const screenful = (results: HTMLElement | null) => {
+    const cell = results?.querySelector<HTMLElement>('.searchgrid .cell');
+    const poster = cell?.querySelector<HTMLElement>('.post');
+    const grid = cell?.parentElement;
+    if (!results || !grid || !cell.offsetWidth || !poster?.offsetWidth) return LIBRARY_PAGE;
+    const columns = Math.max(1, Math.round(grid.clientWidth / cell.offsetWidth));
+    const width = results.clientWidth / columns;
+    const height = cell.offsetHeight + (width - cell.offsetWidth) * poster.offsetHeight / poster.offsetWidth;
+    return columns * Math.ceil(2 * window.innerHeight / height);
+};
+
+/**
+ * The rows under the grid (sr.1): People and Episodes, read once the term has rested, at upstream's own page size for a kind.
+ * The grid holds the movies and shows; upstream's other kinds (artists, albums, songs, studios, collections, videos, programs,
+ * photos and books) are not read: the search is for movies and TV.
+ */
+const useSearchRows = (parentId: string | undefined, collectionType: CollectionType | undefined, term: string, enabled: boolean) => {
+    const { api, user } = useApi();
+    const userId = user?.Id;
+    const wantsPeople = !collectionType || isMovies(collectionType) || isTVShows(collectionType);
+    const wantsEpisodes = getItemTypesFromCollectionType(collectionType).includes(BaseItemKind.Episode);
+    return useQuery({
+        queryKey: ['JellyfinMod', api?.basePath, userId, 'SearchRows', collectionType, parentId, term],
+        queryFn: async ({ signal }) => {
+            const [people, episodes] = await Promise.all([
+                wantsPeople ? getPersonApi(api!).getPersons({ ...QUERY_OPTIONS, userId, searchTerm: term,
+                    excludePersonTypes: [PersonKind.Artist, PersonKind.AlbumArtist] }, { signal }).then(response => response.data.Items) : undefined,
+                wantsEpisodes ? fetchItemsByType(api!, userId, { includeItemTypes: [BaseItemKind.Episode], parentId, searchTerm: term,
+                    isMissing: user?.Configuration?.DisplayMissingEpisodes ? undefined : false }, { signal }).then(data => data.Items) : undefined
+            ]);
+            const sections: SearchSection[] = [];
+            addSection(sections, 'People', people, { coverImage: true });
+            addSection(sections, getTitleFromType(BaseItemKind.Episode), episodes, getCardOptionsFromType(BaseItemKind.Episode));
+            return sortSections(sections);
+        },
+        enabled: enabled && !!api && !!userId && !!term,
+        retry: false
+    });
+};
+
+/** Upstream's own search, read only when the plugin is down or its browse failed, so the page still finds the library. */
+const StockSearch: FC<{ parentId?: string; collectionType?: CollectionType; query: string; titles?: string[]; empty?: boolean }> = ({
+    parentId, collectionType, query, titles, empty }) => {
+    const stock = useSearchItems(parentId, collectionType, query.trim());
+    const sections = titles ? (stock.data ?? []).filter(section => titles.includes(section.title)) : stock.data ?? [];
+    return <SearchRows sections={sections} loading={stock.isPending} query={query} empty={empty} />;
+};
 
 const identityOf = (mediaType: MediaType, tmdbId: number) => `${mediaType}:${tmdbId}`;
 
@@ -168,11 +229,13 @@ const refreshCatalog = (basePath: string, userId?: string) => queryClient.invali
     predicate: query => query.queryKey[3] !== 'DiscoverPages'
 });
 
-/** Whether the first library and TMDB answers are in. */
-const isAnswered = (browse: { isPending: boolean }[], discovery: { isPending: boolean }[], query: string) =>
-    !browse.some(result => result.isPending) && (query.length < 2 || discovery.every(result => !result.isPending));
+/**
+ * Whether the library's first answers are in (sr.1). TMDB is not waited for: its cards follow the library's, below them, as they
+ * arrive, and the cards already shown keep their places.
+ */
+const isAnswered = (browse: { isPending: boolean }[]) => !browse.some(result => result.isPending);
 
-/** The cards in their shown order, once the first answers are in; none before. */
+/** The cards in their shown order, once the library's first answers are in; none before. */
 const shownCards = (shown: { current: string[] }, candidates: Map<string, RankedCard>, ready: boolean) => {
     if (!ready) return [];
     shown.current = orderedKeys(shown.current, candidates);
@@ -188,14 +251,13 @@ const DiscoveryNotice: FC<{ failedTypes: MediaType[] }> = ({ failedTypes }) => {
     </p>;
 };
 
-const SearchSession: FC<Props> = ({ parentId, collectionType, query }) => {
+const SearchSession: FC<Props> = ({ parentId, collectionType, query, rested = true }) => {
     const { libraryPageSize } = useUserSettings();
     const resultsRef = useRef<HTMLDivElement>(null);
     const endRef = useRef<HTMLDivElement>(null);
     const { api, user, serverId } = useApi();
     const health = usePluginHealth();
     const canBrowse = usePluginCapabilities(api, true).includes(DISCOVER_TITLE_CAPABILITY);
-    const stock = useSearchItems(parentId, collectionType, query.trim());
     const views = useUserViews({ userId: user?.Id });
     const queryInput = query.trim();
     const cardOptions = useMemo<CardOptions>(() => ({ serverId, action: ItemAction.Link,
@@ -219,6 +281,9 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query }) => {
     useEffect(() => {
         if (undoEntry && layoutManager.tv) undoButton.current?.focus();
     }, [undoEntry]);
+    // One page size for the whole search, measured when its first read starts.
+    const measuredPage = useRef<number>();
+    const pageSize = () => (measuredPage.current ??= screenful(resultsRef.current));
     const active = useRef(true);
     useEffect(() => {
         active.current = true;
@@ -242,7 +307,7 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query }) => {
             sortBy: ['SortName'],
             sortOrder: 'Ascending',
             startIndex: pageParam,
-            limit: LIBRARY_PAGE
+            limit: pageSize()
         }, { signal }),
         initialPageParam: 0,
         getNextPageParam: (last: BrowseResult, pages: BrowseResult[]) => {
@@ -256,28 +321,28 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query }) => {
     const seriesBrowse = useInfiniteQuery<BrowseResult, Error, InfiniteData<BrowseResult, number>, unknown[], number>(browseOf('series'));
     const browse = [movieBrowse, seriesBrowse];
 
-    const movieDiscovery = useDiscovery('movie', undefined, queryInput, true);
-    const seriesDiscovery = useDiscovery('series', undefined, queryInput, true);
+    const movieDiscovery = useDiscovery('movie', undefined, queryInput, rested);
+    const seriesDiscovery = useDiscovery('series', undefined, queryInput, rested);
     const discovery = [movieDiscovery, seriesDiscovery];
+    const rows = useSearchRows(parentId, collectionType, queryInput, rested && health.data?.ok === true);
 
-    // The two lead actors of a library title Jellyfin holds: its people, read once per page of library titles.
+    // The two lead actors of a library title Jellyfin holds: the plugin's cast read, once per page of library titles (D260; the
+    // same answer as Jellyfin's People read, without building whole items).
     const libraryPages = browse.flatMap(result => result.data?.pages ?? []);
     const libraryRows = libraryPages.flatMap(page => page.items);
     const pageIds = libraryPages.map(page => page.items.flatMap(row => (row.kind === 'native' && row.nativeItem.Id ? [row.nativeItem.Id] : [])))
         .filter(ids => ids.length > 0);
-    const people = useQueries({
+    const cast = useQueries({
         queries: pageIds.map(ids => ({
-            queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'SearchPeople', ids.join(',')],
-            queryFn: async ({ signal }: { signal: AbortSignal }) => (await getLibraryApi(api!).getItems({ userId: user!.Id, ids,
-                fields: [ItemFields.People] }, { signal })).data.Items ?? [],
+            queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'SearchCast', ids.join(',')],
+            queryFn: ({ signal }: { signal: AbortSignal }) => getCast(api!, ids, { signal }),
             enabled: !!api && !!user?.Id && !!libraryPageSize,
             retry: false
         })),
-        combine: allPeople
+        combine: allCast
     });
-    const nativeLeads = useMemo(() => new Map(people.map(item => [item.Id,
-        (item.People ?? []).filter(person => person.Type === 'Actor' && person.Name).slice(0, 2).map(person => person.Name!)])),
-    [people]);
+    const nativeLeads = useMemo(() => new Map<string | undefined, string[]>(Object.entries(cast).filter(([, names]) => !!names)
+        .map(([id, names]) => [id, [names]])), [cast]);
 
     const targetFor = useCallback((mediaType: MediaType) => {
         const compatible = libraries[mediaType];
@@ -394,7 +459,8 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query }) => {
     shownResults.current = tmdbResults;
 
     const hasMore = discovery.some(result => result.hasNextPage) || browse.some(result => result.hasNextPage);
-    const fetching = (queryInput.length >= 2 && discovery.some(result => result.isFetching || result.isPending))
+    // TMDB is still to come while the term has not rested (its reads are not started yet) or while they run.
+    const fetching = (queryInput.length >= 2 && (!rested || discovery.some(result => result.isFetching || result.isPending)))
         || browse.some(result => result.isFetchingNextPage);
     const loadMore = useRef<() => void>();
     loadMore.current = () => {
@@ -418,7 +484,7 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query }) => {
 
     // A plugin outage keeps the exact upstream page working.
     if (health.isError || (health.isSuccess && !health.data.ok)) {
-        return <SearchRows sections={stock.data ?? []} loading={stock.isPending} query={query} empty />;
+        return <StockSearch parentId={parentId} collectionType={collectionType} query={query} empty />;
     }
 
     const browseFailed = browse.some(result => result.isError);
@@ -441,23 +507,20 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query }) => {
         { type: 'Primary', maxWidth: 400, tag: item.ImageTags.Primary }) : undefined);
     const library = libraryRows.map(row => libraryCard(row, { serverId, nativeLeads, imageOf })).filter((item): item is SearchCardItem => !!item);
     const candidates = rankCandidates(library, browseFailed ? [] : tmdbResults.map(tmdbCard), added, queryInput);
-    // Until the first answers are in, the grid shows only skeletons, so nothing moves once shown.
-    const ready = isAnswered(browse, discovery, queryInput);
+    // Until the library's first answers are in, the grid shows only skeletons, so nothing moves once shown.
+    const ready = isAnswered(browse);
     const cards = shownCards(shownOrder, candidates, ready);
     const loading = fetching || !ready;
 
     const failedTypes = TYPES.filter((_, index) => discovery[index].isError);
     const discoveryFailed = failedTypes.length === TYPES.length;
-    const stockSection = (title: 'Movies' | 'Shows') => stock.data?.find(section => section.title === title);
-    const remainingSections = stock.data?.filter(section => section.title !== 'Movies' && section.title !== 'Shows') ?? [];
-    const allEmpty = !loading && !cards.length && !remainingSections.length;
+    const remainingSections = rows.data ?? [];
+    // "No results" waits for the rows too, which are read once the term has rested.
+    const allEmpty = !loading && !cards.length && !remainingSections.length && rested && !rows.isFetching;
     const ended = queryInput.length >= 2 && !fetching && !hasMore && cards.length > 0;
 
     return <div ref={resultsRef} className='searchbody'>
-        {browseFailed && <SearchRows sections={TYPES.flatMap(mediaType => {
-            const section = stockSection(mediaType === 'movie' ? 'Movies' : 'Shows');
-            return section ? [section] : [];
-        })} loading={stock.isPending} query={query} />}
+        {browseFailed && <StockSearch parentId={parentId} collectionType={collectionType} query={query} titles={['Movies', 'Shows']} />}
         {undoEntry && <div className='noticex' data-ds-notice='undo' role='status'>
             <span className='tx'>Added <b>{undoEntry.title}</b> to the catalog</span>
             <button ref={undoButton} type='button' className='btn focusable' onClick={undo}>Undo</button>
