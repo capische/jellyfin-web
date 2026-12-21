@@ -7,7 +7,7 @@ secondary ink, the quality word's s-1 gap before and after; `aria-label` "9 of 1
 PROPER / REPACK, the languages, then the media marks (`.rl.n` › `.lead` › `.tl` + `.marks`). The title group and the marks keep
 s0 apart (the step between two groups); when they do not fit, the marks drop to a second line **whole**, nothing is cut; the
 columns and the action stay on line 1 (`.rl.n .rcols` as high as the action). A rejected row keeps its reason line. An All
-Seasons pack keeps its outlined chip (`Seasons 1–3 · 24 episodes`, `Complete · S01–S05`). **Languages:** at most two audio and
+Seasons pack keeps its outlined chip (`Seasons 1–3 · 24 episodes`, `Complete · S01–S05`; seasons with a gap name it, `Seasons 1–2, 4 · 30 episodes`, hc.8). **Languages:** at most two audio and
 two subtitle languages, the user's preferred ones first (Jellyfin's audio and subtitle language preferences, mapped to the
 parser's two-letter codes), then `+N` (`.rmore`, s-3 after, 70 %); the full list is the run's title and spoken name. **One audio
 mark**, Atmos inside it ([media-marks.md](media-marks.md)). **The TV picker moves onto B (24.2 px)** with the computer's steps,

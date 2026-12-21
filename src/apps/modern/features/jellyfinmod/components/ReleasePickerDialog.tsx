@@ -343,7 +343,7 @@ const seasonCode = (season: number) => 'S' + (season < 10 ? '0' : '') + season;
  * What a pack row covers. A season search (A′, the user 2026-12-13): `9 of 10`, the episodes the release holds of those TMDB
  * lists, as plain text after the quality word, with no "Season" or "episodes" (the dropdown says the season). An All Seasons
  * search keeps its chip (season packs, 2026-10-08): `Seasons 1–3 · 24 episodes`, or `Complete · S01–S05` (the seasons of the
- * searched episodes when the release names none). Null for a row that is no pack.
+ * searched episodes when the release names none); seasons with a gap name it (`Seasons 1, 3`). Null for a row that is no pack.
  */
 const coverageText = (candidate: ReleaseCandidate, search: ReleaseSearch | undefined): ReleaseCoverage | null => {
     const coverage = candidate.coverage;
@@ -356,7 +356,7 @@ const coverageText = (candidate: ReleaseCandidate, search: ReleaseSearch | undef
         return { text: `${count} of ${listed}`, label: `${count} of ${listed} episodes available`, plain: true };
     }
     const episodes = count + (count === 1 ? ' episode' : ' episodes');
-    const seasons = [...coverage.seasons].sort((a, b) => a - b);
+    const seasons = [...new Set(coverage.seasons)].sort((a, b) => a - b);
     if (coverage.complete || seasons.length === 0) {
         const searched = (search?.target.covered ?? []).map(episode => episode.seasonNumber);
         if (searched.length === 0) return { text: 'Complete' };
@@ -365,7 +365,20 @@ const coverageText = (candidate: ReleaseCandidate, search: ReleaseSearch | undef
         return { text: 'Complete · ' + seasonCode(first) + (last > first ? '–' + seasonCode(last) : '') };
     }
     if (seasons.length === 1) return { text: 'Season ' + seasons[0] + ' · ' + episodes };
-    return { text: 'Seasons ' + seasons[0] + '–' + seasons[seasons.length - 1] + ' · ' + episodes };
+    return { text: 'Seasons ' + seasonRuns(seasons) + ' · ' + episodes };
+};
+
+/** Sorted, distinct season numbers as runs: `1–3`, and a gap named: `1–2, 4`. */
+const seasonRuns = (seasons: number[]) => {
+    const runs: string[] = [];
+    let start = seasons[0];
+    seasons.forEach((season, index) => {
+        const next = seasons[index + 1];
+        if (next === season + 1) return;
+        runs.push(season > start ? start + '–' + season : String(start));
+        start = next;
+    });
+    return runs.join(', ');
 };
 
 /**
