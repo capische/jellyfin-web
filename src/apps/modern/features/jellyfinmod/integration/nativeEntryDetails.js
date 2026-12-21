@@ -174,6 +174,14 @@ export default function initializeNativeEntryDetails(view, params) {
             if (visit !== generation || !fresh) return;
             remember(client, fresh);
             titlePage(view, fresh.Type, getItemBackdropImageUrl(client, fresh, { maxWidth: window.innerWidth }) ?? '', fresh.MediaSources, fresh);
+            // A series page's episodes hold each one's position and watched mark, which its Resume sends (Codex Astra review of the
+            // web, P1 2): they are read again too, in place, keeping the selected episode.
+            if (fresh.Type === 'Series') {
+                const own = ['JellyfinMod', ServerConnections.getApi(client.serverId())?.basePath, client.getCurrentUserId()];
+                for (const surface of [['SeriesEpisodes', params.id], ['CoveredEpisodeFiles', params.id], ['EpisodeItem']]) {
+                    queryClient.invalidateQueries({ queryKey: [...own, ...surface] }).catch(() => undefined);
+                }
+            }
             if (fresh.UserData) view.dispatchEvent(new CustomEvent('ds-title-userdata', { detail: fresh.UserData }));
         }, () => undefined);
     };

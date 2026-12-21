@@ -50,8 +50,10 @@ const JellyfinModQueryClientEventHandler: FC = () => {
             // ContinueWatching holds the show play dates Next Up is ordered by.
             // NewReleases: a play anywhere moves the user's furthest episode, so its cards and Continue Watching's agree again.
             // At playback's end Home changes only its progress (ip.7): its other rows wait for the server's word that the play is saved.
-            const userDataSurfaces = new Set(['ContinueWatching', 'Browse', 'SearchBrowse', 'EntryDetail',
-                ...(ended ? [] : ['HomeHero', 'HomeRecent', 'NewReleases'])]);
+            // A series page's episodes and their files carry each episode's position and watched mark, which Resume and Play send
+            // (Codex Astra review of the web, P1 2).
+            const userDataSurfaces = new Set(['ContinueWatching', 'Browse', 'SearchBrowse', 'EntryDetail', 'SeriesEpisodes',
+                'CoveredEpisodeFiles', 'EpisodeItem', ...(ended ? [] : ['HomeHero', 'HomeRecent', 'NewReleases'])]);
             const isOwn = (query: Query, surfaces: Set<string>) => query.queryKey[0] === 'JellyfinMod'
                 && query.queryKey[1] === api.basePath
                 && query.queryKey[2] === user.Id
