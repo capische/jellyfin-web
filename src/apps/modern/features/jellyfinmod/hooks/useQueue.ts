@@ -61,13 +61,33 @@ const socketOpen = (api: Api | undefined) => pushSocket(api)?.socketStatus === W
 
 /** The value a plugin pushes for a user whose queue is private (`queue_admin_only`). */
 const PRIVATE_QUEUE = 'private';
+/** What a private push leaves as the query's error: the 403 a read would answer (`isQueueAdminOnly`). */
+const PRIVATE_ANSWER = Object.assign(new Error('queue_admin_only'), { response: { status: 403 } });
+
+/**
+ * The queue keys whose rows are current while the socket is open (P5.FU12): a read that began with the socket open answered, or a
+ * push came. Until then consumers keep polling, so a change made before the socket opened, or a first read that failed, is not
+ * missed (Codex Astra review of the web, P2 6). Cleared whenever the socket opens or closes, a read fails or the queue turns private.
+ */
+const synced = new Set<string>();
+
+/** The rows of a pushed queue, or null for a value that is not one (an invalidation, a newer plugin's word): that is read again. */
+const pushedRows = (pushed: string): QueueList | null => {
+    try {
+        const list = JSON.parse(pushed) as QueueList | null;
+        return Array.isArray(list?.items) ? list : null;
+    } catch {
+        return null;
+    }
+};
 
 /**
  * Takes the queue the plugin pushes over Jellyfin's socket (P5.FU12; the user, 2026-12-20: "push queue updates over the websocket
  * instead of polling"): each `RefreshProgress` message that carries `JellyfinModQueue` holds this user's whole queue, the rows
- * `GET /JellyfinMod/Queue` would answer, and is sent only when they changed. While the socket is open no consumer polls
- * (`useQueue`); when it closes, the queue is read and polling starts again, and when it opens again the queue is read once. Mounted
- * once, by the mod's event handler.
+ * `GET /JellyfinMod/Queue` would answer, and is sent only when they changed. A read still on its way when a push comes began
+ * before it, so it is cancelled: its older answer would put back what the push changed (Codex Astra review of the web, P2 5).
+ * While the socket is open and the queue is current no consumer polls (`useQueue`); every time the socket opens or closes the
+ * queue is read again. Mounted once, by the mod's event handler.
  */
 export const useQueuePush = () => {
     const queryClient = useQueryClient();
@@ -80,27 +100,37 @@ export const useQueuePush = () => {
         const unsubscribe = api.subscribe([OutboundWebSocketMessageType.RefreshProgress], ({ Data }) => {
             const pushed = Data?.JellyfinModQueue;
             if (!pushed) return;
+            // Cancelling puts the query back as it was before that read (synchronously), so the push below lands on top.
+            void queryClient.cancelQueries({ queryKey, exact: true });
             if (pushed === PRIVATE_QUEUE) {
-                // The read answers 403 and hides the rows, as a poll would.
-                void queryClient.invalidateQueries({ queryKey });
+                // A denial at once, as a 403 would be (Codex Astra review of the web, P1 3): every consumer draws again without the
+                // rows, polling stops, and they come back only with rows pushed or read after this (`denied` keeps them hidden
+                // through a later 500 or no answer). Nothing is read: the plugin pushes the rows if the queue is shared again.
+                denied.add(key);
+                synced.delete(key);
+                queryClient.getQueryCache().find({ queryKey, exact: true })?.setState({
+                    status: 'error', error: PRIVATE_ANSWER, errorUpdatedAt: Date.now(), fetchStatus: 'idle'
+                });
+                return;
+            }
+            const list = pushedRows(pushed);
+            if (!list) {
+                void queryClient.invalidateQueries({ queryKey, exact: true });
                 return;
             }
             denied.delete(key);
-            queryClient.setQueryData<QueueList>(queryKey, JSON.parse(pushed) as QueueList);
+            synced.add(key);
+            queryClient.setQueryData<QueueList>(queryKey, list);
         });
-        // A close reads the queue, whose answer turns polling back on; a socket open again reads it once, for what it missed.
-        let opened = socketOpen(api);
-        let open = opened;
+        // Opened or closed, the queue is read again: a close turns polling back on, an open (the first too) catches up on what
+        // happened before it, and polling stops once that read has answered.
+        let open = socketOpen(api);
         const stopListening = pushSocket(api)?.onStatusChange?.(status => {
             const now = status === WebSocket.OPEN;
             if (now === open) return;
             open = now;
-            if (now && !opened) {
-                // The first open: the next poll sees it and stops.
-                opened = true;
-                return;
-            }
-            void queryClient.invalidateQueries({ queryKey });
+            synced.delete(key);
+            void queryClient.invalidateQueries({ queryKey, exact: true });
         });
         return () => {
             unsubscribe();
@@ -123,13 +153,20 @@ export const useQueue = ({ enabled, poll }: UseQueueOptions) => {
     const pushed = health.data?.ok === true && health.data.capabilities.includes(QUEUE_PUSH_CAPABILITY);
     const query = useQuery({
         queryKey,
-        queryFn: ({ signal }) => getQueue(api!, {}, { signal }).then(list => {
-            denied.delete(key);
-            return list;
-        }, (error: unknown) => {
-            if (isQueueAdminOnly(error)) denied.add(key);
-            throw error;
-        }),
+        queryFn: ({ signal }) => {
+            // Begun with the socket open: its answer is current, since a push or a reopening after it cancels or repeats it.
+            const live = socketOpen(api);
+            return getQueue(api!, {}, { signal }).then(list => {
+                denied.delete(key);
+                if (live && socketOpen(api)) synced.add(key);
+                return list;
+            }, (error: unknown) => {
+                if (isQueueAdminOnly(error)) denied.add(key);
+                // A failed read is tried again: polling goes on until one answers or a push comes.
+                else synced.delete(key);
+                throw error;
+            });
+        },
         enabled: enabled && !!api && !!user?.Id,
         placeholderData: previous => previous,
         retry: false,
@@ -137,8 +174,8 @@ export const useQueue = ({ enabled, poll }: UseQueueOptions) => {
         staleTime: poll === true ? 0 : QUEUE_SLOW_POLL_MS,
         refetchOnWindowFocus: poll === true,
         // A private queue answers 403 until an administrator changes the setting; asking every 3 s changes nothing.
-        refetchInterval: (current: Query<QueueList>) => (!poll || isQueueAdminOnly(current.state.error) || (pushed && socketOpen(api)) ?
-            false : intervalOf(poll)),
+        refetchInterval: (current: Query<QueueList>) => (!poll || isQueueAdminOnly(current.state.error)
+            || (pushed && socketOpen(api) && synced.has(key)) ? false : intervalOf(poll)),
         // A queue that answered 403 is not asked again on every page that mounts a probe; polling consumers still recover.
         retryOnMount: false
     });
@@ -271,7 +308,7 @@ export const useQueueVisible = (wanted = true) => {
     const probe = useQueue({ enabled: wanted && capability.available && !isAdmin, poll: false });
     if (!wanted || !capability.available) return false;
     if (isAdmin) return true;
-    return probe.isSuccess || (probe.isError && !probe.adminOnly);
+    return !probe.adminOnly && (probe.isSuccess || probe.isError);
 };
 
 /**
