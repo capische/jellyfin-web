@@ -1772,6 +1772,9 @@ html.jfmod-webos-legacy .jfds.layout-tv .jfmod-titleTop {
     .jfmod-dsTitleHost { padding-top: var(--jfmod-barh); }
 
     .jfds { pointer-events: none; }
+
+    /* Its controls work from the first moment (ip.17). */
+    .jfds .actbar { pointer-events: auto; }
 }
 
 .jfmod-titleFirstOn .jfds.loadingportal { display: none; }

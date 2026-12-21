@@ -8,7 +8,7 @@ import { renderComponent } from 'utils/reactUtils';
 import { getEntries } from '../api/modApi';
 import { nativeItemFacts, nativeItemKey, prefetchNativeChildren, prefetchNativeEntry } from '../hooks/useEntries';
 import NativeEntryDetails, { mediaSourcesKey } from '../components/NativeEntryDetails';
-import { hasItemDetails } from '../design/titleModel';
+import { hasItemDetails, TITLE_REFRESH } from '../design/titleModel';
 import { clearTitleFirst, firstFrame, hasFirstFrame, titleFirst } from './titleFirst';
 import { keepTitle } from './titlePreload';
 import { nativeRatingTitle } from '../utils/ratingLinks';
@@ -321,6 +321,9 @@ export default function initializeNativeEntryDetails(view, params) {
         if (currentGeneration !== generation) return;
         if (seen && !arrived) paint(seen);
         else titlePage(view, item?.Type);
+        // A movie's and a series' head draws Watched, Favourite and Resume from the item (ip.17): it follows the item's user data
+        // while shown, as upstream's controller did for its own buttons.
+        if (hasFirstFrame(item?.Type)) watchUserData();
         watchRatingsRow(Promise.resolve(item), api, userId, ratingTitle);
         view.toggleAttribute(PLACEHOLDER_ATTRIBUTE, !!item?.IsPlaceHolder);
         if (item?.Type === 'Season' && item.SeriesId) prefetchNativeEntry(api, userId, item.SeriesId);
@@ -367,8 +370,11 @@ export default function initializeNativeEntryDetails(view, params) {
         view.removeEventListener('viewshow', show);
         view.removeEventListener('viewbeforehide', leave);
         view.removeEventListener('viewdestroy', destroy);
+        view.removeEventListener(TITLE_REFRESH, refresh);
     };
     view.addEventListener('viewshow', show);
     view.addEventListener('viewbeforehide', leave);
     view.addEventListener('viewdestroy', destroy);
+    // The head's More changed the item (an edit, a metadata refresh): read it again in place (ip.17, `titleCommands.ts`).
+    view.addEventListener(TITLE_REFRESH, refresh);
 }

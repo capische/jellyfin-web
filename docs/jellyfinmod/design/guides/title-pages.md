@@ -266,16 +266,36 @@ movie's and a series' page on a computer and the TV; the phone, the tablet and t
   and Bφ⁴; the season pill at least Bφ⁴; text bars Bφ⁻¹ high, Bφ⁸ wide, the last line's 61.8 %. A title without a file has no track
   shapes. The finished page keeps the ratings' and the tracks' shapes until those two know what they show.
 - **Differs from the mockup:** the season pill has no "Season 1" text (the season is not known yet), and a series has track shapes too.
-- **Keys meanwhile (TV).** Arrows do nothing. A second OK is remembered and presses Play or Resume when it is there, never Download.
-  Back returns to the card. The focus then lands on the main button, as before. On a computer a click on a shape does nothing.
+- **The head's controls in the first frame (ip.17, the user 2026-12-21: "draw all buttons and episodes info"; built, not accepted,
+  gate 1).** A movie with a file and every series draw their real head in the first frame, from the item: Play or Resume with its
+  fill and time (a series' Resume S·E of the episode to watch, its time and Ends at), the round actions (Trailer, Shuffle, Watched,
+  Favourite, More), and the track line (Video, Audio, Subtitles) of the file Play starts. They are the page's own components with
+  the page's own values, so the finished page takes over with every control in the same box; the track line is still (`inert`)
+  until then. A series draws them once its episodes are known (kept from the card's selection, else its read), the shapes until
+  then; a movie without a file keeps the shapes until its page knows its download. The ratings, the episode row and the cast stay
+  shapes.
+- **They work from the first moment.** Play, Trailer, Shuffle, Watched and Favourite run what the finished page's do, with the same
+  file and tracks; Favourite and Watched show their new state when the server answers (a series' Watched after its confirmation, which may be given
+after the page has taken over); the page shows it, and the first frame only if it is drawn again before the page takes over. More
+  pressed on the first frame opens the page's own More as the page takes over, because only the page adds some of its items (Play
+  from Start, Another Quality, the versions, Refresh Ratings, Keep Series).
+- **Keys meanwhile (TV).** The focus is on the main button as soon as it is drawn; OK presses it (held OK presses once), Left and
+  Right move along the head's controls, Up and Down do nothing until the page is there. An OK pressed before the controls are drawn
+  is remembered and presses Play or Resume when they are, never Download. When the page takes over, its same button takes the focus,
+  so the ring never leaves the screen. Back returns to the card. On a computer the head's controls take clicks; the shapes do not.
 - **The episode row's loading shapes** are shared: the phone's and the tablet's are flat too, with no "Season 1" text, at the same height.
 - **Preload.** A card focused on the TV, or under the mouse on a computer, for φ⁻² s (0.382 s) reads the title it would open and that
   page's backdrop at the page's own address; moving past cards reads nothing. An episode's or a season's card on Home reads its
-  series; a card whose press plays reads nothing. The 50 titles last selected or opened are kept, text and compressed picture, in
-  memory only. Signing out, or another user or server, empties it. Nothing is decoded before it is drawn.
-- **Kept text can be old:** the visit's own read corrects it. Watched, progress and files are never kept.
-- Code: `integration/titleFirst.tsx` (when it stands and goes), `design/TitleFirst.tsx`, `design/TitlePlaceholder.tsx`,
-  `integration/titlePreload.ts`, the foot of `design/titleTop.scss`. Upstream's controller waits through `sharedItemRead.js`.
+  series; a card whose press plays reads nothing. The 50 titles last selected or opened are kept, the whole item as the page reads
+  it (with its watched state, progress and files, ip.17) and the compressed picture, in memory only; the head's words are worked out
+  then, so the press does no Markdown work. A title's first selection also reads the server's language names (once) and, for a
+  series, its episodes, its entry and the files of the episode its page will start on; a title kept already reads nothing more.
+  Signing out, or another user or server, empties it. Nothing is decoded before it is drawn.
+- **Kept data stays current:** the server's user data events (watched, progress, favourite) are written into the kept titles, the
+  series' episodes and their files, and the visit's own read draws over what was kept.
+- Code: `integration/titleFirst.tsx` (when it stands and goes, its keys), `design/TitleFirst.tsx`, `design/TitlePlaceholder.tsx`,
+  `design/titleCommands.ts` (the head's commands from the item, also the finished page's), `integration/titlePreload.ts`, the foot
+  of `design/titleTop.scss`. Upstream's controller waits through `sharedItemRead.js`.
 
 ## The head first, the rows after (ip.14, 2026-12-20)
 
