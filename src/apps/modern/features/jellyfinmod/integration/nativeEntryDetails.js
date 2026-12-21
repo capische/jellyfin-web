@@ -199,7 +199,11 @@ export default function initializeNativeEntryDetails(view, params) {
     };
     // Leaving keeps the page: its React trees stay for Back. Only the window's backdrop goes, which upstream sets on the whole
     // window under the painted page (the user, 2026-11-25: "the background blinks" on a click in Cast); its restore puts it back.
+    // A read still on its way belongs to the visit that ended: it no longer draws a first frame, paints or redirects (Codex Astra
+    // review of the web, P2 7). Back to a page that was built reads its item again (`refresh`); one left before it was built is
+    // built again.
     const leave = () => {
+        generation++;
         clearTitleFirst(params.id);
         unwatch?.();
         unwatch = undefined;
