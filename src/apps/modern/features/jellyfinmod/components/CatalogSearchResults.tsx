@@ -1,7 +1,8 @@
 import { CollectionType } from '@jellyfin/sdk/lib/generated-client/models/collection-type';
+import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { type InfiniteData, useInfiniteQuery, useQueries } from '@tanstack/react-query';
 import React, { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import actionsheet from 'components/actionSheet/actionSheet';
@@ -14,7 +15,7 @@ import { useApi } from 'hooks/useApi';
 import type { ItemDto } from 'types/base/models/item-dto';
 import { queryClient } from 'utils/query/queryClient';
 
-import { browseEntries, createEntry, DISCOVER_TITLE_CAPABILITY, removeEntry } from '../api/modApi';
+import { browseEntries, type BrowseResult, createEntry, DISCOVER_TITLE_CAPABILITY, removeEntry } from '../api/modApi';
 import { usePluginCapabilities } from '../hooks/useAcquisition';
 import { isDiscoveryExhausted, useDiscovery } from '../hooks/useDiscovery';
 import { usePluginHealth } from '../hooks/useEntries';
@@ -40,6 +41,10 @@ type MediaType = 'movie' | 'series';
 
 /** The search grid shows both kinds wherever it was opened from (D201: "Library limit on search - A"). */
 const TYPES: MediaType[] = ['movie', 'series'];
+/** How many of the library's matches one page reads, per kind. */
+const LIBRARY_PAGE = 200;
+/** Every page's people read, as one list (a stable function, so the list only changes when a read does). */
+const allPeople = (results: { data?: BaseItemDto[] }[]) => results.flatMap(result => result.data ?? []);
 
 const identityOf = (mediaType: MediaType, tmdbId: number) => `${mediaType}:${tmdbId}`;
 
@@ -227,39 +232,52 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query }) => {
         series: (views.data?.Items ?? []).filter(view => view.CollectionType === CollectionType.Tvshows && view.Id)
     }), [views.data?.Items]);
 
-    const browse = useQueries({
-        queries: TYPES.map(mediaType => ({
-            queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'SearchBrowse', mediaType, queryInput],
-            queryFn: ({ signal }: { signal: AbortSignal }) => browseEntries(api!, {
-                mediaType,
-                query: queryInput,
-                sortBy: ['SortName'],
-                sortOrder: 'Ascending',
-                startIndex: 0,
-                limit: 200
-            }, { signal }),
-            enabled: !!api && !!user?.Id && health.data?.ok === true,
-            retry: false
-        }))
+    // The library's matches page by page as the grid scrolls, like TMDB's below: each page starts where the titles read so far end,
+    // until the plugin's total is reached or a page comes back empty.
+    const browseOf = (mediaType: MediaType) => ({
+        queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'SearchBrowse', mediaType, queryInput],
+        queryFn: ({ signal, pageParam }: { signal: AbortSignal; pageParam: number }) => browseEntries(api!, {
+            mediaType,
+            query: queryInput,
+            sortBy: ['SortName'],
+            sortOrder: 'Ascending',
+            startIndex: pageParam,
+            limit: LIBRARY_PAGE
+        }, { signal }),
+        initialPageParam: 0,
+        getNextPageParam: (last: BrowseResult, pages: BrowseResult[]) => {
+            const read = pages.reduce((sum, page) => sum + page.items.length, 0);
+            return last.items.length > 0 && read < last.totalRecordCount ? read : undefined;
+        },
+        enabled: !!api && !!user?.Id && health.data?.ok === true,
+        retry: false
     });
+    const movieBrowse = useInfiniteQuery<BrowseResult, Error, InfiniteData<BrowseResult, number>, unknown[], number>(browseOf('movie'));
+    const seriesBrowse = useInfiniteQuery<BrowseResult, Error, InfiniteData<BrowseResult, number>, unknown[], number>(browseOf('series'));
+    const browse = [movieBrowse, seriesBrowse];
 
     const movieDiscovery = useDiscovery('movie', undefined, queryInput, true);
     const seriesDiscovery = useDiscovery('series', undefined, queryInput, true);
     const discovery = [movieDiscovery, seriesDiscovery];
 
-    // The two lead actors of a library title Jellyfin holds: its people, read for the titles on this page only.
-    const libraryRows = browse.flatMap(result => result.data?.items ?? []);
-    const nativeIds = libraryRows.flatMap(row => (row.kind === 'native' && row.nativeItem.Id ? [row.nativeItem.Id] : []));
-    const people = useQuery({
-        queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'SearchPeople', nativeIds.join(',')],
-        queryFn: async ({ signal }) => (await getLibraryApi(api!).getItems({ userId: user!.Id, ids: nativeIds,
-            fields: [ItemFields.People] }, { signal })).data.Items ?? [],
-        enabled: !!api && !!user?.Id && !!libraryPageSize && nativeIds.length > 0,
-        retry: false
+    // The two lead actors of a library title Jellyfin holds: its people, read once per page of library titles.
+    const libraryPages = browse.flatMap(result => result.data?.pages ?? []);
+    const libraryRows = libraryPages.flatMap(page => page.items);
+    const pageIds = libraryPages.map(page => page.items.flatMap(row => (row.kind === 'native' && row.nativeItem.Id ? [row.nativeItem.Id] : [])))
+        .filter(ids => ids.length > 0);
+    const people = useQueries({
+        queries: pageIds.map(ids => ({
+            queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'SearchPeople', ids.join(',')],
+            queryFn: async ({ signal }: { signal: AbortSignal }) => (await getLibraryApi(api!).getItems({ userId: user!.Id, ids,
+                fields: [ItemFields.People] }, { signal })).data.Items ?? [],
+            enabled: !!api && !!user?.Id && !!libraryPageSize,
+            retry: false
+        })),
+        combine: allPeople
     });
-    const nativeLeads = useMemo(() => new Map((people.data ?? []).map(item => [item.Id,
+    const nativeLeads = useMemo(() => new Map(people.map(item => [item.Id,
         (item.People ?? []).filter(person => person.Type === 'Actor' && person.Name).slice(0, 2).map(person => person.Name!)])),
-    [people.data]);
+    [people]);
 
     const targetFor = useCallback((mediaType: MediaType) => {
         const compatible = libraries[mediaType];
@@ -375,10 +393,14 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query }) => {
     });
     shownResults.current = tmdbResults;
 
-    const hasMore = discovery.some(result => result.hasNextPage);
-    const fetching = queryInput.length >= 2 && discovery.some(result => result.isFetching || result.isPending);
+    const hasMore = discovery.some(result => result.hasNextPage) || browse.some(result => result.hasNextPage);
+    const fetching = (queryInput.length >= 2 && discovery.some(result => result.isFetching || result.isPending))
+        || browse.some(result => result.isFetchingNextPage);
     const loadMore = useRef<() => void>();
     loadMore.current = () => {
+        for (const result of browse) {
+            if (result.hasNextPage && !result.isFetching && !result.isError) result.fetchNextPage().catch(console.error);
+        }
         for (const result of discovery) {
             if (result.hasNextPage && !result.isFetching && !result.isError && !isDiscoveryExhausted(result.data?.pages)) result.fetchNextPage().catch(console.error);
         }
