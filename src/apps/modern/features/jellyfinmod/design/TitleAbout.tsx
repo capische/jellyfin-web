@@ -3,7 +3,7 @@ import React, { type FC, type ReactNode, useContext, useEffect, useLayoutEffect,
 import { DesignContext } from './Root';
 import datetime from 'scripts/datetime';
 import ResizeObserver from 'resize-observer-polyfill';
-import { linesOfSize, sameItemId } from '../constants/versions';
+import { linesOfSize, sameItemId, spatialAudio } from '../constants/versions';
 import { formatBytes } from '../constants/queue';
 
 /**
@@ -134,7 +134,7 @@ const AUDIO: Record<string, string> = { ac3: 'Dolby Digital', eac3: 'Dolby Digit
 const audioFormat = (stream: MediaStream) => {
     const profile = stream.Profile ?? '';
     if (/DTS-HD MA/i.test(profile)) return 'DTS-HD MA';
-    if (/Atmos/i.test(profile)) return (AUDIO[stream.Codec?.toLowerCase() ?? ''] ?? 'Dolby') + ' Atmos';
+    if (spatialAudio(stream).atmos) return (AUDIO[stream.Codec?.toLowerCase() ?? ''] ?? 'Dolby') + ' Atmos';
     return AUDIO[stream.Codec?.toLowerCase() ?? ''] ?? stream.Codec?.toUpperCase() ?? '';
 };
 const RANGE: Record<string, string> = { DOVI: 'Dolby Vision', DOVIWithHDR10: 'Dolby Vision', DOVIWithHLG: 'Dolby Vision', DOVIWithSDR: 'Dolby Vision', HDR10: 'HDR10', HDR10Plus: 'HDR10+', HLG: 'HLG', SDR: 'SDR' };

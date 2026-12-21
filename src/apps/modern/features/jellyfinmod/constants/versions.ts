@@ -1,5 +1,6 @@
 import type { MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client/models/media-source-info';
 import type { MediaStream } from '@jellyfin/sdk/lib/generated-client/models/media-stream';
+import { AudioSpatialFormat } from '@jellyfin/sdk/lib/generated-client/models/audio-spatial-format';
 
 import type { ParsedRelease } from '../types/acquisition';
 import type { VersionDto } from '../types/versions';
@@ -112,18 +113,31 @@ const streamChannels = (stream: MediaStream): string | null => {
 };
 
 /**
+ * Whether a stream is Dolby Atmos or DTS:X: Jellyfin's own `AudioSpatialFormat` where it sends one, else (an older server) the
+ * profile's words.
+ */
+export const spatialAudio = (stream: MediaStream) => {
+    const format = stream.AudioSpatialFormat;
+    const profile = stream.Profile ?? '';
+    return format ?
+        { atmos: format === AudioSpatialFormat.DolbyAtmos, dtsX: format === AudioSpatialFormat.Dtsx } :
+        { atmos: /atmos/i.test(profile), dtsX: /DTS:X/i.test(profile) };
+};
+
+/**
  * The audio words the media marks match, from a stream's codec and profile: `TrueHD Atmos`, `DD+`, `DTS-HD MA`, `HE-AAC`; any
  * other format is its plain name (`AAC`, `FLAC`), drawn as a word chip.
  */
 const streamAudio = (stream: MediaStream): string | null => {
     const codec = stream.Codec?.toLowerCase() ?? '';
     const profile = stream.Profile ?? '';
-    const atmos = /atmos/i.test(profile) ? ' Atmos' : '';
+    const { atmos: isAtmos, dtsX } = spatialAudio(stream);
+    const atmos = isAtmos ? ' Atmos' : '';
     if (codec === 'truehd') return 'TrueHD' + atmos;
     if (codec === 'eac3') return 'DD+' + atmos;
     if (codec === 'ac3') return 'DD';
     if (codec === 'dts' || codec === 'dca') {
-        if (/DTS:X/i.test(profile)) return 'DTS:X';
+        if (dtsX) return 'DTS:X';
         return /\bMA\b/.test(profile) ? 'DTS-HD MA' : 'DTS';
     }
     if (codec === 'aac' && /^HE/i.test(profile)) return 'HE-AAC';
