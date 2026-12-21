@@ -8,7 +8,7 @@ import { queryClient } from 'utils/query/queryClient';
 
 import { airDateLong, episodeMark } from '../constants/fileState';
 import { actionErrorMessage, describeDownload, downloadProgress, type DownloadProgress, etaText, formatDuration, QUEUE_ROUTE,
-    QUEUE_STATE_LABEL, reasonMessage } from '../constants/queue';
+    packSeason, QUEUE_STATE_LABEL, reasonMessage } from '../constants/queue';
 import { packEpisodeView, useQueueRowFor, useQueueVisible } from '../hooks/useQueue';
 import { removeWithDialog } from '../integration/queueActions';
 import { type EntryEpisode, FileState } from '../types/entry';
@@ -169,7 +169,9 @@ const PackLine: FC<{ row: QueueRow; episodeId: string | null }> = ({ row, episod
     const episodes = row.pack?.episodes ?? [];
     const index = episodes.findIndex(item => item.episodeId === episodeId);
     if (!row.pack || index < 0) return null;
-    const name = row.pack.label.split(' · ')[0];
+    // A season pack is named from its episodes' season; a series pack keeps the name the server gave it (`Complete pack`).
+    const number = packSeason(row);
+    const name = number === undefined ? row.pack.label.split(' · ')[0] : 'Season ' + number + ' pack';
     return <div className='pack'>
         <span>{name + ' · this episode is file ' + (index + 1) + ' of ' + episodes.length}</span>
         <PackStrip row={row} episodeId={episodeId} />

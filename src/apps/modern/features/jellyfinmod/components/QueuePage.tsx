@@ -11,7 +11,7 @@ import { useApi } from 'hooks/useApi';
 
 import {
     asNewVersion, automationPausedText, downloadProgress, episodeCode, formatBytes, formatDuration, formatRate, isReplace, type MarkProgress,
-    packEpisodeProblems, progressPercent, QUEUE_STATE_LABEL, queueRowTitle, reasonMessage, replacedWords, seedingFacts, seedProgress,
+    packEpisodeProblems, packSeason, progressPercent, QUEUE_STATE_LABEL, queueRowTitle, reasonMessage, replacedWords, seedingFacts, seedProgress,
     sortQueueRows, updatedAgo
 } from '../constants/queue';
 import { useQueue, useQueueCapability } from '../hooks/useQueue';
@@ -108,10 +108,13 @@ const partsOf = (row: QueueRow, serverId: string | undefined): TitlePart[] => {
     const series: TitlePart = { text: entry.title, href: '#' + getEntryPath(entry.id, serverId) };
     const season = (number: number): TitlePart => ({ text: 'Season ' + number, href: '#' + seasonPath(entry.id, number, server) });
     if (row.pack) {
-        const number = row.pack.scope === 'season' ? row.pack.episodes[0]?.seasonNumber : undefined;
-        const named = number === undefined ? '' : 'Season ' + number;
-        if (!named || !row.pack.label.startsWith(named + ' ')) return [series, SEPARATOR, { text: row.pack.label }];
-        return [series, SEPARATOR, season(number!), { text: row.pack.label.slice(named.length) }];
+        // The season link comes from the claimed episodes; the label is shown as the server wrote it, without repeating the
+        // season's name where it starts with it.
+        const number = packSeason(row);
+        if (number === undefined) return [series, SEPARATOR, { text: row.pack.label }];
+        const named = season(number);
+        const rest = row.pack.label.startsWith(named.text + ' ') ? row.pack.label.slice(named.text.length) : ' · ' + row.pack.label;
+        return [series, SEPARATOR, named, { text: rest }];
     }
     if (!row.episode) return [series];
     const { seasonNumber, episodeNumber } = row.episode;

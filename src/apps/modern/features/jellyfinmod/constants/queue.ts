@@ -370,6 +370,15 @@ export const isNewVersion = (row: QueueRow): boolean => {
 };
 
 /** The row's Replace removes what the title holds once the new file is in the library. */
+/**
+ * The one season a season pack's claimed episodes are in, read from the episodes (not from the label, which is the server's text
+ * for display); undefined for a series pack, or when the episodes are not yet listed or span seasons.
+ */
+export const packSeason = (row: QueueRow): number | undefined => {
+    const seasons = new Set((row.pack?.episodes ?? []).map(episode => episode.seasonNumber));
+    return row.pack?.scope === 'season' && seasons.size === 1 ? [...seasons][0] : undefined;
+};
+
 export const isReplace = (row: QueueRow) => (row.pack?.mode ?? row.mode) === 'replace';
 
 /**
