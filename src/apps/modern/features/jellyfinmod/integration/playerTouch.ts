@@ -356,7 +356,7 @@ const paintTv = (view: HTMLElement) => {
         if (!low || view.classList.contains('hide') || !playbackManager.getCurrentPlayer()) return;
         // A list (dialogHelper's or the mod's design dialog) or the subtitle appearance panel scrolls natively; upstream's handler
         // is kept from turning the volume under it, unseen.
-        if (document.querySelector('.dialogContainer .dialog, .dialogContainer [data-design-dialog], .playerSubtitleSettings-panel')) {
+        if (document.querySelector('.dialogContainer .dialog, .dialogContainer [data-design-dialog], .playerSubtitleSettings')) {
             e.stopPropagation();
             return;
         }
