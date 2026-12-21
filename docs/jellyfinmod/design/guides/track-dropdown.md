@@ -283,7 +283,7 @@ three fields are **one strip** of three segments; the Predefined picker keeps it
   cell's right end. Padding `.3em .5em .35em .6em`. Captions VIDEO · AUDIO · SUBTITLES stay (D8): there is no label column.
   **Phone** (D197): the Video chevron takes Audio's and Subtitles' `margin-right -.25em`, so the three chevrons share one column
   (measured equal at 360, 390 and 430 px).
-- **A track's run** (D59, D76): the language in 600 with its short modifier `(BR)` in 400 at 70 % (a fixed table only, D60),
+- **A track's run** (D59, D76): the language in 600 with its short modifier `(BR)` in 400 at 70 % (a fixed table only, D60; each modifier only on its own language's tracks, and `HI` on a Hindi track is the language, not SDH, hc.21),
   .6em, the format marks (audio: the lighter audio run of [media-marks.md](media-marks.md), *Audio run*, one glyph, the short
   format and the channels at the Video marks' size, option B 2026-11-07; subtitles: the format chip `SRT`, `PGS`), then **at most one role mark**
   ([media-marks.md](media-marks.md), *Role marks*). A track's own title is never drawn in the run; Default, Original, External

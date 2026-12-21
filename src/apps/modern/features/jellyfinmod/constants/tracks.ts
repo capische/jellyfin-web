@@ -67,23 +67,32 @@ export const trackRole = (stream: MediaStream): TrackRole | null => {
     if (/signs|songs|\bs&s\b|надпис|напис/.test(text)) return 'SIGNS';
     if (stream.IsForced || saysForced(text)) return 'FORCED';
     // The acronyms as whole words in any case, as the extra words strip them ("English sdh"); "hi-fi" is not HI.
-    if (stream.IsHearingImpaired || /\b(?:sdh|cc)\b|\bhi\b(?!-fi)/.test(text)
+    // "HI" is also Hindi's two-letter code, so on a Hindi track (`Hindi [HI]`) it names the language, not a role.
+    const hiCode = stream.Language?.toLowerCase() === 'hin' ? /\b(?:sdh|cc)\b/ : /\b(?:sdh|cc)\b|\bhi\b(?!-fi)/;
+    if (stream.IsHearingImpaired || hiCode.test(text)
         || /hearing impaired|deaf|слабослыш|глух|порушенням слуху|hörgeschädigt|sourds/.test(text)) return 'SDH';
     return null;
 };
 
-/** The short modifier after the language (D60): a fixed table only, never free text, at most 6 characters. */
-const MODIFIERS: Array<[RegExp, string]> = [
-    [/brazil|brasil|pt-br|\bbr\b/, 'BR'], [/european|portugal|pt-pt/, 'PT'],
-    [/latin|latino|latam|es-419|méxico|mexico/, 'LatAm'], [/castilian|castellano|españa|spain|es-es/, 'ES'],
-    [/simplified|简体|\bchs\b|zh-hans/, 'Simpl.'], [/traditional|繁體|繁体|\bcht\b|zh-hant/, 'Trad.'], [/cantonese|粵語|粤语/, 'Cant.'],
-    [/canadian|québ|quebec|\bvfq\b|fr-ca/, 'CA'], [/\bvff\b|fr-fr/, 'FR'],
-    [/american|en-us|\bus\b/, 'US'], [/british|en-gb|\buk\b/, 'UK']
+/**
+ * The short modifier after the language (D60): a fixed table only, never free text, at most 6 characters. Each applies only to
+ * its own language's tracks (ISO 639-2 codes, as Jellyfin stores a stream's language), so a French track whose title mentions
+ * "Latin American" gets no LatAm; a track with no language keeps every row of the table.
+ */
+const MODIFIERS: Array<[RegExp, string, string[]]> = [
+    [/brazil|brasil|pt-br|\bbr\b/, 'BR', ['por', 'pob']], [/european|portugal|pt-pt/, 'PT', ['por', 'pob']],
+    [/latin|latino|latam|es-419|méxico|mexico/, 'LatAm', ['spa']], [/castilian|castellano|españa|spain|es-es/, 'ES', ['spa']],
+    [/simplified|简体|\bchs\b|zh-hans/, 'Simpl.', ['chi', 'zho']], [/traditional|繁體|繁体|\bcht\b|zh-hant/, 'Trad.', ['chi', 'zho']],
+    [/cantonese|粵語|粤语/, 'Cant.', ['chi', 'zho', 'yue']],
+    [/canadian|québ|quebec|\bvfq\b|fr-ca/, 'CA', ['fre', 'fra']], [/\bvff\b|fr-fr/, 'FR', ['fre', 'fra']],
+    [/american|en-us|\bus\b/, 'US', ['eng']], [/british|en-gb|\buk\b/, 'UK', ['eng']]
 ];
 
 export const trackModifier = (stream: MediaStream): string | null => {
     const text = (stream.Title ?? '').toLowerCase();
-    return MODIFIERS.find(([pattern]) => pattern.test(text))?.[1] ?? null;
+    const language = stream.Language?.toLowerCase();
+    const known = !!language && language !== 'und';
+    return MODIFIERS.find(([pattern, , languages]) => (!known || languages.includes(language)) && pattern.test(text))?.[1] ?? null;
 };
 
 /** Words a row already shows, in English, Russian, Ukrainian and Japanese (D81), trimmed from a title's start and end. */
