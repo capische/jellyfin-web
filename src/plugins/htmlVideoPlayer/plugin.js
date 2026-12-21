@@ -220,6 +220,28 @@ function getNativeCueLine(text, placement, settings, reserveLines = 0) {
 }
 
 /**
+ * For each event, the index of the event at or before it that ends last. Events are ordered by
+ * start time only, so a long cue (a sign held for ten seconds) can still be running after later,
+ * shorter cues have ended; this lets the search below know when nothing earlier can still cover a
+ * time. Indexes rather than times, so a subtitle offset (which shifts every event alike) leaves it
+ * valid. Built once per track.
+ */
+const latestEndIndexes = new WeakMap();
+
+function getLatestEndIndexes(trackEvents) {
+    let indexes = latestEndIndexes.get(trackEvents);
+    if (!indexes || indexes.length !== trackEvents.length) {
+        indexes = new Array(trackEvents.length);
+        for (let i = 0; i < trackEvents.length; i++) {
+            const previous = i > 0 ? indexes[i - 1] : -1;
+            indexes[i] = previous >= 0 && trackEvents[previous].EndPositionTicks >= trackEvents[i].EndPositionTicks ? previous : i;
+        }
+        latestEndIndexes.set(trackEvents, indexes);
+    }
+    return indexes;
+}
+
+/**
  * The track event covering `ticks`, found by bisection rather than a walk from the start.
  *
  * This runs for both layers on every timeupdate, and a feature-length track holds thousands
@@ -227,9 +249,9 @@ function getNativeCueLine(text, placement, settings, reserveLines = 0) {
  * hardware that has none to spare.
  *
  * Events are ordered by start time, so the candidate is the last one that has already begun.
- * Overlapping cues are rare but legal, and the earliest of an overlapping set is the one a
- * scan from the start would have returned, so the search steps back over any cue still
- * running to keep that behaviour.
+ * Overlapping cues are legal, and the earliest of an overlapping set is the one a scan from the
+ * start would have returned, so the search steps back while any earlier cue may still be running
+ * (the latest end at or before it is not yet past) to keep that behaviour.
  */
 function findTrackEvent(trackEvents, ticks) {
     let low = 0;
@@ -247,9 +269,10 @@ function findTrackEvent(trackEvents, ticks) {
         }
     }
 
+    const latestEnd = getLatestEndIndexes(trackEvents);
     let match;
-    for (let i = candidate; i >= 0 && trackEvents[i].EndPositionTicks >= ticks; i--) {
-        if (trackEvents[i].StartPositionTicks <= ticks) {
+    for (let i = candidate; i >= 0 && trackEvents[latestEnd[i]].EndPositionTicks >= ticks; i--) {
+        if (trackEvents[i].EndPositionTicks >= ticks) {
             match = trackEvents[i];
         }
     }
