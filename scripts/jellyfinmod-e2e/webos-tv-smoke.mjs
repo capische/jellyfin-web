@@ -14,10 +14,11 @@
 //   JELLYFINMOD_URL local environment to test, loopback only (for example http://127.0.0.1:13096)
 //   WEBOS_OUT       folder for report.md, report.json and screenshots (default: WEBOS_TOOLS/runs/<UTC time>)
 //   WEBOS_HEADED=1  show the browser window
+//   WEBOS_CPU_SLOWDOWN  slow the page's CPU by this factor (Chrome's CPU throttling; the project measures the TV at 6 and 20).
+//                   It slows JavaScript, style and layout only, not the TV's GPU, memory, decoder or network, so its timings
+//                   rank changes and do not predict the TV's
 import { chromium } from 'playwright';
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { spawn } from 'node:child_process';
-import { createServer } from 'node:net';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 // One row per webOS TV version: the engine LG lists on "Web API and Web Engine" (webostv.developer.lge.com), the build run
@@ -30,17 +31,6 @@ const ENGINES = [
         build: 'Chrome for Testing 132.0.6834.159 mac-arm64 (newest published build of the 6834 branch)',
         binary: 'engines/26/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
         userAgent: 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.6834.207 Safari/537.36 WebAppManager'
-    },
-    {
-        // LG's simulator: its own window with the webOS TV user agent and PalmSystem/webOSSystem, but Electron 28.3.3, so the
-        // engine underneath is Chromium 120 (webOS 25's), not 132. The runner writes a webOS app whose page opens the
-        // environment's /web/, starts the simulator on it with a debugging port and drives that page.
-        id: 'sim26',
-        lg: 'webOS TV 26 Simulator 1.5.0 (LG): Electron 28.3.3, Chromium 120.0.6099.291 under a webOS 26 user agent',
-        build: 'webOS_TV_26_Simulator_1.5.0_mac.zip (ARM64)',
-        binary: 'sim/26/webOS_TV_26_Simulator_1.5.0/webOS_TV_26_Simulator_1.5.0.app/Contents/MacOS/webOS_TV_26_Simulator_1.5.0',
-        icon: 'sim/26/webOS_TV_26_Simulator_1.5.0/webOS_TV_26_Simulator_1.5.0.app/Contents/Resources/resource/icon/icon.png',
-        simulator: true
     }
 ];
 
@@ -68,6 +58,8 @@ if (!tools || !existsSync(tools)) throw new Error('WEBOS_TOOLS must name the eng
 const origin = new URL(process.env.JELLYFINMOD_URL ?? (() => { throw new Error('JELLYFINMOD_URL is required'); })());
 if (!['127.0.0.1', 'localhost'].includes(origin.hostname)) throw new Error('Runs only against a local environment (loopback)');
 const outRoot = resolve(process.env.WEBOS_OUT ?? join(tools, 'runs', new Date().toISOString().replace(/[:.]/g, '-')));
+const slowdown = Number(process.env.WEBOS_CPU_SLOWDOWN ?? 1);
+if (!Number.isFinite(slowdown) || slowdown < 1) throw new Error('WEBOS_CPU_SLOWDOWN must be a number of 1 or more');
 const wanted = process.env.WEBOS_ENGINES?.split(',').map(id => id.trim());
 const engines = ENGINES.filter(engine => (wanted ? wanted.includes(engine.id) : existsSync(join(tools, engine.binary))));
 if (!engines.length) throw new Error('No engine to run: none of the requested engines is present under WEBOS_TOOLS');
@@ -86,26 +78,6 @@ const until = async (check, timeout, label) => {
 };
 const noIds = text => String(text).replace(/[0-9a-f]{32}/g, '<id>');
 
-/** Writes a webOS app that opens the environment, starts LG's simulator on it with a debugging port and attaches to its page. */
-async function startSimulator(engine) {
-    const app = join(tools, 'apps', engine.id);
-    rmSync(app, { recursive: true, force: true });
-    mkdirSync(app, { recursive: true });
-    copyFileSync(join(tools, engine.icon), join(app, 'icon.png'));
-    // disableBackHistoryAPI: the remote's Back reaches the page as keyCode 461, as in the Jellyfin webOS app.
-    writeFileSync(join(app, 'appinfo.json'), JSON.stringify({ id: 'org.jellyfinmod.smoke', version: '1.0.0', vendor: 'JellyfinMod', type: 'web', main: 'index.html',
-        title: 'JellyfinMod', icon: 'icon.png', largeIcon: 'icon.png', resolutionWidth: VIEWPORT.width, resolutionHeight: VIEWPORT.height, disableBackHistoryAPI: true }, null, 2));
-    writeFileSync(join(app, 'index.html'), `<!DOCTYPE html><meta charset="utf-8"><body style="background:#101010"><script>location.replace(${JSON.stringify(new URL('/web/', origin).href)})</script>`);
-    const port = await new Promise((done, fail) => { const server = createServer().listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => done(port)); }).on('error', fail); });
-    // The simulator reads the app folder from its first argument and launch parameters from the second.
-    const simulator = spawn(join(tools, engine.binary), [app, '{}', `--remote-debugging-port=${port}`], { stdio: 'ignore' });
-    const endpoint = `http://127.0.0.1:${port}`;
-    await until(() => fetch(`${endpoint}/json/version`).then(response => response.ok), 60000, 'the simulator to start');
-    const attached = await chromium.connectOverCDP(endpoint);
-    const page = await until(() => Promise.resolve(attached.contexts().flatMap(c => c.pages()).find(p => p.url().startsWith(origin.origin))), 60000, 'the app page in the simulator');
-    return { simulator, attached, page };
-}
-
 async function runEngine(engine) {
     const out = join(outRoot, `webos-${engine.id}`);
     rmSync(out, { recursive: true, force: true });
@@ -114,9 +86,7 @@ async function runEngine(engine) {
     rmSync(profile, { recursive: true, force: true });
 
     const report = { engine: engine.id, lg: engine.lg, build: engine.build, server: `${info.ServerName} ${info.Version}`, steps: [], consoleErrors: [], pageErrors: [], timings: {} };
-    let context, page, simulator = null, attached = null;
-    if (engine.simulator) ({ simulator, attached, page } = await startSimulator(engine));
-    else context = await chromium.launchPersistentContext(profile, {
+    const context = await chromium.launchPersistentContext(profile, {
         executablePath: join(tools, engine.binary),
         headless: process.env.WEBOS_HEADED !== '1',
         viewport: VIEWPORT,
@@ -124,13 +94,15 @@ async function runEngine(engine) {
         serviceWorkers: 'block',
         args: ['--no-first-run', '--no-default-browser-check', '--disable-crash-reporter', '--autoplay-policy=no-user-gesture-required']
     });
-    if (!page) page = context.pages()[0] ?? await context.newPage();
-    context = page.context();
+    const page = context.pages()[0] ?? await context.newPage();
     let stepName = 'start';
     page.on('console', message => { if (message.type() === 'error') report.consoleErrors.push({ step: stepName, text: noIds(message.text()).slice(0, 400) }); });
-    page.on('pageerror', error => report.pageErrors.push({ step: stepName, text: String(error.message).split('\n')[0].slice(0, 400) }));
+    page.on('pageerror', error => report.pageErrors.push({ step: stepName, text: String(error.message).split('\n')[0].slice(0, 400),
+        stack: String(error.stack ?? '').split('\n').slice(1, 6).map(line => line.trim().replace(/https?:\/\/[^/]+/g, '')) }));
     const cdp = await context.newCDPSession(page);
     report.browserVersion = (await cdp.send('Browser.getVersion').catch(() => ({}))).product ?? null;
+    report.cpuSlowdown = slowdown;
+    if (slowdown > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: slowdown });
     const back = async () => {
         for (const type of ['rawKeyDown', 'keyUp']) await cdp.send('Input.dispatchKeyEvent', { type, windowsVirtualKeyCode: WEBOS_BACK, nativeVirtualKeyCode: WEBOS_BACK, key: 'GoBack', code: 'GoBack' });
     };
@@ -365,12 +337,7 @@ async function runEngine(engine) {
             report.restored = { changed: changed.length, matches: still.length === 0, stillDifferent: still };
         }
         await page.evaluate(() => localStorage.removeItem('layout')).catch(() => {});
-        if (simulator) {
-            await attached.close().catch(() => {});
-            simulator.kill('SIGTERM');
-        } else {
-            await context.close();
-        }
+        await context.close();
         rmSync(profile, { recursive: true, force: true });
     }
     const failed = report.steps.some(entry => entry.verdict === 'FAIL') || report.aborted || report.pageErrors.length || (report.restored && !report.restored.matches);
@@ -384,14 +351,14 @@ for (const engine of engines) reports.push(await runEngine(engine));
 
 const lines = ['# webOS engine smoke check', '', `Server: ${info.ServerName} ${info.Version}. Run: ${new Date().toISOString()}.`, ''];
 for (const report of reports) {
-    lines.push(`## webOS ${report.engine}: ${report.verdict}`, '', `LG lists ${report.lg}. Ran ${report.build}; the browser reports ${report.browserVersion}.`, '');
+    lines.push(`## webOS ${report.engine}: ${report.verdict}`, '', `LG lists ${report.lg}. Ran ${report.build}; the browser reports ${report.browserVersion}.${report.cpuSlowdown > 1 ? ` CPU slowed ${report.cpuSlowdown}×.` : ''}`, '');
     lines.push('| Step | Result | ms | Detail | Screenshot |', '| --- | --- | --- | --- | --- |');
     for (const entry of report.steps) {
         lines.push(`| ${entry.name} | ${entry.verdict} | ${entry.ms} | ${(entry.error ?? JSON.stringify(entry.detail ?? '')).replace(/\|/g, '\\|').slice(0, 240)} | ${entry.screenshot ? `[png](webos-${report.engine}/${entry.screenshot})` : ''} |`);
     }
     lines.push('', `Timings (ms): ${JSON.stringify(report.timings)}`, '');
     if (report.aborted) lines.push(`Aborted: ${report.aborted}`, '');
-    lines.push(`Uncaught errors: ${report.pageErrors.length ? '' : 'none'}`, ...report.pageErrors.map(e => `- (${e.step}) ${e.text}`), '');
+    lines.push(`Uncaught errors: ${report.pageErrors.length ? '' : 'none'}`, ...report.pageErrors.map(e => `- (${e.step}) ${e.text}${e.stack?.length ? ` at ${e.stack.join(' < ')}` : ''}`), '');
     lines.push(`Codecs this engine decodes: ${Object.entries(report.decodable ?? {}).filter(([, ok]) => ok).map(([c]) => c).join(', ')}. Titles it cannot decode (they play on the TV): ${JSON.stringify(report.undecodable ?? [])}`, '');
     lines.push(`Console errors: ${report.consoleErrors.length ? '' : 'none'}`, ...report.consoleErrors.slice(0, 30).map(e => `- (${e.step}) ${e.text.replace(/\n/g, ' ')}`), '');
     if (report.restored) lines.push(`User data put back after playback: ${JSON.stringify(report.restored)}`, '');
