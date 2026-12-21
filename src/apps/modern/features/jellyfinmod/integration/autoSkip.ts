@@ -415,18 +415,21 @@ export function countDownToSkip(playbackManager: PlaybackManager, player: Player
     // Its pill is counting and stays, or its skip is still landing. A pill for another segment gives way to this one.
     if (keepsCounting(segment, now, lastTime, jumpedIn) || offers.get(segment)?.leaving) return true;
     // The recap's name is on its way: the countdown waits for it, at most RECAP_WAIT_MS (idb.r1).
-    if (recap?.segment === segment && !recap.settled) {
-        const forPlayback = playback;
-        void recap.ready.then(() => {
-            if (forPlayback === playback) countDownToSkip(playbackManager, player, segment, jumpedIn ? lastTime : -1);
-        });
-        return true;
-    }
-
     const inside = () => {
         const time = playbackManager.currentTime(player) * TICKS_PER_MILLISECOND;
         return time >= start - TICKS_PER_SECOND && (segment.EndTicks === undefined || time < segment.EndTicks);
     };
+    if (recap?.segment === segment && !recap.settled) {
+        const forPlayback = playback;
+        // Only while playback is still in the recap and no other segment's pill counts: an answer that comes after a jump into
+        // the intro never takes the intro's countdown away (Codex Astra review of the web, P2 10).
+        void recap.ready.then(() => {
+            if (forPlayback !== playback || !inside() || (card?.counting && card.segment !== segment)) return;
+            countDownToSkip(playbackManager, player, segment, jumpedIn ? lastTime : -1);
+        });
+        return true;
+    }
+
     if (segment.Type === MediaSegmentType.Outro && creditsLeadToNext(playbackManager, segment, playbackManager.duration(player))) {
         // Jumped back into, upstream's Up Next has them; jumped ahead into, they count down.
         const jumpedBack = jumpedIn && lastTime > start;
