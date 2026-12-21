@@ -104,6 +104,26 @@ const problemOf = (error: unknown, fallback: string) => {
     };
 };
 
+/** The files a movie's or an episode's Replace would remove now, as the plugin names them in 409 `replace_targets_changed`. */
+interface HeldFiles {
+    heldFiles: number;
+    replaceTargets: string;
+}
+
+/** The files held now, when a Replace was refused because they changed since the person confirmed (Astra re-review, P1 2). */
+const targetsChangedOf = (error: unknown): HeldFiles | null => {
+    const data = (error as { response?: { data?: { type?: unknown; heldFiles?: unknown; replaceTargets?: unknown } } })?.response?.data;
+    if (data?.type !== 'replace_targets_changed' || typeof data.heldFiles !== 'number' || typeof data.replaceTargets !== 'string') return null;
+    return { heldFiles: data.heldFiles, replaceTargets: data.replaceTargets };
+};
+
+/** What a grab sends beside its mode: a rejected release chosen, the files a Replace was confirmed for, and what to do when they changed. */
+interface StartOptions {
+    acceptRejected?: boolean;
+    replaceTargets?: string;
+    onTargetsChanged?: (held: HeldFiles) => void;
+}
+
 // An idempotency key only has to be unique per grab attempt, and a progress key per search; neither is a secret.
 // eslint-disable-next-line sonarjs/pseudo-random
 const newKey = (prefix = 'grab') => prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
@@ -407,8 +427,9 @@ const ProgressFigure: FC<{ progress: DownloadProgress }> = ({ progress }) =>
  * How a row grabs (user decision 2, 2026-10-08). `first` is what Enter or a click on the row does: fill where the scope holds
  * nothing, add where it holds files; undefined sends no mode, as before packs. `choices` is true where the scope holds files:
  * the row then ends with Add, and with Replace where the search offers it (only while “Upgrade episodes and allow Replace” is on,
- * user 2026-10-09). `held` counts the episodes whose files Replace would remove (a pack), or the files of the movie or the
- * episode, as the plugin counts its Replace targets (`grab.heldFiles`); null when an older plugin does not say.
+ * user 2026-10-09). `held` counts the files Replace would remove, every copy of each held episode for a pack (`coverage.heldFiles`)
+ * and every file of the movie or the episode otherwise (`grab.heldFiles`), as the plugin counts its Replace targets; null when an
+ * older plugin does not say (Astra re-review, P1 1). `episodes` is a pack's held episodes.
  */
 interface RowPlan {
     first: GrabMode | undefined;
@@ -418,9 +439,12 @@ interface RowPlan {
     held: number | null;
     /** A pack row: Replace names how many episodes, not "this episode". */
     pack: boolean;
+    episodes: number;
+    /** A movie's or an episode's Replace: the name of the files `held` counts, sent back so the plugin refuses a changed set. */
+    targets?: string;
 }
 
-const PLAIN_ROW: RowPlan = { first: undefined, choices: false, replace: false, held: 0, pack: false };
+const PLAIN_ROW: RowPlan = { first: undefined, choices: false, replace: false, held: 0, pack: false, episodes: 0 };
 
 /** A row action: upstream's round icon button, grey, red when it destroys, with the TV's focus ring (user rules, 2026-10-08). */
 const actionClass = (extra?: string, state: ActionState = 'idle') => classNames('rb focusable', extra, { ok: state === 'done', working: state === 'working', red: state === 'failed' });
@@ -583,19 +607,35 @@ const ReleaseRow: FC<ReleaseRowProps & { rejected?: boolean }> = props => {
 };
 const RejectedRow: FC<ReleaseRowProps> = props => <ReleaseRow {...props} rejected />;
 
-/** Replace's name on its button and its question: how many files go, as the plugin counts them; no number when it does not say. */
+/**
+ * Replace's name on its button and its question: how many files go, as the plugin counts them. A pack from an older plugin, which
+ * does not count files, names its episodes instead; anything else without a count no number.
+ */
 const replaceLabel = (plan: RowPlan) => {
-    if (plan.held === null) return 'Replace';
+    if (plan.held === null) {
+        if (plan.pack) return plan.episodes > 1 ? `Replace ${plan.episodes} Episodes` : 'Replace Episode';
+        return 'Replace';
+    }
     return plan.held > 1 ? `Replace ${plan.held} Files` : 'Replace File';
+};
+
+/**
+ * A pack's Replace removes every copy its held episodes have, so its question says so, with the count of files where the plugin
+ * sends one, not of episodes (Astra re-review, P1 1).
+ */
+const packReplaceText = (plan: RowPlan) => {
+    const one = plan.episodes === 1;
+    const episodes = one ? 'one episode' : `${plan.episodes} episodes`;
+    const hold = one ? 'it holds' : 'they hold';
+    const arrive = one ? 'the new one is' : 'the new ones are';
+    if (plan.held === null) return `Replace every file of ${episodes}? Each file ${hold} is removed once ${arrive} in the library.`;
+    const files = plan.held === 1 ? 'the file' : `the ${plan.held} files`;
+    return `Replace ${files} of ${episodes}? Every file ${hold}, each copy, is removed once ${arrive} in the library.`;
 };
 
 /** Replace's confirmation (user decision 2): what goes, and that nothing goes before the new files are in the library. */
 const replaceText = (plan: RowPlan, mediaType: 'movie' | 'series') => {
-    if (plan.pack) {
-        return (plan.held ?? 0) > 1 ?
-            `Replace the files of ${plan.held} episodes? Their current files are removed once the new ones are in the library.` :
-            'Replace the file of one episode? Its current file is removed once the new one is in the library.';
-    }
+    if (plan.pack) return packReplaceText(plan);
     const target = mediaType === 'movie' ? 'this movie' : 'this episode';
     if (plan.held === null) return `Replace the files of ${target}? They are removed once the new one is in the library.`;
     if (plan.held > 1) return `Replace the ${plan.held} files of ${target}? They are removed once the new one is in the library.`;
@@ -733,7 +773,8 @@ const useGrab = (api: Api, onChanged?: () => void) => {
     // Each grab attempt is a generation: an answer about an earlier attempt, its recovery lookup included, never replaces
     // the grab a later attempt follows (whole-review fixes review, P2 1).
     const attempt = useRef(0);
-    const start = useCallback((searchId: string, candidate: ReleaseCandidate, mode?: GrabMode, acceptRejected?: boolean) => {
+    const start = useCallback((searchId: string, candidate: ReleaseCandidate, mode?: GrabMode,
+        { acceptRejected, replaceTargets, onTargetsChanged }: StartOptions = {}) => {
         // One activation grabs; another Enter or click while a grab is in flight does nothing.
         if (activating.current) return;
         activating.current = true;
@@ -747,8 +788,9 @@ const useGrab = (api: Api, onChanged?: () => void) => {
         setFlash(false);
         setError('');
         // A mode is sent only by plugins with packs; an older plugin's grab reads exactly as before.
+        // The files a Replace was confirmed for go only to a plugin that named them: an older one refuses a field it does not know.
         grabRelease(api, { searchId, releaseId: candidate.releaseId, idempotencyKey: newKey(), ...(mode ? { mode } : {}),
-            ...(acceptRejected ? { acceptRejected: true } : {}) }).then(result => {
+            ...(acceptRejected ? { acceptRejected: true } : {}), ...(replaceTargets ? { replaceTargets } : {}) }).then(result => {
             if (!isLatest()) return;
             setStarting(false);
             setNow(Date.now());
@@ -757,6 +799,15 @@ const useGrab = (api: Api, onChanged?: () => void) => {
             if (!isLatest()) return;
             activating.current = false;
             setStarting(false);
+            // Files added or removed since the Replace was confirmed: nothing was grabbed, and the person is asked again with the
+            // files held now, so the row shows no failure.
+            const changed = targetsChangedOf(failure);
+            if (changed && onTargetsChanged) {
+                setReleaseId(null);
+                setPressed(undefined);
+                onTargetsChanged(changed);
+                return;
+            }
             flashFailed();
             const problem = problemOf(failure, 'The release could not be grabbed.');
             setError(problem.title);
@@ -916,20 +967,31 @@ const rowPlanFor = (candidate: ReleaseCandidate, search: ReleaseSearch, packs: b
     if (scope === 'season' || scope === 'series') {
         if (!candidate.coverage) return PLAIN_ROW;
         const held = candidate.coverage.held;
-        if (held > 0) return { first: 'add', choices: true, replace, held, pack: true };
-        return { first: 'fill', choices: false, replace: false, held: 0, pack: true };
+        if (held > 0) return { first: 'add', choices: true, replace, held: candidate.coverage.heldFiles ?? null, pack: true, episodes: held };
+        return { first: 'fill', choices: false, replace: false, held: 0, pack: true, episodes: 0 };
     }
     // Another version of an episode or a movie is added on Enter and may replace what is held (plugin GrabService modes); its
     // Replace removes every file the episode or the movie holds, which the plugin counts (user, 2026-10-28).
+    const files = { held: search.grab.heldFiles ?? null, pack: false, episodes: 0, targets: search.grab.replaceTargets ?? undefined };
     if (addVersion && mediaType === 'series' && search.target.episodeId) {
-        return { first: 'add', choices: true, replace, held: search.grab.heldFiles ?? null, pack: false };
+        return { first: 'add', choices: true, replace, ...files };
     }
     // Only where the plugin offers it: with the switch off, or from an older plugin, a movie's rows add as before.
     if (addVersion && mediaType === 'movie' && search.grab.modes?.includes('replace')) {
-        return { first: 'add', choices: true, replace: true, held: search.grab.heldFiles ?? null, pack: false };
+        return { first: 'add', choices: true, replace: true, ...files };
     }
     return PLAIN_ROW;
 };
+
+/**
+ * Every row's plan, by release. A movie's or an episode's Replace counts the files a refused Replace named (`now`, 409
+ * `replace_targets_changed`) over the search's count, since they are the files held now (Astra re-review, P1 2).
+ */
+const rowPlans = (data: ReleaseSearch | undefined, packs: boolean, addVersion: boolean, mediaType: 'movie' | 'series',
+    now: HeldFiles | null) => new Map(data ? data.candidates.map(candidate => {
+    const plan = rowPlanFor(candidate, data, packs, addVersion, mediaType);
+    return [candidate.releaseId, now && plan.targets ? { ...plan, held: now.heldFiles, targets: now.replaceTargets } : plan];
+}) : []);
 
 /**
  * The search a scope choice asks for; nothing while a series has no choice yet, or while its full season and episode list
@@ -1659,6 +1721,8 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     // One confirmation at a time (Replace, a rejected release, Remove the Torrent); a second activation while one is open does
     // nothing.
     const confirming = useRef(false);
+    // The files the title holds as the last refused Replace of this search named them (409 `replace_targets_changed`).
+    const [heldNow, setHeldNow] = useState<HeldFiles & { searchId: string } | null>(null);
     // Indexers ticked in while unasked are asked beside this search; their rows join it (P4.FU25).
     const { extras, ask } = useExtraSearches(api, progressKey);
     const merged = useMemo(() => mergeSearches(early || search.data, extras), [early, search.data, extras]);
@@ -1677,11 +1741,24 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
             return;
         }
         if (confirming.current) return;
-        confirming.current = true;
-        confirm(confirmationFor(candidate, mode, plan, mediaType))
-            .then(() => start(searchId, candidate, mode, chosenRejection), () => undefined).finally(() => {
-                confirming.current = false;
-            });
+        // A Replace sends the files it was confirmed for; when they changed meanwhile the plugin grabs nothing and names the files
+        // held now, which the rows show from then on and the question asks about again (Astra re-review, P1 2).
+        const askReplace = (shown: RowPlan) => {
+            confirming.current = true;
+            const options: StartOptions = {
+                acceptRejected: chosenRejection,
+                replaceTargets: mode === 'replace' ? shown.targets : undefined,
+                onTargetsChanged: now => {
+                    setHeldNow({ ...now, searchId: data.searchId });
+                    askReplace({ ...shown, held: now.heldFiles, targets: now.replaceTargets });
+                }
+            };
+            confirm(confirmationFor(candidate, mode, shown, mediaType))
+                .then(() => start(searchId, candidate, mode, options), () => undefined).finally(() => {
+                    confirming.current = false;
+                });
+        };
+        askReplace(plan);
     }, [busy, data, extras, holding, mediaType, waitingForRows, start]);
     const toggleRejected = useCallback(() => setRejectedOpen(value => !value), []);
     // The TV's action sheet may offer the disabled loading line too; choosing it changes nothing.
@@ -1719,8 +1796,9 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     const status: ReactNode = soFar ? <EarlyStatus count={eligible.length} progress={progress} notes={notes} hidden={hidden} /> :
         [statusText(shownSearch, waiting, search.isFetching && !data?.candidates.length, searchError, unavailable), notes]
             .filter(Boolean).join(' · ');
-    const plans = new Map(data ? data.candidates.map(candidate => [candidate.releaseId,
-        rowPlanFor(candidate, data, packs, (data.intent ?? searchIntent) === 'addVersion', mediaType)]) : []);
+    // The files the title holds as a refused Replace of this search named them, for the rows and the line above them.
+    const filesNow = heldNow?.searchId === data?.searchId ? heldNow : null;
+    const plans = rowPlans(data, packs, (data?.intent ?? searchIntent) === 'addVersion', mediaType, filesNow);
     const choices = Array.from(plans.values()).some(plan => plan.choices);
     const replaceChoices = Array.from(plans.values()).some(plan => plan.choices && plan.replace);
     // A grab found again on reopening with no row here keeps its block (accepted, Open in Client, the file name): no tick carries it.
@@ -1735,7 +1813,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     const shownCandidate = (candidate: ReleaseCandidate) => (imported.includes(candidate.releaseId) ?
         { ...candidate, heldQuality: true, inLibrary: true } : candidate);
 
-    const notice = noticeText(choices, replaceChoices, data?.target.scope, intent === 'addVersion' && !isPack, data?.grab.heldFiles,
+    const notice = noticeText(choices, replaceChoices, data?.target.scope, intent === 'addVersion' && !isPack, (filesNow ?? data?.grab)?.heldFiles,
         data?.grab.forPhones);
 
     const { block, hasRows, bare, spoken, shown, searching } = searchView({ progress, now: progressNow, startedAt,

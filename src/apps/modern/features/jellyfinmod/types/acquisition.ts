@@ -91,6 +91,8 @@ export interface PackCoverage {
     complete: boolean;
     missing: number;
     held: number;
+    /** The files the held episodes hold, every copy of each: what Replace removes; absent from an older plugin. */
+    heldFiles?: number | null;
 }
 
 /** One episode a season or series search covers. */
@@ -173,6 +175,8 @@ export interface ReleaseSearch {
         modes?: GrabMode[];
         /** For a movie's or an episode's another version, how many files it holds: what Replace removes (user, 2026-10-28). */
         heldFiles?: number | null;
+        /** The name of those files, sent back with Replace: the plugin refuses it when they changed since (409 `replace_targets_changed`). */
+        replaceTargets?: string | null;
         /** This search, on the quality profile for phones, adds the copy phones play to a title that has none (Phase 12): Add only. */
         forPhones?: boolean;
     };

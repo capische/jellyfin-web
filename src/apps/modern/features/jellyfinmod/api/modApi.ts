@@ -390,7 +390,7 @@ export const GRAB_EVENT = 'jfmod-grab';
  * replace) is sent only to plugins with `acquisition.packs`.
  */
 export const grabRelease = async (api: Api,
-    request: { searchId: string; releaseId: string; idempotencyKey: string; mode?: GrabMode; acceptRejected?: boolean },
+    request: { searchId: string; releaseId: string; idempotencyKey: string; mode?: GrabMode; acceptRejected?: boolean; replaceTargets?: string },
     options?: AxiosRequestConfig): Promise<GrabOperation> => {
     const response = await api.axiosInstance.post<GrabOperation>(api.basePath + BASE + '/Releases/Grab', request,
         { ...options, headers: authorization(api) });
