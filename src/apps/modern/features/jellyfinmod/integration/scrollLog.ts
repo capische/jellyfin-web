@@ -5,9 +5,10 @@ import { ServerConnections } from 'lib/jellyfin-apiclient';
 /**
  * Diagnostic (ip.16, the user 2026-12-20: "Scrolling is slow with one item scroll, not hold"; "add the scroll timing log"), to be
  * removed once the cause is found. For each single Left or Right press in a row it times, on the TV itself, when the focus moved,
- * when the row started and stopped moving, and the frames that took too long; a held key is left out. The presses go to the
- * server's log folder in one text through Jellyfin's client log, as `openingLog.ts` does, once enough are gathered or the remote
- * rests. TV layout only; nothing runs between presses.
+ * when the row started and stopped moving, and the frames that took too long; a held key is left out, the press it began with
+ * too. The presses go to the server's log folder in one text through Jellyfin's client log, as `openingLog.ts` does, once enough
+ * are gathered or the remote rests. TV layout only; nothing runs between presses, long tasks are observed only while a press is
+ * watched (Astra re-review of the web, P2 7 and P3 9).
  */
 
 /** How long one press is watched: a slide is about 270 ms. */
@@ -35,9 +36,11 @@ interface Press {
 
 let presses: Press[] = [];
 let restTimer: ReturnType<typeof setTimeout> | undefined;
-/** Ends the press being watched; the next press ends it early, so quick single presses are all counted. */
-let endCurrent: (() => void) | undefined;
-let longTasks: { start: number; duration: number }[] = [];
+/**
+ * Ends the press being watched: kept when the next press ends it early, so quick single presses are all counted, and dropped when
+ * the key starts repeating, since a held key moves the row on.
+ */
+let endCurrent: ((keep: boolean) => void) | undefined;
 
 const rowName = (slider: Element) => {
     let section: Element | null = slider;
@@ -77,8 +80,21 @@ const send = () => {
 const watch = (event: KeyboardEvent) => {
     const slider = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(ROW_SELECTOR);
     if (!slider) return;
-    endCurrent?.();
+    endCurrent?.(true);
     const start = event.timeStamp;
+    // The long tasks of this press only, from an observer that lives as long as it is watched.
+    let longTasks = 0;
+    const count = (entries: PerformanceEntryList) => {
+        for (const entry of entries) if (entry.startTime >= start) longTasks++;
+    };
+    let observer: PerformanceObserver | undefined;
+    try {
+        observer = new PerformanceObserver(list => count(list.getEntries()));
+        observer.observe({ entryTypes: ['longtask'] });
+    } catch {
+        // No long tasks in this browser: the frames still tell.
+        observer = undefined;
+    }
     const from = document.activeElement;
     const first = position(slider);
     const press: Press = { row: rowName(slider), card: (from as HTMLElement).offsetWidth, key: event.key, distance: 0, frames: 0, slowFrames: 0, longest: 0, longTasks: 0 };
@@ -104,18 +120,21 @@ const watch = (event: KeyboardEvent) => {
         if (now - start < WATCH_MS) {
             requestAnimationFrame(frame);
         } else {
-            end();
+            end(true);
         }
     };
     let ended = false;
-    const end = () => {
+    const end = (keep: boolean) => {
         if (ended) return;
         ended = true;
         endCurrent = undefined;
-        const until = performance.now();
+        if (observer) {
+            count(observer.takeRecords());
+            observer.disconnect();
+        }
+        if (!keep) return;
         press.distance = Math.round(last - first);
-        press.longTasks = longTasks.filter(task => task.start >= start && task.start < until).length;
-        longTasks = longTasks.filter(task => task.start >= until);
+        press.longTasks = longTasks;
         presses.push(press);
         if (presses.length >= BATCH) {
             send();
@@ -130,16 +149,11 @@ const watch = (event: KeyboardEvent) => {
 
 /** Called once as the app starts, beside `watchOpenings`. */
 export const watchRowScrolling = () => {
-    try {
-        new PerformanceObserver(list => {
-            for (const entry of list.getEntries()) longTasks.push({ start: entry.startTime, duration: entry.duration });
-        }).observe({ entryTypes: ['longtask'] });
-    } catch {
-        // No long tasks in this browser: the frames still tell.
-    }
     window.addEventListener('keydown', event => {
         // The layout is known only once the app has read its settings, after this runs.
-        if (layoutManager.tv && event.isTrusted && !event.repeat && KEYS.includes(event.key)) watch(event);
+        if (!layoutManager.tv || !event.isTrusted || !KEYS.includes(event.key)) return;
+        if (event.repeat) endCurrent?.(false);
+        else watch(event);
     }, true);
 };
 /* eslint-enable compat/compat */
