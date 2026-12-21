@@ -13,7 +13,7 @@ parser's two-letter codes), then `+N` (`.rmore`, s-3 after, 70 %); the full list
 mark**, Atmos inside it ([media-marks.md](media-marks.md)). **The TV picker moves onto B (24.2 px)** with the computer's steps,
 full screen, and keeps today's **50 px** round actions in the head and the rows (the user's "A, 50px"; a named exception, as the
 computer's 40 px). **A season search with no pack** says why: the status line `No pack of Season 4 yet · 9 of 10 episodes have
-aired`, a single episode's reason `One episode (S4:E9), not a pack.` (plugin). The phone keeps its three-line row with the
+aired` (`9 episodes have aired` from an older plugin that sends no season total), a single episode's reason `One episode (S4:E9), not a pack.` (plugin). The phone keeps its three-line row with the
 coverage text in the chip's place. Code: `design/Release.tsx` (`Release`, `LanguageRun`, `ReleaseCoverage`),
 `components/ReleasePickerDialog.tsx` (`coverageText`, `noPackText`), `design/_ds.scss` (structure), `design/_golden.scss` (values,
 `&.dev-tv .pickerDialog`). This replaces the user's 2026-10-10 choice of the marks on line 2

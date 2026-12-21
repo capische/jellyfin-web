@@ -330,8 +330,11 @@ const noPackText = (search: ReleaseSearch) => {
     const holds = (candidate: ReleaseCandidate) => (candidate.coverage?.missing ?? 0) + (candidate.coverage?.held ?? 0) > 0;
     if (target.scope !== 'season' || target.seasonNumber == null || search.candidates.some(holds)) return null;
     const aired = target.covered?.length ?? 0;
-    const listed = target.seasonEpisodes ?? aired;
-    return `No pack of Season ${target.seasonNumber} yet · ${aired} of ${listed} ${listed === 1 ? 'episode has' : 'episodes have'} aired`;
+    const listed = target.seasonEpisodes;
+    // An older plugin sends no season total: the count of aired episodes stands alone.
+    const of = listed == null ? '' : ` of ${listed}`;
+    const count = listed ?? aired;
+    return `No pack of Season ${target.seasonNumber} yet · ${aired}${of} ${count === 1 ? 'episode has' : 'episodes have'} aired`;
 };
 
 const seasonCode = (season: number) => 'S' + (season < 10 ? '0' : '') + season;
