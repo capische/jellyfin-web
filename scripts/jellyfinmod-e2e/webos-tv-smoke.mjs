@@ -15,7 +15,9 @@
 //   WEBOS_OUT       folder for report.md, report.json and screenshots (default: WEBOS_TOOLS/runs/<UTC time>)
 //   WEBOS_HEADED=1  show the browser window
 import { chromium } from 'playwright';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 
 // One row per webOS TV version: the engine LG lists on "Web API and Web Engine" (webostv.developer.lge.com), the build run
@@ -28,6 +30,17 @@ const ENGINES = [
         build: 'Chrome for Testing 132.0.6834.159 mac-arm64 (newest published build of the 6834 branch)',
         binary: 'engines/26/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
         userAgent: 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.6834.207 Safari/537.36 WebAppManager'
+    },
+    {
+        // LG's simulator: its own window with the webOS TV user agent and PalmSystem/webOSSystem, but Electron 28.3.3, so the
+        // engine underneath is Chromium 120 (webOS 25's), not 132. The runner writes a webOS app whose page opens the
+        // environment's /web/, starts the simulator on it with a debugging port and drives that page.
+        id: 'sim26',
+        lg: 'webOS TV 26 Simulator 1.5.0 (LG): Electron 28.3.3, Chromium 120.0.6099.291 under a webOS 26 user agent',
+        build: 'webOS_TV_26_Simulator_1.5.0_mac.zip (ARM64)',
+        binary: 'sim/26/webOS_TV_26_Simulator_1.5.0/webOS_TV_26_Simulator_1.5.0.app/Contents/MacOS/webOS_TV_26_Simulator_1.5.0',
+        icon: 'sim/26/webOS_TV_26_Simulator_1.5.0/webOS_TV_26_Simulator_1.5.0.app/Contents/Resources/resource/icon/icon.png',
+        simulator: true
     }
 ];
 
@@ -35,8 +48,9 @@ const USER = 'oleksii';
 const VIEWPORT = { width: 1920, height: 1080 };
 // The webOS remote's Back arrives as keyCode 461 (src/scripts/keyboardNavigation.js maps it to 'Back').
 const WEBOS_BACK = 461;
-// The redesigned title page marks Play with data-ds-command; the stock page with .btnPlay. Cards are .cell (redesign) or .card.
-const TITLE_PLAY = '.page:not(.hide) [data-ds-command~=btnPlay], .page:not(.hide) .detailPagePrimaryContainer .btnPlay:not(.hide)';
+// Play on the title (detail) page: the redesign's button.play (a movie's also carries data-ds-command btnPlay, a series'
+// does not), or the stock .btnPlay. Scoped to the detail page so Home's hero Play never counts. Cards are .cell or .card.
+const TITLE_PLAY = '.itemDetailPage:not(.hide) button.play, .itemDetailPage:not(.hide) .detailPagePrimaryContainer .btnPlay:not(.hide)';
 const CARD = '.cell, .card';
 // Menus: the redesign's sheet (design/ActionSheet.tsx, data-ds-actionsheet) or a stock action sheet or dialog.
 const DIALOG = '[data-ds-actionsheet], .actionSheet, [role=dialog]';
@@ -72,6 +86,26 @@ const until = async (check, timeout, label) => {
 };
 const noIds = text => String(text).replace(/[0-9a-f]{32}/g, '<id>');
 
+/** Writes a webOS app that opens the environment, starts LG's simulator on it with a debugging port and attaches to its page. */
+async function startSimulator(engine) {
+    const app = join(tools, 'apps', engine.id);
+    rmSync(app, { recursive: true, force: true });
+    mkdirSync(app, { recursive: true });
+    copyFileSync(join(tools, engine.icon), join(app, 'icon.png'));
+    // disableBackHistoryAPI: the remote's Back reaches the page as keyCode 461, as in the Jellyfin webOS app.
+    writeFileSync(join(app, 'appinfo.json'), JSON.stringify({ id: 'org.jellyfinmod.smoke', version: '1.0.0', vendor: 'JellyfinMod', type: 'web', main: 'index.html',
+        title: 'JellyfinMod', icon: 'icon.png', largeIcon: 'icon.png', resolutionWidth: VIEWPORT.width, resolutionHeight: VIEWPORT.height, disableBackHistoryAPI: true }, null, 2));
+    writeFileSync(join(app, 'index.html'), `<!DOCTYPE html><meta charset="utf-8"><body style="background:#101010"><script>location.replace(${JSON.stringify(new URL('/web/', origin).href)})</script>`);
+    const port = await new Promise((done, fail) => { const server = createServer().listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => done(port)); }).on('error', fail); });
+    // The simulator reads the app folder from its first argument and launch parameters from the second.
+    const simulator = spawn(join(tools, engine.binary), [app, '{}', `--remote-debugging-port=${port}`], { stdio: 'ignore' });
+    const endpoint = `http://127.0.0.1:${port}`;
+    await until(() => fetch(`${endpoint}/json/version`).then(response => response.ok), 60000, 'the simulator to start');
+    const attached = await chromium.connectOverCDP(endpoint);
+    const page = await until(() => Promise.resolve(attached.contexts().flatMap(c => c.pages()).find(p => p.url().startsWith(origin.origin))), 60000, 'the app page in the simulator');
+    return { simulator, attached, page };
+}
+
 async function runEngine(engine) {
     const out = join(outRoot, `webos-${engine.id}`);
     rmSync(out, { recursive: true, force: true });
@@ -80,7 +114,9 @@ async function runEngine(engine) {
     rmSync(profile, { recursive: true, force: true });
 
     const report = { engine: engine.id, lg: engine.lg, build: engine.build, server: `${info.ServerName} ${info.Version}`, steps: [], consoleErrors: [], pageErrors: [], timings: {} };
-    const context = await chromium.launchPersistentContext(profile, {
+    let context, page, simulator = null, attached = null;
+    if (engine.simulator) ({ simulator, attached, page } = await startSimulator(engine));
+    else context = await chromium.launchPersistentContext(profile, {
         executablePath: join(tools, engine.binary),
         headless: process.env.WEBOS_HEADED !== '1',
         viewport: VIEWPORT,
@@ -88,7 +124,8 @@ async function runEngine(engine) {
         serviceWorkers: 'block',
         args: ['--no-first-run', '--no-default-browser-check', '--disable-crash-reporter', '--autoplay-policy=no-user-gesture-required']
     });
-    const page = context.pages()[0] ?? await context.newPage();
+    if (!page) page = context.pages()[0] ?? await context.newPage();
+    context = page.context();
     let stepName = 'start';
     page.on('console', message => { if (message.type() === 'error') report.consoleErrors.push({ step: stepName, text: noIds(message.text()).slice(0, 400) }); });
     page.on('pageerror', error => report.pageErrors.push({ step: stepName, text: String(error.message).split('\n')[0].slice(0, 400) }));
@@ -328,7 +365,12 @@ async function runEngine(engine) {
             report.restored = { changed: changed.length, matches: still.length === 0, stillDifferent: still };
         }
         await page.evaluate(() => localStorage.removeItem('layout')).catch(() => {});
-        await context.close();
+        if (simulator) {
+            await attached.close().catch(() => {});
+            simulator.kill('SIGTERM');
+        } else {
+            await context.close();
+        }
         rmSync(profile, { recursive: true, force: true });
     }
     const failed = report.steps.some(entry => entry.verdict === 'FAIL') || report.aborted || report.pageErrors.length || (report.restored && !report.restored.matches);

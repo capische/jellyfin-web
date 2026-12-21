@@ -31,8 +31,12 @@ From LG's [Web API and Web Engine](https://webostv.developer.lge.com/develop/spe
 - The app reads the webOS version from the Chrome major in the user agent (`src/scripts/browser.js` `web0sVersion`), and
   has no branch for 132 yet: webOS 26 reports as 25. Nothing in the code checks for 26 today, so it changes no behaviour.
 - **LG's "webOS TV 26 Simulator" 1.5.0 is Electron 28.3.3, which embeds Chromium 120.0.6099.291**: webOS 25's engine, not
-  26's. For webOS 26 engine checks the pinned Chromium 132 is the more faithful stand-in. LG says the simulator provides the
-  webOS JS APIs and a TV frame; it has not been seen running JellyfinMod here yet.
+  26's. For webOS 26 engine checks the pinned Chromium 132 is the more faithful stand-in. The simulator gives the page LG's
+  webOS 26 user agent (it claims Chrome 132), `PalmSystem` and `webOSSystem`, but no `window.webOS` (webOSTV.js, which
+  an app bundles) and no `NativeShell`. The runner drives it as engine `sim26`.
+- **Neither simulates TV speed.** Both run at the Mac's speed; LG says only that the simulator's video and audio differ
+  from a TV. The nearest yardstick is Chrome's CPU throttling (6× and 20×), which slows the main thread but not the TV's
+  GPU, memory, decoder or network.
 
 ## Setup (one folder, no installers)
 
@@ -56,7 +60,13 @@ Outside that folder, the runs only update one file that already existed: `~/Libr
 `f09068359f5cbab4da6fae3faac6239da17ea63ee34560df2471e469becf1cd4`) from LG's
 [Simulator Installation](https://webostv.developer.lge.com/develop/tools/simulator-installation) page, after accepting
 LG's SDK licence, unpacked with `ditto -x -k` into `$T/sim/26/` (262 MB). `ditto` keeps the quarantine flag, so macOS asks
-before the first launch; that answer is the user's.
+before the first launch; that answer is the user's. The runner writes a small webOS app under `$T/apps/sim26/` (an
+`appinfo.json`, which must name an `icon`, and an `index.html` that opens the environment's `/web/`), starts the
+simulator with that folder as its first argument and `--remote-debugging-port`, attaches over CDP and quits it at the end.
+
+The simulator keeps its own profile at a fixed place outside the tools folder:
+`~/Library/Application Support/webos-simulator/` (34 MB after the runs, including the signed-in session for the test
+environment) and `~/Library/Preferences/com.electron.webostv26simulator1.5.0.plist`. Delete both with the tools folder.
 
 ## Run
 
@@ -66,8 +76,8 @@ cd jellyfin-web/scripts/jellyfinmod-e2e && npm ci        # Playwright only; it d
 WEBOS_TOOLS=~/Projects/webos-tools JELLYFINMOD_URL=http://127.0.0.1:13096 node webos-tv-smoke.mjs
 ```
 
-It refuses anything that is not a loopback `jellyfinmod-<name>` environment. `WEBOS_ENGINES=26` picks engines (default:
-every engine present), `WEBOS_HEADED=1` shows the window. Exit code 0 means every engine passed. About 40 s per engine.
+It refuses anything that is not a loopback `jellyfinmod-<name>` environment. `WEBOS_ENGINES=26` or `sim26` picks engines
+(default: every engine present), `WEBOS_HEADED=1` shows the window. Exit code 0 means every engine passed. About 40 s per engine; the simulator opens a window while it runs.
 
 What it does per engine, at 1920×1080 with LG's own user agent for that version (the app takes its webOS code paths from
 the user agent) and `localStorage.layout = 'tv'`:
@@ -77,7 +87,8 @@ the user agent) and `localStorage.layout = 'tv'`:
 3. **home-keys**: ArrowDown and ArrowRight move focus, Enter opens the focused cell (on Continue Watching that starts
    playback), Back returns to Home. Back is sent as the webOS remote's keyCode 461.
 4. **movie-title** and **series-title** open, timed to the Play button (ready) and to every image in view loaded
-   (complete); Back leaves.
+   (complete); Back leaves. Play is `button.play` on the detail page (a movie's also carries `data-ds-command`
+   btnPlay, a series' does not).
 5. **playback** of a title whose video and first audio track this engine decodes (asked of the page's own
    `canPlayType`), with a subtitle track when one exists; it must play 3 s.
 6. **player-controls** show on a key press; **subtitles-menu** opens from the Subtitles button and Back closes it while the
@@ -99,27 +110,28 @@ failed because the media is not supported by this client" and on the TV they pla
 ## Results
 
 2026-12-20, beta (`jellyfinmod-beta`, Jellyfin 12.4.0; its web bundle is the `staging-preview` build of 2026-12-18, from
-branch `preview/staging-20261214`, exact commit not recorded), webOS 26 engine
-(Chrome for Testing 132.0.6834.159, mac-arm64, headless): **PASS**, two runs in a row.
+branch `preview/staging-20261214`, exact commit not recorded). Both engines **PASS** all ten steps in the final run.
+Timings are the Mac's, not the TV's (ms).
 
-| Step | Result | Note |
+| Step | webOS 26 engine (Chromium 132, headless) | LG simulator (Chromium 120) |
 | --- | --- | --- |
-| sign-in | PASS | first contentful paint 66–88 ms |
-| home | PASS | 350 ms to cards after the TV reload, first contentful paint about 260 ms |
-| home-keys | PASS | Enter on Continue Watching started playback; Back returned Home |
-| movie-title | PASS | ready about 95 ms, complete about 360 ms |
-| series-title | PASS | ready about 120 ms, complete about 125 ms |
-| playback | PASS | Peep Show S1E1 (HEVC + AAC, direct play), 3 s of play 6.3 s after Enter |
-| player-controls | PASS | |
-| subtitles-menu | PASS | 2 options (Off, English DVDSUB), still playing after Back |
-| stop-playback | PASS | 2 Back presses |
-| queue | PASS | |
+| sign-in | PASS, first paint 66–148 | PASS, first paint 395 |
+| home | PASS, 350 to cards | PASS, 689 |
+| home-keys | PASS (Enter on Continue Watching plays; Back returns) | PASS |
+| movie-title | PASS, ready 95–135, complete 145–365 | PASS, ready 271 |
+| series-title | PASS, ready 139, complete 404 | PASS, ready 285 |
+| playback | PASS, Peep Show S1E1 (HEVC + AAC, direct), 3 s after 6.2 s | PASS, same |
+| player-controls | PASS | PASS |
+| subtitles-menu | PASS, 2 options, still playing after Back | PASS |
+| stop-playback | PASS, 2 Back presses | PASS |
+| queue | PASS | PASS |
 
 No uncaught errors, no console errors. User data put back and matching after each run (one earlier run, before the
 runner restored every title, changed Peep Show S1E1's play count and last-played date; both were put back from beta's
-backup of that morning). The engine decodes H.264, HEVC
-(macOS hardware), VP9, AV1, AAC, MP3, Opus, FLAC and Vorbis; the beta movie (H.264 + E-AC-3) is the one title it cannot
-play, as expected. Timings are the Mac's, not the TV's.
+backup of that morning). Both engines decode H.264, HEVC (macOS hardware), VP9, AV1, AAC, MP3, Opus, FLAC and Vorbis;
+the beta movie (H.264 + E-AC-3) is the one title neither can play, as expected.
 
-An earlier run against alpha (Jellyfin 12.2, web bundle from 2026-11-25) failed on markup the 12.4 line has since
-changed; it says nothing about the engine and alpha is not a target for this check.
+Earlier runs measured the series page at 85–125 ms on Chromium 132: the wait then also matched Home's hero Play button,
+so those numbers were wrong; the simulator exposed it (the series Play has no `data-ds-command`). An earlier run against
+alpha (Jellyfin 12.2, web bundle from 2026-11-25) failed on markup the 12.4 line has since changed; alpha is not a target
+for this check.
