@@ -173,13 +173,19 @@ export default function initializeNativeEntryDetails(view, params) {
      * left, with its focus, and only the item is read again, in place, so Resume, the time left and the watched mark are current.
      * Upstream's controller missed the user data changes while hidden; the item's new user data is handed to it too.
      */
+    // Each item's user data changes seen while the page is shown: a read that began before one is older than what the socket
+    // brought, and upstream's own listener has applied that already (Astra re-review of the web, P2 5).
+    const userDataChanges = new Map();
+    const changesOf = id => userDataChanges.get(compactId(id)) ?? 0;
     const refresh = () => {
         const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
         if (!client || !params.id) return;
         const visit = generation;
+        const routeChanges = changesOf(params.id);
         const userId = client.getCurrentUserId();
         freshItemRead(client, userId, params.id).then(fresh => {
-            if (visit !== generation || !fresh || !stillSignedIn(client, userId)) return;
+            // A change of the item seen while this read was on its way started a newer read, which draws instead.
+            if (visit !== generation || !fresh || !stillSignedIn(client, userId) || changesOf(params.id) !== routeChanges) return;
             remember(client, userId, fresh);
             titlePage(view, fresh.Type, getItemBackdropImageUrl(client, fresh, { maxWidth: window.innerWidth }) ?? '', fresh.MediaSources, fresh);
             // A series page's episodes hold each one's position and watched mark, which its Resume sends (Codex Astra review of the
@@ -198,8 +204,9 @@ export default function initializeNativeEntryDetails(view, params) {
             handOver(fresh);
             const chosen = view.querySelector('.selectSource')?.value;
             if (chosen && compactId(chosen) !== compactId(fresh.Id)) {
+                const chosenChanges = changesOf(chosen);
                 client.getItem(userId, chosen).then(version => {
-                    if (visit === generation && stillSignedIn(client, userId)) handOver(version);
+                    if (visit === generation && stillSignedIn(client, userId) && changesOf(chosen) === chosenChanges) handOver(version);
                 }, () => undefined);
             }
         }, () => undefined);
@@ -212,7 +219,9 @@ export default function initializeNativeEntryDetails(view, params) {
         const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
         unwatch = client?.subscribe?.([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
             if (compactId(Data?.UserId) !== compactId(client.getCurrentUserId())) return;
-            if ((Data?.UserDataList ?? []).some(userData => compactId(userData.ItemId) === compactId(params.id))) refresh();
+            const changed = (Data?.UserDataList ?? []).map(userData => compactId(userData.ItemId));
+            for (const id of changed) userDataChanges.set(id, changesOf(id) + 1);
+            if (changed.includes(compactId(params.id))) refresh();
         });
     };
     // Leaving keeps the page: its React trees stay for Back. Only the window's backdrop goes, which upstream sets on the whole
