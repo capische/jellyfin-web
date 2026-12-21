@@ -154,6 +154,14 @@ them. Plain credits follow the same rule; credits that bring the next episode le
 browser (workspace `reviews/tv-feedback-20261219`). Not run: the physical TV, phone and tablet, TV 1280 × 720, real Chrome, the
 Codex review. Found, not changed: on the TV, Back with the controls showing hides them before it cancels a countdown.
 
+**Codex Astra review of the web (2026-12-20, pr.10, pr.5, idb.r1): built (not accepted).** A seek back inside a segment while its
+countdown runs ends the count (Skip with the controls), and back to its start counts down again; a recap's countdown that waited for
+its name starts only while playback is still in the recap; the TV wheel leaves the Subtitle Appearance panel alone. Web
+`fix/astra-review-web`. Checked on local beta and echo (Jellyfin 12.4), Playwright Chromium, real playback, failing before the fix and
+passing after: a seek back during the credits' Next Episode countdown, and the wheel over the panel on the TV layout. Not run: the
+plain-segment and back-to-start branches of the rewind, the recap case (no recap segment on the envs), the LG TV, real Chrome. Found,
+not changed: on the computer layout upstream's own wheel handler (`video/index.js`) still turns the volume over the panel.
+
 **Lighter segment marks on the TV (2026-12-19, sm.2): built (not accepted), gate 1.** The user on the LG G2: "id like to lighter
 blue and grey as on tv it's barely visible". One φ step up on the TV only: 61.8 % white in all ahead, and the fill lifted by 38.2 %
 (were 38.2 % and 20.9 %; the computer keeps them). Values and contrasts: player-controls guide. Chosen on local beta by setting them
@@ -3233,6 +3241,9 @@ question 4, a publish-date count, is not built).
 **Status 2026-12-13: built (not accepted), gate 1.** Plugin and web `feat/get-a-release`; first look on a local environment in
 Playwright Chromium (computer and TV). Not run: the phone, the light theme, real Chrome, the Codex review.
 
+**Codex Astra review of the web (2026-12-20, grp.3): built (not accepted).** Without the plugin's season total the no-pack line
+says only how many episodes have aired. Web `fix/astra-review-web`; not run live (the plugin on beta sends the total).
+
 ## ip — Instant pages on the TV (2026-12-16)
 
 Home and the title pages stand at once on the TV and do not move once drawn (the user's approval 2026-12-16 of the mockup
@@ -3364,6 +3375,16 @@ once with `fetch` (axios sent its request 0.5 s after it was asked, at CPU 20×,
 for it), with axios as the fallback. Freshness unchanged: watched, progress and files come from the visit's own read. Upstream
 patch: `itemDetails/index.js`, two adapters (PHASE7.md §3.2). Rules: the guide, One read each.
 
+**Codex Astra review of the web (2026-12-20, ip.4, ip.12, ip.13): built (not accepted).** A placeholder page kept for Back opens
+its imported file's page only when shown again, never over another page; a series page's episodes, their files and the picked
+episode are read again on a user data change and when the kept page returns; a kept page hands upstream's controller the user data
+of the version it shows (by item id) and refreshes the watched and favourite buttons; leaving a title page ends its visit, so a late
+read draws no first frame; a read made for one user caches nothing once another is signed in. Web `fix/astra-review-web`. Checked on local beta and echo (Jellyfin 12.4), Playwright Chromium, computer layout, failing before the fix and passing
+after: the placeholder swap (import completion simulated in the browser's copy of the entry answer), a late title read, and a series
+page after playing an episode (Resume, seek ahead, Back shows the new time and Play resumes there; three episode reads after Back). A
+movie's kept page after playback and a slow title left and opened again pass on both builds (regression). Not run: the version and
+second-user cases (one version and no second test account on the envs), the LG TV, real Chrome.
+
 Measured for both together on beta's server with a copy of each build in front of it (before: `feat/instant-pages` at 199438e9c9),
 Chromium, one browser at a time, builds alternated, a fresh profile per run, medians of 9, in ms from the press, before to after:
 first frame (title, text and picture), the main button focused (the computer focuses nothing: buttons shown), the row (a series:
@@ -3458,6 +3479,12 @@ Ukrainian on screen, the first-use delay of an embedded track on the Pi, the Cod
 there is no Save. A step in the menu's Size and Color rows is now saved at once; the not-yet-kept marks are gone. The panel's value
 lists still keep with OK and go back with Back.
 
+**Codex Astra review of the web (2026-12-20, ss.7): built (not accepted).** A value previewed in the panel is drawn from memory and
+stored only on OK, so a TV that closes the app first keeps the kept value; the menu's Size and Color steps still store at once. Web
+`fix/astra-review-web`. Checked on local beta and echo (Jellyfin 12.4), Playwright Chromium, real playback, computer and TV, failing before the
+fix and passing after: the stored setting read before OK, and the picture's cue size on preview, after Back (the kept size again,
+nothing stored) and after OK. Not run: the LG TV, real Chrome.
+
 ## qs — the queue read, pictures made at import and the queue over the socket (2026-12-20)
 
 Three server-side speed changes the user approved on 2026-12-20 ("can this be done async during import? ideally we need all those
@@ -3499,3 +3526,10 @@ resumes) and once when it opens again. An older plugin, a stock client or a clos
 read the queue once and showed 31, 62 and 93 % from pushes; 140 s with no change brought no read. Staging runs the plugin with the
 old web, which still polls every 3 s and takes no harm from the pushes. Not run: real Chrome, the TV and phone layouts, the LG TV,
 the Codex review.
+
+**P5.FU12 Codex Astra review of the web, 2026-12-20: built (not accepted).** The web stops polling only once a read begun with the
+socket open has answered or a push has come, and every open reads the queue, the first too; a failed read polls again. A push cancels
+the read still on its way; a `private` push hides the rows at once, as a 403; a pushed value that is not a queue is read again. Web
+`fix/astra-review-web`. Checked on local beta (Jellyfin 12.4, plugin `preview/staging-20261218`), Playwright Chromium, failing before the fix
+and passing after; the pushes were test messages added on the routed socket and the failed read an injected 500 (no ordinary test
+user can sign in). Not run: a change made before the first socket open, the TV and phone layouts, real Chrome.
