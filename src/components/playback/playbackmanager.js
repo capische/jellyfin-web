@@ -1621,6 +1621,8 @@ export class PlaybackManager {
 
                 if (remember) {
                     userSettings.secondarySubtitleLanguage(newStream?.Language || '');
+                    // Which kind of track of that language it was, so the next item picks the same kind.
+                    userSettings.set('secondarySubtitleKind', [newStream?.IsForced && 'forced', newStream?.IsHearingImpaired && 'hi'].filter(Boolean).join(','), false);
                 }
             } catch (e) {
                 console.error('[playbackmanager] AutoSet - Failed to set secondary track:', e);
@@ -2659,20 +2661,26 @@ export class PlaybackManager {
          * The stream matching the last secondary subtitle the user picked, or -1.
          *
          * Nothing carries a secondary selection between items the way the server does for
-         * the primary, so it is matched by language against what this item happens to have.
-         * An item without that language simply plays without a secondary - the preference is
-         * kept for the next one that does have it.
+         * the primary, so it is matched by language against what this item happens to have,
+         * and among that language's tracks the one of the same kind (forced or full, for the
+         * hearing impaired or not) wins, so a forced-only track listed first does not stand in
+         * for full subtitles. An item without that language simply plays without a secondary -
+         * the preference is kept for the next one that does have it.
          */
         function findRememberedSecondarySubtitle(mediaSource, player) {
             const language = userSettings.secondarySubtitleLanguage().toLowerCase();
             if (!language || language === 'und') return -1;
+            const kind = (userSettings.get('secondarySubtitleKind', false) || '').split(',');
+            const misses = (stream) => (!!stream.IsForced !== kind.includes('forced') ? 2 : 0)
+                + (!!stream.IsHearingImpaired !== kind.includes('hi') ? 1 : 0);
 
-            const match = (mediaSource.MediaStreams || []).find((stream) => (
+            const matches = (mediaSource.MediaStreams || []).filter((stream) => (
                 stream.Type === 'Subtitle'
                 && stream.Index !== mediaSource.DefaultSubtitleStreamIndex
                 && (stream.Language || '').toLowerCase() === language
                 && self.trackHasSecondarySubtitleSupport(stream, player)
             ));
+            const match = matches.reduce((best, stream) => (!best || misses(stream) < misses(best) ? stream : best), null);
 
             return match ? match.Index : -1;
         }
