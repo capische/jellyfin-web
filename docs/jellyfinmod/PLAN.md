@@ -2189,6 +2189,9 @@ breakdown in [`PHASE4.md`](PHASE4.md) (plan-ops#8, low, single-source). Current 
   Owner of all version behaviour, including Phase 5/6's version rows (see [`V1.md`](V1.md)).
 - webOS performance: postponed by the user until further notice (research in the workspace brief
   `research-webos-targets`).
+- webOS engine smoke check (tv.m1): **built (not accepted)** 2026-12-20. One command runs a TV smoke pass of the built web
+  app in the webOS 26 engine (Chromium 132) on the Mac; it catches engine breaks, not TV performance. Setup, engines and
+  results: [`WEBOS-ENGINES.md`](WEBOS-ENGINES.md).
 
 - **Phase 2 — reconciliation.** Match entries to existing Jellyfin items by provider id; backfill
   the existing library, then maintain bindings as media changes. Phase 1 already supplies the
