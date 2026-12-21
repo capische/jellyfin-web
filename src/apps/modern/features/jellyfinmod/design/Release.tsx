@@ -1,3 +1,6 @@
+import type { CultureDto } from '@jellyfin/sdk/lib/generated-client/models/culture-dto';
+import { getLocalizationApi } from '@jellyfin/sdk/lib/utils/api/localization-api';
+import { useQuery } from '@tanstack/react-query';
 import React, { type FC, type ReactNode, useContext } from 'react';
 
 import { useApi } from 'hooks/useApi';
@@ -35,10 +38,37 @@ export interface ReleaseCoverage {
     plain?: boolean;
 }
 
-/** The parser's two-letter codes for Jellyfin's three-letter language preferences (both ISO 639-2 forms). */
-const TWO_LETTER: Record<string, string> = {
-    eng: 'EN', fre: 'FR', fra: 'FR', ger: 'DE', deu: 'DE', spa: 'ES', ita: 'IT', por: 'PT', rus: 'RU', ukr: 'UK', jpn: 'JA', kor: 'KO',
-    chi: 'ZH', zho: 'ZH', dut: 'NL', nld: 'NL', pol: 'PL', swe: 'SV', tur: 'TR', hin: 'HI', ara: 'AR'
+/**
+ * The parser's two-letter code (`FI`) for each code Jellyfin may store as a language preference: every culture's three-letter
+ * names (both ISO 639-2 forms, `fin`, `ger` and `deu`) and its own two-letter name, from Jellyfin's culture list. Built once per
+ * list; the list is read once and kept, as it does not change while the server runs.
+ */
+const twoLetterCodes = new WeakMap<CultureDto[], Map<string, string>>();
+const twoLetterOf = (cultures: CultureDto[]) => {
+    let codes = twoLetterCodes.get(cultures);
+    if (!codes) {
+        codes = new Map();
+        for (const culture of cultures) {
+            const two = culture.TwoLetterISOLanguageName;
+            if (!two || two.length !== 2) continue;
+            for (const name of [two, culture.ThreeLetterISOLanguageName, ...(culture.ThreeLetterISOLanguageNames ?? [])]) {
+                if (name) codes.set(name.toLowerCase(), two.toUpperCase());
+            }
+        }
+        twoLetterCodes.set(cultures, codes);
+    }
+    return codes;
+};
+
+const useTwoLetterCodes = () => {
+    const { api } = useApi();
+    const { data } = useQuery({
+        queryKey: ['Cultures'],
+        queryFn: async ({ signal }) => (await getLocalizationApi(api!).getCultures({ signal })).data,
+        enabled: !!api,
+        staleTime: Infinity
+    });
+    return data ? twoLetterOf(data) : undefined;
 };
 
 /**
@@ -62,8 +92,9 @@ export const Release: FC<{ candidate: ReleaseCandidate; actions: ReactNode; cove
     const phone = useContext(DesignContext) === 'phone';
     const device = useContext(DesignContext);
     const configuration = useApi().user?.Configuration;
+    const twoLetter = useTwoLetterCodes();
     const preferred = [configuration?.AudioLanguagePreference, configuration?.SubtitleLanguagePreference]
-        .map(code => code && TWO_LETTER[code.toLowerCase()]).filter((code): code is string => !!code);
+        .map(code => code && twoLetter?.get(code.toLowerCase())).filter((code): code is string => !!code);
     const left = <><span className='rq'>{qualityText(r.parsed)}</span>
         {coverage?.plain && <span className='rcovt' aria-label={coverage.label}>{coverage.text}</span>}
         {r.heldQuality && <span className='incheck' title={r.inLibrary ? 'In library' : 'Quality in library'}><ReleaseGlyph name='incheck' /></span>}
