@@ -155,11 +155,17 @@ export default function initializeNativeEntryDetails(view, params) {
         ratingsRowWatch.observe(row, { childList: true });
         place();
     };
-    const remember = (client, item) => {
+    /**
+     * Whether the user a read was made for is still the one signed in to its server: a read that answers after a sign-out writes
+     * no cache, so another user's item never lands under their name (Codex Astra review of the web, P2 8).
+     */
+    const stillSignedIn = (client, userId) => !!userId && client.getCurrentUserId() === userId;
+    const remember = (client, userId, item) => {
+        if (!stillSignedIn(client, userId)) return;
         // A movie's or a series' text and picture for its next first frame (ip.13); its state is read fresh. The other pages draw
         // from the whole item as last read.
         if (hasFirstFrame(item.Type)) keepTitle(client, item);
-        else queryClient.setQueryData([...nativeItemKey(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), params.id), 'Seen'], item);
+        else queryClient.setQueryData([...nativeItemKey(ServerConnections.getApi(client.serverId()), userId, params.id), 'Seen'], item);
     };
     /**
      * Back to a title page the view cache kept (Instant pages, ip.4; the user's decision, 2026-12-16): the page is shown as it was
@@ -170,14 +176,15 @@ export default function initializeNativeEntryDetails(view, params) {
         const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
         if (!client || !params.id) return;
         const visit = generation;
-        freshItemRead(client, client.getCurrentUserId(), params.id).then(fresh => {
-            if (visit !== generation || !fresh) return;
-            remember(client, fresh);
+        const userId = client.getCurrentUserId();
+        freshItemRead(client, userId, params.id).then(fresh => {
+            if (visit !== generation || !fresh || !stillSignedIn(client, userId)) return;
+            remember(client, userId, fresh);
             titlePage(view, fresh.Type, getItemBackdropImageUrl(client, fresh, { maxWidth: window.innerWidth }) ?? '', fresh.MediaSources, fresh);
             // A series page's episodes hold each one's position and watched mark, which its Resume sends (Codex Astra review of the
             // web, P1 2): they are read again too, in place, keeping the selected episode.
             if (fresh.Type === 'Series') {
-                const own = ['JellyfinMod', ServerConnections.getApi(client.serverId())?.basePath, client.getCurrentUserId()];
+                const own = ['JellyfinMod', ServerConnections.getApi(client.serverId())?.basePath, userId];
                 for (const surface of [['SeriesEpisodes', params.id], ['CoveredEpisodeFiles', params.id], ['EpisodeItem']]) {
                     queryClient.invalidateQueries({ queryKey: [...own, ...surface] }).catch(() => undefined);
                 }
@@ -267,10 +274,11 @@ export default function initializeNativeEntryDetails(view, params) {
             arrived = true;
             if (currentGeneration === generation && fresh) paint(fresh);
             const facts = nativeItemFacts(fresh);
+            if (!stillSignedIn(client, userId)) return facts;
             queryClient.setQueryData(itemKey, facts);
             // The files' streams are in this visit's read: the file chooser takes them instead of reading the item again (ip.15).
             if (fresh?.MediaSources) queryClient.setQueryData(mediaSourcesKey(api, userId, params.id), fresh.MediaSources);
-            if (fresh) remember(client, fresh);
+            if (fresh) remember(client, userId, fresh);
             return facts;
         });
         // Behind its first frame the page waits for the read: what the viewer watched and what is on disk are never an older read's.
