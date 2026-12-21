@@ -60,6 +60,7 @@ import { setBackdropTransparency, TRANSPARENCY_LEVEL } from '../../components/ba
 import Events from '../../utils/events.ts';
 import { includesAny } from '../../utils/container.ts';
 import { isHls } from '../../utils/mediaSource.ts';
+import { isDolbyVision } from 'apps/modern/features/jellyfinmod/constants/videoRange';
 
 const NATIVE_UNSUPPORTED_SUBTITLE_CODECS = ['ssa', 'ass', 'pgssub', 'dvdsub', 'vobsub'];
 const ASS_SUBTITLE_CODECS = ['ssa', 'ass'];
@@ -702,7 +703,7 @@ export class HtmlVideoPlayer {
         const hdrVideo = browser.web0sVersion >= 6
             && (options.playMethod !== 'Transcode' || transcodeKeepsVideo(options.mediaSource))
             && options.mediaSource.MediaStreams?.some((s) => s.Type === 'Video'
-                && (s.VideoRange === 'HDR' || s.VideoRangeType?.startsWith('DOVI')));
+                && (s.VideoRange === 'HDR' || isDolbyVision(s.VideoRangeType)));
         applyHdrOverlayDim();
         document.documentElement.classList.toggle('hdrPlayback', !!hdrVideo);
 

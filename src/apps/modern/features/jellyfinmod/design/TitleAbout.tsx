@@ -5,6 +5,7 @@ import datetime from 'scripts/datetime';
 import ResizeObserver from 'resize-observer-polyfill';
 import { linesOfSize, sameItemId, spatialAudio } from '../constants/versions';
 import { formatBytes } from '../constants/queue';
+import { isDolbyVision } from '../constants/videoRange';
 
 /**
  * ds.t20, the computer's series and movie title pages (the user, 2026-11-15/16; workspace reviews/fable-design-review/REVIEW.md,
@@ -137,8 +138,8 @@ const audioFormat = (stream: MediaStream) => {
     if (spatialAudio(stream).atmos) return (AUDIO[stream.Codec?.toLowerCase() ?? ''] ?? 'Dolby') + ' Atmos';
     return AUDIO[stream.Codec?.toLowerCase() ?? ''] ?? stream.Codec?.toUpperCase() ?? '';
 };
-const RANGE: Record<string, string> = { DOVI: 'Dolby Vision', DOVIWithHDR10: 'Dolby Vision', DOVIWithHLG: 'Dolby Vision', DOVIWithSDR: 'Dolby Vision', HDR10: 'HDR10', HDR10Plus: 'HDR10+', HLG: 'HLG', SDR: 'SDR' };
-const rangeOf = (video?: MediaStream) => RANGE[video?.VideoRangeType ?? ''] ?? video?.VideoRange ?? '';
+const RANGE: Record<string, string> = { HDR10: 'HDR10', HDR10Plus: 'HDR10+', HLG: 'HLG', SDR: 'SDR' };
+const rangeOf = (video?: MediaStream) => (isDolbyVision(video?.VideoRangeType) ? 'Dolby Vision' : RANGE[video?.VideoRangeType ?? ''] ?? video?.VideoRange ?? '');
 const codecOf = (video?: MediaStream) => ({ h264: 'H.264', hevc: 'HEVC', av1: 'AV1', vp9: 'VP9', vp8: 'VP8', vc1: 'VC-1', mpeg2video: 'MPEG-2' } as Record<string, string>)[video?.Codec?.toLowerCase() ?? ''] ?? video?.Codec?.toUpperCase() ?? '';
 const bitrate = (bits?: number | null) => {
     if (!bits) return '';

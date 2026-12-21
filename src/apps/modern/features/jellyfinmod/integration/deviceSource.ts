@@ -14,6 +14,7 @@
 import layoutManager from 'components/layoutManager';
 
 import { linesOfSize, pickCopy } from '../constants/versions';
+import { isDolbyVision, isHighRange } from '../constants/videoRange';
 
 interface SourceStream {
     Type?: string | null;
@@ -37,9 +38,9 @@ interface PlayOptions {
 
 /** 2 for Dolby Vision, 1 for HDR10, HDR10+ or HLG, 0 for SDR or unknown. */
 const range = (stream: SourceStream | undefined) => {
-    const type = stream?.VideoRangeType ?? '';
-    if (/^dovi(?!invalid)/i.test(type)) return 2;
-    return /^(hdr10|hdr10plus|hlg)$/i.test(type) ? 1 : 0;
+    const type = stream?.VideoRangeType;
+    if (isDolbyVision(type)) return 2;
+    return isHighRange(type) ? 1 : 0;
 };
 
 const video = (source: PlayableSource) => source.MediaStreams?.find(stream => stream.Type === 'Video');

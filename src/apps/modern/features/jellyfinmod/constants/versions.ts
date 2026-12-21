@@ -5,6 +5,7 @@ import { AudioSpatialFormat } from '@jellyfin/sdk/lib/generated-client/models/au
 import type { ParsedRelease } from '../types/acquisition';
 import type { VersionDto } from '../types/versions';
 import { formatBytes } from './queue';
+import { isDolbyVision, isHighRange } from './videoRange';
 
 /**
  * The one place a version row is worded (UX §11, P6.M8): resolution, video codec with 10-bit/HDR, audio codec and
@@ -148,7 +149,7 @@ const streamAudio = (stream: MediaStream): string | null => {
 const streamHdr = (stream: MediaStream): string | null => {
     const type = stream.VideoRangeType ?? '';
     let range: string | null = null;
-    if (DOLBY_VISION.test(type)) range = 'DV';
+    if (isDolbyVision(type)) range = 'DV';
     else if (/^hdr10plus$/i.test(type)) range = 'HDR10+';
     else if (/^(hdr10|hlg)$/i.test(type)) range = type.toUpperCase();
     else if (stream.VideoRange && !QUIET_RANGES.has(stream.VideoRange.toLowerCase())) range = stream.VideoRange;
@@ -265,17 +266,14 @@ export type VideoRangeTypes = Record<string, string>;
 /** `VideoRangeType` keys compare in the "N" form. */
 export const mediaSourceKey = (id: string) => id.replace(/-/g, '').toLowerCase();
 
-const DOLBY_VISION = /^dovi(?!invalid)/i;
-const HIGH_RANGE_TYPES = /^(hdr10|hdr10plus|hlg)$/i;
-
 /**
  * 2 for Dolby Vision, 1 for another high dynamic range (HDR10, HDR10+, HLG, or a range the host only calls HDR), 0 for SDR
  * or unknown (V1 decision 4: Dolby Vision, then HDR, then SDR).
  */
 export const dynamicRangeRank = (version: VersionDto, rangeTypes?: VideoRangeTypes | null): number => {
     const type = rangeTypes?.[mediaSourceKey(version.mediaSourceId)] ?? '';
-    if (DOLBY_VISION.test(type) || /dovi|dolby\s*vision/i.test(version.videoRange ?? '')) return 2;
-    if (HIGH_RANGE_TYPES.test(type)) return 1;
+    if (isDolbyVision(type) || /dovi|dolby\s*vision/i.test(version.videoRange ?? '')) return 2;
+    if (isHighRange(type)) return 1;
     return version.videoRange && !QUIET_RANGES.has(version.videoRange.toLowerCase()) ? 1 : 0;
 };
 
