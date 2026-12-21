@@ -40,11 +40,6 @@ const TITLE_PLAY = '.page:not(.hide) [data-ds-command~=btnPlay], .page:not(.hide
 const CARD = '.cell, .card';
 // Menus: the redesign's sheet (design/ActionSheet.tsx, data-ds-actionsheet) or a stock action sheet or dialog.
 const DIALOG = '[data-ds-actionsheet], .actionSheet, [role=dialog]';
-// Errors that come from the missing TV shell, not from the engine: with a Web0S user agent and no window.NativeShell /
-// window.webOS (which LG's app runtime and the Jellyfin webOS app provide), the player asks the page for fullscreen
-// without a user gesture and Exit calls webOS.platformBack (src/plugins/htmlVideoPlayer/plugin.js, src/components/apphost.js).
-// They are reported apart and do not fail the run.
-const TV_SHELL_ERRORS = [/^not granted$/, /Permissions check failed/, /webOS is not defined/];
 // RFC 6381 codec strings for the stream codecs Jellyfin reports, so the page's own canPlayType decides what this engine
 // can decode. The webOS profile advertises the TV's hardware decoders (AC-3, E-AC-3, DTS); desktop Chromium has none of
 // them, so a title with such audio fails here and plays on the TV. Playback is checked on a title the engine can decode.
@@ -96,15 +91,7 @@ async function runEngine(engine) {
     const page = context.pages()[0] ?? await context.newPage();
     let stepName = 'start';
     page.on('console', message => { if (message.type() === 'error') report.consoleErrors.push({ step: stepName, text: noIds(message.text()).slice(0, 400) }); });
-    report.tvShellErrors = [];
-    page.on('pageerror', error => {
-        const text = String(error.message).split('\n')[0].slice(0, 400);
-        (TV_SHELL_ERRORS.some(pattern => pattern.test(text)) ? report.tvShellErrors : report.pageErrors).push({ step: stepName, text });
-    });
-    page.on('console', message => {
-        const text = message.text();
-        if (message.type() === 'error' && TV_SHELL_ERRORS.some(pattern => pattern.test(text))) report.tvShellErrors.push({ step: stepName, text: text.slice(0, 400), console: true });
-    });
+    page.on('pageerror', error => report.pageErrors.push({ step: stepName, text: String(error.message).split('\n')[0].slice(0, 400) }));
     const cdp = await context.newCDPSession(page);
     report.browserVersion = (await cdp.send('Browser.getVersion').catch(() => ({}))).product ?? null;
     const back = async () => {
@@ -363,7 +350,6 @@ for (const report of reports) {
     lines.push('', `Timings (ms): ${JSON.stringify(report.timings)}`, '');
     if (report.aborted) lines.push(`Aborted: ${report.aborted}`, '');
     lines.push(`Uncaught errors: ${report.pageErrors.length ? '' : 'none'}`, ...report.pageErrors.map(e => `- (${e.step}) ${e.text}`), '');
-    lines.push(`TV-shell errors (no NativeShell/webOS globals here; not counted): ${report.tvShellErrors.length ? '' : 'none'}`, ...report.tvShellErrors.map(e => `- (${e.step}) ${e.text}`), '');
     lines.push(`Codecs this engine decodes: ${Object.entries(report.decodable ?? {}).filter(([, ok]) => ok).map(([c]) => c).join(', ')}. Titles it cannot decode (they play on the TV): ${JSON.stringify(report.undecodable ?? [])}`, '');
     lines.push(`Console errors: ${report.consoleErrors.length ? '' : 'none'}`, ...report.consoleErrors.slice(0, 30).map(e => `- (${e.step}) ${e.text.replace(/\n/g, ' ')}`), '');
     if (report.restored) lines.push(`User data put back after playback: ${JSON.stringify(report.restored)}`, '');

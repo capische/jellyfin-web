@@ -20,19 +20,19 @@ From LG's [Web API and Web Engine](https://webostv.developer.lge.com/develop/spe
 | 25 | 2025 | Chromium 120 | 120.0.6099.270 | snapshot r1217362 area, or LG's simulator (Chromium 120) | later |
 | 24 | 2024 | Chromium 108 | 108.0.5359.211 | snapshot r1058933 area | later |
 | 23 | 2023 | Chromium 94 | 94.0.4606.128 | snapshot r911516 | later |
-| 22 | 2022 | Chromium 87 | 87.0.4280.88 | none: Intel only | needs Rosetta |
-| 6.x | 2021 | Chromium 79 | 79.0.3945.79 | none: Intel only | needs Rosetta |
+| 22 | 2022 | Chromium 87 | 87.0.4280.88 | no arm64 snapshot found | Intel build under Rosetta |
+| 6.x | 2021 | Chromium 79 | 79.0.3945.79 | no arm64 snapshot found | Intel build under Rosetta |
 
 - The user's TV is an **LG G2 on webOS 26**, which LG lists as Chromium 132. Chrome for Testing publishes no .207 build, so
   the newest build of the same branch (6834) stands in; same engine, a few security patches apart.
-- Apple Silicon Chromium snapshots start at about r882387 (Chromium 92), so webOS 22 and 6.x need an Intel build under
-  Rosetta. Rosetta is **not installed** on this Mac (`arch -x86_64 /usr/bin/true` fails); installing it is a system change
+- The earliest Apple Silicon Chromium snapshot found is r882387 (about Chromium 92), so webOS 22 and 6.x would need an
+  Intel build under Rosetta. Rosetta is **not installed** on this Mac (`arch -x86_64 /usr/bin/true` fails); installing it is a system change
   the user decides.
 - The app reads the webOS version from the Chrome major in the user agent (`src/scripts/browser.js` `web0sVersion`), and
   has no branch for 132 yet: webOS 26 reports as 25. Nothing in the code checks for 26 today, so it changes no behaviour.
 - **LG's "webOS TV 26 Simulator" 1.5.0 is Electron 28.3.3, which embeds Chromium 120.0.6099.291**: webOS 25's engine, not
-  26's. For webOS 26 engine checks the pinned Chromium 132 is the more faithful stand-in; the simulator adds LG's webOS JS
-  APIs and the TV frame.
+  26's. For webOS 26 engine checks the pinned Chromium 132 is the more faithful stand-in. LG says the simulator provides the
+  webOS JS APIs and a TV frame; it has not been seen running JellyfinMod here yet.
 
 ## Setup (one folder, no installers)
 
@@ -84,9 +84,12 @@ the user agent) and `localStorage.layout = 'tv'`:
    video keeps playing; **stop-playback**: Back leaves the player (the first Back in the TV player brings up the controls,
    the second leaves).
 7. **queue**: `#/catalog/queue` renders.
-8. **No uncaught errors.** Errors that come only from the missing TV shell (the player's fullscreen request without a user
-   gesture and Exit's `webOS.platformBack`, taken when there is no `NativeShell` or `webOS` global) are listed apart and do
-   not fail the run.
+8. **No uncaught errors**: any uncaught error fails the run. On the Mac there is no LG app runtime, so code that expects
+   `window.NativeShell` or `window.webOS` can throw where the TV would not (for example Exit's `webOS.platformBack` in
+   `src/components/apphost.js`). Such an error is still reported as a failure, and judged by reading where it came from.
+   One run where the E-AC-3 movie failed to play also logged `not granted` and `Permissions check failed`, probably the
+   player's fullscreen request on its webOS path (`src/plugins/htmlVideoPlayer/plugin.js`, taken when there is no
+   `NativeShell`); the source was not confirmed. The passing runs log neither.
 
 Before playing, it records the user data of every title with a file, and afterwards puts back whatever changed (resume
 position, played, play count, last played), then checks it matches. Titles the engine cannot decode are listed: their audio
@@ -95,7 +98,8 @@ failed because the media is not supported by this client" and on the TV they pla
 
 ## Results
 
-2026-12-20, beta (`jellyfinmod-beta`, Jellyfin 12.4.0; web bundle from 2026-12-18, the 12.4 line), webOS 26 engine
+2026-12-20, beta (`jellyfinmod-beta`, Jellyfin 12.4.0; its web bundle is the `staging-preview` build of 2026-12-18, from
+branch `preview/staging-20261214`, exact commit not recorded), webOS 26 engine
 (Chrome for Testing 132.0.6834.159, mac-arm64, headless): **PASS**, two runs in a row.
 
 | Step | Result | Note |
@@ -111,7 +115,9 @@ failed because the media is not supported by this client" and on the TV they pla
 | stop-playback | PASS | 2 Back presses |
 | queue | PASS | |
 
-No uncaught errors, no console errors. User data put back and matching after each run. The engine decodes H.264, HEVC
+No uncaught errors, no console errors. User data put back and matching after each run (one earlier run, before the
+runner restored every title, changed Peep Show S1E1's play count and last-played date; both were put back from beta's
+backup of that morning). The engine decodes H.264, HEVC
 (macOS hardware), VP9, AV1, AAC, MP3, Opus, FLAC and Vorbis; the beta movie (H.264 + E-AC-3) is the one title it cannot
 play, as expected. Timings are the Mac's, not the TV's.
 
