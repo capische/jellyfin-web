@@ -1,5 +1,7 @@
 # Top bar and search
 
+**TV library names (ds.t24, the user 2026-12-21: "Labels approved"; workspace `reviews/media-icons/mockup/`, design A), built, not accepted.** The TV bar's Shows and Movies are the computer bar's pills: a Bφ² row padded Bφ⁻¹ before the Bφ¹ glyph and B after the name, the name B 600, Bφ⁻² between them; the current library primary blue, and its page draws no title in the bar. Back, Home and Favorites stay Bφ² round stops. With the names the field no longer centres on the TV: at every TV width it fills the gap between the controls, B clear of each (TVR7's rule, until now only below 1440), so it runs to the right-hand icons rather than ending where the centred field did. Code: `Bar.tsx` `TvLibraries`, `tvResponse.scss`.
+
 **The bell (nb.2, the user 2026-12-01, built, not accepted):** every layout has a Bφ² bell stop just before the avatar, with a
 primary count while anything is new; it opens the notifications panel ([notifications-panel.md](notifications-panel.md)).
 
