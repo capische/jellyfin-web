@@ -349,7 +349,10 @@ export const bestFirst = (versions: VersionDto[], rangeTypes?: VideoRangeTypes |
 export const preferredVersion = (versions: VersionDto[], device: DevicePreference,
     rangeTypes?: VideoRangeTypes | null): VersionDto | null => {
     if (versions.length < 2) return null;
-    const resuming = versions.find(version => version.inProgress);
+    // Of several copies part-way through, the one played last; the server's order only where no dates are known.
+    const playedAt = (version: VersionDto) => (version.lastPlayedDate ? Date.parse(version.lastPlayedDate) || 0 : 0);
+    const resuming = versions.filter(version => version.inProgress)
+        .reduce<VersionDto | undefined>((last, version) => (!last || playedAt(version) > playedAt(last) ? version : last), undefined);
     if (resuming) return resuming;
     // The plugin's mark follows the same rule (PhoneCopies.Mark), so it is the phone's file when there is one.
     const marked = device === 'mobile' ? versions.find(version => version.phoneCopy) : undefined;
