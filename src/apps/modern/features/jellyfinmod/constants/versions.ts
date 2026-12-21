@@ -5,7 +5,7 @@ import { AudioSpatialFormat } from '@jellyfin/sdk/lib/generated-client/models/au
 import type { ParsedRelease } from '../types/acquisition';
 import type { VersionDto } from '../types/versions';
 import { formatBytes } from './queue';
-import { isDolbyVision, isHighRange } from './videoRange';
+import { isDolbyVision, isHighRange, mainVideoStream } from './videoRange';
 
 /**
  * The one place a version row is worded (UX §11, P6.M8): resolution, video codec with 10-bit/HDR, audio codec and
@@ -177,7 +177,7 @@ export const streamMarks = (stream: MediaStream): MarkSource => {
 export const fileMarks = (version: VersionDto, source?: MediaSourceInfo | null): { video: MarkSource; audio: MarkSource } => {
     const row = versionMarks(version);
     const streams = source?.MediaStreams ?? [];
-    const video = streams.find(stream => stream.Type === 'Video');
+    const video = mainVideoStream(streams);
     const audio = streams.find(stream => stream.Type === 'Audio' && stream.Index === source?.DefaultAudioStreamIndex)
         ?? streams.find(stream => stream.Type === 'Audio');
     return {
@@ -213,7 +213,7 @@ export const findSource = (sources: MediaSourceInfo[] | null | undefined, id: st
 export const videoRangeTypes = (sources: MediaSourceInfo[]): VideoRangeTypes => {
     const types: VideoRangeTypes = {};
     for (const source of sources) {
-        const video = (source.MediaStreams ?? []).find(stream => stream.Type === 'Video');
+        const video = mainVideoStream(source.MediaStreams);
         if (source.Id && video?.VideoRangeType) types[mediaSourceKey(source.Id)] = video.VideoRangeType;
     }
     return types;

@@ -5,7 +5,7 @@ import datetime from 'scripts/datetime';
 import ResizeObserver from 'resize-observer-polyfill';
 import { linesOfSize, sameItemId, spatialAudio } from '../constants/versions';
 import { formatBytes } from '../constants/queue';
-import { isDolbyVision } from '../constants/videoRange';
+import { isDolbyVision, mainVideoStream } from '../constants/videoRange';
 
 /**
  * ds.t20, the computer's series and movie title pages (the user, 2026-11-15/16; workspace reviews/fable-design-review/REVIEW.md,
@@ -150,7 +150,7 @@ const resolution = (video?: MediaStream) => {
     if (!lines) return '';
     return lines >= 2160 ? '4K' : lines + 'p';
 };
-const videoOf = (source: MediaSourceInfo) => source.MediaStreams?.find(stream => stream.Type === 'Video');
+const videoOf = (source: MediaSourceInfo) => mainVideoStream(source.MediaStreams);
 const join = (words: (string | number | null | undefined | false)[]) => words.filter(Boolean).join(' · ');
 /** One version's line: resolution · range (not SDR) · codec · bit depth (over 8) · size. */
 export const versionLine = (source: MediaSourceInfo) => {

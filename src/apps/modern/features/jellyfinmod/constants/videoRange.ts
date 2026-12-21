@@ -13,3 +13,10 @@ export const isDolbyVision = (type: string | null | undefined) => !!type && DOLB
 
 /** HDR10, HDR10+ or HLG: high dynamic range other than Dolby Vision. */
 export const isHighRange = (type: string | null | undefined) => !!type && HIGH_RANGE.has(type);
+
+/**
+ * A file's main picture: the video stream Jellyfin marks as the default, else its first video stream (a file can list a second
+ * angle or a preview before the main one). Every page and the device's copy read the same stream (hc.24).
+ */
+export const mainVideoStream = <T extends { Type?: string | null; IsDefault?: boolean | null }>(streams: T[] | null | undefined): T | undefined =>
+    streams?.find(stream => stream.Type === 'Video' && stream.IsDefault) ?? streams?.find(stream => stream.Type === 'Video');

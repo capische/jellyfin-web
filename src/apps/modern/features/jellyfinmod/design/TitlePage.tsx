@@ -28,6 +28,7 @@ import { TrackField, ChooseRow } from './TrackField';
 import { readSections, readTitle, runTitleCommand, type TitleCard, type TitleCommand, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
 import { DesignMediaMarks, QuietTrack, videoQuiet } from './MediaMarks';
 import { fileSources, findSource, linesOfSize, sameItemId, streamMarks } from '../constants/versions';
+import { mainVideoStream } from '../constants/videoRange';
 import { DOWNLOAD_ANCHORS, type MoreMenuItem, registerMoreMenuItem } from '../integration/moreMenuItem';
 import { getLanguageNames } from '../api/modApi';
 import { TrackLanguage, TrackText, TRACKS_FINAL } from '../components/TrackDropdown';
@@ -600,7 +601,7 @@ const EpisodeTrackFields: FC<{ series: SeriesModel }> = ({ series }) => {
     const audio = chosen.audio ?? source.DefaultAudioStreamIndex ?? audios[0]?.Index;
     const subtitle = chosen.subtitle ?? source.DefaultSubtitleStreamIndex ?? -1;
     const option = (candidate: typeof source, index: number) => {
-        const video = candidate.MediaStreams?.find(stream => stream.Type === 'Video');
+        const video = mainVideoStream(candidate.MediaStreams);
         const lines = video && linesOfSize(video.Width, video.Height);
         return { value: candidate.Id ?? '', text: lines ? lines + 'p' : 'Video ' + (index + 1), video, size: candidate.Size };
     };

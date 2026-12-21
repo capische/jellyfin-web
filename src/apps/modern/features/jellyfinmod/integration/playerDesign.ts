@@ -3,6 +3,7 @@ import { readEnvironment } from '../design/Root';
 import { icons } from '../design/icons';
 import { paintFittedTitle, paintTouchControls } from './playerTouch';
 import { paintSegmentMarks } from './segmentMarks';
+import { mainVideoStream } from '../constants/videoRange';
 
 const svg = (name: keyof typeof icons) => `<svg data-ds-icon="${name}" viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
 
@@ -51,7 +52,7 @@ export const paintPlayer = (view: HTMLElement) => {
         // The touch top row and the TV fit the title on one line; the computer keeps its episode span.
         if (name && !paintFittedTitle(name, text)) paintName(name, text, item);
         if (!player) return;
-        const height = playbackManager.currentMediaSource(player)?.MediaStreams?.find((stream: { Type?: string }) => stream.Type === 'Video')?.Height;
+        const height = mainVideoStream<{ Type?: string; IsDefault?: boolean; Height?: number }>(playbackManager.currentMediaSource(player)?.MediaStreams)?.Height;
         if (facts) facts.textContent = [item?.ProductionYear, height && `${height}p`].filter(Boolean).join(' · ');
     };
     const titles = new MutationObserver(title);

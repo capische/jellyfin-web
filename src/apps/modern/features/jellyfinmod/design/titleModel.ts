@@ -6,6 +6,7 @@ import { appRouter } from 'components/router/appRouter';
 import type { IconName } from './Icon';
 import { describeDownload, type DownloadProgress } from '../constants/queue';
 import { findSource, linesOfSize } from '../constants/versions';
+import { mainVideoStream } from '../constants/videoRange';
 import { rememberCommandOpener } from '../integration/commandOpener';
 
 /** The controller remains the source of localized facts, permissions, commands and ordered lists. */
@@ -157,7 +158,7 @@ const readTracks = (view: HTMLElement, host: Element | null): TitleTrack[] => {
         const options = Array.from(select.options).map((option, index) => {
             if (kind !== 'v') return { value: option.value, text: option.textContent ?? '' };
             const source = findSource(titleSources.get(view), option.value);
-            const video = source?.MediaStreams?.find(stream => stream.Type === 'Video');
+            const video = mainVideoStream(source?.MediaStreams);
             const lines = video && linesOfSize(video.Width, video.Height);
             // A source's Name can include its audio. Only its video stream describes this list (D105).
             return { value: option.value, text: lines ? lines + 'p' : globalize.translate('Video') + ' ' + (index + 1), video, size: source?.Size };

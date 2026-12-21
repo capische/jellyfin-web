@@ -14,10 +14,11 @@
 import layoutManager from 'components/layoutManager';
 
 import { linesOfSize, pickCopy } from '../constants/versions';
-import { isDolbyVision, isHighRange } from '../constants/videoRange';
+import { isDolbyVision, isHighRange, mainVideoStream } from '../constants/videoRange';
 
 interface SourceStream {
     Type?: string | null;
+    IsDefault?: boolean | null;
     Width?: number | null;
     Height?: number | null;
     VideoRangeType?: string | null;
@@ -43,7 +44,7 @@ const range = (stream: SourceStream | undefined) => {
     return isHighRange(type) ? 1 : 0;
 };
 
-const video = (source: PlayableSource) => source.MediaStreams?.find(stream => stream.Type === 'Video');
+const video = (source: PlayableSource) => mainVideoStream(source.MediaStreams);
 
 const playable = (source: PlayableSource) => !!(source.enableDirectPlay || source.SupportsDirectStream || source.SupportsTranscoding);
 
