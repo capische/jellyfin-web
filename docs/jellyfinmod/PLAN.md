@@ -3462,6 +3462,71 @@ Measured on charlie, Chromium, TV 1920 × 1080, CPU 6×, API +250 ms, medians of
 so its cost could not be measured. Not run: real Chrome, the phone's live pass (its details text was compared), TV 1280 × 720, the LG TV,
 the full matrix, the Codex review.
 
+**ip.17 The head's controls in the first frame, 2026-12-21: built (not accepted), gate 1.** The user: "When opening tv show or media
+why can't you display buttons, play time and episode information besides images? … One request can give all information", then
+"Yes draw all buttons and episodes info and why do I need old jellyfin code there? Can this info be prepared ahead?", and on the
+plan "Go for option 3" (the title page takes over upstream's item detail controller, slice by slice; PHASE7.md S6.T, this is its
+slice 1). A movie's and a series' first frame draws the page's own working head from the item: Play or Resume with its fill and
+time, Trailer, Shuffle, Watched, Favourite and More, a series' episode to watch, and the track line; the finished page keeps the
+same commands (`design/titleCommands.ts`, upstream's own rules and services, no controller button clicked) and takes over with
+every control in the same box. OK, Left and Right work on them at once; an OK pressed earlier plays once when Play is drawn; the
+page's same button takes the focus as it takes over; More pressed on the first frame opens the page's own More as it takes over
+(some of its items only the page adds). The selected card's read keeps the whole item (watched, progress, files) with its words
+worked out, and reads the language names and a series' episodes, entry and its next episode's files once; the server's user data
+and library events keep what is kept current (a series' episodes and an episode's files now stay current for a minute with no
+event, not 2 s, so a card rested on is not read again when it opens). Web `feat/title-controls-first`. Guide: [title-pages.md](design/guides/title-pages.md)
+(First frame and preload).
+
+Measured on local charlie, Playwright Chromium, medians of 3 runs, from the key press (a scratch runner, not kept in the repository,
+no API delay). Working Play is the moment a pressable Play stands (before ip.17 that was the finished page):
+
+| Case | Working Play, before → after | Page shown, before → after | Requests of the opening (with the selection's) |
+|---|---|---|---|
+| TV 6×, series selected 1 s | 609 → **63 ms** | 609 → 422 ms | 13 → 8 (18 → 17) |
+| TV 6×, series selected 5 s | 529 → **63 ms** | 529 → 414 ms | 13 → 8 (18 → 17) |
+| TV 6×, series pressed at once | 480 → 429 ms | 480 → 487 ms | 17 → 16 |
+| TV 6×, movie selected 1 s | 379 → **51 ms** | 379 → 368 ms | 9 → 8 (13 → 12) |
+| TV 6×, movie selected 5 s | 377 → **52 ms** | 377 → 368 ms | 9 → 8 (13 → 12) |
+| TV 6×, movie pressed at once | 348 → **57 ms** | 348 → 355 ms | 13 → 12 |
+| TV 20×, series selected 1 s | 1607 → **204 ms** | 1607 → 1289 ms | 14 → 8 (19 → 17) |
+| TV 20×, series selected 5 s | 1586 → **202 ms** | 1586 → 1356 ms | 14 → 8 (19 → 17) |
+| TV 20×, series pressed at once ¹ | 1587 → 1402 ms | 1587 → 1575 ms | 18 → 17 |
+| TV 20×, movie selected 1 s ¹ | 1420 → **171 ms** | 1420 → 1045 ms | 9 → 8 (13 → 12) |
+| TV 20×, movie pressed at once ¹ | 1676 → **171 ms** | 1676 → 1070 ms | 14 → 12 |
+| Computer 6×, series hovered 1 s ¹ | 640 → **54 ms** | 640 → 521 ms | 14 → 9 (18 → 13) |
+| Computer 6×, movie hovered 1 s ¹ | 378 → **54 ms** | 378 → 336 ms | 9 → 8 (15 → 15) |
+
+¹ Both sides from an earlier session the same night, the after side on the build before the one-minute episode reads and the
+deferred More; the rest were measured side by side on the final build. The same before build measured in
+two sessions gave a series at TV 6× 470 and 609 ms, so the page-shown column moves by up to about 140 ms between runs; working
+Play does not. The TV 20× request counts of the ¹ rows come from a run whose browser buffer could drop entries (TV 6× counts agreed between
+both kinds of run).
+
+A series pressed with no selection first still waits for its episodes before its main button is known (it is drawn as a
+placeholder until then). From the press to the player's first request (`PlaybackInfo`), Play pressed as soon as it stands: TV 6×
+series 858 → 708–765 ms, movie 647 → 578–599 ms, computer 6× series 1010 → 800 ms; an OK pressed before Play stands plays once
+(TV 6× series 714 ms, movie 20× 1396 ms). That request still waits about half a second behind the page's own requests and build
+(PHASE7.md S6.T, the play-first item). The first frame's words now come 47 → 63 ms (6×) and 136 → 204 ms (20×) after the press:
+it draws the whole head, not only the words. Profile of a series at 20× (one run): page shown 1767 → 1619 ms, script busy 1261 →
+1194 ms; the first frame's draw 141 → 166 ms, with no Markdown in it any more (React drawing the head is 156 ms of it).
+
+Checked on local charlie (Jellyfin 12.4, plugin preview/staging-20261218), Playwright Chromium, TV 1920 × 1080 and computer 1440 ×
+900, dark: the first frame's buttons, time lines and track line against the finished page's, box for box (TV equal to the pixel;
+the computer's whole page 0.12 px lower than its first frame, as before ip.17); Play from the first frame on both layouts, with
+the real OK key on the TV and an OK pressed before the controls (one playback request each); the same playback options as the
+before build (resume point, file, audio, subtitles) from the first frame and from the finished page; at CPU 20×, pressed on the
+first frame: Favourite and a movie's Watched (one request each; the page shows the new state; the server answered while the first
+frame stood, but the first frame was not drawn again before the page took over: redrawing its head takes 132 ms at 6×, PHASE7.md
+S6.T), a series' Watched with its confirmation given after the page took over (one request, the page shows it), More (the page's
+own More opens as it takes over and stays open, but without the three version items the page adds a moment later), the real
+Left/Right and OK keys (Right, Right, OK marks Watched; the focus carries on to the page's same button, and Escape from More
+returns to More); on the finished page Favourite, Watched and More's items, and Trailer, Shuffle and Play from Start against the
+before build (the same requests: the trailer from its remote address, a random episode, a start of 0), each put back. A first
+frame as long as the TV's (about 2 s on the G2) was not reproduced here: holding the page's other reads 2 s did not lengthen it.
+Not run: the phone and tablet (they use the same commands; their first look is gate 2), TV 1280 × 720, the light theme, a movie
+with several versions, a series with a Download button on screen, a series page after a playback or an episode's watched toggle
+(its episodes are now kept a minute when no event says otherwise), real Chrome, the LG TV, the Codex review.
+
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 
 The player's Subtitles list, the Size and Color of a subtitle in it, the second subtitle (Dual Subtitles) and the Subtitle
