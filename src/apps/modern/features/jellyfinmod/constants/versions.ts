@@ -29,7 +29,13 @@ const AUDIO_CODECS = new Map([
     ['opus', 'Opus'], ['mp3', 'MP3'], ['vorbis', 'Vorbis'], ['pcm_s16le', 'PCM'], ['pcm_s24le', 'PCM']
 ]);
 
-const CHANNELS = new Map([[1, 'mono'], [2, '2.0'], [3, '2.1'], [6, '5.1'], [7, '6.1'], [8, '7.1']]);
+/**
+ * The layout a channel count almost always is, for a row that has only the count. Three channels are 2.1 or 3.0 as often as not,
+ * so they stay a count (`3 ch`); a stream's own layout, where Jellyfin read one, says which (`streamChannels`).
+ */
+const CHANNELS = new Map([[1, 'mono'], [2, '2.0'], [6, '5.1'], [7, '6.1'], [8, '7.1']]);
+/** FFmpeg's channel layout names that carry no number (the rest start with one: `5.1(side)`, `3.0`, `7.1(wide)`). */
+const NAMED_LAYOUTS = new Map([['mono', 'mono'], ['stereo', '2.0']]);
 
 /** SDR and an unreported range say nothing worth a word on the row. */
 const QUIET_RANGES = new Set(['sdr', 'unknown', '']);
@@ -96,10 +102,13 @@ export const versionMarks = (version: VersionDto): MarkSource => {
 
 type MarkSource = Pick<ParsedRelease, 'codec' | 'hdr' | 'audio' | 'audioChannels'>;
 
-/** `5.1` from the channel count, else from the layout Jellyfin read (`5.1(side)`). */
+/** The layout Jellyfin read (`5.1(side)` → `5.1`, `3.0`, `stereo` → `2.0`), else the channel count's usual one, else the count. */
 const streamChannels = (stream: MediaStream): string | null => {
+    const layout = (stream.ChannelLayout ?? '').toLowerCase();
+    const named = /^\d+\.\d+/.exec(layout)?.[0] ?? NAMED_LAYOUTS.get(layout);
+    if (named) return named;
     if (stream.Channels) return CHANNELS.get(stream.Channels) ?? stream.Channels + ' ch';
-    return /^\d\.\d/.exec(stream.ChannelLayout ?? '')?.[0] ?? null;
+    return null;
 };
 
 /**

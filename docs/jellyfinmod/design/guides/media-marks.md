@@ -70,7 +70,7 @@ name there.
 | DD, DD+ | filled chip, **icon only** (`--dd`, `--ddplus`) | ▮▮, ▮▮+ |
 | DTS, DTS-HD MA, DTS:X | filled chip: wave icon + word (`--wave`); DTS-HD's MA is an outlined **tier** piece joined after it | ≋ DTS-HD │ MA │ 7.1 |
 | other audio formats | filled word chip | AAC, HE-AAC, FLAC, MP3 |
-| channels | outlined tag (`--channels`), joined to the last audio chip (`.jfmod-releaseJoin`) | 7.1, 5.1, 2.0 |
+| channels | outlined tag (`--channels`), joined to the last audio chip (`.jfmod-releaseJoin`); from a stream, the layout Jellyfin read (`3.0`, `5.1(side)` → `5.1`), else the count's usual layout, three channels as `3 ch` (hc.18) | 7.1, 5.1, 2.0 |
 | divider | a hairline between the video marks and the audio ones (`.jfmod-releaseDivider`) | │ |
 | subtitle format (dropdowns only) | word chip | SRT, PGS, ASS, VOBSUB |
 
