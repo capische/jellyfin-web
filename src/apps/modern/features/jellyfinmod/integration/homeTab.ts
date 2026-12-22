@@ -129,13 +129,14 @@ const nearestCard = (view: HTMLElement, memory: FocusMemory) => Array.from(
     view.querySelectorAll<HTMLElement>(`${SLOT}.${memory.section} [data-id], ${SLOT}.${memory.section} [data-jfmod-tmdb-id]`)).find(isLiveCard) ?? null;
 
 /**
- * Home kept while the TV is on a title page or in the player (Instant pages, ip.3; the user's decision 2, 2026-12-16): leaving Home
- * parks its tab instead of destroying it, with its hero, rows, React roots and query observers alive, and the next Home adopts it,
- * so Back shows the same page in its first frame with the same card focused. Any other destination (a library, Settings, sign-out,
- * another user or server) destroys it, so a changed Home layout or user is never shown from the past.
+ * Home kept while the TV is on a title page, in the player (Instant pages, ip.3; the user's decision 2, 2026-12-16) or on Search
+ * (ip.18: Back from Search drew Home again, and after a minute there its hero waited for the refreshed Continue Watching): leaving
+ * Home parks its tab instead of destroying it, with its hero, rows, React roots and query observers alive, and the next Home adopts
+ * it, so Back shows the same page in its first frame with the same card focused. Any other destination (a library, Settings,
+ * sign-out, another user or server) destroys it, so a changed Home layout or user is never shown from the past.
  */
 let parked: { tab: ModHomeTab; serverId: string; userId: string; unlisten: () => void } | null = null;
-const KEPT_ROUTES = ['/home', '/details', '/video'];
+const KEPT_ROUTES = ['/home', '/details', '/video', '/search'];
 const dropParked = () => {
     const tab = parked?.tab;
     parked?.unlisten();
