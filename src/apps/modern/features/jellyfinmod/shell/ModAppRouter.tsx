@@ -105,6 +105,8 @@ const MOD_ROUTES: RouteObject[] = [
     // Every layout: Ratings display, every signed-in user's choice of rating sources (Phase 9, plan decision 8). A mod route,
     // so upstream's legacy display preferences page stays unedited.
     { path: 'catalog/preferences', ...page(() => import('../routes/RatingsPreferencesPage')) },
+    // Every layout: what is on the disk downloads land on, for administrators (disk space); the page refuses other users.
+    { path: 'catalog/space', ...page(() => import('../routes/FreeUpSpacePage')) },
     // The approved Preferences pages. Display always loads the legacy controller, which both layouts share, because the painted
     // page drives a controller's own native fields; every other page keeps its upstream route.
     { path: 'mypreferencesmenu', ...page(() => import('../design/PrefsMenu').then(({ PrefsMenu }) => ({ default: PrefsMenu }))) },

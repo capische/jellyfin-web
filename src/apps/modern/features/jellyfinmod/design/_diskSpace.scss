@@ -1,0 +1,431 @@
+/* Disk space (approved by the user 2026-12-22; mockup workspace reviews/disk-space, guide design/guides/disk-space.md): the Queue
+   page's disk line, the picker's release that does not fit, Not Enough Disk Space and the Free Up Space page. The golden scale of
+   _golden.scss. Named exceptions: 2:3 posters, the 40 px touch minimum. webOS-safe: no min()/max(), no flex gap. */
+
+/* stylelint-disable no-descending-specificity -- the pieces follow the page's reading order. */
+
+/* ---- the Queue page's disk line: the page title's line, right; the bar as wide as the rows' Progress column ---- */
+.jfmod-qtop {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+}
+
+.jfmod-disk {
+    display: flex;
+    align-items: center;
+    margin-left: var(--jfmod-s1);
+    color: var(--text-70);
+    font-size: calc(var(--jfmod-base) * 0.7861513778);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    white-space: nowrap;
+
+    > * + * { margin-left: var(--jfmod-s-1); }
+
+    b {
+        color: var(--text);
+        font-weight: 600;
+    }
+
+    .jfmod-fig i {
+        opacity: 0.618;
+        font-style: normal;
+    }
+
+    .lnk {
+        text-decoration: none;
+        border-radius: var(--jfmod-s-3);
+    }
+}
+
+.jfmod-dbar,
+.jfmod-gbar {
+    display: block;
+    flex: none;
+    overflow: hidden;
+    background: var(--ring-track);
+
+    > i {
+        display: block;
+        height: 100%;
+        background: var(--text);
+        transition: width 0.382s cubic-bezier(0.236, 0, 0, 1);
+    }
+}
+
+.jfmod-dbar {
+    width: var(--jfmod-s5);
+    height: var(--jfmod-s-3);
+    border-radius: var(--jfmod-s-3);
+}
+
+.jfmod-gbar {
+    height: var(--jfmod-s-2);
+    margin-top: var(--jfmod-s-1);
+    border-radius: var(--jfmod-s-2);
+}
+
+&.dev-tv .jfmod-disk .lnk:focus {
+    outline: var(--jfmod-s-3) solid var(--primary);
+    outline-offset: var(--jfmod-s-3);
+}
+
+&.dev-phone .jfmod-qtop { display: block; }
+
+&.dev-phone .jfmod-disk {
+    flex-wrap: wrap;
+    margin: var(--jfmod-s-2) 0 0;
+    white-space: normal;
+
+    .jfmod-dbar {
+        width: 100%;
+        margin-bottom: var(--jfmod-s-2);
+    }
+
+    .jfmod-fig { margin-left: 0; }
+}
+
+/* ---- the picker ---- */
+.rel.nofit .rcols .sz,
+&.dev-phone .rel.nofit .rcols > span:first-child:not([class]) { color: var(--err); }
+
+.jfmod-nofit {
+    margin-bottom: var(--jfmod-s-3);
+    color: var(--err);
+    font-size: calc(var(--jfmod-base) * 0.7861513778);
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.pstatus b {
+    color: var(--text);
+    font-weight: 600;
+}
+
+/* ---- Not Enough Disk Space: the narrow dialog's own values, the bar and its words on the scale ---- */
+.jfmod-spaceDialog {
+    .jfmod-spaceAsk {
+        margin: 0.382em 0 0;
+        font-size: 1.1em;
+    }
+
+    .jfmod-spaceFact {
+        margin: 0.618em 0 0;
+        color: var(--text-70);
+    }
+
+    .jfmod-fit { margin-top: var(--jfmod-s0); }
+
+    .jfmod-fitWords {
+        display: flex;
+        justify-content: space-between;
+        margin-top: var(--jfmod-s-2);
+        color: var(--text-70);
+        font-size: calc(var(--jfmod-base) * 0.7861513778);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .jfmod-fitWords b {
+        color: var(--text);
+        font-weight: 600;
+    }
+
+    .jfmod-fitWords .no {
+        color: var(--err);
+        font-weight: 600;
+    }
+
+    .jfmod-spaceName {
+        margin-top: 0.618em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        word-break: normal;
+    }
+
+    .help { margin-left: 0; }
+}
+
+/* A question about the release under it, so on every layout but the phone it is a card over the picker, centred as confirms are. */
+&.dialogportal.jfmod-spacePortal:not(.dev-phone) {
+    align-items: center;
+    background: none;
+
+    > .dialog.narrow {
+        width: 29.03em;
+        min-height: 0;
+        border-radius: 1.618em;
+        box-shadow: 0 0.618em 2.618em rgba(0, 0, 0, 0.5);
+    }
+}
+
+/* The TV's picker fills the screen, so the layer dims it; elsewhere the dialog's own backdrop does. */
+&.dialogportal.jfmod-spacePortal.dev-tv { background: rgba(0, 0, 0, 0.618); }
+
+/* ---- the Free Up Space page: on the TV the first row is on the screen without scrolling, so the bar stays ---- */
+&.layout-tv .jfmod-spacePage,
+&.layout-mobile .jfmod-spacePage { padding-top: var(--jfmod-barh); }
+
+.jfmod-space {
+    padding: 0 var(--jfmod-gut) var(--jfmod-s2);
+    color: var(--text-70);
+    font-size: var(--jfmod-s0);
+    line-height: 1.35;
+
+    h1 {
+        margin: 0;
+        padding: var(--jfmod-s-1) 0 0;
+        color: var(--text);
+        font-size: var(--jfmod-s1);
+        font-weight: 600;
+        line-height: 1.35;
+    }
+
+    .jfmod-for { margin: var(--jfmod-s-2) 0 0; }
+
+    .jfmod-for b {
+        color: var(--text);
+        font-weight: 600;
+    }
+
+    .jfmod-goal {
+        display: flex;
+        align-items: flex-end;
+        max-width: var(--jfmod-s8);
+        margin-top: var(--jfmod-s1);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .jfmod-goal .g {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .jfmod-goal .big {
+        color: var(--text);
+        font-size: var(--jfmod-s1);
+        font-weight: 600;
+        line-height: 1.2;
+    }
+
+    .jfmod-goal .big.ok {
+        display: flex;
+        align-items: center;
+    }
+
+    .jfmod-goal .big.ok svg {
+        width: var(--jfmod-s1);
+        height: var(--jfmod-s1);
+        margin-right: var(--jfmod-s-1);
+        fill: var(--ok);
+    }
+
+    .jfmod-goal .line2 { margin-top: var(--jfmod-s-2); }
+
+    .jfmod-goal .line2 b {
+        color: var(--text);
+        font-weight: 600;
+    }
+
+    .jfmod-spaceBack {
+        flex: none;
+        margin-left: var(--jfmod-s1);
+    }
+
+    .jfmod-order {
+        max-width: var(--jfmod-s8);
+        margin-top: var(--jfmod-s0);
+        font-size: calc(var(--jfmod-base) * 0.7861513778);
+        opacity: 0.854;
+    }
+
+    .jfmod-gtitle {
+        display: flex;
+        align-items: baseline;
+        margin: var(--jfmod-s1) 0 var(--jfmod-s-2);
+        font-size: calc(var(--jfmod-base) * 0.7861513778);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .jfmod-gtitle b {
+        color: var(--text);
+        font-size: var(--jfmod-s-1);
+        font-weight: 600;
+        letter-spacing: var(--jfmod-s-7);
+        opacity: 0.618;
+        text-transform: uppercase;
+    }
+
+    .jfmod-gtitle > span { margin-left: var(--jfmod-s-1); }
+
+    .jfmod-gtitle .cols {
+        display: flex;
+        margin-left: auto;
+    }
+
+    .jfmod-gtitle .cols b {
+        width: var(--jfmod-s4);
+        text-align: right;
+    }
+
+    .jfmod-gtitle .cols i { width: calc(var(--jfmod-s2) + var(--jfmod-s-1)); }
+}
+
+/* A row off the screen is not laid out or painted until it nears it: a library's whole list is one page. */
+.jfmod-crow {
+    display: flex;
+    align-items: center;
+    margin: 0 calc(-1 * var(--jfmod-s0));
+    padding: var(--jfmod-s-1) var(--jfmod-s0);
+    border-radius: var(--jfmod-s-1);
+    content-visibility: auto;
+    contain-intrinsic-size: auto calc(var(--jfmod-s2) * 1.5 + 2 * var(--jfmod-s-1));
+
+    .th {
+        position: relative;
+        flex: none;
+        width: var(--jfmod-s2);
+        height: calc(var(--jfmod-s2) * 1.5);
+        margin-right: var(--jfmod-s0);
+        border-radius: var(--jfmod-s-2);
+        background: var(--paper);
+    }
+
+    .th > img {
+        width: 100%;
+        height: 100%;
+        border-radius: inherit;
+        object-fit: cover;
+    }
+
+    .th > .fallback {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: var(--jfmod-s1);
+        height: var(--jfmod-s1);
+        opacity: 0.3;
+        transform: translate(-50%, -50%);
+    }
+
+    .t {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .a {
+        overflow: hidden;
+        color: var(--text);
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .s {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-top: var(--jfmod-s-3);
+        font-size: calc(var(--jfmod-base) * 0.7861513778);
+    }
+
+    .s > span { margin: var(--jfmod-s-6) var(--jfmod-s-3) 0 0; }
+    .s .line { flex-basis: 100%; }
+    .s .no { color: var(--err); }
+
+    .s .done {
+        color: var(--ok);
+        font-weight: 600;
+    }
+
+    .s .kept {
+        display: inline-flex;
+        align-items: center;
+        color: var(--primary);
+        font-weight: 600;
+    }
+
+    .s .kept svg {
+        width: var(--jfmod-s0);
+        height: var(--jfmod-s0);
+        margin-right: var(--jfmod-s-3);
+    }
+
+    .w,
+    .z {
+        flex: none;
+        width: var(--jfmod-s4);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+
+    .w { font-size: calc(var(--jfmod-base) * 0.7861513778); }
+
+    .z {
+        color: var(--text);
+        font-weight: 600;
+    }
+
+    .z small {
+        display: block;
+        color: var(--text-70);
+        font-size: calc(var(--jfmod-base) * 0.7861513778);
+        font-weight: 400;
+    }
+
+    .rb {
+        width: var(--jfmod-s2);
+        min-width: 40px;
+        height: var(--jfmod-s2);
+        min-height: 40px;
+        margin-left: var(--jfmod-s-1);
+    }
+
+    .rb svg {
+        width: var(--jfmod-s1);
+        height: var(--jfmod-s1);
+    }
+
+    .rb.red { color: var(--err); }
+
+    .rb[aria-disabled='true'] {
+        color: var(--text-70);
+        opacity: 0.45;
+        cursor: default;
+    }
+
+    &.removed .th,
+    &.removed .a,
+    &.removed .w { opacity: 0.618; }
+}
+
+&.dev-computer .jfmod-crow:hover { background: var(--hover-fill); }
+
+&.dev-tv .jfmod-crow:focus {
+    outline: none;
+    box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary);
+}
+
+&.dev-phone .jfmod-crow {
+    margin: 0;
+    padding: var(--jfmod-s-1) 0;
+
+    .a { white-space: normal; }
+    .w { display: none; }
+
+    .z {
+        width: auto;
+        margin-left: var(--jfmod-s-1);
+    }
+}
+
+&.dev-phone .jfmod-space {
+    .jfmod-gtitle .cols { display: none; }
+    .jfmod-goal { flex-wrap: wrap; }
+
+    .jfmod-spaceBack {
+        width: 100%;
+        margin: var(--jfmod-s-1) 0 0;
+    }
+}

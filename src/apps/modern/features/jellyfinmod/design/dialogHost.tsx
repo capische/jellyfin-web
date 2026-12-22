@@ -34,8 +34,10 @@ export const returnFocus = (opener: HTMLElement | null) => {
 
 /** Keep dialogHelper's host, history, backdrop and focus scope;
 replace only its contents. A menu's `intercept` takes keys first and answers whether it used them (the Subtitles
-menu, SubtitleStyle.tsx, moves between its title line and rows, steps a style row and goes back one view on Back). */
-export const mountDialog = (host: HTMLElement, children: ReactNode, close: () => void, menu = false, intercept?: (name: string) => boolean) => {
+menu, SubtitleStyle.tsx, moves between its title line and rows, steps a style row and goes back one view on Back). `portal` is a
+class for the layer the dialog stands on, as `Dialog`'s. */
+export const mountDialog = (host: HTMLElement, children: ReactNode, close: () => void, menu = false, intercept?: (name: string) => boolean,
+    portal?: string) => {
     host.className = 'focuscontainer hide jfmod-designDialogHost';
     host.dataset.designDialog = 'true';
     host.style.animation = 'none';
@@ -80,7 +82,7 @@ export const mountDialog = (host: HTMLElement, children: ReactNode, close: () =>
             }
         }
     };
-    flushSync(() => root.render(<Root className={'dialogportal' + (menu ? ' sheetportal' : '')}>{children}</Root>));
+    flushSync(() => root.render(<Root className={'dialogportal' + (menu ? ' sheetportal' : '') + (portal ? ' ' + portal : '')}>{children}</Root>));
     // OK on a menu's row is the menu's alone: with its controls hidden behind the menu, the TV player takes Enter on anything but a
     // button as Play / Pause (playback/video/index.js, onKeyDown). React's handlers run first, on the same host.
     if (menu) {

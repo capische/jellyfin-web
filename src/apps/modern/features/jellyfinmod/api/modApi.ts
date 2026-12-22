@@ -6,6 +6,7 @@ import type { AxiosRequestConfig } from 'axios';
 import type { AcquisitionSummary, GrabMode, GrabOperation, QualityProfile, ReleaseIntent, ReleaseProgress, ReleaseScope, ReleaseSearch } from '../types/acquisition';
 import type { Entry, EntryEpisode, HistoryRecord, RetentionSummary, RetentionWarning, TmdbCrewCredit, TmdbMetadata } from '../types/entry';
 import type { BrowseRow } from '../types/browse';
+import type { DiskSpaceTitles } from '../types/diskSpace';
 import type { Rating } from '../types/ratings';
 import type { ImportOperation, QueueList, QueueQuery, RemoveQueueRequest } from '../types/queue';
 import type { UpgradeStateDto, VersionDto, VersionRemoveResult } from '../types/versions';
@@ -428,6 +429,10 @@ export const getQueue = async (api: Api, params: QueueQuery = {}, options?: Axio
         { ...options, headers: authorization(api), params, paramsSerializer: { indexes: null } });
     return response.data;
 };
+
+/** Administrator-only. What is on the disk downloads land on, watched longest ago first (the Free Up Space page). */
+export const getDiskSpaceTitles = async (api: Api, options?: AxiosRequestConfig): Promise<DiskSpaceTitles> =>
+    (await api.axiosInstance.get<DiskSpaceTitles>(api.basePath + BASE + '/DiskSpace/Titles', { ...options, headers: authorization(api) })).data;
 
 /** Administrator-only. Cancels the import; never deletes a library file. */
 export const removeQueueRow = async (api: Api, id: string, request: RemoveQueueRequest, options?: AxiosRequestConfig): Promise<ImportOperation> => {

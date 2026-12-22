@@ -3,9 +3,11 @@ import { useEffect, useRef } from 'react';
 
 import dialogHelper from 'components/dialogHelper/dialogHelper';
 import layoutManager from 'components/layoutManager';
+import { appRouter } from 'components/router/appRouter';
 import { renderComponent } from 'utils/reactUtils';
 
 import { type EntryDetail, getEntry, loadEntryEpisodeList } from '../api/modApi';
+import { type SpaceGoal, spacePath } from '../constants/diskSpace';
 import { type ReleasePickerEpisode } from '../components/ReleasePickerDialog';
 import { ReleasePicker } from '../design/ReleasePicker';
 import { isTopDialog, returnFocus } from '../design/dialogHost';
@@ -118,6 +120,7 @@ export const openReleasePicker = (options: OpenOptions): Promise<void> => {
         }
     };
     document.addEventListener('keydown', key);
+    let goal: SpaceGoal | null = null;
     const unmount = renderComponent(ReleasePicker, {
         title: options.title,
         close,
@@ -131,12 +134,18 @@ export const openReleasePicker = (options: OpenOptions): Promise<void> => {
         intent: options.intent,
         loadEpisodes: options.mediaType === 'series' && options.episodeListLoaded === false ?
             () => loadEpisodeList(options.api, options.entryId).then(detail => pickerEpisodes(detail.episodes)) : undefined,
-        onChanged: options.onChanged
+        onChanged: options.onChanged,
+        onFreeSpace: (next: SpaceGoal) => {
+            goal = next;
+            close();
+        }
     }, dlg);
     const release = () => {
         document.removeEventListener('keydown', key);
         unmount();
         returnFocus(opener);
+        // Only once the picker has left the history, or closing it would take the new page back out.
+        if (goal) appRouter.show(spacePath(goal)).catch(() => undefined);
     };
     return dialogHelper.open(dlg).then(release, release);
 };
@@ -148,16 +157,18 @@ export interface PickerScope {
     intent?: ReleaseIntent;
     /** A season's number, for a season card (P1.FU12). */
     seasonNumber?: number;
+    /** An entry's own episode, whose picker is opened again (the Free Up Space page). */
+    episodeId?: string;
 }
 
 /** Loads an entry's episodes first, for openers that only know its id (a card's mark, a card's Download). */
-export const openReleasePickerForEntry = async (api: Api, entryId: string, { nativeItemId, intent, seasonNumber }: PickerScope = {}) => {
+export const openReleasePickerForEntry = async (api: Api, entryId: string, { nativeItemId, intent, seasonNumber, episodeId }: PickerScope = {}) => {
     const detail = await getEntry(api, entryId);
     const sameId = (value?: string | null) => !!value && !!nativeItemId
         && value.replace(/-/g, '').toLowerCase() === nativeItemId.replace(/-/g, '').toLowerCase();
     // An episode page names its episode, since the More menu's item may be another version of it.
     const pageEpisodeId = nativeItemId ? detail.episodes.find(episode => sameId(episode.jellyfinItemId) || sameId(episode.placeholderItemId)
-        || (episode.versions ?? []).some(version => sameId(version.jellyfinItemId)))?.id : undefined;
+        || (episode.versions ?? []).some(version => sameId(version.jellyfinItemId)))?.id : episodeId;
     await openReleasePicker({
         api,
         entryId,
