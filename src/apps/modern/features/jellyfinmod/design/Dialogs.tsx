@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify';
 import React, { type FC, useState } from 'react';
 import dialogHelper from 'components/dialogHelper/dialogHelper';
+import layoutManager from 'components/layoutManager';
 import globalize from 'lib/globalize';
 import { Button, DialogContent, Input } from './Controls';
 import { mountDialog } from './dialogHost';
@@ -11,6 +12,8 @@ interface DialogOptions {
     html?: string;
     /** The prompt's column instead of the full width (the server list's dialogs). */
     narrow?: boolean;
+    /** On the TV a centred card over the dimmed page, its buttons stacked, the action above the safe answer, which keeps the first focus. */
+    card?: boolean;
     dialogOptions?: Record<string, unknown>;
     buttons?: { id: string;
         name: string;
@@ -27,17 +30,21 @@ export const showDesignDialog = (options: DialogOptions) => {
     const close = () => {
         if (!closing) dialogHelper.close(host);
     };
-    mountDialog(host, <DialogContent title={options.title} close={close} narrow={options.narrow}>
+    const card = !!options.card && layoutManager.tv;
+    const first = options.buttons?.find(button => button.focus) ?? options.buttons?.[0];
+    const buttons = card ? options.buttons?.slice().reverse() : options.buttons;
+    mountDialog(host, <DialogContent title={options.title} close={close} narrow={options.narrow || card}>
         <div data-ds-text='' dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(options.html || options.text || '') }} />
-        <div className='dlgfoot'>{options.buttons?.map((button, index) => <React.Fragment key={button.id}>
-            <Button initialFocus={options.buttons?.some(item => item.focus) ? !!button.focus : index === 0} data-id={button.id} kind={button.type === 'delete' ? 'destroy' : undefined} className={button.type === 'submit' ? 'main' : undefined}
+        <div className={card ? 'jfmod-cardFoot' : 'dlgfoot'}>{buttons?.map(button => <React.Fragment key={button.id}>
+            <Button initialFocus={button === first} data-id={button.id} kind={button.type === 'delete' ? 'destroy' : undefined}
+                className={[button.type === 'submit' && 'main', card && 'wide-btn'].filter(Boolean).join(' ') || undefined}
                 onClick={() => {
                     if (!closing) result = button.id;
                     close();
                 }}>{button.name}</Button>
             {button.description && <div className='help' dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(button.description) }} />}
         </React.Fragment>)}</div>
-    </DialogContent>, close);
+    </DialogContent>, close, false, undefined, card ? 'jfmod-cardPortal' : undefined);
     host.addEventListener('closing', () => {
         closing = true;
     });

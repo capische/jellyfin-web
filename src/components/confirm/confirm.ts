@@ -14,6 +14,8 @@ interface ConfirmOptions {
     cancelText?: string,
     confirmText?: string,
     primary?: string
+    /** JellyfinMod: on the TV a centred card, not the full screen (design/Dialogs.tsx) */
+    card?: boolean
     buttons?: OptionItem[]
 }
 
