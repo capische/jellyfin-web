@@ -245,7 +245,7 @@ html:not(.jfmod-startingPlayback) .jfds.jfmod-tvResponse.layout-tv.loadingportal
     // Laid out out of the flow and unseen, on one line as it will stand, so the line's measured labels (`useTightRow`) are final
     // when it shows.
     [data-ds-slot='tracks'],
-    .gpk:not(.jfmod-trackPh) {
+    .gpk:not(.jfmod-trackPh):not([inert]) {
         position: absolute;
         width: max-content;
         visibility: hidden;

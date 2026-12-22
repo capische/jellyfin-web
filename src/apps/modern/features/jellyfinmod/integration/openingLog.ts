@@ -19,7 +19,15 @@ const STALL_MS = 200;
 const PRESS_MS = 10_000;
 const ROW_MS = 1000;
 const REQUESTS = 10;
+/** The scripts named under each stall, the longest first. */
+const SCRIPTS = 3;
 const TITLE_PAGE = 'title page ';
+
+/** A long animation frame (Chromium 123 and later), which names the scripts that held it; not in TypeScript's own types yet. */
+interface LongFrame extends PerformanceEntry {
+    scripts: (PerformanceEntry & { invoker: string; sourceURL: string; sourceFunctionName: string; sourceCharPosition: number; forcedStyleAndLayoutDuration: number })[];
+}
+const LONG_FRAME = 'long-animation-frame';
 
 type Look = (view: HTMLElement) => boolean;
 interface Opening {
@@ -29,6 +37,11 @@ interface Opening {
     view?: HTMLElement;
     marks: Map<string, number>;
     stalls: [at: number, length: number][];
+    /** What opened it, and whether its item was read ahead (undefined: a page with no first frame). */
+    by: string;
+    kept?: boolean;
+    frames: LongFrame[];
+    observer?: PerformanceObserver;
     last: number;
     timer: ReturnType<typeof setInterval>;
 }
@@ -64,6 +77,7 @@ const complete = ({ parts, marks, view }: Opening, now: number) => Object.keys(p
 
 let current: Opening | undefined;
 let pressed = 0;
+let pressedBack = false;
 
 const row = (cells: (string | number)[]) => cells.map(cell => String(cell).padStart(7)).join('');
 
@@ -81,6 +95,13 @@ const requestLines = (start: number, end: number) => {
         row(['start', 'queued', 'wait', 'load', 'total']), ...slowest];
 };
 
+/** The scripts that held the main thread longest during a stall: when, how long, forced layout, and where they are in the bundle. */
+const scriptLines = (frames: LongFrame[], start: number, at: number, length: number) => frames.flatMap(frame => frame.scripts)
+    .filter(script => script.startTime < at + length && script.startTime + script.duration > at)
+    .sort((a, b) => b.duration - a.duration).slice(0, SCRIPTS)
+    .map(script => row([Math.round(script.startTime - start), Math.round(script.duration), Math.round(script.forcedStyleAndLayoutDuration)])
+        + `  ${script.invoker.split('?')[0]} ${script.sourceFunctionName || '(anonymous)'} ${script.sourceURL.split('?')[0].split('/').pop()}:${script.sourceCharPosition}`);
+
 /** The main item's own read (`/Users/{id}/Items/{id}` or `/Items/{id}`) on a title page. */
 const itemAnswered = (opening: Opening) => {
     const id = /[0-9a-f]{32}$/.exec(opening.what)?.[0];
@@ -94,6 +115,8 @@ const finish = (why?: string) => {
     if (!opening) return;
     current = undefined;
     clearInterval(opening.timer);
+    opening.frames.push(...(opening.observer?.takeRecords() ?? []) as LongFrame[]);
+    opening.observer?.disconnect();
     // The app did not start at Home (the sign-in page, a title's own address).
     if (opening.parts === HOME && !opening.view) return;
     const { start, marks } = opening;
@@ -108,16 +131,20 @@ const finish = (why?: string) => {
     const note = why ? ` (${why})` : '';
     const chromium = /Chrom\w+\/(\d+)/.exec(navigator.userAgent)?.[1] ?? '?';
     const stalls = opening.stalls.filter(([at]) => at < end);
+    const kept = opening.kept ? 'yes' : 'no';
+    const readAhead = opening.kept === undefined ? '' : `, read ahead: ${kept}`;
     const firstFrame = [FIRST_TEXT, FIRST_PICTURE].filter(part => marks.has(part)).map(part => `${Math.round(marks.get(part)! - start)} ms to the ${part}`);
     const text = [
         `JellyfinMod slow opening (TV diagnostic): ${opening.what}`,
         `${new Date().toISOString()}, ${window.innerWidth}x${window.innerHeight}, Chromium ${chromium}`,
         `${Math.round(end - start)} ms from ${from} to the last part${note}`,
+        `opened by ${opening.by}${readAhead}`,
         ...firstFrame,
         ...[...marks].sort((a, b) => a[1] - b[1]).map(([part, at]) => row([Math.round(at - start)]) + '  ' + part),
         ...Object.keys(opening.parts).filter(part => !marks.has(part)).map(part => row(['-']) + '  ' + part),
-        `Main thread stalls over ${STALL_MS} ms`,
-        ...(stalls.length ? stalls.map(([at, length]) => row([Math.round(at - start)]) + `  for ${Math.round(length)} ms`) : ['   none']),
+        `Main thread stalls over ${STALL_MS} ms${opening.observer ? ', each with its longest scripts (start, length, forced layout)' : ''}`,
+        ...(stalls.length ? stalls.flatMap(([at, length]) => [row([Math.round(at - start)]) + `  for ${Math.round(length)} ms`,
+            ...scriptLines(opening.frames, start, at, length)]) : ['   none']),
         ...requestLines(start, end)
     ].join('\n');
     client.ajax({ type: 'POST', url: client.getUrl('ClientLog/Document'), data: text, contentType: 'text/plain' }).catch(() => undefined);
@@ -135,6 +162,11 @@ export const openingMark = (part: string) => {
     if (current?.parts === TITLE && !current.marks.has(part)) current.marks.set(part, performance.now());
 };
 
+/** Whether the title's item was kept as its first frame opened (`titleFirst.tsx`). */
+export const openingKept = (kept: boolean) => {
+    if (current?.parts === TITLE) current.kept ??= kept;
+};
+
 const look = () => {
     const opening = current;
     if (!opening) return;
@@ -147,14 +179,24 @@ const look = () => {
     else if (now - opening.start > LIMIT_MS) finish('stopped waiting');
 };
 
-const begin = (what: string, start: number, parts: Opening['parts']) => {
+const watchFrames = (frames: LongFrame[]) => {
+    if (!PerformanceObserver.supportedEntryTypes?.includes(LONG_FRAME)) return undefined;
+    const observer = new PerformanceObserver(list => frames.push(...list.getEntries() as LongFrame[]));
+    // Buffered for the app's start, whose first frames were over before this ran.
+    observer.observe({ type: LONG_FRAME, buffered: true });
+    return observer;
+};
+
+const begin = (what: string, by: string, start: number, parts: Opening['parts']) => {
     finish('left for another page');
-    current = { what, start, parts, marks: new Map(), stalls: [], last: start || performance.now(), timer: setInterval(look, LOOK_MS) };
+    const frames: LongFrame[] = [];
+    current = { what, by, start, parts, marks: new Map(), stalls: [], frames, observer: watchFrames(frames), last: start || performance.now(),
+        timer: setInterval(look, LOOK_MS) };
 };
 
 /** A press on a card that opens this title's page: measured from the press (`titlePage.ts`). */
 export const titlePressed = (id: string) => {
-    if (layoutManager.tv) begin(TITLE_PAGE + id, pressed, TITLE);
+    if (layoutManager.tv) begin(TITLE_PAGE + id, 'a card', pressed, TITLE);
 };
 
 const viewComes = (view: HTMLElement) => {
@@ -167,7 +209,9 @@ const viewComes = (view: HTMLElement) => {
         // Opened another way (Home's More Info, an address, Back): since the press before it.
         const now = performance.now();
         const id = new URLSearchParams(window.location.hash.split('?')[1]).get('id');
-        begin(TITLE_PAGE + (id ?? 'of an entry'), now - pressed < PRESS_MS ? pressed : now, TITLE);
+        const recent = now - pressed < PRESS_MS;
+        const press = pressedBack ? 'Back' : 'another press';
+        begin(TITLE_PAGE + (id ?? 'of an entry'), recent ? press : 'an address', recent ? pressed : now, TITLE);
     }
     current!.view = view;
     mark(current!, 'view shown');
@@ -177,7 +221,11 @@ const viewComes = (view: HTMLElement) => {
 export const watchOpenings = () => {
     if (!layoutManager.tv) return;
     const press = (event: Event) => {
-        if (event.isTrusted && (event.type === 'click' || ['Enter', 'GoBack', 'Escape'].includes((event as KeyboardEvent).key))) pressed = event.timeStamp;
+        const { key } = event as KeyboardEvent;
+        const back = key === 'GoBack' || key === 'Escape';
+        if (!event.isTrusted || !(event.type === 'click' || key === 'Enter' || back)) return;
+        pressed = event.timeStamp;
+        pressedBack = back;
     };
     window.addEventListener('keydown', press, true);
     window.addEventListener('click', press, true);
@@ -185,7 +233,7 @@ export const watchOpenings = () => {
     // The browser keeps 250 requests unless told otherwise, and silently no more once it has them.
     performance.setResourceTimingBufferSize(1000);
     performance.addEventListener('resourcetimingbufferfull', () => performance.clearResourceTimings());
-    begin('Home as the app starts', 0, HOME);
+    begin('Home as the app starts', 'the app\'s start', 0, HOME);
     current!.marks.set('app script running', performance.now());
 };
 /* eslint-enable compat/compat */

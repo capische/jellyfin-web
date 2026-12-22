@@ -42,8 +42,11 @@ export const opensTitle = (target: Element, card: HTMLElement) => {
     if (card.getAttribute('data-action') === ItemAction.Link) return card.getAttribute('data-id');
     return card.getAttribute('data-action') === ItemAction.None ? seriesOf(card) : null;
 };
+/** The address that click opens, when it says more than the title: a series' page on an episode or a season (`Cell.tsx`). */
+export const opensPath = (target: Element, card: HTMLElement) =>
+    target.closest('a')?.getAttribute('href') ?? card.getAttribute('data-jfmod-opens') ?? '';
 /** Draws the page's first frame at the press (`titleFirst.tsx`, loaded with the title page's code once Home stands). */
-let drawFirst: ((id: string, type: string | undefined, client: ApiClient, read: Promise<BaseItemDto>) => void) | undefined;
+let drawFirst: ((id: string, type: string | undefined, client: ApiClient, read: Promise<BaseItemDto>, path: string) => void) | undefined;
 export const onTitlePressed = (draw: typeof drawFirst) => {
     drawFirst = draw;
 };
@@ -55,7 +58,7 @@ const readOpened = (target: Element, card: HTMLElement) => {
     const client = serverId ? ServerConnections.getApiClient(serverId) : ServerConnections.currentApiClient();
     if (!id || !client) return;
     const read: Promise<BaseItemDto> = openItemRead(client, client.getCurrentUserId(), id);
-    drawFirst?.(id, openedType(id), client, read);
+    drawFirst?.(id, openedType(id), client, read, opensPath(target, card));
     // Upstream's theme music asks for the same item as the page shows (`themeMediaPlayer.js`): it takes this read (ip.15).
     queryClient.query({ ...getItemQuery(ServerConnections.getApi(client.serverId()), id, client.getCurrentUserId()), queryFn: () => read })
         .catch(() => undefined);

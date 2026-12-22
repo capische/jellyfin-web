@@ -26,8 +26,8 @@ import { Button } from './Controls';
 import { DownloadMark } from './StateMark';
 import { TitleRow as Section } from './TitleRow';
 import { TrackField, ChooseRow } from './TrackField';
-import { readSections, readTitle, runTitleCommand, type TitleCard, type TitleCommand, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
-import { itemCommands, shareUserData, TITLE_OWN_USERDATA, type OwnUserData } from './titleCommands';
+import { itemText, readSections, readTitle, runTitleCommand, type TitleCard, type TitleCommand, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
+import { itemCommands, shareUserData, shownSource, TITLE_OWN_USERDATA, type OwnUserData } from './titleCommands';
 import { DesignMediaMarks, QuietTrack, videoQuiet } from './MediaMarks';
 import { fileSources, findSource, linesOfSize, sameItemId, streamMarks } from '../constants/versions';
 import { mainVideoStream } from '../constants/videoRange';
@@ -667,6 +667,17 @@ export const EpisodeTrackFields: FC<{ series: SeriesModel; placeholder?: React.R
         busy={!!isPlaceholderData} inert={!!inert || (!!isPlaceholderData && device !== 'tv')} set={set} />;
 };
 
+/** A movie's track line from its own item, as its page will draw it, once the language names are known; still (`inert`): the first
+ * frame's, and the page's until its own line has its final labels (ip.19). */
+export const MovieTracks: FC<{ item: BaseItemDto }> = ({ item }) => {
+    const { api } = useApi();
+    const names = useQuery(languageNamesQuery(api)).data;
+    const sources = useMemo(() => fileSources(item.MediaSources ?? []), [item.MediaSources]);
+    const source = shownSource(item);
+    if (!names || !source) return <TrackPlaceholder />;
+    return <SourceTracks id={item.Id ?? ''} sources={sources} source={source} names={names} inert set={() => undefined} />;
+};
+
 /** The source cell's disc and foot pill, forwarding the original card commands. */
 const PosterActions: FC<{ card: TitleCard; view: HTMLElement }> = ({ card, view }) => {
     const device = useContext(DesignContext);
@@ -825,7 +836,7 @@ type TitleModel = ReturnType<typeof readTitle>;
  * The reading text. On a computer's series and movie pages (ds.t20) the description is cut at 3 lines with "more" (below 1440 px
  * wide at 2, with no tagline) and the credits follow it; the facts move to About at the foot.
  */
-export const TitleReading: FC<{ type: string; model: TitleText; item?: BaseItemDto; redesign: boolean; facts?: React.ReactNode }> = ({ type, model, item, redesign, facts }) => {
+export const TitleReading: FC<{ type: string; model: TitleText; item?: BaseItemDto; redesign: boolean; drawn?: boolean; facts?: React.ReactNode }> = ({ type, model, item, redesign, drawn, facts }) => {
     const tv = useContext(DesignContext) === 'tv';
     const narrow = useNarrowComputer() && !tv;
     const flow = useFlowWindow() && !tv;
@@ -834,7 +845,7 @@ export const TitleReading: FC<{ type: string; model: TitleText; item?: BaseItemD
     // The TV cuts the description at 2 lines (round 6c) and keeps its tagline; round 7d's fit cuts further on a series page,
     // except in a window narrower than 4:3, where the page flows.
     const fit = fitOf(redesign, type, { tv, narrow, flow });
-    const lines = useFitLines(fit.base, overview, fit.fits && model.overview.length > 0);
+    const lines = useFitLines(fit.base, overview, fit.fits && model.overview.length > 0, drawn);
     return <div className='jfmod-titleReading'>
         {model.originalTitle && <div className='tags'>{model.originalTitle}</div>}
         <div className='jfmod-titleText'>{tagline && <p className='jfmod-tagline'>{model.tagline}</p>}{model.overview.length > 0 && <div ref={overview} className='overview'>
@@ -988,7 +999,7 @@ export const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: 
         const along = (element: HTMLElement, step: number) => {
             const row = element.closest<HTMLElement>('.actbar, .gpk');
             const items = Array.from(row?.querySelectorAll<HTMLElement>(row.matches('.actbar') ? 'button.focusable' : '.seg.focusable') ?? [])
-                .filter(item => item.offsetParent !== null && !item.matches(':disabled, .off'))
+                .filter(item => item.offsetParent !== null && !item.matches(':disabled, .off, [inert] *'))
                 .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
             const at = items.findIndex(item => item === element || item.contains(element));
             return at < 0 ? null : items[Math.max(0, Math.min(items.length - 1, at + step))];
@@ -1039,10 +1050,13 @@ const useDrawn = (known: boolean, art?: string) => {
         return () => clearTimeout(cap);
     }, []);
     const ready = known && (!art || loaded === art);
-    useEffect(() => {
+    // Counted from the page's own commit, and shown in the second frame itself: an ordinary effect and update each wait their turn
+    // behind the reads and scripts still arriving (ip.19).
+    useLayoutEffect(() => {
         if (!ready) return;
+        const show = () => flushSync(() => setDrawn(true));
         let frame = requestAnimationFrame(() => {
-            frame = requestAnimationFrame(() => setDrawn(true));
+            frame = requestAnimationFrame(show);
         });
         return () => cancelAnimationFrame(frame);
     }, [ready]);
@@ -1083,7 +1097,7 @@ const useTracksFinal = (view: HTMLElement, on: boolean) => {
 /**
  * The TV's and the computer's movie and series pages stand behind their first frame (`TitleFirst.tsx`, ip.12; on the TV since
  * ip.5): the page is shown when its controls are in, without waiting for the backdrop (it fades in), the stills or the ratings,
- * whose boxes are fixed. Until the item is read and the controller has filled its controls the page is not shown at all, the
+ * whose boxes are fixed. Until the item is read and the head's words are known (`words`) the page is not shown at all, the
  * one-second cap included: the first frame stands. On the TV a playable movie's track line keeps its room and is drawn once, final.
  */
 const placeheldPage = (device: string | false, type: string) => (device === 'tv' || device === 'computer') && hasTitleFirst(type);
@@ -1096,7 +1110,7 @@ const usePlaceheld = (view: HTMLElement, placeheld: boolean, known: boolean, art
     return {
         drawn,
         waitClass: trackWait ? ' jfmod-trackWait' : '',
-        trackHold: trackWait && <TrackPlaceholder />
+        trackHold: trackWait && <MovieTracks item={item} />
     };
 };
 
@@ -1354,8 +1368,12 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
     // The redesigned head's facts line holds its ratings' room; the older head (season, episode, person) gives it back.
     const stillsLoaded = useStillsLoaded(ref, series.active, shown, placeheld);
     // A discovered series' list on its way keeps the page hidden too (its loading row is for the one-second cap only).
-    const known = !!model.title && !series.pending && !series.loading && stillsLoaded && (redesign || ratingsSettled);
-    const { drawn, waitClass, trackHold } = usePlaceheld(view, placeheld, known, headArt, item, !!model.title);
+    // A series' head has its words from its item until upstream's hidden page is filled (ip.19), as its first frame has. A page whose
+    // first screen shows more of the hidden one waits for it: a movie's cast, and the poster of a title with no Backdrop.
+    const words: TitleText = useMemo(() => (!model.title && redesign && item && heroArt && environment.type === 'Series' ? itemText(item) : model),
+        [model, redesign, item, heroArt, environment.type]);
+    const known = !!words.title && !series.pending && !series.loading && stillsLoaded && (redesign || ratingsSettled);
+    const { drawn, waitClass, trackHold } = usePlaceheld(view, placeheld, known, headArt, item, !!words.title);
     useEffect(() => setShown(drawn), [drawn]);
     const footReady = useFootRows({ root: ref, view, state: foot.current, placeheld, type: environment.type, drawn, built, set: setBuilt }) || built !== null;
     useEffect(() => {
@@ -1431,12 +1449,12 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
         redesign={redesign} download={download} state={model} />;
     // A series' seasons are the slider's now: no season row (ds.t14).
     const sections = footSections(built ?? [], seriesPage, environment.type);
-    const reading = <TitleReading type={environment.type} model={model} item={item} redesign={redesign}
+    const reading = <TitleReading type={environment.type} model={words} item={item} redesign={redesign} drawn={drawn}
         facts={<TitleFacts view={view} type={environment.type} model={model} />} />;
     // A person's page takes the golden title head and rows on a computer (ds.t15); phone, tablet and TV keep its old head.
     const titleTop = environment.type !== 'Person' || device === 'computer';
     return <div ref={ref} className={rootClass(titleTop, redesign, seriesPage) + waitClass} style={drawn ? undefined : { opacity: 0, pointerEvents: 'none' }}>
-        <Screen1 redesign={redesign} series={series}><Head titleTop={titleTop} title={model.title} poster={model.image} art={headArt} lines={lines} pill={pill} wide={environment.type === 'Episode'} icon={environment.type === 'Person' ? 'person' : undefined}
+        <Screen1 redesign={redesign} series={series}><Head titleTop={titleTop} title={words.title} poster={model.image} art={headArt} lines={lines} pill={pill} wide={environment.type === 'Episode'} icon={environment.type === 'Person' ? 'person' : undefined}
             hero={redesign} reading={redesign && reading} fade={placeheld}>
             <Slot view={view} name='notice' />{trackHold}<Slot view={view} name='tracks' />
             {seriesMain && <EpisodeTrackFields series={series} />}

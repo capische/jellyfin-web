@@ -3533,6 +3533,30 @@ with several versions, a series with a Download button on screen, a series page 
 
 **ip.18 Home kept while Search is open, 2026-12-22: built (not accepted).** The user: "The home background refreshes and you can see it blink when you go search media and then use back back back". Cause: on the TV Home was kept (ip.3) only while a title page or the player was open; Search dropped it, so Back from Search built Home again: its rows went blank, then loading cards, then cards, and after a minute in Search (the reads' 60 s freshness) its hero also waited for Continue Watching to be read again (with the API slowed by 250 ms, the hero's room was empty for about 380 ms after Back). Search is now one of the routes that keep Home (`KEPT_ROUTES` in `integration/homeTab.ts`), so Back from Search, also through a title page (Search → title → Back → Back), shows the same hero, rows and card in its first frame. TV, Playwright Chromium, CPU 6×, Back from Search to Home, medians of 5: first frame with the hero 98 → 112 ms (the kept page is shown in one frame), first card 259 → 112 ms; after 65 s in Search with the API slowed by 250 ms, the hero 433 ms → in the first frame (79 ms). The focus after Back is unchanged (the bar's field, as before). The computer does not keep Home (ip.3 is the TV's), so there Back from Search still builds Home again and still blinks: one empty frame, then the hero (from cache, about 20 ms after the page, no fade), then Continue Watching as an empty row, loading cards and cards over about 230 ms (6×). Keeping Home on the computer too is a decision for the user (it holds Home's page in memory while other pages are open). Not run: real Chrome, the LG TV, TV 1280 × 720, the light theme, the Codex review. Guide: [poster card](design/guides/poster-card.md).
 
+**ip.19 The title page shown the moment it is ready, 2026-12-22: built (not accepted), gate 1.** The user: "Title page is still
+weirdly slow", then "start with the TV log change, then the title reveal". Two commits on web `perf/title-reveal`. (1) The TV's
+opening log names the three longest scripts under each stall, with their forced layout (long animation frames, Chromium 123 and
+later), what opened the page, and whether its item was read ahead. (2) The page was ready in its first render and then stood hidden:
+it waited for its name in upstream's hidden page, then its reveal queued behind the reads and scripts still arriving. It is now shown
+in the second frame after its commit. The name alone gained nothing measurable; the reveal's own frame is the gain. The description's
+fit counts from the lines it measured and runs once more in the reveal's commit (without that, 2 of 8 runs showed it uncut and the
+episode row moved 35 px). Movies, and titles without a Backdrop, still wait for the hidden page: their first screen draws its cast or poster.
+
+Page shown, Playwright Chromium, TV 1920 × 1080, CPU 20×, card rested 1 s, both builds in turn against staging's data (read only):
+series 1396 (1317–1454) → 1214 ms (1175–1231), 8 runs each; movie 1378 (1288–1429) → 1204 ms (1162–1233), 7 runs each, and its track
+line no longer blinks. Local charlie: series pressed at once 1446 → 1331 ms with overlapping ranges; computer at 6× 519 → 486 ms, within
+its noise. Checked on charlie: nothing moves after the page is shown on the series, season, episode, movie and person pages at TV
+1920 and 1280, computer 1440 and phone 390, and the remote's keys on the TV's movie and series. Not run: the LG TV, real Chrome, the
+light theme, the Codex review.
+
+**ip.20 The card's own episode in the first frame, 2026-12-22: built (not accepted), gate 1.** A Home episode card could open on
+another episode's button for a moment ("Resume S1:E1", then "Download S1:E3"), and an early OK would have pressed that one. The first
+frame is drawn before the address changes and read the episode from Home's address, so it fell back to the series' last opened
+episode. The card now carries the address it opens (`data-jfmod-opens`), and the first frame and the read ahead use it. Local charlie,
+Playwright Chromium, CPU 6×, every Home card that opens a series (11): the first frame named another episode than the page on 5 before
+and on none after, on the TV with the card rested 1 s, the TV pressed at once and the computer. Not run: an OK pressed during the
+first frame, a season card whose season is not the one last watched, the LG TV, real Chrome, the light theme, the Codex review.
+
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 
 The player's Subtitles list, the Size and Color of a subtitle in it, the second subtitle (Dual Subtitles) and the Subtitle

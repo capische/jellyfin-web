@@ -1,29 +1,16 @@
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
-import { QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { useApi } from 'hooks/useApi';
+import { QueryClientProvider } from '@tanstack/react-query';
 import React, { type FC, useContext, useEffect, useMemo, useRef } from 'react';
 import focusManager from 'components/focusManager';
 import { queryClient } from 'utils/query/queryClient';
 
-import { fileSources } from '../constants/versions';
 import { Head } from './Head';
 import { DesignContext, Root } from './Root';
 import { LoadingRow, useSeriesEpisodes, type SeriesModel } from './SeriesEpisodes';
 import { FactsLine } from './TitleAbout';
-import { EpisodeTrackFields, headPill, languageNamesQuery, rootClass, SourceTracks, TitlePill, TitleReading, useHeadCommands, useOwnUserData } from './TitlePage';
-import { shownSource } from './titleCommands';
+import { EpisodeTrackFields, headPill, MovieTracks, rootClass, TitlePill, TitleReading, useHeadCommands, useOwnUserData } from './TitlePage';
 import { itemText } from './titleModel';
 import { ActionsPlaceholder, CastPlaceholder, RatingsPlaceholder, TextPlaceholder, TrackPlaceholder } from './TitlePlaceholder';
-
-/** A movie's track line from its own item, as its page will draw it, once the language names are known; still (`inert`). */
-const MovieTracks: FC<{ item: BaseItemDto }> = ({ item }) => {
-    const { api } = useApi();
-    const names = useQuery(languageNamesQuery(api)).data;
-    const sources = useMemo(() => fileSources(item.MediaSources ?? []), [item.MediaSources]);
-    const source = shownSource(item);
-    if (!names || !source) return <TrackPlaceholder />;
-    return <SourceTracks id={item.Id ?? ''} sources={sources} source={source} names={names} inert set={() => undefined} />;
-};
 
 /** The track line once the controls are drawn, a series' its episode to watch's; its shapes until then. */
 const FirstTracks: FC<{ item?: BaseItemDto; series?: SeriesModel }> = ({ item, series }) => {
@@ -34,6 +21,8 @@ const FirstTracks: FC<{ item?: BaseItemDto; series?: SeriesModel }> = ({ item, s
 
 interface FirstProps {
     type: string;
+    /** The address the page opens at, which says the episode a series starts on. */
+    path: string;
     item?: BaseItemDto;
     art?: string;
     /** The title has a file: its controls and tracks are drawn; one with none keeps their shapes until its page knows its download. */
@@ -46,13 +35,13 @@ interface FirstProps {
     pressMore: () => void;
 }
 
-const FirstContent: FC<FirstProps> = ({ type, item: read, art, tracks, host, takePress, pressMore }) => {
+const FirstContent: FC<FirstProps> = ({ type, path, item: read, art, tracks, host, takePress, pressMore }) => {
     const device = useContext(DesignContext);
     const series = type === 'Series';
     const ref = useRef<HTMLDivElement>(null);
     const item = useOwnUserData(ref, read);
     const text = useMemo(() => item && itemText(item), [item]);
-    const episodes = useSeriesEpisodes(series ? item : undefined);
+    const episodes = useSeriesEpisodes(series ? item : undefined, undefined, path);
     const commands = useHeadCommands(undefined, item, type);
     // The controls once what they show is known: a series' episodes (its main button is the episode to watch), a movie's file.
     const ready = !!item && (series ? !episodes.pending : tracks);
