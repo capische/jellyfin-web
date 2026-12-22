@@ -48,19 +48,15 @@ const allCast = (results: { data?: Record<string, string> }[]) => Object.assign(
 /**
  * How many cards one page reads, per kind (sr.1): the grid's columns times the rows that fill two screens, the one in view and the
  * one the load-more observer looks ahead to, so the first page draws the screen and does not ask for the second at once. Measured
- * on the grid's first cell (a skeleton while the first page loads), so the same code fits the computer, the TV and the phone. A grid
- * of skeletons alone is laid out narrower than the results (it has no content of its own), so the columns come from it and the
- * cell's width from the results; the poster grows with the width at its own aspect, the caption keeps its height.
+ * on the grid's first cell (a skeleton while the first page loads, laid out at the size of the card that replaces it, sr.3), so the
+ * same code fits the computer, the TV and the phone.
  */
 const screenful = (results: HTMLElement | null) => {
     const cell = results?.querySelector<HTMLElement>('.searchgrid .cell');
-    const poster = cell?.querySelector<HTMLElement>('.post');
     const grid = cell?.parentElement;
-    if (!results || !grid || !cell.offsetWidth || !poster?.offsetWidth) return LIBRARY_PAGE;
+    if (!grid || !cell.offsetWidth || !cell.offsetHeight) return LIBRARY_PAGE;
     const columns = Math.max(1, Math.round(grid.clientWidth / cell.offsetWidth));
-    const width = results.clientWidth / columns;
-    const height = cell.offsetHeight + (width - cell.offsetWidth) * poster.offsetHeight / poster.offsetWidth;
-    return columns * Math.ceil(2 * window.innerHeight / height);
+    return columns * Math.ceil(2 * window.innerHeight / cell.offsetHeight);
 };
 
 /** Upstream's own search, read only when the plugin is down or its browse failed, so the page still finds the library. */

@@ -453,8 +453,10 @@
 .jfmod-homeRowRoot & .tile { padding: calc(var(--jfmod-s1) / 2); }
 
 /* A loading card is as tall as the card that takes its place, so a row never grows under the eye (the user, 2026-11-25): the
-   caption's 2Bφ² less the three loading lines' 2Bφ is 2B (φ² − φ = 1), on every layout at its own B. */
-.jfmod-homeRowRoot & .jfmod-loadingCell .tile::after {
+   caption's 2Bφ² less the three loading lines' 2Bφ is 2B (φ² − φ = 1), on every layout at its own B. Search's loading cards too
+   (sr.3): its caption is the same three lines. */
+.jfmod-homeRowRoot & .jfmod-loadingCell .tile::after,
+.searchresults .jfmod-loadingCell .tile::after {
     content: '';
     display: block;
     height: 2em;
@@ -476,7 +478,14 @@
     padding: calc(var(--jfmod-s1) - var(--jfmod-s2) / 2) var(--jfmod-gut) var(--jfmod-s2);
 }
 
-.searchresults .searchgrid { margin: 0 calc(var(--jfmod-s1) / -2); }
+/* The grid is a flex item of upstream's flex `.itemsContainer`: it takes the whole row and no more, so loading cards alone, which
+   have no width of their own, are laid out at the cards' share, and a long one-line title does not widen the cards past the
+   window (sr.3). */
+.searchresults .searchgrid {
+    flex-grow: 1;
+    min-width: 0;
+    margin: 0 calc(var(--jfmod-s1) / -2);
+}
 .searchresults .tile { padding: calc(var(--jfmod-s2) / 2) calc(var(--jfmod-s1) / 2); }
 &.dev-tablet .searchresults .searchgrid .cell.p { width: 33.333%; }
 
