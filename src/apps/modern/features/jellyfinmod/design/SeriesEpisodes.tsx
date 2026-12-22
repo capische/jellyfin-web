@@ -45,6 +45,8 @@ export interface SeriesEpisode {
     hasFile: boolean;
     /** The air date words of an episode not aired yet ("14 Nov", with the year when it is not this one). */
     airs?: string;
+    /** A TMDB title not in the library (ds.t26): the episode's TMDB page, which its title opens; it has no file state to mark. */
+    tmdbPage?: string;
 }
 
 /** An episode's chosen file and stream indexes (Jellyfin's `MediaStream.Index`; -1 is subtitles off); unset is the file's default. */
@@ -126,8 +128,26 @@ const firstToWatchIn = (episodes: SeriesEpisode[], season: number) => {
     return unwatched >= 0 ? unwatched : episodes.findIndex(episode => episode.season === season);
 };
 
-/** The series page's episodes, the selected one, and what its main button does (title-pages.md, ds.t14). */
-export const useSeriesEpisodes = (series?: BaseItemDto) => {
+/**
+ * A TMDB title's season on its page before it is added (ds.t26): its episodes, every season for the pill's list, and the season
+ * the list opens (a read of that season's episodes).
+ */
+export interface BrowseSeason {
+    /** Undefined until the first season is read. */
+    episodes?: SeriesEpisode[];
+    seasons: { number: number; count: number }[];
+    open: (season: number) => void;
+}
+
+/** TMDB's episodes of one season as the row's cards (ds.t26), with each one's TMDB page. */
+export const tmdbSeasonEpisodes = (episodes: EntryEpisode[], ratings: Record<string, number> | null | undefined, page: (season: number, number: number) => string, fallback?: string): SeriesEpisode[] =>
+    episodes.map(episode => ({ key: 'tmdb:' + episode.tmdbId, season: episode.seasonNumber, number: episode.episodeNumber, title: episode.title,
+        ticks: episode.runtimeMinutes ? episode.runtimeMinutes * 600000000 : null, rating: ratings?.[episode.tmdbId],
+        image: getTmdbImage(episode.stillPath, 'w500') ?? fallback, played: false, hasFile: false, airs: airsLabel(episode.airDate),
+        tmdbPage: page(episode.seasonNumber, episode.episodeNumber) })).sort(order);
+
+/** The series page's episodes, the selected one, and what its main button does (title-pages.md, ds.t14). `browse` stands in for a TMDB title's. */
+export const useSeriesEpisodes = (series?: BaseItemDto, browse?: BrowseSeason) => {
     const { api, user } = useApi();
     const userId = user?.Id ?? '';
     const seriesId = series?.Type === 'Series' ? series.Id ?? '' : '';
@@ -149,8 +169,9 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     const backdropTag = series?.BackdropImageTags?.[0];
     const fallback = api && seriesId && backdropTag ?
         `${api.basePath}/Items/${encodeURIComponent(seriesId)}/Images/Backdrop/0?fillWidth=640&quality=90&tag=${encodeURIComponent(backdropTag)}` : undefined;
-    const episodes = useMemo(() => (natives.data && api ? mergeEpisodes(api.basePath, natives.data, detail.data?.episodes, fallback) : []),
-        [api, natives.data, detail.data?.episodes, fallback]);
+    const browseEpisodes = browse?.episodes;
+    const episodes = useMemo(() => browseEpisodes ?? (natives.data && api ? mergeEpisodes(api.basePath, natives.data, detail.data?.episodes, fallback) : []),
+        [browseEpisodes, api, natives.data, detail.data?.episodes, fallback]);
     // A series with no episode yet whose full list the plugin is still reading (`episodeListLoaded` false; the page's own load,
     // shared here): the row holds its place with loading cards instead of the page showing none (the user, 2026-11-26).
     const listEntry = episodes.length === 0 && detail.data?.episodeListLoaded === false ? entryId : '';
@@ -204,7 +225,7 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     // and the page is laid out as a series' (the user, 2026-11-26: Peaky Blinders showed no episodes for a couple of seconds).
     const loading = episodes.length === 0 && (pending || (!!listEntry && listDone !== listEntry));
     return { episodes, selected, selectedIndex, select: setChosen, play, download, canAcquire, active: episodes.length > 0, loading,
-        showsPlay: !!selected?.hasFile, tracks, setTracks, pending };
+        showsPlay: !!selected?.hasFile, tracks, setTracks, pending, browse };
 };
 export type SeriesModel = ReturnType<typeof useSeriesEpisodes>;
 
@@ -394,7 +415,7 @@ const EpisodeCard: FC<{ episode: SeriesEpisode; selected: boolean; boundary: boo
     const device = useContext(DesignContext);
     const tv = device === 'tv';
     const link = device === 'computer' && episode.item?.Id ?
-        `#/details?id=${encodeURIComponent(episode.item.Id)}&serverId=${encodeURIComponent(episode.item.ServerId ?? '')}` : undefined;
+        `#/details?id=${encodeURIComponent(episode.item.Id)}&serverId=${encodeURIComponent(episode.item.ServerId ?? '')}` : device === 'computer' && episode.tmdbPage || undefined;
     return <div role='button' tabIndex={0} aria-pressed={selected} data-season={episode.season} data-key={episode.key}
         aria-label={`S${episode.season}:E${episode.number ?? ''} ${episode.title}`}
         className={'cell w focusable ecard' + (onDownload ? ' act' : '') + (selected ? ' sel' : '') + (boundary ? ' sfirst' : '') + (download ? ' jfmod-pdOn' : '')}
@@ -404,7 +425,7 @@ const EpisodeCard: FC<{ episode: SeriesEpisode; selected: boolean; boundary: boo
                 {episode.played && <span className='pill2 tick'><Icon name='check' /></span>}
                 {episode.airs && <span className='cmark glassy air'>Airs {episode.airs}</span>}
                 {moving && <span className='cmark glassy' data-ds-download=''><DownloadMark progress={download} size='card' /></span>}
-                {!episode.airs && !episode.hasFile && !moving && <span className='cmark glassy' data-ds-state-kind='not-downloaded' title='Not Downloaded'><DownloadMark kind='not-downloaded' size='card' /></span>}
+                {!episode.airs && !episode.hasFile && !moving && !episode.tmdbPage && <span className='cmark glassy' data-ds-state-kind='not-downloaded' title='Not Downloaded'><DownloadMark kind='not-downloaded' size='card' /></span>}
             </span>
             <ProgressDisc state={download ? discState(download) : null} />
             {!!episode.progress && <span className='prog'><i style={{ width: episode.progress + '%' }} /></span>}
@@ -730,8 +751,8 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
     useEffect(() => setStart(undefined), [seriesKey]);
     // It opens with the selected episode in the first slot, as the keys keep it (the user, 2026-11-23).
     const first = Math.max(0, Math.min(start ?? opened.current.index, total - 1));
-    const seasons = useMemo(() => [...new Set(episodes.map(episode => episode.season))]
-        .map(number => ({ number, count: episodes.filter(episode => episode.season === number).length })), [episodes]);
+    const seasons = useMemo(() => series.browse?.seasons ?? [...new Set(episodes.map(episode => episode.season))]
+        .map(number => ({ number, count: episodes.filter(episode => episode.season === number).length })), [series.browse?.seasons, episodes]);
     const close = useCallback(() => setOpen(false), []);
     // The season list opens on the current season, not the first (the user, 2026-11-21); after Menu's own autofocus.
     useLayoutEffect(() => {
@@ -775,7 +796,8 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         {open && pill.current && <Menu close={close} label='Seasons' anchor={pill.current} anchored>
             {seasons.map(item => <button type='button' key={item.number} className={'mi focusable' + (item.number === season ? ' sel' : '')} onClick={() => {
                 close();
-                setStart(episodes.findIndex(episode => episode.season === item.number));
+                if (series.browse) series.browse.open(item.number);
+                else setStart(episodes.findIndex(episode => episode.season === item.number));
             }}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
         </Menu>}
         <div ref={row} className='erail' data-first={first} onTouchStart={event => { swipeFrom.current = event.touches[0].clientX; }} onTouchEnd={swipe}>
@@ -845,8 +867,8 @@ const EpisodeStripRow: FC<{ series: SeriesModel }> = ({ series }) => {
     const { episodes, selectedIndex } = series;
     const downloads = useEpisodeDownloads(episodes);
     const total = episodes.length;
-    const seasons = useMemo(() => [...new Set(episodes.map(episode => episode.season))]
-        .map(number => ({ number, count: episodes.filter(episode => episode.season === number).length })), [episodes]);
+    const seasons = useMemo(() => series.browse?.seasons ?? [...new Set(episodes.map(episode => episode.season))]
+        .map(number => ({ number, count: episodes.filter(episode => episode.season === number).length })), [series.browse?.seasons, episodes]);
     // Where each card lands once the selection has grown (Bφ⁵ stills Bφ⁻¹ apart, the selected one Bφ⁶), from the design's values,
     // since the cards are still resizing when the strip has to know; `shown` is the room between the two lines.
     const geometry = (selected = selectedIndex) => {
@@ -1006,7 +1028,8 @@ const EpisodeStripRow: FC<{ series: SeriesModel }> = ({ series }) => {
         {open && pill.current && <Menu close={close} label='Seasons' anchor={pill.current} anchored>
             {seasons.map(item => <button type='button' key={item.number} className={'mi focusable' + (item.number === season ? ' sel' : '')} onClick={() => {
                 close();
-                slide(geometry().left(episodes.findIndex(episode => episode.season === item.number)));
+                if (series.browse) series.browse.open(item.number);
+                else slide(geometry().left(episodes.findIndex(episode => episode.season === item.number)));
             }}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
         </Menu>}
         <div ref={frame} className='jfmod-epFrame'>

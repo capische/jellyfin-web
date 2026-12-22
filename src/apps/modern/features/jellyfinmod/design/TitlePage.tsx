@@ -79,7 +79,7 @@ const Labelled: FC<{ parts: InlinePart[]; label?: string }> = ({ parts, label })
  * at 3; round 7d's fit cuts a series page further; a movie on a computer shows it whole, with no "more" (the user, 2026-11-25:
  * the hero grows with it); a window narrower than 4:3 flows.
  */
-const fitOf = (redesign: boolean, type: string | undefined, view: { tv: boolean; narrow: boolean; flow: boolean }) => {
+export const fitOf = (redesign: boolean, type: string | undefined, view: { tv: boolean; narrow: boolean; flow: boolean }) => {
     const movie = redesign && !view.flow && !view.tv && !view.narrow && type === 'Movie';
     if (movie) return { base: 99, fits: false };
     return { base: redesign && (view.narrow || view.tv) ? 2 : 3, fits: redesign && !view.flow && type === 'Series' };
@@ -90,7 +90,7 @@ const fitOf = (redesign: boolean, type: string | undefined, view: { tv: boolean;
  * 2026-11-10: the description at 3 lines, Tags at 1). A text that fits gets neither. With `computer` a computer cuts it too (ds.t20:
  * Tags on every title page, a series' description); the TV shows it whole.
  */
-const Clamp: FC<{ lines: number; className?: string; computer?: boolean; children: React.ReactElement }> = ({ lines, className, computer, children }) => {
+export const Clamp: FC<{ lines: number; className?: string; computer?: boolean; children: React.ReactElement }> = ({ lines, className, computer, children }) => {
     const device = useContext(DesignContext);
     const clamps = device === 'phone' || device === 'tablet' || (!!computer && (device === 'computer' || device === 'tv'));
     const text = useRef<HTMLDivElement>(null);
@@ -735,7 +735,7 @@ const TitleLines: FC<{ view: HTMLElement; model: TitleModel; type: string; item?
  * them, OK opens one) → the season pill → the row (selected episode) → Cast, Up retracing it to the control last focused in each. The row's own keys are `useTvKeys`. On a computer the app has no arrow navigation, so the
  * other arrows move the focus here as the TV's does; the mouse is untouched.
  */
-const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: boolean) => {
+export const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: boolean) => {
     useEffect(() => {
         const node = root.current;
         if (!on || !node) return;

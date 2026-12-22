@@ -1,15 +1,25 @@
-import React, { type FC, type ReactNode, useContext, useState } from 'react';
+import type { Api } from '@jellyfin/sdk/lib/api';
+import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
+import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import React, { type FC, type ReactNode, useContext, useMemo, useRef, useState } from 'react';
 import datetime from 'scripts/datetime';
 import globalize from 'lib/globalize';
 import type { TmdbDetailsProps } from '../components/TmdbDetails';
 import { crewCards, roleLabel } from '../components/EntryEpisodeDetails';
+import RatingsGroup from '../components/RatingsGroup';
+import { getDiscoverTitle } from '../api/modApi';
 import { getTmdbImage, getTmdbPath } from '../utils/entryLinks';
-import type { EntryEpisode } from '../types/entry';
+import type { EntryEpisode, TmdbMetadata } from '../types/entry';
+import type { Rating } from '../types/ratings';
 import { Root, DesignContext } from './Root';
 import { Head } from './Head';
 import { Icon } from './Icon';
 import { TitleRow as Section } from './TitleRow';
 import { Poster } from './Poster';
+import { EpisodeStrip, tmdbSeasonEpisodes, useSeriesEpisodes, type BrowseSeason } from './SeriesEpisodes';
+import { About, Credits, FactsLine, useFitLines, useFlowWindow, useNarrowComputer } from './TitleAbout';
+import { Clamp, fitOf, useDpad } from './TitlePage';
 
 const yearOf = (date?: string | null) => date?.slice(0, 4);
 const shortDate = (date: string) => datetime.toLocaleDateString(datetime.parseISO8601Date(date, false));
@@ -43,9 +53,121 @@ const EpisodeRow: FC<{ episode: EntryEpisode; rating?: number; href: string }> =
     </a>;
 };
 
+const certificationOf = (metadata: TmdbMetadata) => (metadata.certifications.find(item => item.country === 'US') ?? metadata.certifications[0])?.rating;
+const seasonRank = (season: number) => (season > 0 ? season : Number.MAX_SAFE_INTEGER);
+
+/** The fields of a Jellyfin item that the title page's facts line and credits read (TitleAbout), from TMDB's answer. */
+const tmdbItem = (metadata: TmdbMetadata, serverId: string): BaseItemDto => ({
+    Id: `tmdb-${metadata.mediaType}-${metadata.tmdbId}`, ServerId: serverId,
+    Type: metadata.mediaType === 'movie' ? BaseItemKind.Movie : BaseItemKind.Series,
+    ProductionYear: metadata.premiereDate ? Number(metadata.premiereDate.slice(0, 4)) || undefined : undefined,
+    Genres: metadata.genres, OfficialRating: certificationOf(metadata),
+    RunTimeTicks: metadata.mediaType === 'movie' && metadata.runtimeMinutes ? metadata.runtimeMinutes * 600000000 : undefined,
+    ChildCount: metadata.mediaType === 'series' ? metadata.seasons.filter(season => season.number > 0).length : undefined,
+    People: (metadata.cast ?? []).slice().sort((a, b) => a.order - b.order).map(person => ({ Name: person.name, Type: 'Actor' }))
+});
+
+/**
+ * A series' episodes on its page before it is added (ds.t26): the first season TMDB has episodes for, then the one chosen from the
+ * season pill; one read of the plugin's TMDB title per season shown, kept while the next one is read.
+ */
+const useBrowseSeason = (api: Api, metadata: TmdbMetadata, serverId: string): { browse?: BrowseSeason; loading: boolean } => {
+    const seasons = useMemo(() => metadata.seasons.filter(season => season.episodeCount > 0)
+        .sort((a, b) => seasonRank(a.number) - seasonRank(b.number)).map(season => ({ number: season.number, count: season.episodeCount })), [metadata.seasons]);
+    const [chosen, setChosen] = useState<number>();
+    const season = chosen ?? (seasons.length ? seasons[0].number : undefined);
+    const series = metadata.mediaType === 'series' && season !== undefined;
+    const read = useQuery({
+        queryKey: ['JellyfinMod', api.basePath, 'DiscoverTitle', 'series', metadata.tmdbId, season],
+        queryFn: ({ signal }) => getDiscoverTitle(api, { type: 'series', tmdbId: metadata.tmdbId, season }, { signal }),
+        enabled: series, staleTime: 5 * 60 * 1000, retry: false, placeholderData: keepPreviousData
+    });
+    const answer = read.data;
+    const episodes = useMemo(() => answer && tmdbSeasonEpisodes(answer.episodes ?? [], answer.metadata.episodeRatings,
+        (number, episode) => '#' + getTmdbPath('series', metadata.tmdbId, serverId, number, episode), getTmdbImage(metadata.backdropPath, 'w300')),
+    [answer, metadata.tmdbId, metadata.backdropPath, serverId]);
+    const browse = useMemo(() => (series ? { episodes, seasons, open: setChosen } : undefined), [series, episodes, seasons]);
+    return { browse, loading: series && read.isPending };
+};
+
+/** About's facts for a TMDB title: Directed or Created by, Writers, Producers, Genres and the age rating. */
+const aboutFacts = (data: TmdbDetailsProps['data'], by: string[], byWords: string) => {
+    const names = (type: string) => [...new Set(data.crew.filter(person => person.type === type).map(person => person.name))];
+    const writers = names('Writer');
+    const producers = names('Producer');
+    const certification = certificationOf(data.metadata);
+    return [by.length > 0 && { label: byWords, value: by.join(', ') },
+        writers.length > 0 && { label: writers.length > 1 ? 'Writers' : 'Writer', value: writers.join(', ') },
+        producers.length > 0 && { label: 'Producers', value: producers.join(', ') },
+        data.metadata.genres.length > 0 && { label: 'Genres', value: data.metadata.genres.join(', ') },
+        certification && { label: 'Age rating', value: certification }].filter(fact => !!fact) as { label: string; value: string }[];
+};
+
+/** TMDB's score as its own site shows it, a percent (ratings.md: the pill shows TMDb only until the title is in the library). */
+const tmdbRatings = (metadata: TmdbMetadata): Rating[] => (metadata.communityRating ? [{ source: 'tmdb', value: metadata.communityRating * 10,
+    scale: 'percent', votes: metadata.voteCount, provider: 'tmdb', stale: false }] : []);
+
+/**
+ * ds.t26 (the user, 2026-12-22; workspace reviews/add-to-library/mockup): a TMDB movie or series not in the library, on a computer
+ * and the TV, draws the library title page's hero (ds.t20) from TMDB's answer: the facts line, the TMDb ratings pill, Add to
+ * Library alone in Play's glass, the description and credits, a series' season pill and episode row; Cast and About below.
+ */
+const TitleHero: FC<TmdbDetailsProps & { add: ReactNode }> = ({ api, data, serverId, add }) => {
+    const { metadata, crew, creators } = data;
+    const tv = useContext(DesignContext) === 'tv';
+    const root = useRef<HTMLDivElement>(null);
+    const overview = useRef<HTMLDivElement>(null);
+    const movie = metadata.mediaType === 'movie';
+    const item = useMemo(() => tmdbItem(metadata, serverId), [metadata, serverId]);
+    const season = useBrowseSeason(api, metadata, serverId);
+    // The loading row holds the episode row's room while the season is read (the hero is drawn at once).
+    const series = { ...useSeriesEpisodes(undefined, season.browse), ...(season.loading && { loading: true }) };
+    const row = series.active || series.loading;
+    const narrow = useNarrowComputer() && !tv;
+    const flow = useFlowWindow() && !tv;
+    const fit = fitOf(true, row ? 'Series' : 'Movie', { tv, narrow, flow });
+    const lines = useFitLines(fit.base, overview, fit.fits && !!metadata.overview);
+    useDpad(root, true, tv);
+    const by = movie ? [...new Set(crew.filter(person => person.type === 'Director').map(person => person.name))] : creators;
+    const byWords = movie ? 'Directed by' : 'Created by';
+    const ratings = tmdbRatings(metadata);
+    const actors = (metadata.cast ?? []).slice().sort((a, b) => a.order - b.order);
+    const reading = <div className='jfmod-titleReading'>
+        <div className='jfmod-titleText'>{metadata.overview && <div ref={overview} className='overview'>
+            <Clamp lines={lines} computer><p data-ds-overview=''>{metadata.overview}</p></Clamp></div>}</div>
+        <Credits item={item} byWords={byWords} by={by.length > 0 && by.join(', ')} />
+    </div>;
+    const lineOfFacts = <FactsLine item={item}><div className='jfmod-metaRatings'>
+        <RatingsGroup ratings={ratings} sources={['tmdb']} ready wanted={ratings.length > 0}
+            title={{ title: metadata.title, movie, imdbId: metadata.imdbId, tmdbId: metadata.tmdbId }} />
+    </div></FactsLine>;
+    const pill = <div className='actbar focuscontainer-x jfmod-split'><div className='jfmod-glP glassy nf'>{add}</div></div>;
+    return <div ref={root} className={'jfmod-titleTop jfmod-titleE' + (row ? '' : ' jfmod-titleMovie')}>
+        <div className={'jfmod-screen1' + (row ? ' jfmod-screenRow' : '')}>
+            <Head titleTop hero title={metadata.title} art={getTmdbImage(metadata.backdropPath, 'w1280')} poster={getTmdbImage(metadata.posterPath, 'w500')}
+                lines={lineOfFacts} pill={pill} reading={reading}>{null}</Head>
+            {row && <EpisodeStrip series={series} />}
+        </div>
+        <div className='plain titlefoot'>
+            {actors.length > 0 && <Section title='Cast' name='cast'>{actors.map(person => <BrowseCell key={`${person.id}:${person.order}`} person
+                image={getTmdbImage(person.profilePath, 'w185')} title={person.name} second={person.character || globalize.translate('Actor')} />)}</Section>}
+            <About title={metadata.title} facts={aboutFacts(data, by, byWords)} file={{ sources: [], onSelect: () => undefined }} />
+        </div>
+    </div>;
+};
+
+/** ds.t26: a computer's and the TV's movie and series page take the hero; the phone, a season's and an episode's page keep the poster head. */
+const BrowseContent: FC<TmdbDetailsProps & { add: ReactNode }> = props => {
+    const device = useContext(DesignContext);
+    if ((device === 'computer' || device === 'tv') && props.season === undefined) return <TitleHero {...props} />;
+    return <PosterBrowsePage {...props} />;
+};
+
+export const BrowsePage: FC<TmdbDetailsProps & { add: ReactNode }> = props => <Root><BrowseContent {...props} /></Root>;
+
 /** ds2.js P.browse and ds.js season episode rows, with the existing TMDB response and Add command. */
 // eslint-disable-next-line sonarjs/cognitive-complexity -- direct rendering of the source page variants.
-export const BrowsePage: FC<TmdbDetailsProps & { add: ReactNode }> = ({ data, serverId, season, episode: number, add }) => {
+const PosterBrowsePage: FC<TmdbDetailsProps & { add: ReactNode }> = ({ data, serverId, season, episode: number, add }) => {
     const { metadata, crew, creators } = data;
     const episodes = (data.episodes ?? []).slice().sort((a, b) => a.episodeNumber - b.episodeNumber);
     const episode = number === undefined ? undefined : episodes.find(item => item.episodeNumber === number);
@@ -63,7 +185,7 @@ export const BrowsePage: FC<TmdbDetailsProps & { add: ReactNode }> = ({ data, se
     const namesOf = (type: string) => [...new Set(detailCrew.filter(person => person.type === type).map(person => person.name))];
     const directors = namesOf('Director');
     const writers = namesOf('Writer');
-    const certification = (metadata.certifications.find(item => item.country === 'US') ?? metadata.certifications[0])?.rating;
+    const certification = certificationOf(metadata);
     let byContent: ReactNode;
     if (season !== undefined) byContent = <><a href={seriesHref}>{metadata.title}</a>{isEpisode && <> › <a href={seasonHref(season)}>{seasonName}</a></>}</>;
     else if (directors.length) byContent = <>Directed by <u>{directors.join(', ')}</u></>;
@@ -85,7 +207,7 @@ export const BrowsePage: FC<TmdbDetailsProps & { add: ReactNode }> = ({ data, se
     const cast = [...(metadata.cast ?? []).map(person => ({ key: `cast:${person.id}:${person.order}`, name: person.name,
         role: roleLabel('Actor', person.character), profilePath: person.profilePath })), ...crewCards(detailCrew)];
     const guests = episode?.credits?.guestStars ?? [];
-    return <Root><Head art={getTmdbImage(metadata.backdropPath, 'w1280')}
+    return <><Head art={getTmdbImage(metadata.backdropPath, 'w1280')}
         poster={getTmdbImage(isEpisode ? episode?.stillPath : tmdbSeason?.posterPath || metadata.posterPath, 'w500')}
         title={title} lines={lines} wide={isEpisode} pill={<div className='actbar glassy focuscontainer-x'>{add}</div>}>
         <div className='overview'>{overview && <p>{overview}</p>}
@@ -110,5 +232,5 @@ export const BrowsePage: FC<TmdbDetailsProps & { add: ReactNode }> = ({ data, se
                 image={getTmdbImage(item.stillPath, 'w300')} title={`${item.episodeNumber}. ${item.title}`}
                 second={item.airDate ? shortDate(item.airDate) : undefined} href={episodeHref(item.episodeNumber)} />)}
         </Section>}
-    </div></Root>;
+    </div></>;
 };
