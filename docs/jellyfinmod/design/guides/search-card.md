@@ -1,5 +1,7 @@
 # Search card
 
+**Movies and shows only (sr.2), the user 2026-12-21 ("just titles of tv shows and movies (for now)"; "take People and Episodes out of search"), built, not accepted.** The People and Episodes rows under the grid are gone; the page reads only the library's movies and shows and TMDB's. Studios and Collections stay out too. Upstream's full search still runs only when the plugin is down or its browse failed.
+
 **Library first (sr.1), the user 2026-12-21 ("I would expect local media to pop out fast"), built, not accepted.** The library's
 cards draw as soon as the library answers, 0.2 s after the last key; they no longer wait for TMDB. TMDB, and the People and Episodes
 rows under the grid, are read once the term has rested 1 s, so letters chosen less than a second apart on the TV read only the
