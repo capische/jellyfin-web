@@ -89,7 +89,7 @@ const Labelled: FC<{ parts: InlinePart[]; label?: string }> = ({ parts, label })
  * a narrow computer at 2, others at 3; round 7d's fit cuts a series page further; a movie on a computer shows it whole, with no
  * "more" (the user, 2026-11-25: the hero grows with it); a window narrower than 4:3 flows.
  */
-const fitOf = (redesign: boolean, type: string | undefined, view: { tv: boolean; narrow: boolean; flow: boolean }) => {
+export const fitOf = (redesign: boolean, type: string | undefined, view: { tv: boolean; narrow: boolean; flow: boolean }) => {
     const movie = redesign && !view.flow && !view.tv && !view.narrow && type === 'Movie';
     if (movie) return { base: 99, fits: false };
     let base = 3;
@@ -108,7 +108,7 @@ interface ClampFull { title: string; tagline?: string; text: React.ReactNode }
  * the whole text in a dialog (TVR34, the user 2026-12-13: "if more text is too big - let's do 4b"); Back, or OK on Close, returns
  * the ring to "more".
  */
-const Clamp: FC<{ lines: number; className?: string; computer?: boolean; full?: ClampFull; children: React.ReactElement }> = ({ lines, className, computer, full, children }) => {
+export const Clamp: FC<{ lines: number; className?: string; computer?: boolean; full?: ClampFull; children: React.ReactElement }> = ({ lines, className, computer, full, children }) => {
     const device = useContext(DesignContext);
     const clamps = device === 'phone' || device === 'tablet' || (!!computer && (device === 'computer' || device === 'tv'));
     const text = useRef<HTMLDivElement>(null);
@@ -942,7 +942,7 @@ const TitleLines: FC<{ view: HTMLElement; model: TitleModel; type: string; item?
  * other arrows move the focus here as the TV's does; the mouse is untouched. On the TV a cut description's "more" is a stop between
  * the track controls and the season pill (TVR34, the user 2026-12-13); Left and Right keep it.
  */
-const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: boolean) => {
+export const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: boolean) => {
     useEffect(() => {
         const node = root.current;
         if (!on || !node) return;
