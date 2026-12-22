@@ -36,7 +36,8 @@ export const confirmVersionRemoval = (name: string, version: Pick<VersionDto, 'i
     // names and labels from metadata are escaped: never markup, never a working button (whole-review P1 11).
     text: (lead ? `<b>${escapeHtml(lead)}</b><br><br>` : '') + escapeHtml(removeVersionText(name, version, mediaType)),
     confirmText: version.isLast ? 'Remove the Last Copy' : 'Remove This Version',
-    primary: 'delete'
+    primary: 'delete',
+    card: true
 });
 
 /** Removes one file through the plugin's guarded removal; a refusal rejects with its words in `jfmodMessage`. */

@@ -50,6 +50,6 @@ export const askForSpace = ({ quality, release, size, disk }: Shortage): Promise
         <Button kind='main' initialFocus className='wide-btn first' data-choice='space' onClick={choose(true)}>Free Up Space</Button>
         <div className='help'>Shows what is on this disk, watched longest ago first, with Remove beside each.</div>
         <Button className='wide-btn' data-choice='other' onClick={choose(false)}>Choose Another Release</Button>
-    </DialogContent>, close, false, undefined, 'jfmod-spacePortal');
+    </DialogContent>, close, false, undefined, 'jfmod-cardPortal');
     return dialogHelper.open(host).then(() => free);
 };

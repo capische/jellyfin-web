@@ -148,7 +148,7 @@
 }
 
 /* A question about the release under it, so on every layout but the phone it is a card over the picker, centred as confirms are. */
-&.dialogportal.jfmod-spacePortal:not(.dev-phone) {
+&.dialogportal.jfmod-cardPortal:not(.dev-phone) {
     align-items: center;
     background: none;
 
@@ -160,8 +160,11 @@
     }
 }
 
+/* A question's buttons in the card, stacked as the popup's (Remove on the TV). */
+.jfmod-cardFoot { margin-top: 1.618em; }
+
 /* The TV's picker fills the screen, so the layer dims it; elsewhere the dialog's own backdrop does. */
-&.dialogportal.jfmod-spacePortal.dev-tv { background: rgba(0, 0, 0, 0.618); }
+&.dialogportal.jfmod-cardPortal.dev-tv { background: rgba(0, 0, 0, 0.618); }
 
 /* ---- the Free Up Space page: on the TV the first row is on the screen without scrolling, so the bar stays ---- */
 &.layout-tv .jfmod-spacePage,

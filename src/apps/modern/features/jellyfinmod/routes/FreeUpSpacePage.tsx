@@ -57,7 +57,7 @@ const askRemoval = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
         return confirmVersionRemoval(quality, { isLast: true }, 'movie', [titleName(title), quality, formatDisk(sizeOf(files))].filter(Boolean).join(' · '));
     }
     const label = files.length === 1 ? 'Remove 1 File' : `Remove ${files.length} Files`;
-    return confirm({ title: title.seasonNumber === null ? label : 'Remove ' + seasonName(title), text: removeAllText(title, files), confirmText: label, primary: 'delete' });
+    return confirm({ title: title.seasonNumber === null ? label : 'Remove ' + seasonName(title), text: removeAllText(title, files), confirmText: label, primary: 'delete', card: true });
 };
 
 const failureWords = (error: unknown) => (error as { jfmodMessage?: string } | null)?.jfmodMessage

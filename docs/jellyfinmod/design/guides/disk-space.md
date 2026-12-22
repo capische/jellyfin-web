@@ -48,5 +48,7 @@ the space returns up to a day after the 7. The page says *after 7 days* (`holdDa
 
 **Remove** is Remove This Version, file by file ([buttons-and-row-actions.md](buttons-and-row-actions.md)). A movie with one file asks
 the file row's own question. A season asks once, then its files go one after another through the same guarded removal; a kept file is
-left out from the start. The first refusal stops it: *2 of 6 removed. Stopped at S01E03: This file is playing. …* in error ink, the
+left out from the start. On the TV both questions, here and on a title's file row, are the Not Enough Disk Space card (`card` in
+`design/Dialogs.tsx`), not the full screen: the red action above, **Cancel** under it with the first focus (approved mockup, asked
+again by the user 2026-12-22). The first refusal stops it: *2 of 6 removed. Stopped at S01E03: This file is playing. …* in error ink, the
 row keeping the files it still has. An answer that never came is never called a removal.
