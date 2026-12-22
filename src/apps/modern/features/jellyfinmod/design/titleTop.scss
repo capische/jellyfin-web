@@ -1733,7 +1733,9 @@ html.jfmod-webos-legacy .jfds.layout-tv .jfmod-titleTop {
     /* Play's glass: Bφ⁻² round Play, the time Bφ⁻¹ after it, the glass's end Bφ⁰ after the text; Download alone, Bφ⁻² all round. */
     .jfmod-glP { padding: var(--jfmod-s-2) var(--jfmod-s0) var(--jfmod-s-2) var(--jfmod-s-2); }
     .jfmod-glP.nf { padding-right: var(--jfmod-s-2); }
-    .jfmod-glP .play { margin-right: 0; }
+
+    .jfmod-glP .play,
+    .actbar .jfmod-glP.nf .play { margin-right: 0; }
 
     /* The actions' glass, Bφ⁰ after: Play's glass's outer height, its ends inset Bφ⁻² + (3.333 B − Bφ²) / 2, so its round buttons
        are concentric with them. */
