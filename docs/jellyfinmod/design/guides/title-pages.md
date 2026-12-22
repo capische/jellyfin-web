@@ -264,7 +264,8 @@ movie's and a series' page on a computer and the TV; the phone, the tablet and t
 - **The shapes:** paper at 65 % (`.post.sk`'s look), no shimmer, blur or animation, round ends, in the page's own layout, so their
   places need no table of boxes. Ratings Bφ⁴ × Bφ²; the buttons one pill Bφ⁷ wide and as high as Play's glass; tracks Bφ⁴, Bφ⁵
   and Bφ⁴; the season pill at least Bφ⁴; text bars Bφ⁻¹ high, Bφ⁸ wide, the last line's 61.8 %. A title without a file has no track
-  shapes. The finished page keeps the ratings' and the tracks' shapes until those two know what they show.
+  shapes. The finished page keeps the ratings' shapes until they are known, and a movie's still track line (its
+  shapes while the language names are not known) until its own line is final (ip.19).
 - **Differs from the mockup:** the season pill has no "Season 1" text (the season is not known yet), and a series has track shapes too.
 - **The head's controls in the first frame (ip.17, the user 2026-12-21: "draw all buttons and episodes info"; built, not accepted,
   gate 1).** A movie with a file and every series draw their real head in the first frame, from the item: Play or Resume with its
@@ -398,7 +399,10 @@ waits for the right one"); built, not accepted, gate 1 (TV 1920 × 1080, dark). 
 - **One paint.** A title page is laid out and measured hidden (`opacity: 0` on the page's root inside `.jfds`, so the ground still
   covers the window) and shown once its name, a series' episodes and entry, and the head's picture are in, two frames later so
   the first screen's fit has run; after 1 s it is shown with what it has (`TitlePage.tsx` `useDrawn`, `SeriesEpisodes.tsx`
-  `pending`). Nothing new is drawn while it waits: the ground and the app's own spinner. A series' page also waits for the episode
+  `pending`). **Shown the moment it is ready (ip.19, 2026-12-22; built, not accepted, nothing looks different):** the two frames
+  count from the page's own commit and the second one draws it, the description is fitted again in that commit, a computer's and
+  the TV's series page with a Backdrop takes its words from its item until upstream's hidden page is filled, and a movie's track
+  line stays (still, `inert`) until its own has its final labels, where it used to turn into shapes for a moment. Nothing new is drawn while it waits: the ground and the app's own spinner. A series' page also waits for the episode
   stills in the window (`useStillsLoaded`, the user 2026-11-26: a reload of Lupin showed grey stills for a moment), within the
   same second; those stills load at once instead of lazily, a discovered series' list on its way keeps the page hidden too, and
   a picture still on its way when the second is up leaves its card's room empty instead of grey (`.jfmod-postWait`; a card with
