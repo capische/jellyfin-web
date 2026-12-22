@@ -2928,6 +2928,23 @@ dark and light, passed on beta. Codex gpt-6.1-sol high: approve after fixes (P2 
 iPad and a narrow desktop window; P3 accents clipped on the one-line title), both fixed and the delta approved. Not run: the
 user's own iPhone.
 
+## ds.t26 — the Add to Library page on the title page's hero (2026-12-22)
+
+The page of a TMDB movie or series that is not in the library (TM2, `#/details?tmdbType=…&tmdbId=…`) still drew the old poster
+head (D288–D295) while the library's title pages had moved to the ds.t20 hero. Approved design (the user, through the
+coordinating session: "Approved"): workspace `reviews/add-to-library/mockup`. On a computer and the TV the page draws the library title page's hero
+from TMDB's answer: the facts line, the ratings pill with TMDb only, **Add to Library** alone in Play's glass (no Add and
+Download), the description and credits; a series the season pill and the episode row on its first season; Cast (actors only)
+and About below. After Add the library page opens as before, in the same layout. The phone, a tablet and a TMDB season's or
+episode's page keep the poster head. Cost: a series reads its shown season once more (`Discover/Title?season=N`; the plugin
+returns episodes only for a season asked for), after the hero is drawn; a movie reads nothing new. Guides:
+[title pages](design/guides/title-pages.md) (The Add to Library page), [ratings](design/guides/ratings.md),
+[buttons](design/guides/buttons-and-row-actions.md). Owner: this slice.
+
+**Status 2026-12-22: built (not accepted), gate 1** on staging 28096 in Playwright Chromium (computer 1920×1080, TV layout,
+dark; a movie and a series not in the library): season switching (one read per new season, none on going back), the TV path
+Add → season pill → card → Cast and back, OK on a card selects, a card's title opens the TMDB episode page. Not run: the phone, the light theme, real Chrome, the LG G2, the Codex review.
+
 ## nr — New Releases on Home (2026-11-28)
 
 A Home row under Start Watching: the aired seasons and episodes not on disk of shows the user has watched, a season out in full as

@@ -135,6 +135,10 @@ source primary active ink. Per-file History/Keep/Remove act on the same binding.
 
 **dsC (2026-11-04), built, not accepted:** `design/Controls` ports the three source `.btn` kinds and dialog shell. Shared confirmations/prompts, queue removal and Remove After Watching use these native controls. The removal plan and immediate retention-save handlers are unchanged; source switch markup replaces the blocklist checkbox. Admin settings/wizard and unported custom content retain their existing controls. [Scope and CSS delta](../dsC.md).
 
+**Add to Library in the split row (ds.t26, approved by the user, workspace `reviews/add-to-library/mockup`), built, not
+accepted:** on the Add to Library page ([title-pages.md](title-pages.md)) the main button is Add to Library (blue, the plus),
+alone in Play's glass with no time (`.jfmod-glP.nf`, Bφ⁻² padding all round) and no actions' glass.
+
 **rd3 title action pill (approved rulebook §§5/7, built, not accepted):** `.jfmod-titlePage .mainDetailButtons`
 is card glass, 3em corners and .382em padding, icon boxes 3em/glyphs 1.6em. Play carries its existing localized
 Play/Resume title as a visible label, minimum width 6.854em, white 85.4%/dark ink (light: dark 85.4%/white),

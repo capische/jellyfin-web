@@ -249,6 +249,32 @@ are `env(safe-area-inset-left/right)` (the page is `viewport-fit=cover`).
 
 Code: the last block of `design/_golden.scss`, `heroHeight` in `design/Hero.tsx`.
 
+## The Add to Library page (ds.t26)
+
+**Status: approved by the user (through the coordinating session: "Approved"; workspace `reviews/add-to-library/mockup`), built, not accepted; gate 1
+on staging (computer and TV, dark).** The page of a TMDB movie or series that is not in the library
+(`#/details?tmdbType=movie|series&tmdbId=N`, `BrowsePage.tsx` `TitleHero`) draws this guide's hero on a computer and the TV
+from TMDB's answer, so after Add the title's library page keeps the layout and only the main button changes. The phone, a
+tablet, and a TMDB season's or episode's page keep the poster head (D288–D295). Every value is the hero's above; nothing new is
+drawn.
+
+- **Root:** `jfmod-titleTop jfmod-titleE` (`jfmod-titleMovie` without an episode row), `jfmod-screen1`, `Head hero`.
+- **Facts line** (`FactsLine`): year, three genres at most, the runtime or the regular seasons, the US age rating (else the
+  first); no Ended / Continuing (Jellyfin's, after Add).
+- **Ratings pill:** TMDb alone, as a percent ([ratings.md](ratings.md)).
+- **Actions:** **Add to Library**, blue, alone in Play's glass ([buttons-and-row-actions.md](buttons-and-row-actions.md)); the
+  TV's first focus.
+- **Reading:** the description, cut as on the library page (`fitOf`, `useFitLines`, `Clamp`), and the credits line, *Directed
+  by* or *Created by* and *Starring*, names not linked.
+- **A series:** the season pill and the episode row (`EpisodeStrip`, `useSeriesEpisodes(undefined, browse)`) on the first season
+  TMDB has episodes for (regular seasons first, Specials last). The pill lists every season with episodes; choosing one reads
+  that season (one `Discover/Title?season=N` per season shown, the last kept on screen while the next is read). While the first
+  is read the loading row holds the room and the hero is already drawn. Cards carry no file mark; on a computer a card's title
+  opens the episode's TMDB page; OK on the TV selects only.
+- **Below:** **Cast** (TMDB's billed actors, the character under the name) and **About ⟨title⟩** (Directed or Created by,
+  Writers, Producers, Genres, Age rating; no file column).
+- **Keys:** the title page's path (`useDpad`): Add → season pill → the row → Cast, Up retracing it.
+
 ## Drawing the page (smoothness, 2026-11-25)
 
 **Status: built, not accepted; first look on the production copy (computer, dark). The user, 2026-11-25: "the background blinks

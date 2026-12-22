@@ -1,5 +1,10 @@
 # Ratings: the group, its popup and the card rating
 
+**The Add to Library page (ds.t26): approved by the user (workspace `reviews/add-to-library/mockup`), built, not
+accepted.** A TMDB title not in the library draws the computer's and the TV's pill with TMDb alone: TMDB's score × 10 as a
+percent with its mark, the popup's TMDb row linked to TMDB. Nothing else is read before Add (the plugin's sources need the title
+in the library); after Add the library page's pill takes over as below. Code: `design/BrowsePage.tsx` (`tmdbRatings`).
+
 **While the plugin fetches (ds.t16): approved by the user 2026-11-07, option B "Hand-over" (workspace
 `reviews/progress-ratings/ratings.html`, `DECISIONS.md`), built, not accepted.** The plugin's ratings answer (`GET
 /JellyfinMod/Ratings/Items/{id}`) carries `fetching`, and the entry detail `ratingsFetching`: true while an arrival waits for its
