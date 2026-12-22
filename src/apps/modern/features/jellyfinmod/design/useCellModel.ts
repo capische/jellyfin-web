@@ -84,9 +84,10 @@ const rowCaption = (row: BrowseRow, caption: { name: string; second: string | nu
 
 /**
  * Where a Home card that does not play opens: its series page on the episode a New Releases card opens, else on its season (a
- * season card) or on itself.
+ * season card) or on itself. None for any other card.
  */
-const homeOpenPath = (row: BrowseRow, item: ItemDto, serverId?: string | null) => {
+const homeOpenPath = (row: BrowseRow, item: ItemDto | undefined, action: ItemAction | undefined, serverId?: string | null) => {
+    if (!item || action !== ItemAction.None) return undefined;
     if (row.kind === 'native' && row.openEpisodeId) return seriesEpisodePath({ ...item, Id: row.openEpisodeId }, serverId);
     return isHomeSeason(item) ? seriesSeasonPath(item, serverId) : seriesEpisodePath(item, serverId);
 };
@@ -152,9 +153,10 @@ export const useCellModel = (row: BrowseRow, options: CardOptions, alwaysShowCou
         itemTimerId: item.TimerId, itemSeriesTimerId: item.SeriesTimerId, itemChannelId: item.ChannelId,
         itemCollectionType: item.CollectionType, itemPath: item.Path, itemStartDate: item.StartDate, itemEndDate: item.EndDate,
         context: options.context, parentId: options.parentId, itemUserData: item.UserData }) : {};
+    const opens = homeOpenPath(row, item, homeAction, options.serverId);
     const open = () => {
         if (!item && entry && !pending) window.location.hash = '#' + getEntryPath(entry.id, options.serverId ?? undefined);
-        if (item && homeAction === ItemAction.None) window.location.hash = homeOpenPath(row, item, options.serverId);
+        if (opens) window.location.hash = opens;
     };
     const download = (event: MouseEvent<HTMLElement>) => {
         event.preventDefault();
@@ -212,5 +214,5 @@ export const useCellModel = (row: BrowseRow, options: CardOptions, alwaysShowCou
     const rating = visibleRating(row.rating);
     const aired = row.kind === 'native' ? row.aired : undefined;
     const disc = otherDisc(openId, openEmpty, item, options);
-    return { disc, aired, action, seriesHref, prepareRelease: release.prepare, countdown, searching, flightMenu, empty, item, entry, get, pending, noFile, queue, shape, source, failedSource, setFailedSource, title, name, second, progress, count, data, open, download, toggle, menu, rating, isPlayed: shown.played, isFavorite: shown.favorite };
+    return { disc, aired, action, opens, seriesHref, prepareRelease: release.prepare, countdown, searching, flightMenu, empty, item, entry, get, pending, noFile, queue, shape, source, failedSource, setFailedSource, title, name, second, progress, count, data, open, download, toggle, menu, rating, isPlayed: shown.played, isFavorite: shown.favorite };
 };

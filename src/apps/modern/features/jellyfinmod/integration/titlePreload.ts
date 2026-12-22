@@ -12,7 +12,7 @@ import { prefetchNativeEntry } from '../hooks/useEntries';
 import { prefetchSeries } from '../design/SeriesEpisodes';
 import { languageNamesQuery } from '../design/TitlePage';
 import { itemText } from '../design/titleModel';
-import { compactId, opensTitle } from './titleOpening';
+import { compactId, opensPath, opensTitle } from './titleOpening';
 
 /**
  * A title page's item as its own read has it, kept for the 50 titles most recently selected or opened (ip.13; the user, 2026-12-20:
@@ -67,17 +67,17 @@ export const keptTitle = (client: ApiClient, id: string) => {
 };
 
 /** What a series' main button and a title's track line read besides the item, read ahead once per title (their own caches keep them). */
-const readAround = (client: ApiClient, item: BaseItemDto) => {
+const readAround = (client: ApiClient, item: BaseItemDto, path: string) => {
     const api = ServerConnections.getApi(client.serverId());
     if (!api) return;
     queryClient.query(languageNamesQuery(api)).catch(() => undefined);
     if (item.Type !== 'Series' || !item.Id) return;
     const userId = client.getCurrentUserId();
-    prefetchSeries(api, userId, item.Id);
+    prefetchSeries(api, userId, item.Id, path);
     prefetchNativeEntry(api, userId, item.Id);
 };
 
-const preload = async (client: ApiClient, id: string) => {
+const preload = async (client: ApiClient, id: string, path: string) => {
     const known = keptTitle(client, id);
     // Kept already, with what it reads around it: the user data events keep both current.
     if (known) {
@@ -88,7 +88,7 @@ const preload = async (client: ApiClient, id: string) => {
     const item = await client.getItem(client.getCurrentUserId(), id);
     if (ownerOf(client) !== asked) return;
     keepTitle(client, item);
-    if (selected === id) readAround(client, item);
+    if (selected === id) readAround(client, item, path);
 };
 
 /**
@@ -140,8 +140,9 @@ const select = (target: EventTarget | null) => {
     const client = serverId ? ServerConnections.getApiClient(serverId) : ServerConnections.currentApiClient();
     if (!id || !client?.getCurrentUserId()) return;
     selected = id;
+    const path = opensPath(target as Element, card!);
     timer = setTimeout(() => {
-        preload(client, id).catch(() => undefined);
+        preload(client, id, path).catch(() => undefined);
     }, SELECTED_MS);
 };
 

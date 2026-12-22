@@ -3549,6 +3549,14 @@ its noise. Checked on charlie: nothing moves after the page is shown on the seri
 1920 and 1280, computer 1440 and phone 390, and the remote's keys on the TV's movie and series. Not run: the LG TV, real Chrome, the
 light theme, the Codex review.
 
+**ip.20 The card's own episode in the first frame, 2026-12-22: built (not accepted), gate 1.** A Home episode card could open on
+another episode's button for a moment ("Resume S1:E1", then "Download S1:E3"), and an early OK would have pressed that one. The first
+frame is drawn before the address changes and read the episode from Home's address, so it fell back to the series' last opened
+episode. The card now carries the address it opens (`data-jfmod-opens`), and the first frame and the read ahead use it. Local charlie,
+Playwright Chromium, CPU 6×, every Home card that opens a series (11): the first frame named another episode than the page on 5 before
+and on none after, on the TV with the card rested 1 s, the TV pressed at once and the computer. Not run: an OK pressed during the
+first frame, a season card whose season is not the one last watched, the LG TV, real Chrome, the light theme, the Codex review.
+
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 
 The player's Subtitles list, the Size and Color of a subtitle in it, the second subtitle (Dual Subtitles) and the Subtitle

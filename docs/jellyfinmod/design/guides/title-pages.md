@@ -275,6 +275,9 @@ movie's and a series' page on a computer and the TV; the phone, the tablet and t
   until then. A series draws them once its episodes are known (kept from the card's selection, else its read), the shapes until
   then; a movie without a file keeps the shapes until its page knows its download. The ratings, the episode row and the cast stay
   shapes.
+- **The same episode from the first frame (ip.20).** The first frame draws before the address changes, so a card on Home carries the
+  address it opens (`data-jfmod-opens`; a name's link has its own `href`), and the first frame and the read ahead pick the episode
+  or the season from that, by the page's own rule (`startIndex` in `SeriesEpisodes.tsx`).
 - **They work from the first moment.** Play, Trailer, Shuffle, Watched and Favourite run what the finished page's do, with the same
   file and tracks; Favourite and Watched show their new state when the server answers (a series' Watched after its confirmation, which may be given
 after the page has taken over); the page shows it, and the first frame only if it is drawn again before the page takes over. More

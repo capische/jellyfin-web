@@ -28,6 +28,8 @@ interface First {
     id: string;
     type: string;
     client: ApiClient;
+    /** The address the page opens at: at the press it is not the window's yet. */
+    path: string;
     item?: BaseItemDto;
     host: HTMLElement;
     root: Root;
@@ -67,10 +69,10 @@ const opensHere = (id: string) => window.location.hash.startsWith('#/details') &
 const draw = (item?: BaseItemDto) => {
     if (item && first!.item === item) return;
     first!.item = item;
-    const { host, root, type, client, id } = first!;
+    const { host, root, type, client, id, path } = first!;
     const art = item && titleArt(client, item);
     const noFile = item?.IsPlaceHolder || knownWithoutFile(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), id);
-    flushSync(() => root.render(<TitleFirst type={type} item={item} art={art} tracks={!noFile} host={host} takePress={takePress} pressMore={pressMore} />));
+    flushSync(() => root.render(<TitleFirst type={type} path={path} item={item} art={art} tracks={!noFile} host={host} takePress={takePress} pressMore={pressMore} />));
     if (!item || first!.painted) return;
     const text = nextPaint().then(() => openingMark(FIRST_TEXT));
     if (!art) {
@@ -139,7 +141,7 @@ export function clearTitleFirst(title?: string | null) {
     if (more && opensHere(id)) page?.querySelector<HTMLElement>('button[data-ds-command="btnMoreCommands"]')?.click();
 }
 
-const open = (id: string, type: string | null | undefined, client: ApiClient) => {
+const open = (id: string, type: string | null | undefined, client: ApiClient, path = window.location.hash) => {
     endSelection();
     if (first?.id === compactId(id)) return;
     clearTitleFirst();
@@ -157,7 +159,7 @@ const open = (id: string, type: string | null | undefined, client: ApiClient) =>
     host.appendChild(page);
     document.body.appendChild(host);
     document.body.classList.add(ON);
-    first = { id: compactId(id), type: type!, client, host, root: createRoot(page), timer: setTimeout(leave, OPENS_MS) };
+    first = { id: compactId(id), type: type!, client, path, host, root: createRoot(page), timer: setTimeout(leave, OPENS_MS) };
     window.addEventListener('keydown', key, true);
     window.addEventListener('popstate', leave);
     window.addEventListener('hashchange', leave);
@@ -167,8 +169,8 @@ const open = (id: string, type: string | null | undefined, client: ApiClient) =>
     draw(kept);
 };
 // At the press: the item's read is under way, and may answer before the page comes.
-onTitlePressed((id, type, client, read) => {
-    open(id, type, client);
+onTitlePressed((id, type, client, read, path) => {
+    open(id, type, client, path);
     read.then(item => {
         if (first?.id === compactId(id)) draw(item);
     }, () => undefined);

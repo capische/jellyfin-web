@@ -21,6 +21,8 @@ const FirstTracks: FC<{ item?: BaseItemDto; series?: SeriesModel }> = ({ item, s
 
 interface FirstProps {
     type: string;
+    /** The address the page opens at, which says the episode a series starts on. */
+    path: string;
     item?: BaseItemDto;
     art?: string;
     /** The title has a file: its controls and tracks are drawn; one with none keeps their shapes until its page knows its download. */
@@ -33,13 +35,13 @@ interface FirstProps {
     pressMore: () => void;
 }
 
-const FirstContent: FC<FirstProps> = ({ type, item: read, art, tracks, host, takePress, pressMore }) => {
+const FirstContent: FC<FirstProps> = ({ type, path, item: read, art, tracks, host, takePress, pressMore }) => {
     const device = useContext(DesignContext);
     const series = type === 'Series';
     const ref = useRef<HTMLDivElement>(null);
     const item = useOwnUserData(ref, read);
     const text = useMemo(() => item && itemText(item), [item]);
-    const episodes = useSeriesEpisodes(series ? item : undefined);
+    const episodes = useSeriesEpisodes(series ? item : undefined, path);
     const commands = useHeadCommands(undefined, item, type);
     // The controls once what they show is known: a series' episodes (its main button is the episode to watch), a movie's file.
     const ready = !!item && (series ? !episodes.pending : tracks);

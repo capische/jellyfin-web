@@ -198,6 +198,13 @@ const firstToWatchIn = (episodes: SeriesEpisode[], season: number) => {
     return unwatched >= 0 ? unwatched : episodes.findIndex(episode => episode.season === season);
 };
 
+/** Where a series page starts: on the episode it was opened on, else in the season it was opened on, else the last opened. */
+const startIndex = (episodes: SeriesEpisode[], chosen: string | undefined, inSeason: number | undefined) => {
+    let index = episodes.findIndex(episode => episode.key === chosen);
+    if (index < 0 && inSeason !== undefined) index = firstToWatchIn(episodes, inSeason);
+    return index < 0 ? lastOpened(episodes) : index;
+};
+
 /** The remote is at rest this long after a single press (φ⁻³ s; the user, 2026-12-12): the page's details follow then. */
 const MOVE_REST_MS = 236;
 /** After a held run is released: long enough to tell a release from the gap between two presses. */
@@ -304,21 +311,24 @@ export const seriesEpisodesQuery = (api: Api | undefined, userId: string, series
 
 /**
  * A series' card selected (`titlePreload.ts`, ip.17): its episodes, and the files of the episode its page will start on (by the
- * page's own choice over Jellyfin's episodes), so its first frame draws the main button and the track line at once.
+ * page's own choice over Jellyfin's episodes, at the address `path` the card opens), so its first frame draws the main button and the track line at once.
  */
-export const prefetchSeries = (api: Api, userId: string, seriesId: string) => {
+export const prefetchSeries = (api: Api, userId: string, seriesId: string, path: string) => {
     const episodes = seriesEpisodesQuery(api, userId, seriesId);
     // Read once: the user data events keep what is held current (`titlePreload.ts`), and the page reads it again as it opens.
     if (queryClient.getQueryData(episodes.queryKey)) return;
     queryClient.query(episodes).then(items => {
         const merged = mergeEpisodes(api.basePath, items, undefined);
-        const episode = merged[lastOpened(merged)];
+        const episode = merged[startIndex(merged, selectedEpisodeParam(path), selectedSeasonParam(path))];
         return episode?.hasFile && episode.item?.Id ? queryClient.query(episodeItemQuery(api, userId, episode.item.Id)) : undefined;
     }).catch(() => undefined);
 };
 
-/** The series page's episodes, the selected one, and what its main button does (title-pages.md, ds.t14). */
-export const useSeriesEpisodes = (series?: BaseItemDto) => {
+/**
+ * The series page's episodes, the selected one, and what its main button does (title-pages.md, ds.t14). `path` is the address the
+ * page opens at while the window's is still the one before (its first frame).
+ */
+export const useSeriesEpisodes = (series?: BaseItemDto, path?: string) => {
     const { api, user } = useApi();
     const userId = user?.Id ?? '';
     const seriesId = series?.Type === 'Series' ? series.Id ?? '' : '';
@@ -363,9 +373,9 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
         };
     }, [api, listEntry, refetchDetail]);
     // Opened from an episode on Home, that episode starts selected (`seriesEpisodePath`).
-    const [chosen, setChosen] = useState<string | undefined>(selectedEpisodeParam);
+    const [chosen, setChosen] = useState<string | undefined>(() => selectedEpisodeParam(path));
     // Opened from a season's card on Home, that season's episode to watch starts selected (`seriesSeasonPath`).
-    const [inSeason, setInSeason] = useState<number | undefined>(selectedSeasonParam);
+    const [inSeason, setInSeason] = useState<number | undefined>(() => selectedSeasonParam(path));
     const liveRef = useRef<LiveSelection>();
     liveRef.current ??= createLiveSelection();
     const live = liveRef.current;
@@ -376,13 +386,11 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     }, [live]);
     useEffect(() => {
         live.set(undefined);
-        setChosen(selectedEpisodeParam());
-        setInSeason(selectedSeasonParam());
+        setChosen(selectedEpisodeParam(path));
+        setInSeason(selectedSeasonParam(path));
         return () => live.set(undefined);
-    }, [seriesId, live]);
-    let selectedIndex = episodes.findIndex(episode => episode.key === chosen);
-    if (selectedIndex < 0 && inSeason !== undefined) selectedIndex = firstToWatchIn(episodes, inSeason);
-    if (selectedIndex < 0) selectedIndex = lastOpened(episodes);
+    }, [seriesId, path, live]);
+    const selectedIndex = startIndex(episodes, chosen, inSeason);
     // The file, audio and subtitles chosen for an episode on the computer's controls (ds.t19); Play sends them as a title page does.
     const [tracks, setTracks] = useState<EpisodeTracks>();
     const baseSelected = episodes[selectedIndex] as SeriesEpisode | undefined;
