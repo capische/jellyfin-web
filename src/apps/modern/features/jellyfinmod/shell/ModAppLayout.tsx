@@ -74,8 +74,11 @@ const ModAppLayout: FC = () => {
         setIsDrawerActive(current => !current);
     }, []);
 
-    const chromeEnabled = Boolean(user) && !PUBLIC_PATHS.includes(location.pathname) && !location.pathname.startsWith('/catalog/settings');
-    useChromeScope(chromeEnabled, ['/home', '/details'].includes(location.pathname), location.pathname === '/video');
+    const chromeRoute = !PUBLIC_PATHS.includes(location.pathname) && !location.pathname.startsWith('/catalog/settings');
+    const chromeEnabled = Boolean(user) && chromeRoute;
+    // The page's marker follows the route alone, so on the TV the legacy header is hidden from its first paint, before the signed-in
+    // user (and with it the bar) is known (ds.t25).
+    useChromeScope(chromeRoute, ['/home', '/details'].includes(location.pathname), location.pathname === '/video');
     useEffect(() => paintPreferencesPages(), []);
 
     if (!layoutManager.modern) {

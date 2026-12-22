@@ -382,7 +382,7 @@ const Panel: FC<{ list: NotificationList; bell: HTMLElement | null; onClosed: ()
 export const NotificationsBell: FC = () => {
     const { api, user } = useApi();
     const queryClient = useQueryClient();
-    const { data } = useNotifications();
+    const { data, isError } = useNotifications();
     const ref = useRef<HTMLButtonElement>(null);
     // The list as it was when the panel opened: its groups stay until it closes.
     const [open, setOpen] = useState<NotificationList | null>(null);
@@ -430,14 +430,16 @@ export const NotificationsBell: FC = () => {
         reads.current = run;
         return run;
     }, [readNow]);
-    if (!data) return null;
-    const count = data.unreadCount;
+    // The bell stands from the bar's first frame while its read waits for Home (ip.11), so nothing beside it moves when the count comes
+    // (ds.t25); a plugin that has no notifications (an older one answers 404) takes it away.
+    if (!data && isError) return null;
+    const count = data?.unreadCount;
     let countLabel = '';
     if (count) countLabel = count > 99 ? '99+' : String(count);
     return <>
         <button ref={ref} type='button' className={'bic focusable jfmod-nbBell' + (open ? ' on' : '')} aria-expanded={!!open}
             aria-label={'Notifications' + (count ? `, ${count} unread` : '')} data-tip='Notifications' onClick={() => {
-                if (!open) setOpen(data);
+                if (!open && data) setOpen(data);
             }}>
             <Icon name='bell' className='icon' />{countLabel && <span className='jfmod-nbCnt'>{countLabel}</span>}
         </button>

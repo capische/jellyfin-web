@@ -68,6 +68,14 @@ const TvLibraries: FC<{ pathname: string }> = ({ pathname }) => {
         <Icon name={view.CollectionType === 'tvshows' ? 'tv' : 'movie'} /><span className='lbl'>{view.Name}</span></button>)}</>;
 };
 
+/** The bar is shown once what it draws is known (ds.t25): the signed-in user (SyncPlay, the avatar's menu) and, on the computer and the
+ * TV, the libraries their Shows and Movies come from, so it never draws without them and then makes room for them. */
+const useBarWait = (phone: boolean) => {
+    const { user } = useApi();
+    const { isPending } = useUserViews();
+    return !user || (!phone && isPending) ? ' jfmod-barWait' : '';
+};
+
 const ComputerNavigation: FC = () => {
     const { pathname, search } = useLocation();
     const { data: views } = useUserViews();
@@ -135,6 +143,7 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
     // The closed menus, and what they ask the server for, wait for Home to stand (ip.11); the SyncPlay one reads its groups for the label.
     const stands = useHomeStands();
     const { data: groups } = useQuery<GroupInfoDto[]>({ queryKey: QUERY_KEY, enabled: false });
+    const waitClass = useBarWait(phone);
     useLayoutEffect(() => {
         const measure = () => {
             const bar = barRef.current;
@@ -245,7 +254,7 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
     const scrollClass = scrolled ? ' glassbar' : '';
     const barClass = tv ? 'tvbar focuscontainer-x' : 'bar over focuscontainer-x' + scrollClass + fit;
     return <>
-        <Root className={'barroot' + (onArt ? ' onart' : '')}>
+        <Root className={'barroot' + (onArt ? ' onart' : '') + waitClass}>
             <div ref={barRef} className={barClass}>
                 {leading}
                 {!phone && <BarSearch />}

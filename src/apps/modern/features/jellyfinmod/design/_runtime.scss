@@ -679,6 +679,11 @@ html.layout-tv { --jfmod-barh: calc(24.2px * 3.3819660113 * var(--jfmod-scale, 1
     }
 }
 
+/* The bar shows once what it draws is known (ds.t25, `Bar.tsx`), all of it in one frame. */
+.jfds.barroot.jfmod-barWait {
+    visibility: hidden;
+}
+
 /* ds.css's .hero2 .bar and .hero2 .barsearch: here the bar is not inside the hero, so Home's shell stands for it. */
 .jfmod-dsHomeShell .jfds.barroot {
     .bar,
@@ -1674,6 +1679,10 @@ html.layout-tv { --jfmod-barh: calc(24.2px * 3.3819660113 * var(--jfmod-scale, 1
 
 /* The TV reaches Favorites from its bar; the header's retained Home and Favorites tabs have no place in the mockup. */
 html.jfmod-chrome.layout-tv .skinHeader .headerTabs { display: none; }
+
+/* The legacy header's own buttons never show on the TV's mod pages, also before the bar is drawn (ds.t25); `Bar.tsx` hides them
+   while it stands, and the player has its own header. */
+html.jfmod-chrome.layout-tv:not(.jfmod-chromePlayer) .skinHeader .headerTop { visibility: hidden; }
 
 /* The legacy header only hosts the TV's bar; the mockup's bar has no band of its own over Home's art. */
 html.jfmod-chrome.layout-tv .skinHeader.skinHeader-withBackground {
