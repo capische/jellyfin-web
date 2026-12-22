@@ -35,10 +35,16 @@ export const useFlowWindow = () => useMedia('(max-aspect-ratio: 3999/3000)');
  * Round 7d's fit (the user, 2026-11-17; was the touch-only cut of 2026-11-17): on a series page the hero and the episode row fill
  * the first screen, so the description gives up whole lines, down to one, until the row's foot (the selected card's ring) sits
  * Bφ² above the screen's foot, and takes them back (up to `base`) while the hero has a line's room above its head. Computer and
- * TV alike; a window too short even for one line scrolls.
+ * TV alike; a window too short even for one line scrolls. `drawn` fits once more in the commit that shows the page, before its paint: the
+ * observer may not have reported the last change yet (ip.19).
  */
-export const useFitLines = (base: number, text: React.RefObject<HTMLElement>, enabled: boolean) => {
+export const useFitLines = (base: number, text: React.RefObject<HTMLElement>, enabled: boolean, drawn?: boolean) => {
     const [lines, setLines] = useState(base);
+    // The lines the page is measured with: a measure counts from these, never from a later one's answer (ip.19).
+    const measured = useRef(lines);
+    useLayoutEffect(() => {
+        measured.current = lines;
+    }, [lines]);
     // Before the paint: a page's first frame has its final lines (ip.12).
     useLayoutEffect(() => {
         const node = text.current;
@@ -59,10 +65,8 @@ export const useFitLines = (base: number, text: React.RefObject<HTMLElement>, en
             const pitch = parseFloat(getComputedStyle(node).lineHeight) || 1;
             // Cut from the lines shown (a text shorter than its allowance shows fewer), give back from the allowance.
             const shown = Math.max(1, Math.round(node.getBoundingClientRect().height / pitch));
-            setLines(current => {
-                const next = over > 0.5 ? Math.min(current, shown) - Math.ceil(over / pitch) : current + Math.floor(room / pitch);
-                return Math.min(base, Math.max(1, next));
-            });
+            const next = over > 0.5 ? Math.min(measured.current, shown) - Math.ceil(over / pitch) : measured.current + Math.floor(room / pitch);
+            setLines(Math.min(base, Math.max(1, next)));
         };
         fit();
         const observer = new ResizeObserver(fit);
@@ -72,7 +76,7 @@ export const useFitLines = (base: number, text: React.RefObject<HTMLElement>, en
             observer.disconnect();
             window.removeEventListener('resize', fit);
         };
-    }, [base, text, enabled]);
+    }, [base, text, enabled, drawn]);
     return enabled ? lines : base;
 };
 

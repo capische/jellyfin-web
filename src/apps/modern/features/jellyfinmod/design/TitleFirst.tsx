@@ -1,29 +1,16 @@
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
-import { QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { useApi } from 'hooks/useApi';
+import { QueryClientProvider } from '@tanstack/react-query';
 import React, { type FC, useContext, useEffect, useMemo, useRef } from 'react';
 import focusManager from 'components/focusManager';
 import { queryClient } from 'utils/query/queryClient';
 
-import { fileSources } from '../constants/versions';
 import { Head } from './Head';
 import { DesignContext, Root } from './Root';
 import { LoadingRow, useSeriesEpisodes, type SeriesModel } from './SeriesEpisodes';
 import { FactsLine } from './TitleAbout';
-import { EpisodeTrackFields, headPill, languageNamesQuery, rootClass, SourceTracks, TitlePill, TitleReading, useHeadCommands, useOwnUserData } from './TitlePage';
-import { shownSource } from './titleCommands';
+import { EpisodeTrackFields, headPill, MovieTracks, rootClass, TitlePill, TitleReading, useHeadCommands, useOwnUserData } from './TitlePage';
 import { itemText } from './titleModel';
 import { ActionsPlaceholder, CastPlaceholder, RatingsPlaceholder, TextPlaceholder, TrackPlaceholder } from './TitlePlaceholder';
-
-/** A movie's track line from its own item, as its page will draw it, once the language names are known; still (`inert`). */
-const MovieTracks: FC<{ item: BaseItemDto }> = ({ item }) => {
-    const { api } = useApi();
-    const names = useQuery(languageNamesQuery(api)).data;
-    const sources = useMemo(() => fileSources(item.MediaSources ?? []), [item.MediaSources]);
-    const source = shownSource(item);
-    if (!names || !source) return <TrackPlaceholder />;
-    return <SourceTracks id={item.Id ?? ''} sources={sources} source={source} names={names} inert set={() => undefined} />;
-};
 
 /** The track line once the controls are drawn, a series' its episode to watch's; its shapes until then. */
 const FirstTracks: FC<{ item?: BaseItemDto; series?: SeriesModel }> = ({ item, series }) => {
