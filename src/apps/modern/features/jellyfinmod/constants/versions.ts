@@ -366,14 +366,14 @@ export const versionName = (version: VersionDto): string => {
 };
 
 /** The confirmation for Remove this version: what goes, what stays, and that the last copy stops monitoring (V1). */
-export const removeVersionText = (version: VersionDto, mediaType: 'movie' | 'series'): string => {
+export const removeVersionText = (name: string, version: Pick<VersionDto, 'isLast' | 'episodeRange'>, mediaType: 'movie' | 'series'): string => {
     const subject = mediaType === 'series' ? 'episode' : 'title';
     const range = version.episodeRange ? ` This file holds ${version.episodeRange}; those episodes lose this copy.` : '';
     if (version.isLast) {
-        return `This removes the last copy and stops monitoring. Only the ${versionName(version)} file is deleted: its folder, `
+        return `This removes the last copy and stops monitoring. Only the ${name} file is deleted: its folder, `
             + `subtitles and artwork stay, and the ${subject} stays in the library as not downloaded.${range}`;
     }
-    return `Only the ${versionName(version)} file is deleted. Its folder, subtitles, artwork and the other versions stay, `
+    return `Only the ${name} file is deleted. Its folder, subtitles, artwork and the other versions stay, `
         + `and the ${subject} stays in the library.${range}`;
 };
 

@@ -14,12 +14,15 @@ import { useApi } from 'hooks/useApi';
 
 import { cancelGrab, getGrab, getQualityProfiles, getQueue, getReleaseProgress, getSourceIndexers, grabRelease, type ReleaseQuery,
     searchReleases } from '../api/modApi';
+import { doesNotFit, formatDisk, type SpaceGoal, spaceLeft } from '../constants/diskSpace';
 import { downloadProgress, type DownloadProgress } from '../constants/queue';
 import { ADD_VERSION_UNAVAILABLE } from '../constants/versions';
 import { PACKS_CAPABILITY, usePluginCapabilities } from '../hooks/useAcquisition';
+import { askForSpace } from '../integration/notEnoughSpace';
 import { removeWithDialog } from '../integration/queueActions';
 import { profileSummary } from '../settings/qualityProfiles';
 import type { GrabMode, GrabOperation, IndexerOutcome, IndexerProgress, ReleaseCandidate, ReleaseIntent, ReleaseProgress, ReleaseSearch } from '../types/acquisition';
+import type { DiskSpace } from '../types/diskSpace';
 import type { QueueRow } from '../types/queue';
 
 import { type DetailOption } from './detailOptions';
@@ -65,6 +68,8 @@ export interface ReleasePickerProps {
     loadEpisodes?: () => Promise<ReleasePickerEpisode[]>;
     /** Called after a grab reaches a final state, so the opener can refresh history and summaries. */
     onChanged?: () => void;
+    /** Free Up Space chosen for a release that does not fit: the opener closes the picker and opens that page for this goal. */
+    onFreeSpace?: (goal: SpaceGoal) => void;
     /** The title row's place for the Sources icon (P4.FU25); without it the picker has no Sources. */
     sourcesSlot?: HTMLElement;
     showNames?: boolean;
@@ -143,6 +148,24 @@ const unavailableText = (search: ReleaseSearch | undefined, receivedAt: number):
     if (!search || search.candidates.length > 0 || search.indexers.length === 0 || !search.indexers.every(failed)) return null;
     const wait = Math.max(0, ...search.indexers.map(outcome => outcome.retryAfterSeconds ?? 0));
     return 'No indexer answered · try ' + (wait > 0 ? 'again at ' + clockTime(receivedAt, wait) : 'again later');
+};
+
+/** What a visit to the Free Up Space page makes room for, from the search's own target. */
+const spaceGoal = (candidate: ReleaseCandidate, search: ReleaseSearch): SpaceGoal => {
+    const { entryId, episodeId, title, year, scope, seasonNumber, episodeNumber } = search.target;
+    let part = year ? ` (${year})` : '';
+    if (scope === 'season') part = ' · Season ' + seasonNumber;
+    else if (episodeId) part = ' · ' + episodeCode({ seasonNumber: seasonNumber ?? 0, episodeNumber: episodeNumber ?? 0 });
+    return {
+        entryId, title: title + part, quality: qualityText(candidate.parsed), size: candidate.size ?? 0, episodeId: episodeId ?? undefined,
+        seasonNumber: scope === 'season' ? seasonNumber ?? undefined : undefined, intent: search.intent
+    };
+};
+
+/** Not Enough Disk Space, in place of a grab that does not fit: Free Up Space hands the opener its goal, anything else changes nothing. */
+const offerSpace = async (candidate: ReleaseCandidate, search: ReleaseSearch, disk: DiskSpace, onFreeSpace?: (goal: SpaceGoal) => void) => {
+    const free = await askForSpace({ quality: qualityText(candidate.parsed), release: candidate.rawTitle, size: candidate.size ?? 0, disk });
+    if (free) onFreeSpace?.(spaceGoal(candidate, search));
 };
 
 const answeredCount = (search: ReleaseSearch) => search.indexers.filter(outcome => !failed(outcome)).length;
@@ -357,6 +380,13 @@ const noPackText = (search: ReleaseSearch) => {
     return `No pack of Season ${target.seasonNumber} yet · ${aired}${of} ${count === 1 ? 'episode has' : 'episodes have'} aired`;
 };
 
+/** What a download may take, after the status line's words: `36.2 GB free after the queue`. */
+const FreeSpace: FC<{ search: ReleaseSearch | undefined }> = ({ search }) => {
+    const disk = search?.grab.disk;
+    if (!disk || !search.candidates.length) return null;
+    return <span>{' · '}<b>{formatDisk(spaceLeft(disk))}</b> free{disk.toDownloadBytes > 0 && ' after the queue'}</span>;
+};
+
 const seasonCode = (season: number) => 'S' + (season < 10 ? '0' : '') + season;
 
 /**
@@ -474,6 +504,8 @@ interface ReleaseRowProps {
     /** A late indexer's row, just slotted in: the arrival mark fades over two seconds (P4.FU24). */
     arrived?: boolean;
     names?: boolean;
+    /** The disk downloads land on: a release that does not fit says so. */
+    disk?: DiskSpace | null;
 }
 
 /** The added row's two slots: the decorative arrow or tick (no stop), then the X where there is one. */
@@ -550,6 +582,12 @@ const rowLabel = (candidate: ReleaseCandidate, added?: AddedRow | null) => quali
     + (candidate.inLibrary ? ', in library' : '') + (candidate.heldQuality && !candidate.inLibrary ? ', quality in library' : '') + addedLabel(added)
     + (candidate.eligible ? '' : ', rejected: ' + candidate.rejections.map(rejection => rejection.message).join(' '));
 
+/** Why a release cannot be downloaded now: `Not enough disk space · needs 71.9 GB, 14.9 GB free`; null while it fits or is added. */
+const shortText = (candidate: ReleaseCandidate, added: AddedRow | null | undefined, disk: DiskSpace | null | undefined) => {
+    if (added || candidate.inLibrary || !doesNotFit(candidate.size, disk)) return null;
+    return `Not enough disk space · needs ${formatDisk(candidate.size ?? 0)}, ${formatDisk(spaceLeft(disk))} free`;
+};
+
 /**
  * One eligible release: the row is a button that grabs with the first action; where the scope holds files, Add and Replace
  * follow it as sibling icon buttons, each its own D-pad stop (no nested buttons). A quality already in the library is added
@@ -557,7 +595,8 @@ const rowLabel = (candidate: ReleaseCandidate, added?: AddedRow | null) => quali
  * `held_quality`. The release just imported stays focusable for reading, but cannot be grabbed again.
  */
 const ReleaseRow: FC<ReleaseRowProps & { rejected?: boolean }> = props => {
-    const { candidate, search, disabled, plan, onGrab, added, arrived, rejected, names } = props;
+    const { candidate, search, disabled, plan, onGrab, added, arrived, rejected, names, disk } = props;
+    const short = shortText(candidate, added, disk);
     const row = useRef<HTMLDivElement>(null);
     const move = useCallback((direction: string) => {
         if (!layoutManager.tv || !row.current || !['left', 'right'].includes(direction)) return false;
@@ -583,8 +622,8 @@ const ReleaseRow: FC<ReleaseRowProps & { rejected?: boolean }> = props => {
     const activate = () => {
         if (!off && !rejected) onGrab(candidate, plan.first, plan);
     };
-    return <div ref={row} className={classNames('rel focusable', { dim: off, new: arrived })} role='button' tabIndex={0} data-ds-added={added ? '' : undefined} data-ds-release-title={candidate.rawTitle}
-        aria-disabled={off || rejected} aria-label={rowLabel(candidate, added)} data-jfmod-release-row={candidate.releaseId}
+    return <div ref={row} className={classNames('rel focusable', { dim: off, new: arrived, nofit: short })} role='button' tabIndex={0} data-ds-added={added ? '' : undefined} data-ds-release-title={candidate.rawTitle}
+        aria-disabled={off || rejected} aria-label={rowLabel(candidate, added) + (short ? ', not enough disk space' : '')} data-jfmod-release-row={candidate.releaseId}
         onClick={activate} onKeyDown={event => {
             const direction = { ArrowLeft: 'left', ArrowRight: 'right' }[getKeyName(event.nativeEvent)];
             if (direction && move(direction)) {
@@ -601,6 +640,7 @@ const ReleaseRow: FC<ReleaseRowProps & { rejected?: boolean }> = props => {
         <Release candidate={candidate} coverage={coverageText(candidate, search)} names={names}
             actions={<RowActions {...props} rejected={!!rejected} />}
             progress={added?.progress ? <ProgressFigure progress={added.progress} /> : undefined}>
+            {short && <div className='jfmod-nofit'>{short}</div>}
             {rejected && <div className='rreason'>{candidate.rejections.map(rejection => rejection.message).join(' ')}</div>}
         </Release>
     </div>;
@@ -879,7 +919,7 @@ const parseChoice = (value: string): ScopeChoice => {
     return value ? { scope: 'episode', episodeId: value } : { scope: null };
 };
 
-const episodeCode = (episode: ReleasePickerEpisode) =>
+const episodeCode = (episode: Pick<ReleasePickerEpisode, 'seasonNumber' | 'episodeNumber'>) =>
     'S' + (episode.seasonNumber < 10 ? '0' : '') + episode.seasonNumber + 'E' + (episode.episodeNumber < 10 ? '0' : '')
     + episode.episodeNumber;
 
@@ -1632,7 +1672,7 @@ const SearchScopeField: FC<{ series: boolean; title?: string; label: string; val
     props.series ? <Select key={props.label} id='jfmod-releaseEpisode' label='Search For' value={props.value} options={props.options} onChange={props.choose} /> : null;
 
 const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, episodes: givenEpisodes, initialEpisodeId, episodePage,
-    seasonPage, intent, loadEpisodes, onChanged, sourcesSlot, showNames, focusIntent, title }) => {
+    seasonPage, intent, loadEpisodes, onChanged, onFreeSpace, sourcesSlot, showNames, focusIntent, title }) => {
     const { episodes, loading, listError } = useEpisodeList(givenEpisodes, loadEpisodes, onChanged);
     const [choice, setChoice] = useState(initialEpisodeId ?? (seasonPage === undefined ? '' : SEASON_PREFIX + seasonPage));
     const [profileId, setProfileId] = useState('');
@@ -1734,6 +1774,14 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     const onGrab = useCallback((candidate: ReleaseCandidate, mode: GrabMode | undefined, plan: RowPlan) => {
         const refused = candidate.inLibrary || (mode === 'replace' && candidate.heldQuality);
         if (!data?.grab.available || busy || holding || waitingForRows || refused) return;
+        if (doesNotFit(candidate.size, data.grab.disk)) {
+            if (confirming.current) return;
+            confirming.current = true;
+            void offerSpace(candidate, data, data.grab.disk, onFreeSpace).finally(() => {
+                confirming.current = false;
+            });
+            return;
+        }
         const chosenRejection = !candidate.eligible;
         const searchId = searchIdOf(candidate, extras, data.searchId);
         if (mode !== 'replace' && !chosenRejection) {
@@ -1759,7 +1807,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
                 });
         };
         askReplace(plan);
-    }, [busy, data, extras, holding, mediaType, waitingForRows, start]);
+    }, [busy, data, extras, holding, mediaType, onFreeSpace, waitingForRows, start]);
     const toggleRejected = useCallback(() => setRejectedOpen(value => !value), []);
     // The TV's action sheet may offer the disabled loading line too; choosing it changes nothing.
     const chooseScope = useCallback((value: string) => {
@@ -1793,6 +1841,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     const grabDisabled = !data?.grab.available || busy || grab.starting || grab.flash || holding || waitingForRows;
     const unavailable = unavailableText(data, search.dataUpdatedAt);
     const notes = [grab.error, removeError].filter(Boolean).join(' · ');
+    const disk = data?.grab.disk;
     const status: ReactNode = soFar ? <EarlyStatus count={eligible.length} progress={progress} notes={notes} hidden={hidden} /> :
         [statusText(shownSearch, waiting, search.isFetching && !data?.candidates.length, searchError, unavailable), notes]
             .filter(Boolean).join(' · ');
@@ -1846,7 +1895,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
         {notice && !bare && <p className='pnotice'>{notice}</p>}
         <p className={'pstatus'} role='status' tabIndex={-1}>
             {spoken && <span className='sr-only'>{spoken}</span>}
-            {shown && <span aria-hidden={searching}>{shown}</span>}
+            {shown && <span aria-hidden={searching}>{shown}<FreeSpace search={data} /></span>}
         </p>
         {/* The grab's status stays in view for its whole hold, also when a changed search no longer lists the release it grabbed
             (whole-review chunk 4a, P2 4). */}
@@ -1857,7 +1906,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
                 {eligible.map(candidate => <Fragment key={candidate.releaseId}>
                     <ReleaseRow candidate={shownCandidate(candidate)} search={data} disabled={grabDisabled}
                         plan={plans.get(candidate.releaseId) ?? PLAIN_ROW} onGrab={onGrab} actionState={actionState}
-                        added={candidate.releaseId === addedId ? added : null} arrived={arrived.has(candidate.releaseId)} names={showNames} />
+                        added={candidate.releaseId === addedId ? added : null} arrived={arrived.has(candidate.releaseId)} names={showNames} disk={disk} />
                     {blockRowId === candidate.releaseId && grabStatus}
                 </Fragment>)}
                 {block && <SearchBlock mode={block.mode} caption={block.caption} lines={block.lines} over={search.isFetching && hasRows} />}
@@ -1869,7 +1918,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
                 {rejectedOpen && <div className='rels rejrows'>{rejected.map(candidate => <Fragment key={candidate.releaseId}>
                     <RejectedRow candidate={shownCandidate(candidate)} search={data}
                         disabled={grabDisabled} plan={plans.get(candidate.releaseId) ?? PLAIN_ROW} onGrab={onGrab} actionState={actionState}
-                        added={candidate.releaseId === addedId ? added : null} arrived={arrived.has(candidate.releaseId)} names={showNames} />
+                        added={candidate.releaseId === addedId ? added : null} arrived={arrived.has(candidate.releaseId)} names={showNames} disk={disk} />
                     {blockRowId === candidate.releaseId && grabStatus}
                 </Fragment>)}</div>}
             </div>}

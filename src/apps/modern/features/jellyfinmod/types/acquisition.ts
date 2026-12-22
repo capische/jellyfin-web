@@ -3,6 +3,8 @@
  * The server never sends a download link, passkey or credential; nothing here can hold one.
  */
 
+import type { DiskSpace } from './diskSpace';
+
 export interface ParsedRelease {
     title: string | null;
     year: number | null;
@@ -179,6 +181,8 @@ export interface ReleaseSearch {
         replaceTargets?: string | null;
         /** This search, on the quality profile for phones, adds the copy phones play to a title that has none (Phase 12): Add only. */
         forPhones?: boolean;
+        /** How full the disk downloads land on is; null when it cannot be read, absent from an older plugin. */
+        disk?: DiskSpace | null;
     };
     candidates: ReleaseCandidate[];
     eligibleCount: number;

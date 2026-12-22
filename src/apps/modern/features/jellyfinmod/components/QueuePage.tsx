@@ -24,6 +24,7 @@ import type { QueueList, QueueRow } from '../types/queue';
 import { getEntryPath, getTmdbImage } from '../utils/entryLinks';
 
 import { DesignContext, Root } from '../design/Root';
+import { DiskLine } from '../design/DiskLine';
 import { Icon } from '../design/Icon';
 import { QueueHead, QueueRowView } from '../design/Queue';
 
@@ -405,7 +406,10 @@ const QueuePage: FC = () => {
 
     return <Page id='jfmodQueuePage' title='Queue' className='mainAnimatedPage libraryPage allLibraryPage noSecondaryNavPage'>
         <div className='qwrap plain'>
-            <h1 className='ptitle'>Queue</h1>
+            <div className='jfmod-qtop'>
+                <h1 className='ptitle'>Queue</h1>
+                {queue.data?.disk && !queue.adminOnly && <DiskLine disk={queue.data.disk} isAdmin={isAdmin} />}
+            </div>
             {content}
         </div>
     </Page>;

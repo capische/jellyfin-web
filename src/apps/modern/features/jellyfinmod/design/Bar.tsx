@@ -33,7 +33,7 @@ const isFavorites = (pathname: string, search: string) => pathname === '/favorit
 const isHomeShown = (pathname: string, search: string) => pathname === '/home' && search === '';
 // Heard by the Home tab (integration/homeTab.ts).
 const homeToTop = () => window.dispatchEvent(new Event('jfmod-home-top'));
-const pageTitles = new Map([['/tv', 'Shows'], ['/movies', 'Movies'], ['/catalog/queue', 'Queue'], ['/newreleases', 'New Releases'], ['/mypreferencesmenu', 'Settings'],
+const pageTitles = new Map([['/tv', 'Shows'], ['/movies', 'Movies'], ['/catalog/queue', 'Queue'], ['/catalog/space', 'Free Up Space'], ['/newreleases', 'New Releases'], ['/mypreferencesmenu', 'Settings'],
     ['/mypreferencesdisplay', 'Display'], ['/mypreferenceshome', 'Home'], ['/mypreferencesplayback', 'Playback'], ['/mypreferencessubtitles', 'Subtitles'],
     ['/mypreferencescontrols', 'Controls'], ['/userprofile', 'Profile'], ['/quickconnect', 'Quick Connect']]);
 

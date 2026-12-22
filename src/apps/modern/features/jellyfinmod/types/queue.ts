@@ -1,4 +1,5 @@
 import type { ParsedRelease } from './acquisition';
+import type { DiskSpace } from './diskSpace';
 import type { AutomationSummary } from './versions';
 
 /**
@@ -165,6 +166,8 @@ export interface QueueList {
     seedReleaseEnabled: boolean;
     /** Automation state (P6.M8); null or absent from an older plugin. */
     automation?: AutomationSummary | null;
+    /** How full the disk downloads land on is; null when it cannot be read, absent from an older plugin. */
+    disk?: DiskSpace | null;
 }
 
 export interface QueueQuery {
