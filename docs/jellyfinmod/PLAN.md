@@ -3619,3 +3619,5 @@ Back a letter: 265 ms, no request. TMDB's first card now comes 1.1–2.7 s after
 `fix/search-fast`. Checked on local beta with Playwright Chromium: library before TMDB, add from search and Undo keep the card's
 place, TV Down and Right, browse-failed fallback. Not run: phone, TV 1280×720, the LG TV, repeated samples; the plugin-down
 fallback (Health answering 503) stays on skeletons, before and after alike; its cause is not investigated.
+
+**sr.2 Movies and shows only, 2026-12-21: built (not accepted).** The user: "just titles of tv shows and movies (for now)", then "take People and Episodes out of search". The People and Episodes rows (and their two reads per rested term) are removed; Studios and Collections stay out. The page reads the library's movies and shows and TMDB only. Guide: [search card](design/guides/search-card.md).

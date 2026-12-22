@@ -1,16 +1,9 @@
 import { CollectionType } from '@jellyfin/sdk/lib/generated-client/models/collection-type';
-import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
-import { PersonKind } from '@jellyfin/sdk/lib/generated-client/models/person-kind';
-import { getPersonApi } from '@jellyfin/sdk/lib/utils/api/person-api';
-import { type InfiniteData, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
+import { type InfiniteData, useInfiniteQuery, useQueries } from '@tanstack/react-query';
 import React, { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import actionsheet from 'components/actionSheet/actionSheet';
 import { useSearchItems } from 'apps/legacy/features/search/api/useSearchItems';
-import { fetchItemsByType } from 'apps/legacy/features/search/api/fetchItemsByType';
-import { QUERY_OPTIONS } from 'apps/legacy/features/search/constants/queryOptions';
-import type { Section as SearchSection } from 'apps/legacy/features/search/types';
-import { addSection, getCardOptionsFromType, getItemTypesFromCollectionType, getTitleFromType, isMovies, isTVShows, sortSections } from 'apps/legacy/features/search/utils/search';
 import layoutManager from 'components/layoutManager';
 import toast from 'components/toast/toast';
 import { useUserViews } from 'hooks/api/useUserViews';
@@ -39,7 +32,7 @@ interface Props {
     parentId?: string;
     collectionType?: CollectionType;
     query: string;
-    /** The term has rested (sr.1): TMDB and the People and Episodes rows may be read. The library is read at once. */
+    /** The term has rested (sr.1): TMDB may be read. The library is read at once. Search shows movies and shows only (sr.2). */
     rested?: boolean;
 }
 
@@ -68,35 +61,6 @@ const screenful = (results: HTMLElement | null) => {
     const width = results.clientWidth / columns;
     const height = cell.offsetHeight + (width - cell.offsetWidth) * poster.offsetHeight / poster.offsetWidth;
     return columns * Math.ceil(2 * window.innerHeight / height);
-};
-
-/**
- * The rows under the grid (sr.1): People and Episodes, read once the term has rested, at upstream's own page size for a kind.
- * The grid holds the movies and shows; upstream's other kinds (artists, albums, songs, studios, collections, videos, programs,
- * photos and books) are not read: the search is for movies and TV.
- */
-const useSearchRows = (parentId: string | undefined, collectionType: CollectionType | undefined, term: string, enabled: boolean) => {
-    const { api, user } = useApi();
-    const userId = user?.Id;
-    const wantsPeople = !collectionType || isMovies(collectionType) || isTVShows(collectionType);
-    const wantsEpisodes = getItemTypesFromCollectionType(collectionType).includes(BaseItemKind.Episode);
-    return useQuery({
-        queryKey: ['JellyfinMod', api?.basePath, userId, 'SearchRows', collectionType, parentId, term],
-        queryFn: async ({ signal }) => {
-            const [people, episodes] = await Promise.all([
-                wantsPeople ? getPersonApi(api!).getPersons({ ...QUERY_OPTIONS, userId, searchTerm: term,
-                    excludePersonTypes: [PersonKind.Artist, PersonKind.AlbumArtist] }, { signal }).then(response => response.data.Items) : undefined,
-                wantsEpisodes ? fetchItemsByType(api!, userId, { includeItemTypes: [BaseItemKind.Episode], parentId, searchTerm: term,
-                    isMissing: user?.Configuration?.DisplayMissingEpisodes ? undefined : false }, { signal }).then(data => data.Items) : undefined
-            ]);
-            const sections: SearchSection[] = [];
-            addSection(sections, 'People', people, { coverImage: true });
-            addSection(sections, getTitleFromType(BaseItemKind.Episode), episodes, getCardOptionsFromType(BaseItemKind.Episode));
-            return sortSections(sections);
-        },
-        enabled: enabled && !!api && !!userId && !!term,
-        retry: false
-    });
 };
 
 /** Upstream's own search, read only when the plugin is down or its browse failed, so the page still finds the library. */
@@ -324,7 +288,6 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query, rested = tr
     const movieDiscovery = useDiscovery('movie', undefined, queryInput, rested);
     const seriesDiscovery = useDiscovery('series', undefined, queryInput, rested);
     const discovery = [movieDiscovery, seriesDiscovery];
-    const rows = useSearchRows(parentId, collectionType, queryInput, rested && health.data?.ok === true);
 
     // The two lead actors of a library title Jellyfin holds: the plugin's cast read, once per page of library titles (D260; the
     // same answer as Jellyfin's People read, without building whole items).
@@ -514,9 +477,8 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query, rested = tr
 
     const failedTypes = TYPES.filter((_, index) => discovery[index].isError);
     const discoveryFailed = failedTypes.length === TYPES.length;
-    const remainingSections = rows.data ?? [];
-    // "No results" waits for the rows too, which are read once the term has rested.
-    const allEmpty = !loading && !cards.length && !remainingSections.length && rested && !rows.isFetching;
+    // "No results" waits for TMDB, which is read once the term has rested.
+    const allEmpty = !loading && !cards.length && rested;
     const ended = queryInput.length >= 2 && !fetching && !hasMore && cards.length > 0;
 
     return <div ref={resultsRef} className='searchbody'>
@@ -533,7 +495,6 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query, rested = tr
         </div></ItemsContainer>
         <div ref={endRef} />
         {ended && <div className='empty searchend'>No more results for “{queryInput}”</div>}
-        <SearchRows sections={remainingSections} query={query} />
         {allEmpty && !discoveryFailed && <div className='plain empty'><h3>No results for “{query}”</h3><p>Check the spelling, or try fewer words.</p></div>}
     </div>;
 };
