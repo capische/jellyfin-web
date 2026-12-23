@@ -3614,7 +3614,12 @@ too. Not run: the LG TV on this build, tablet, the Codex review.
 should be immediately". On staging in Chrome the cards' pictures came 25 to 74 ms after their card, and the blur and fade kept them back
 to 226 to 286 ms. A card's picture here within 0.236 s now shows as it comes, with no blur, fade or turn. Charlie, real Chrome, the browser's own
 cache: no effect on any picture, first visit or reload; with 100 ms more latency, one of four on Home, at 269 ms. Slow pictures again,
-4 combinations: 182 of 184 (the 2 are the same disk cache artefact as above), phone order 12 of 12. A title page's backdrop is unchanged.
+4 combinations: 182 of 184 (the 2 are the same disk cache artefact as above), phone order 12 of 12.
+The backdrop of a title page follows the same rule (`3bad37cea6`, the user: "yes, same rule for the backdrop"), counted from the first
+frame on through the finished page. On staging since 2026-12-23 at the user's word, web `ff83abe433`, marker `4718f3f0dcd6`: 9 of 10 title
+pages opened in real Chrome with no effect, the tenth was late and had its blur. Charlie, on that build: a backdrop 0.9 s late has its
+blur from about 0.24 s after the first frame, kept as the page takes over, and fades in once; slow pictures, 3 combinations, 141 of 141. Not run on it: the other 9 combinations, the
+CPU timings, the LG TV, the Codex review.
 
 **First look, 2026-12-22.** The user approved the mockup (workspace `reviews/image-reveal`):
 a title page's backdrop and the cards have their BlurHash in their place until they come (the cards since the user's "BlurHash on the
