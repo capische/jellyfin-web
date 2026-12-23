@@ -63,7 +63,8 @@ the file is deleted; when it could not delete it, the row says *700 MB could not
 **Remove** is Remove This Version, file by file ([buttons-and-row-actions.md](buttons-and-row-actions.md)). Both
 questions say the files are *deleted permanently and cannot be recovered*, and that the folder, artwork, subtitles and NFO stay. A
 movie with one file is asked as on its file row (*Remove the Last Copy*). While a copy stays anywhere, on another disk too
-(`lastCopy`, the plugin's word), it is not the last one: *Remove 1 File*, *Its other copies stay*. A season asks once, then its files go
+(`lastCopy`, the plugin's word), it is not the last one: *Remove 1 File*, *Its other copies stay*. For a season it adds *where no copy is left*,
+since only some of its episodes may have one. A season asks once, then its files go
 in one request, one after another through the same guarded removal (*Removing 6 files…*); a kept file is left out from the start. On the TV and the phone both questions, here and on a title's file row, are the Not Enough Disk Space card (`card` in
 `design/Dialogs.tsx`), not the full screen: the red action above, **Cancel** under it with the first focus (approved mockup, asked
 again by the user 2026-12-22). The first refusal stops it: *2 of 6 removed. Stopped at S01E03: This file is playing. …* in error ink, the

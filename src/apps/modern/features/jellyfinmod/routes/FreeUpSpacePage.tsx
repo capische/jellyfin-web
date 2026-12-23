@@ -51,7 +51,7 @@ const NOTHING: Outcome = { gone: [] };
 /** What the library keeps of the title. */
 const staysWords = (title: DiskSpaceTitle, one: boolean) => {
     if (title.seasonNumber === null) return 'the title stays in the library' + (title.lastCopy ? ' as not downloaded' : '');
-    return (one ? 'the episode stays' : 'the episodes stay') + ' in the library' + (title.lastCopy ? ' as not downloaded and no longer monitored' : '');
+    return (one ? 'the episode stays' : 'the episodes stay') + ' in the library as not downloaded and no longer monitored' + (title.lastCopy ? '' : ' where no copy is left');
 };
 
 const withRow = (list: DiskSpaceTitles, fresh: DiskSpaceTitle): DiskSpaceTitles =>
