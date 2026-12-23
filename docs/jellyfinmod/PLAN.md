@@ -3619,6 +3619,8 @@ words and 21. Web and plugin `fix/astra-review-1222`; findings 1 to 12 (disk spa
   settles on. Before, a season opened from its card could start an episode already watched.
 - **16, ip.17:** Play and More on another version wait for a read; when it answers after Back, or after another choice, nothing
   starts over the next page, and a failed read says Couldn't play.
+- **15, ip.17:** with another version of a movie chosen, the head shows and changes that file's resume point, watched and favourite
+  state (one read of it, shared). Before, it said Play over a part-way file, and Watched and Favourite changed the other one.
 
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 

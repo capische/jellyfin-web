@@ -1276,11 +1276,22 @@ export const useOwnUserData = (root: React.RefObject<HTMLElement>, item: BaseIte
 };
 
 /**
+ * The chosen version's own item: another file of a movie is an item of its own, with its own resume point, watched and favourite
+ * state, which the head shows and changes. None when that is the page's item, or until it is read.
+ */
+export const useVersion = (root: React.RefObject<HTMLElement>, item: BaseItemDto | undefined, sourceId: string | null | undefined) => {
+    const { api, user } = useApi();
+    const other = item?.Type === 'Movie' && sourceId && !sameItemId(sourceId, item.Id) ? sourceId : '';
+    return useOwnUserData(root, useQuery(episodeItemQuery(api, user?.Id ?? '', other)).data);
+};
+
+/**
  * A movie's and a series' head commands are the page's own, from the item (ip.17); the mod's own buttons in upstream's row
  * (Download) and the retention countdown on Watched still come from it. Every other page keeps upstream's buttons.
  */
-export const useHeadCommands = (view: HTMLElement | undefined, item: BaseItemDto | undefined, type: string, model?: Pick<TitleModel, 'commands' | 'modCommands' | 'playedBadge'>) => {
-    const own = useMemo(() => (item && (type === 'Movie' || type === 'Series') ? itemCommands(item, view) : undefined), [item, type, view]);
+export const useHeadCommands = (view: HTMLElement | undefined, item: BaseItemDto | undefined, type: string, model?: Pick<TitleModel, 'commands' | 'modCommands' | 'playedBadge'>,
+    version?: BaseItemDto) => {
+    const own = useMemo(() => (item && (type === 'Movie' || type === 'Series') ? itemCommands(item, view, version) : undefined), [item, type, view, version]);
     const badge = model?.playedBadge;
     const mod = model?.modCommands;
     return useMemo(() => (own ? [...own.map(command => (badge && command.icon === 'check' ? { ...command, badge } : command)), ...(mod ?? [])] :
@@ -1353,7 +1364,10 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
         };
     }, [view]);
     const item = useOwnUserData(ref, environment.item);
-    const headCommands = useHeadCommands(view, item, environment.type, model);
+    // The file chosen in the head's Video list, which draws the page again (`change` above).
+    const version = useVersion(ref, item, view.querySelector<HTMLSelectElement>('.selectSource')?.value);
+    const headItem = version ?? item;
+    const headCommands = useHeadCommands(view, item, environment.type, model, version);
     const series = useSeriesEpisodes(environment.type === 'Series' ? item : undefined);
     const seriesMain = series.active;
     // Upstream's plain track line stands only until the page's own takes its place: a list opened on it would close by itself (ip.7).
@@ -1452,8 +1466,8 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
     const lines = redesign && item ? <FactsLine item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings' /></FactsLine> :
         <TitleLines view={view} model={model} type={environment.type} item={item} />;
     const { commands, anotherQuality, download } = headPill(headCommands, series, model.downloadKind);
-    usePillMenuItem(view, anotherQuality, item, ANOTHER_QUALITY);
-    const pill = commands.length > 0 && <TitlePill view={view} item={item} commands={commands} series={series} split={splitKind(device, environment.type)}
+    usePillMenuItem(view, anotherQuality, headItem, ANOTHER_QUALITY);
+    const pill = commands.length > 0 && <TitlePill view={view} item={headItem} commands={commands} series={series} split={splitKind(device, environment.type)}
         redesign={redesign} download={download} state={model} />;
     // A series' seasons are the slider's now: no season row (ds.t14).
     const sections = footSections(built ?? [], seriesPage, environment.type);
