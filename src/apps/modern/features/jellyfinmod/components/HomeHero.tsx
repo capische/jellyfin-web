@@ -6,6 +6,8 @@ import { ItemSortBy } from '@jellyfin/sdk/lib/generated-client/models/item-sort-
 import { LocationType } from '@jellyfin/sdk/lib/generated-client/models/location-type';
 import { SortOrder } from '@jellyfin/sdk/lib/generated-client/models/sort-order';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
+import { ServerConnections } from 'lib/jellyfin-apiclient';
+import { getItemBackdropImageUrl } from 'lib/jellyfin-apiclient/utils/backdropImage';
 import { useQuery } from '@tanstack/react-query';
 import React, { type FC, useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -82,6 +84,12 @@ const backdropOf = (item: BaseItemDto | ItemDto, series?: Map<string, BaseItemDt
     if (inherited && inheritedId) return { id: inheritedId, tag: inherited };
     const seriesTag = item.SeriesId ? series?.get(item.SeriesId)?.BackdropImageTags?.[0] : undefined;
     return item.SeriesId && seriesTag ? { id: item.SeriesId, tag: seriesTag } : undefined;
+};
+
+/** As wide as the screen, and the very address the title's own page asks for (`titleArt`), which then has it already. */
+const backdropUrl = (serverId: string | undefined, image: Backdrop) => {
+    const client = serverId ? ServerConnections.getApiClient(serverId) : undefined;
+    return client && getItemBackdropImageUrl(client, { Id: image.id, BackdropImageTags: [image.tag] }, { maxWidth: window.innerWidth });
 };
 
 /** Episodes whose series must be read: for a backdrop the episode does not carry, or for an overview it lacks. */
@@ -212,9 +220,8 @@ const HomeHero: FC = () => {
         });
     }, [serverId, current?.inProgress, item]);
 
-    if (!item?.Id || !current || !api) return null;
-    const image = current.backdrop;
-    const backdrop = `${api.basePath}/Items/${encodeURIComponent(image.id)}/Images/Backdrop/0?tag=${encodeURIComponent(image.tag)}&quality=90`;
+    const backdrop = current && backdropUrl(serverId, current.backdrop);
+    if (!item?.Id || !backdrop) return null;
     // More Info opens the title page: an episode's series with that episode selected, as a Continue Watching card's name does
     // (`seriesEpisodePath`; the user, 2026-11-26: "More Info should go to title page with the episode selected").
     const details = isEpisode && item.SeriesId ? seriesEpisodePath(item, serverId).substring(1) : appRouter.getRouteUrl(item).substring(1);

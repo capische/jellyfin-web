@@ -11,6 +11,8 @@ import { ServerConnections } from 'lib/jellyfin-apiclient';
  */
 
 const SLOW_MS = 1500;
+/** The first openings after the app's start are told whatever they took: the longest stall of all was the first one's. */
+const FIRST_OPENINGS = 2;
 /** An opening that still misses a part after this is closed with what it has: a title may have no picture at all. */
 const LIMIT_MS = 15_000;
 const LOOK_MS = 50;
@@ -36,6 +38,10 @@ interface Opening {
     parts: Record<string, Look>;
     view?: HTMLElement;
     marks: Map<string, number>;
+    /** The time spent in each named step (`openingStep`), and how often it ran. */
+    steps: Map<string, [ms: number, runs: number]>;
+    /** Told even when it was fast. */
+    told: boolean;
     stalls: [at: number, length: number][];
     /** What opened it, and whether its item was read ahead (undefined: a page with no first frame). */
     by: string;
@@ -79,6 +85,7 @@ const complete = ({ parts, marks, view }: Opening, now: number) => Object.keys(p
     || (part === EPISODES_DRAWN && now - (marks.get(TITLE_DRAWN) ?? now) > ROW_MS && !view?.querySelector('.jfmod-epLoading')));
 
 let current: Opening | undefined;
+let openings = 0;
 let pressed = 0;
 let pressedBack = false;
 
@@ -133,7 +140,7 @@ const finish = (why?: string) => {
     // A page left, or given up on, before its title stood took at least until now.
     const end = marks.has(TITLE_DRAWN) ? Math.max(...marks.values()) : now;
     const client = ServerConnections.currentApiClient();
-    if (end - start <= SLOW_MS || !client) return;
+    if (!opening.told && end - start <= SLOW_MS || !client) return;
     const item = itemAnswered(opening);
     if (item) marks.set('item answered', item);
     const from = opening.parts === HOME ? 'the app\'s start' : 'the press';
@@ -144,13 +151,15 @@ const finish = (why?: string) => {
     const readAhead = opening.kept === undefined ? '' : `, read ahead: ${kept}`;
     const firstFrame = [FIRST_TEXT, FIRST_PICTURE].filter(part => marks.has(part)).map(part => `${Math.round(marks.get(part)! - start)} ms to the ${part}`);
     const text = [
-        `JellyfinMod slow opening (TV diagnostic): ${opening.what}`,
+        `JellyfinMod ${end - start > SLOW_MS ? 'slow ' : ''}opening (TV diagnostic): ${opening.what}`,
         `${new Date().toISOString()}, ${window.innerWidth}x${window.innerHeight}, Chromium ${chromium}`,
         `${Math.round(end - start)} ms from ${from} to the last part${note}`,
         `opened by ${opening.by}${readAhead}, ${Math.round(start / 1000)} s after the app's start, ${memory()}`,
         ...firstFrame,
         ...[...marks].sort((a, b) => a[1] - b[1]).map(([part, at]) => row([Math.round(at - start)]) + '  ' + part),
         ...Object.keys(opening.parts).filter(part => !marks.has(part)).map(part => row(['-']) + '  ' + part),
+        ...(opening.steps.size ? ['Steps that measure the page (ms, times)'] : []),
+        ...[...opening.steps].map(([name, [ms, runs]]) => row([Math.round(ms), runs]) + '  ' + name),
         `Main thread stalls over ${STALL_MS} ms${opening.observer ? ', each with its longest scripts (start, length, forced layout)' : ''}`,
         ...(stalls.length ? stalls.flatMap(([at, length]) => [row([Math.round(at - start)]) + `  for ${Math.round(length)} ms`,
             ...scriptLines(opening.frames, start, at, length)]) : ['   none']),
@@ -169,6 +178,17 @@ const mark = (opening: Opening, part: string) => {
 /** A part painted outside the page's view, told by the code that painted it for the title `id`; nothing while another title opens. */
 export const openingMark = (part: string, id: string) => {
     if (current?.what === TITLE_PAGE + id && !current.marks.has(part)) current.marks.set(part, performance.now());
+};
+
+/** Runs a step that measures the page, adding its time to the title's opening: which of them held a stall (TV only). */
+export const openingStep = <T>(name: string, run: () => T): T => {
+    const opening = current;
+    if (opening?.parts !== TITLE) return run();
+    const start = performance.now();
+    const result = run();
+    const [ms, runs] = opening.steps.get(name) ?? [0, 0];
+    opening.steps.set(name, [ms + performance.now() - start, runs + 1]);
+    return result;
 };
 
 /** Whether the title's item was kept as its first frame opened (`titleFirst.tsx`). */
@@ -199,7 +219,7 @@ const watchFrames = (frames: LongFrame[]) => {
 const begin = (what: string, by: string, start: number, parts: Opening['parts']) => {
     finish('left for another page');
     const frames: LongFrame[] = [];
-    current = { what, by, start, parts, marks: new Map(), stalls: [], frames, observer: watchFrames(frames), last: start || performance.now(),
+    current = { what, by, start, parts, marks: new Map(), steps: new Map(), told: parts === TITLE && ++openings <= FIRST_OPENINGS, stalls: [], frames, observer: watchFrames(frames), last: start || performance.now(),
         timer: setInterval(look, LOOK_MS) };
 };
 

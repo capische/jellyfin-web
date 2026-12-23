@@ -4,6 +4,7 @@ import React, { type FC, useContext, useEffect, useMemo, useRef } from 'react';
 import focusManager from 'components/focusManager';
 import { queryClient } from 'utils/query/queryClient';
 
+import { openingStep } from '../integration/openingLog';
 import { Head } from './Head';
 import { backdropBlur } from './imageReveal';
 import { DesignContext, Root } from './Root';
@@ -57,7 +58,7 @@ const FirstContent: FC<FirstProps> = ({ type, path, item: read, art, tracks, hos
         if (!ready || device !== 'tv' || !ref.current) return;
         const main = ref.current.querySelector<HTMLElement>('.actbar button.play') ?? ref.current.querySelector<HTMLElement>('.actbar button');
         if (!main) return;
-        focusManager.focus(main);
+        openingStep('focus', () => focusManager.focus(main));
         // OK pressed while the frame had nothing to press: what it would have pressed now has the focus.
         if (takePress() && main.matches('button.play:not(.mainb)')) main.click();
     }, [ready, device, takePress]);

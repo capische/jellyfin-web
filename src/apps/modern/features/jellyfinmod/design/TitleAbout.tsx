@@ -1,5 +1,6 @@
 import type { BaseItemDto, MediaSourceInfo, MediaStream } from '@jellyfin/sdk/lib/generated-client';
 import React, { type FC, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { openingStep } from '../integration/openingLog';
 import { DesignContext } from './Root';
 import datetime from 'scripts/datetime';
 import ResizeObserver from 'resize-observer-polyfill';
@@ -70,7 +71,7 @@ export const useFitLines = (base: number, text: React.RefObject<HTMLElement>, en
             const next = over > 0.5 ? Math.min(measured.current, shown) - Math.ceil(over / pitch) : measured.current + Math.floor(room / pitch);
             setLines(Math.min(base, Math.max(1, next)));
         };
-        fit();
+        openingStep('description lines', fit);
         const observer = new ResizeObserver(fit);
         observer.observe(top);
         window.addEventListener('resize', fit);
@@ -142,7 +143,7 @@ const TitleFactsLine: FC<{ item: BaseItemDto; children: ReactNode }> = ({ item, 
     }, []);
     useLayoutEffect(() => {
         const spans = Array.from(line.current?.children ?? []).filter(node => !node.classList.contains('jfmod-metaRatings')) as HTMLElement[];
-        const wraps = spans.length > 1 && spans[spans.length - 1].offsetTop > spans[0].offsetTop + 1;
+        const wraps = openingStep('facts line', () => spans.length > 1 && spans[spans.length - 1].offsetTop > spans[0].offsetTop + 1);
         setFit(current => {
             const base = current.key === key ? current : { key, short: false, count: total };
             if (wraps && !base.short && sciFi) return { ...base, short: true };

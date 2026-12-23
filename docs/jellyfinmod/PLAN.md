@@ -3608,6 +3608,11 @@ cache artefact below. A title page shown, against staging's build before (`855f8
 505 → 505, CPU 20× series 1838 → 1667, computer 6× series 721 → 701: no change beyond the noise. Not run: the other 9 combinations, the
 LG TV, the Codex review. What follows is the record of the earlier forms.
 
+**ip.23 One request, and a page built ahead, 2026-12-23: approved by the user, in five steps** ("Yes, build all steps and deploy to staging"; Codex Astra's
+answer in the workspace's `reviews/tv-one-request/ANSWER.md`). 1: the TV's opening report times each step that measures the page and tells the first
+two openings after a start whatever they took. 2: Home's hero asks for its picture at the screen's width, at the title page's own address. 3: one title
+tree, built while its card is selected. 4: one request for Home's first screen. 5: one request for a title. Steps 1 and 2 built (not accepted).
+
 **ip.21 How pictures arrive: built, full matrix passed 2026-12-23, not yet reviewed (not accepted).** The user approved the first look
 on staging ("Yes, images load fine, start the remaining BlurHash tests and finish with it"). Added at gate 2: the phone's title pages,
 and the season and episode heads on every device, have the BlurHash under their blurred ground too. Matrix on local charlie, web
