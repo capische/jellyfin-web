@@ -3615,6 +3615,8 @@ words and 21. Web and plugin `fix/astra-review-1222`; findings 1 to 12 (disk spa
 
 - **13, ds.t26:** choosing a season on the Add to Library page holds the old season's cards (no focus, no press) until the new ones
   are in. Before, Down on the TV entered a card that then went, which left the remote with no focus or in Cast.
+- **14, ip.17:** the first frame's Play waits for the combined episodes' own watched state, and an early OK plays the episode that
+  settles on. Before, a season opened from its card could start an episode already watched.
 
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 

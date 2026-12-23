@@ -292,7 +292,9 @@ after the page has taken over); the page shows it, and the first frame only if i
   from Start, Another Quality, the versions, Refresh Ratings, Keep Series).
 - **Keys meanwhile (TV).** The focus is on the main button as soon as it is drawn; OK presses it (held OK presses once), Left and
   Right move along the head's controls, Up and Down do nothing until the page is there. An OK pressed before the controls are drawn
-  is remembered and presses Play or Resume when they are, never Download. When the page takes over, its same button takes the focus,
+  is remembered and presses Play or Resume when they are, never Download. A series with combined episodes waits for their own watched
+  state too, which can move the episode it starts on (read ahead with the card); a page drawn before that answers, a second at most,
+  keeps an OK on its Play the same way and then plays the episode it settles on. When the page takes over, its same button takes the focus,
   so the ring never leaves the screen. Back returns to the card. On a computer the head's controls take clicks; the shapes do not.
 - **The episode row's loading shapes** are shared: the phone's and the tablet's are flat too, with no "Season 1" text, at the same height.
 - **Preload.** A card focused on the TV, or under the mouse on a computer, for φ⁻² s (0.382 s) reads the title it would open and that

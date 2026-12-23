@@ -3,7 +3,7 @@ import type { BaseItemDto, BaseItemPerson } from '@jellyfin/sdk/lib/generated-cl
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
 import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { queryClient } from 'utils/query/queryClient';
 import React, { type FC, type MutableRefObject, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import ResizeObserver from 'resize-observer-polyfill';
@@ -15,6 +15,7 @@ import { entryDetailQuery, entryIdQuery } from '../hooks/useEntries';
 import { RELEASES_CAPABILITY, usePluginCapabilities } from '../hooks/useAcquisition';
 import { loadEpisodeList, openReleasePicker } from '../integration/releasePicker';
 import { restoreFocusTo } from '../integration/stockHeaderButton';
+import { titleVisit } from '../integration/titleVisit';
 import { PLAYBACK_FAILED, reportPlaybackFailure, type PlaybackFailure } from '../integration/playbackStart';
 import { sameItemId } from '../constants/versions';
 import { getTmdbImage, selectedEpisodeParam, selectedSeasonParam } from '../utils/entryLinks';
@@ -389,7 +390,7 @@ export const useSeriesEpisodes = (series?: BaseItemDto, browse?: BrowseSeason, p
     // Hidden combined versions are omitted from episode lists. Their own watch state is needed before choosing the
     // recent episode; fetch each distinct covered source once for this visit, rather than on every focus move.
     const sourceIds = useMemo(() => [...new Set(merged.map(episode => episode.sourceId).filter((id): id is string => !!id))], [merged]);
-    const sourceItems = useQuery(coveredEpisodeItemsQuery(api, userId, seriesId, sourceIds));
+    const sourceItems = useQuery({ ...coveredEpisodeItemsQuery(api, userId, seriesId, sourceIds), placeholderData: keepPreviousData });
     const browseEpisodes = browse?.episodes;
     const episodes = useMemo(() => {
         if (browseEpisodes) return browseEpisodes;
@@ -431,6 +432,9 @@ export const useSeriesEpisodes = (series?: BaseItemDto, browse?: BrowseSeason, p
         return () => live.set(undefined);
     }, [seriesId, path, live]);
     const selectedIndex = startIndex(episodes, chosen, inSeason);
+    // The covered episodes' own watched state can still move the episode the page starts on, unless the address or the viewer chose it.
+    const given = episodes.some(episode => episode.key === chosen);
+    const settling = sourceIds.length > 0 && sourceItems.isPending && !given;
     // The file, audio and subtitles chosen for an episode on the computer's controls (ds.t19); Play sends them as a title page does.
     const [tracks, setTracks] = useState<EpisodeTracks>();
     const baseSelected = episodes[selectedIndex] as SeriesEpisode | undefined;
@@ -439,8 +443,15 @@ export const useSeriesEpisodes = (series?: BaseItemDto, browse?: BrowseSeason, p
     const pickedItem = useQuery(episodeItemQuery(api, userId, pickedSource ?? ''));
     const file = sourceItems.data?.find(item => sameItemId(item.Id, effectiveSource)) ?? pickedItem.data;
     const selected = useMemo(() => withEpisodeFile(baseSelected, file), [baseSelected, file]);
+    // Play pressed on that episode while it may still move: whether the viewer is still here, asked when it plays.
+    const early = useRef<() => boolean>();
+    const startKey = baseSelected?.key;
     const play = useCallback((episode: SeriesEpisode) => {
         if (!episode.item?.Id) return;
+        if (settling && episode.key === startKey) {
+            early.current = titleVisit(seriesId, series?.ServerId);
+            return;
+        }
         const itemId = episode.item.Id;
         const picked = tracks?.key === episode.key ? tracks : undefined;
         const sourceId = episode.sourceId ?? picked?.source;
@@ -456,7 +467,13 @@ export const useSeriesEpisodes = (series?: BaseItemDto, browse?: BrowseSeason, p
             reportPlaybackFailure(error);
             throw error;
         }).catch(console.error);
-    }, [api, userId, series?.ServerId, tracks, file]);
+    }, [api, userId, seriesId, series?.ServerId, tracks, file, settling, startKey]);
+    useEffect(() => {
+        const here = early.current;
+        if (settling || !here) return;
+        early.current = undefined;
+        if (here() && !given && selected?.hasFile) play(selected);
+    }, [settling, given, selected, play]);
     const refetch = detail.refetch;
     const download = useCallback((episode: SeriesEpisode, opener: HTMLElement) => {
         const data = detail.data;
@@ -467,8 +484,8 @@ export const useSeriesEpisodes = (series?: BaseItemDto, browse?: BrowseSeason, p
             .then(() => restoreFocusTo(opener), () => restoreFocusTo(opener));
     }, [api, detail.data, refetch]);
     // The series page's main button follows the selection; Get Another Quality only beside Play (the user, 2026-11-07).
-    // Whether the row, the main button and the cards' marks are still on their way: the page is drawn once they are known.
-    const pending = !!seriesId && (!enabled || natives.isPending || entry.isPending || (!!entryId && detail.isPending));
+    // Whether the row, the main button (its episode included) and the cards' marks are still on their way: the page is drawn once they are known.
+    const pending = !!seriesId && (!enabled || natives.isPending || entry.isPending || (!!entryId && detail.isPending) || settling);
     // The episodes are still on their way (the page is shown after a second at most): the row keeps its room with loading cards,
     // and the page is laid out as a series' (the user, 2026-11-26: Peaky Blinders showed no episodes for a couple of seconds).
     const loading = episodes.length === 0 && (pending || (!!listEntry && listDone !== listEntry));
