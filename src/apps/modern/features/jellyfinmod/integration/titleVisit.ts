@@ -9,9 +9,10 @@ export const visitMoved = (from: string | null, to: string | null) =>
 
 /**
  * A press on a title's page that waits for a read (a version's, a covered episode's) runs only if the viewer is still there: asked
- * when the read answers, false once that page has been left, even if it is open again, or another user has signed in.
+ * when the read answers, false once that page has been left, even if it is open again, or another user has signed in. `pressed` goes with
+ * a page left before its address came.
  */
-export const titleVisit = (id: string | null | undefined, serverId: string | null | undefined) => {
+export const titleVisit = (id: string | null | undefined, serverId: string | null | undefined, pressed?: Element) => {
     const user = () => (serverId ? ServerConnections.getApiClient(serverId)?.getCurrentUserId() : undefined);
     const userId = user();
     let own = compactId(id);
@@ -41,6 +42,6 @@ export const titleVisit = (id: string | null | undefined, serverId: string | nul
     document.addEventListener('viewbeforeshow', look);
     return () => {
         stop();
-        return !left && (open() || !arrived) && user() === userId;
+        return !left && (open() || (!arrived && pressed?.isConnected !== false)) && user() === userId;
     };
 };

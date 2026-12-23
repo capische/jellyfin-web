@@ -26,6 +26,8 @@ export interface TitleCommand {
     badge?: { text: string; title: string; kept: boolean };
     /** A command of the page's own (`titleCommands.ts`, ip.17): what it does, with no controller button to click. */
     run?: (opener: HTMLElement) => void;
+    /** The page's item, and the id whose watched and favourite state a press changes: the file's shown now, whether its own item has been read or not. */
+    of?: { item: BaseItemDto; shown: () => string };
 }
 export interface TitleCard {
     node: HTMLElement;

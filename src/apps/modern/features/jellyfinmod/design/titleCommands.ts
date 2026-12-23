@@ -128,7 +128,7 @@ const playCommands = (item: BaseItemDto, view?: HTMLElement, version?: BaseItemD
     ];
 };
 
-const userDataCommands = (item: BaseItemDto) => {
+const userDataCommands = (item: BaseItemDto, shown: () => string) => {
     const commands: TitleCommand[] = [];
     if (itemHelper.canMarkPlayed(item)) {
         // Run by the page (`useTitleCommand`): the watched toggle with its confirmation.
@@ -139,8 +139,9 @@ const userDataCommands = (item: BaseItemDto) => {
         const favorite = !!item.UserData?.IsFavorite;
         commands.push(make('btnUserRating', globalize.translate(favorite ? 'Favorite' : 'AddToFavorites'), opener => {
             const client = ServerConnections.getApiClient(item.ServerId!);
-            client?.updateFavoriteStatus(client.getCurrentUserId(), item.Id!, !favorite)
-                .then((userData: UserItemDataDto) => shareUserData(opener, { itemId: item.Id!, userData }), () => undefined);
+            const itemId = shown();
+            client?.updateFavoriteStatus(client.getCurrentUserId(), itemId, !favorite)
+                .then((userData: UserItemDataDto) => shareUserData(opener, { itemId, userData }), () => undefined);
         }, favorite));
     }
     return commands;
@@ -166,11 +167,13 @@ export const itemCommands = (item: BaseItemDto, view?: HTMLElement, version?: Ba
             Promise.resolve(playbackManager.shuffle(item)).catch(() => undefined);
         }));
     }
-    commands.push(...userDataCommands(version ?? item));
+    // Asked at the press: another file of a movie is an item of its own, chosen before it is read.
+    const shown = () => (item.Type === 'Movie' ? choiceIn(item, view).mediaSourceId : version?.Id ?? row?.version) ?? item.Id!;
+    commands.push(...userDataCommands(version ?? item, shown));
     commands.push(make('btnMoreCommands', globalize.translate('ButtonMore'), opener => {
         if (row) row.ready().then(() => showMore(item, opener, view, row.source || item.Id), () => undefined);
         else showMore(item, opener, view);
     }));
     if (row?.another) commands.push(make('jfmod-getRelease', 'Download', row.another));
-    return commands;
+    return commands.map(command => ({ ...command, of: { item, shown } }));
 };

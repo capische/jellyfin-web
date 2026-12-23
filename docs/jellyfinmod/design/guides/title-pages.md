@@ -344,7 +344,9 @@ movie's and a series' page on a computer and the TV, a season's and an episode's
   or the season from that, by the page's own rule (`startIndex` in `SeriesEpisodes.tsx`).
 - **They work from the first moment.** Play, Trailer, Shuffle, Watched and Favourite run what the finished page's do, with the same
   file and tracks. A press that waits for a read (a version's, a combined episode's) runs only if its page has not been left and the same
-  version is still chosen, and a version that cannot be read is a failed start. With another version of a movie chosen (or listed first, as a part-way one
+  version is still chosen, and a version that cannot be read is a failed start. Watched and Favourite act on the file shown from the moment it is
+  chosen, whether its own item has been read or not. Play on a series' or a season's page whose episodes are still being read waits for the
+  episode the page starts on (`useRowPlay`), an OK pressed before it was drawn too; Next Up is never played in its place. With another version of a movie chosen (or listed first, as a part-way one
   is), the head is that file's: Play or Resume with its time, Play from Start, Watched and Favourite show and change its own state,
   once it is read. Favourite and Watched show their new state when the server answers (a series' Watched after its confirmation, which may be given
 after the page has taken over); the page shows it, and the first frame only if it is drawn again before the page takes over. More
