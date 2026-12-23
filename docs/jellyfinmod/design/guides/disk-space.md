@@ -45,7 +45,8 @@ download anyway.
   *freed* adds up what the plugin says it deleted here.
 - **Rows:** one per movie and per season, *Watched* (longest ago first, by any user's newest play) then *Not Watched Yet* (added
   longest ago first). Padding Bφ⁻¹ by B, corners Bφ⁻¹, poster Bφ² wide; name B / 600; second line, date and *frees 0* Bφ^-0.5; date
-  and size columns Bφ⁴; the bin Bφ² round with a Bφ¹ glyph. TV: the row is the one stop (Bφ⁻³ ring), OK is Remove.
+  and size columns Bφ⁴; the bin Bφ² round with a Bφ¹ glyph. TV: the row is the one stop (Bφ⁻³ ring), OK is Remove; the first row
+  keeps the page at its top.
   Phone: names wrap, no date column, no hover ground; Back to Get a Release as wide as the page.
 - **Second line:** the pin and *Kept* (the bin at 45 %, refused), *6 episodes · 576p DVD*, *not finished by Anna* (started, some of
   it left), and for a file with another hardlink *Its copy in the download folder stays: removing it here frees nothing*.

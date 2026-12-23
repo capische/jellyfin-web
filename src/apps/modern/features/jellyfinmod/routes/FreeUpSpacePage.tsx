@@ -1,7 +1,7 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
 import classNames from 'classnames';
 import escapeHtml from 'escape-html';
-import React, { type FC, type KeyboardEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { type FC, type FocusEvent, type KeyboardEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import confirm from 'components/confirm/confirm';
@@ -219,6 +219,11 @@ const Goal: FC<{ disk: DiskSpace; start: DiskSpace; goal: SpaceGoal | null; free
     </div>{fits && <Button kind='main' className='jfmod-spaceBack' onClick={back}>Back to Get a Release</Button>}</div>;
 };
 
+/** The TV's first row keeps the page at its top, with the title and the figures, as long as the row itself is on the screen there. */
+const holdTop = ({ currentTarget }: FocusEvent<HTMLElement>) => {
+    window.scrollTo(0, Math.max(0, window.scrollY + currentTarget.getBoundingClientRect().bottom - window.innerHeight));
+};
+
 const Group: FC<{ name: string; column: string; note?: string; titles: DiskSpaceTitle[]; row: (title: DiskSpaceTitle) => ReactNode }> = (
     { name, column, note, titles, row }) => (titles.length ? <>
     <div className='jfmod-gtitle'><b>{name}</b><span>{titles.length} · {formatDisk(titles.reduce((sum, title) => sum + sizeOf(title.files), 0))}{note}</span>
@@ -301,8 +306,10 @@ const FreeUpSpacePage: FC = () => {
     } else {
         const freed = Object.values(outcomes).reduce((sum, outcome) => sum + freedBy(outcome.gone), 0);
         const holds = 'the disk that holds ' + listWords(list.disk.libraries);
-        const row = (title: DiskSpaceTitle) => <SpaceRow key={keyOf(title)} api={api} title={title} outcome={outcomes[keyOf(title)] ?? NOTHING}
-            holdDays={list.holdDays} onRemove={onRemove} />;
+        const row = (title: DiskSpaceTitle) => {
+            const line = <SpaceRow key={keyOf(title)} api={api} title={title} outcome={outcomes[keyOf(title)] ?? NOTHING} holdDays={list.holdDays} onRemove={onRemove} />;
+            return tv && title === list.items[0] ? <div key={keyOf(title)} data-scroll-mode-y='custom' onFocusCapture={holdTop}>{line}</div> : line;
+        };
         content = <>
             <div className='jfmod-for'>{goal ? <>To get <b>{[goal.title, goal.quality].filter(Boolean).join(' · ')}</b> ({formatDisk(goal.size)}) on {holds}</> :
                 holds.charAt(0).toUpperCase() + holds.slice(1)}</div>
