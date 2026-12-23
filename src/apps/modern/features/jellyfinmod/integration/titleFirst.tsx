@@ -1,5 +1,5 @@
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { type Query, QueryClientProvider } from '@tanstack/react-query';
 import type { ApiClient } from 'jellyfin-apiclient';
 import React, { startTransition } from 'react';
 import { flushSync } from 'react-dom';
@@ -15,6 +15,7 @@ import { queryClient } from 'utils/query/queryClient';
 import { redesignedPage } from '../design/Root';
 import { hasEpisodeRow } from '../design/titleModel';
 import { takeAfter } from '../hooks/useEntries';
+import { rowSeriesId } from '../design/SeriesEpisodes';
 import { giveTitleSlots, TitlePage } from '../design/TitlePage';
 import { knownWithoutFile } from './cardGetRelease';
 import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingAhead, openingKept, openingMark, openingStep, PAGE_LAID_OUT, PAGE_WHOLE } from './openingLog';
@@ -85,10 +86,13 @@ const nextPaint = () => new Promise<void>(resolve => {
     else requestAnimationFrame(() => setTimeout(resolve));
 });
 
-/** The hero has its picture (`Head.tsx` `useLoaded`) and has been painted with it, or the frame has gone. */
-const pictureShown = async (host: HTMLElement) => {
-    while (host.isConnected && !host.querySelector('.jfmod-heroIn')) await nextPaint();
+/** The hero has its picture (`Head.tsx` `useLoaded`) and has been painted with it; false when the opening is over without it. */
+const pictureShown = async (tree: First) => {
+    const shown = () => !!tree.host.querySelector('.jfmod-heroIn');
+    while (first === tree && !shown()) await nextPaint();
+    if (!shown()) return false;
     await nextPaint();
+    return true;
 };
 
 const opensHere = (id: string) => window.location.hash.startsWith('#/details') && compactId(new URLSearchParams(window.location.hash.split('?')[1]).get('id')) === id;
@@ -170,7 +174,9 @@ const draw = (item?: BaseItemDto) => {
         tree.painted = text;
         return;
     }
-    const picture = pictureShown(host).then(() => painted(FIRST_PICTURE));
+    const picture = pictureShown(tree).then(shown => {
+        if (shown) painted(FIRST_PICTURE);
+    });
     // Building the page keeps the browser from drawing: a picture about to come is let in first.
     const enough = new Promise<void>(resolve => {
         setTimeout(resolve, SOON_MS);
@@ -228,9 +234,15 @@ const key = (event: KeyboardEvent) => {
     if (name === 'Enter' && !event.repeat && !first.host.querySelector('.actbar button')) first.pressed = true;
 };
 
-/** The opening is over: a page its view has not taken goes; that title's only, when one is named. */
-export function clearTitleFirst(title?: string | null) {
-    if (!first || title && compactId(title) !== first.id) return;
+/** The title's opening under way, for whoever has to end that one and no later one of the same title. */
+export const openingOf = (id?: string | null) => (first && first.id === compactId(id) ? first : undefined);
+export const endOpening = (opening?: First) => {
+    if (opening && first === opening) clearTitleFirst();
+};
+
+/** The opening is over: a page its view has not taken goes. */
+export function clearTitleFirst() {
+    if (!first) return;
     const ended = first;
     first = undefined;
     clearTimeout(ended.timer);
@@ -291,8 +303,20 @@ export const takeTitleFirst = (view: HTMLElement, type: string, item?: BaseItemD
     return { host, unmount: () => setTimeout(() => root.unmount()) };
 };
 
-/** What the plugin's and Jellyfin's events keep current while a page is ready, read again if an event may have been missed. */
-const READ_AGAIN = ['SeriesEpisodes', 'CoveredEpisodeFiles', 'EpisodeItem'];
+/**
+ * What the plugin's and Jellyfin's events keep current while a page is ready, read again if an event may have been missed: this title's
+ * own, not those of pages left open.
+ */
+const readAgain = (item: BaseItemDto) => {
+    const seriesId = rowSeriesId(item);
+    const files = [item.Id, ...(item.MediaSources ?? []).map(source => source.Id)].map(compactId);
+    const own = ({ queryKey: [, , , surface, id], state }: Query) => {
+        if (surface === 'SeriesEpisodes' || surface === 'CoveredEpisodeFiles') return !!seriesId && id === seriesId;
+        if (surface !== 'EpisodeItem') return false;
+        return files.includes(compactId(String(id))) || (!!seriesId && (state.data as BaseItemDto | undefined)?.SeriesId === seriesId);
+    };
+    return queryClient.refetchQueries({ type: 'active', stale: true, predicate: own }, { cancelRefetch: false });
+};
 
 const open = (id: string, type: string | null | undefined, client: ApiClient, path = window.location.hash) => {
     const ready = ahead?.id === compactId(id) && ahead.type === type && ahead.path === path && ahead.client === client ? ahead : undefined;
@@ -324,20 +348,22 @@ const open = (id: string, type: string | null | undefined, client: ApiClient, pa
     draw(kept);
     if (!tree.ahead) return;
     if (tree.controls) toControls();
-    void first.painted?.then(() => queryClient.refetchQueries({ type: 'active', stale: true, predicate: ({ queryKey }) => READ_AGAIN.includes(String(queryKey[3])) }));
+    void first.painted?.then(() => kept && readAgain(kept));
 };
 // At the press: the item's read is under way, and may answer before the page comes.
 onTitlePressed((id, type, client, read, path, go) => {
     open(id, type, client, path);
+    const opened = openingOf(id);
+    if (!opened) return false;
+    // Its own opening, and its own user, or the answer is nobody's: the client is the same one for whoever signs in next.
+    const userId = client.getCurrentUserId();
     read.then(item => {
-        if (first?.id !== compactId(id)) return;
+        if (first !== opened || client.getCurrentUserId() !== userId) return;
         const now = sameAsKept(client, item);
         keepTitle(client, now);
         shareRead(client, now);
         draw(now);
     }, () => undefined);
-    if (first?.id !== compactId(id)) return false;
-    const opened = first;
     opened.go = go;
     // It is given the time to open from when it goes on: the frame before that can take longer than that on a TV.
     clearTimeout(opened.timer);

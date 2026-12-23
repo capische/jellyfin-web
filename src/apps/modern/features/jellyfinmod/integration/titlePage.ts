@@ -1,7 +1,7 @@
 import { renderComponent } from 'utils/reactUtils';
 import { TitlePage, clearTitleSlots } from '../design/TitlePage';
 import { setTitleSources } from '../design/titleModel';
-import { clearTitleFirst, takeTitleFirst } from './titleFirst';
+import { endOpening, openingOf, takeTitleFirst } from './titleFirst';
 import { TITLE_STOCK, TITLE_TYPES } from './titleOpening';
 import type { BaseItemDto, MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client';
 
@@ -12,7 +12,7 @@ const drawPage = (view: HTMLElement, type: string, art?: string, item?: BaseItem
     const host = document.createElement('div');
     host.className = 'jfmod-dsTitleHost';
     view.appendChild(host);
-    return { host, unmount: renderComponent(TitlePage, { view, host, type, art, item, onDrawn: () => clearTitleFirst(visits.get(view)?.item?.Id) }, host) };
+    return { host, unmount: renderComponent(TitlePage, { view, host, type, art, item, onDrawn: () => endOpening(openingOf(visits.get(view)?.item?.Id)) }, host) };
 };
 
 /** Keep the legacy template as the controller's private state; React owns the painted page. */
