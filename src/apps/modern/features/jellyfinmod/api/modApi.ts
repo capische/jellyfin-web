@@ -6,10 +6,10 @@ import type { AxiosRequestConfig } from 'axios';
 import type { AcquisitionSummary, GrabMode, GrabOperation, QualityProfile, ReleaseIntent, ReleaseProgress, ReleaseScope, ReleaseSearch } from '../types/acquisition';
 import type { Entry, EntryEpisode, HistoryRecord, RetentionSummary, RetentionWarning, TmdbCrewCredit, TmdbMetadata } from '../types/entry';
 import type { BrowseRow } from '../types/browse';
-import type { DiskSpaceTitles } from '../types/diskSpace';
+import type { DiskSpaceFile, DiskSpaceTitles } from '../types/diskSpace';
 import type { Rating } from '../types/ratings';
 import type { ImportOperation, QueueList, QueueQuery, RemoveQueueRequest } from '../types/queue';
-import type { UpgradeStateDto, VersionDto, VersionRemoveResult } from '../types/versions';
+import type { UpgradeStateDto, VersionDto, VersionRemoveResult, VersionsDeleteResult } from '../types/versions';
 import type { Filters } from 'types/library';
 
 /**
@@ -269,11 +269,21 @@ export const getLanguageNames = async (api: Api, options?: AxiosRequestConfig): 
 /**
  * Removes exactly one version's file (V1 decision 3). Administrators only; the folder, sidecars and other versions stay,
  * and removing the last copy stops monitoring. A refusal is a 409 whose body names the `reason`. The plugin holds the file for a
- * week; `deleteNow` (the Free Up Space page) deletes it for good at once.
+ * week.
  */
-export const removeVersion = async (api: Api, entryId: string, bindingId: string, deleteNow = false): Promise<VersionRemoveResult> => {
+export const removeVersion = async (api: Api, entryId: string, bindingId: string): Promise<VersionRemoveResult> => {
     const url = api.basePath + BASE + '/Entries/' + encodeURIComponent(entryId) + '/Versions/' + encodeURIComponent(bindingId) + '/Remove';
-    return (await api.axiosInstance.post<VersionRemoveResult>(url, undefined, { params: deleteNow ? { deleteNow } : undefined, headers: authorization(api) })).data;
+    return (await api.axiosInstance.post<VersionRemoveResult>(url, undefined, { headers: authorization(api) })).data;
+};
+
+/** Administrator-only. Deletes these files of one title for good, in order, up to the first that is refused (the Free Up Space page). */
+export const deleteVersions = async (api: Api, entryId: string, files: DiskSpaceFile[]): Promise<VersionsDeleteResult> => {
+    const url = api.basePath + BASE + '/Entries/' + encodeURIComponent(entryId) + '/Versions/Delete';
+    const body = { files: files.map(({ bindingId, confirm }) => ({ bindingId, confirm })) };
+    // A 409 is an answer too: what was removed before it stopped, and why.
+    return (await api.axiosInstance.post<VersionsDeleteResult>(url, body, {
+        headers: authorization(api), validateStatus: status => (status >= 200 && status < 300) || status === 409
+    })).data;
 };
 
 export const patchEpisode = async (api: Api, entryId: string, episodeId: string, monitored: boolean, options?: AxiosRequestConfig): Promise<EntryEpisode> => {

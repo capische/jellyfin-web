@@ -1,7 +1,7 @@
 # Disk space
 
 **Status:** design approved by the user 2026-12-22 (workspace `reviews/disk-space/mockup`); ds.t27, first look passed the same day
-(computer and TV; the phone's rules are written, not looked at); ds.t28 (deleted at once), built, not accepted. Code: `design/DiskLine.tsx`, `integration/notEnoughSpace.tsx`,
+(computer and TV); ds.t28 (deleted at once) and gate 2 (phone, touch tablet, light theme on every layout), built, not accepted. Code: `design/DiskLine.tsx`, `integration/notEnoughSpace.tsx`,
 `routes/FreeUpSpacePage.tsx`, `constants/diskSpace.ts`, `design/_diskSpace.scss`; the picker's part in
 `components/ReleasePickerDialog.tsx`. Every length is a step of the golden scale (`--jfmod-s<n>`, B 18 px / TV 24.2 px); Bφ^-0.5
 is 0.786 B. Exceptions: 2:3 posters, the 40 px target.
@@ -13,8 +13,13 @@ disks only that one is shown. Figures: TB with two decimals, GB with none from 1
 
 On the page title's line, right, at Bφ^-0.5: a bar in ink (width Bφ⁵, the rows' Progress column; height Bφ⁻³; track
 `--ring-track`), then **752 GB** used · **243 GB** free · 17.2 GB to download (the last only while something is), then **Free Up
-Space** in the primary, administrators only. Bφ⁻¹ between them. No warning colour: the automation banner says the disk is under its
-floor. TV: Up from the first row reaches the link; its ring is Bφ⁻³, Bφ⁻³ outside. The first focus stays on the first row.
+Space** in the primary, administrators only. A user who is no administrator is told only of the downloads and the libraries they see;
+when the download folder cannot be found the figures are the fullest library disk's and the link is gone. Bφ⁻¹ between them. No warning colour: the automation banner says the disk is under its
+floor. TV: Up from the first row reaches the link; its ring is Bφ⁻³, Bφ⁻³ outside. The first focus stays on the first row; Back from
+Free Up Space lands on the link again. Phone: under the title, the bar as wide as the page, then the figures, then the link where
+the line has no room for it. On the phone and the tablet the link takes a finger's 40 px (Bφ⁻¹ above and below) without moving anything.
+**Light theme:** the link and the *Kept* pin are `#0277bd`, the primary's darker shade the picker's status line uses there; the
+primary itself is too pale as text on the light page. Everything else is the theme's own inks.
 
 ## A release that does not fit
 
@@ -22,7 +27,9 @@ It does not fit when its size is over the free space less what the queue still h
 picker's status line ends with **225 GB** free after the queue. The row's size is error ink, and under its marks, Bφ^-0.5 / 600 in
 error ink: *Not enough disk space · needs 272 GB, 225 GB free*. Its + (and Replace, and the row) stays a stop and opens the dialog.
 
-**Not Enough Disk Space:** the narrow dialog, centred as confirms are; on the TV a card over the dimmed picker, not a full screen.
+**Not Enough Disk Space:** the narrow dialog, centred as confirms are; on the TV and the phone a card over the dimmed picker, not a full
+screen (`jfmod-cardPortal`; the phone's is as wide as the page inside its gutters). The same for a movie, a Replace, a season pack and
+an episode; Free Up Space then keeps which one it was, for Back to Get a Release.
 The question at 1.1em, the facts in the secondary ink, a bar (height Bφ⁻²) of free over needed with *free*, *short* (error ink) and
 *needed* under it, the release's name, then **Free Up Space** (main, first focus) and **Choose Another Release**. There is no way to
 download anyway.
@@ -38,7 +45,9 @@ download anyway.
   *freed* adds up what the plugin says it deleted here.
 - **Rows:** one per movie and per season, *Watched* (longest ago first, by any user's newest play) then *Not Watched Yet* (added
   longest ago first). Padding Bφ⁻¹ by B, corners Bφ⁻¹, poster Bφ² wide; name B / 600; second line, date and *frees 0* Bφ^-0.5; date
-  and size columns Bφ⁴; the bin Bφ² round with a Bφ¹ glyph. TV: the row is the one stop (Bφ⁻³ ring), OK is Remove.
+  and size columns Bφ⁴; the bin Bφ² round with a Bφ¹ glyph. TV: the row is the one stop (Bφ⁻³ ring), OK is Remove; the first row
+  keeps the page at its top.
+  Phone: names wrap, no date column, no hover ground; Back to Get a Release as wide as the page.
 - **Second line:** the pin and *Kept* (the bin at 45 %, refused), *6 episodes · 576p DVD*, *not finished by Anna* (started, some of
   it left), and for a file with another hardlink *Its copy in the download folder stays: removing it here frees nothing*.
 - **Removed:** the row at 61.8 %, a green check, *Removed · 4.4 GB freed*, or *Removed · nothing freed: the copy in the download folder
@@ -46,14 +55,17 @@ download anyway.
 
 **Deleted at once** (the user, 2026-12-22: "yes, remove them, but keep the folder and nfo images and so on (for now)"). Only here:
 Remove on a title's file row, Replace, upgrades and retention still hold a file for a week. The page asks the same guarded removal to
-delete the file it just took out (`deleteNow`). The folder, artwork, subtitles and NFO stay. Freed is said only when the plugin says
+delete the files it takes out (`POST …/Versions/Delete`), naming each as it listed it: one replaced since is refused, and its row is
+read again. The folder, artwork, subtitles and NFO stay. Freed is said only when the plugin says
 the file is deleted; when it could not delete it, the row says *700 MB could not be deleted yet and leaves the disk after 7 days*
 (`holdDays`): the plugin's daily clean-up takes it then, up to a day later.
 
 **Remove** is Remove This Version, file by file ([buttons-and-row-actions.md](buttons-and-row-actions.md)). Both
 questions say the files are *deleted permanently and cannot be recovered*, and that the folder, artwork, subtitles and NFO stay. A
-movie with one file is asked as on its file row (*Remove the Last Copy*). A season asks once, then its files go one after another
-through the same guarded removal; a kept file is left out from the start. On the TV both questions, here and on a title's file row, are the Not Enough Disk Space card (`card` in
+movie with one file is asked as on its file row (*Remove the Last Copy*). While a copy stays anywhere, on another disk too
+(`lastCopy`, the plugin's word), it is not the last one: *Remove 1 File*, *Its other copies stay*. For a season it adds *where no copy is left*,
+since only some of its episodes may have one. A season asks once, then its files go
+in one request, one after another through the same guarded removal (*Removing 6 files…*); a kept file is left out from the start. On the TV and the phone both questions, here and on a title's file row, are the Not Enough Disk Space card (`card` in
 `design/Dialogs.tsx`), not the full screen: the red action above, **Cancel** under it with the first focus (approved mockup, asked
 again by the user 2026-12-22). The first refusal stops it: *2 of 6 removed. Stopped at S01E03: This file is playing. …* in error ink, the
 row keeping the files it still has. An answer that never came is never called a removal.

@@ -9,12 +9,15 @@ export const DISK_SPACE_ROUTE = '/catalog/space';
 /** A disk's figure: `2.65 TB`, `286 GB`, `36.2 GB`; whole GB from 100, where a decimal says nothing. */
 export const formatDisk = (bytes: number) => (bytes >= 1e11 && bytes < 1e12 ? Math.round(bytes / 1e9) + ' GB' : formatBytes(bytes) ?? '');
 
-/** What a new download may take: the free space less what the queue still has to fetch. */
+/** What a new download may take, as shown: the free space less what the queue still has to fetch. */
 export const spaceLeft = (disk: DiskSpace) => Math.max(0, disk.freeBytes - disk.toDownloadBytes);
 
-/** Whether a release of this size does not fit; unknown sizes and a disk that could not be read say nothing. */
+/** How much must go before a release of this size fits: what the queue already lacks counts too, so never from `spaceLeft`. */
+export const spaceShort = (size: number, disk: DiskSpace) => Math.max(0, size + disk.toDownloadBytes - disk.freeBytes);
+
+/** Whether a release of this size does not fit; an unknown size and a disk that is not known to be the downloads' say nothing. */
 export const doesNotFit = (size: number | null, disk: DiskSpace | null | undefined): disk is DiskSpace =>
-    !!disk && size !== null && size > spaceLeft(disk);
+    !!disk?.downloads && size !== null && spaceShort(size, disk) > 0;
 
 /** The release a visit to the Free Up Space page makes room for, and the picker it goes back to. Kept in the address, so a reload keeps it. */
 export interface SpaceGoal {
