@@ -3600,7 +3600,10 @@ first frame, a season card whose season is not the one last watched, the LG TV, 
 **ip.21 How pictures arrive, 2026-12-22: built (not accepted), gate 1.** The user approved the mockup (workspace `reviews/image-reveal`):
 a title page's backdrop and the cards have their BlurHash in their place until they come (the cards since the user's "BlurHash on the
 cards too", 2026-12-22), and pictures show in the page's order. Web `feat/image-reveal`, on `preview/staging-20261214`; put on staging
-at the user's word to test it with the rest. The figures below are from before the cards had blurs. Guides: [title pages](design/guides/title-pages.md), [poster card](design/guides/poster-card.md).
+at the user's word to test it with the rest. With the cards' blurs, against staging's build before
+(`56333d21e1`), TV, medians at CPU 20× and 6×: Home's first cards 5330 → 5238 and 1471 → 1542 ms, a key along a Home row 30 → 28 and
+26 → 23, between rows 31 → 30 and 22 → 24, along the episodes 118 → 121 and 33 → 32, a series' page shown 1341 → 1339 and 367 → 383.
+The other figures below are from before the cards had blurs. Guides: [title pages](design/guides/title-pages.md), [poster card](design/guides/poster-card.md).
 Local charlie, Playwright Chromium, TV 1920 × 1080 and computer 1440 × 900, pictures delayed at random by 40 to 220 ms: in order in
 all but one case, where a card had waited its 0.236 s; delayed by 150 to 1100 ms, several come out of order, as the limit means. Going
 back and opening again draws no effect; a missing picture leaves none hidden. Page shown, TV, CPU 20×, 6 runs each, before and after in
