@@ -3629,6 +3629,7 @@ words and 21. Web and plugin `fix/astra-review-1222`; findings 1 to 12 (disk spa
   title's.
 - **19, sr.1:** when a library read fails, upstream's search is the whole answer. Before, its result could stand beside the grid's
   own copy, or over "No results".
+- **23, ds.t25:** the bell takes no press, and the remote passes it, until its list is read; it stands in its place, unchanged.
 
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 

@@ -431,13 +431,14 @@ export const NotificationsBell: FC = () => {
         return run;
     }, [readNow]);
     // The bell stands from the bar's first frame while its read waits for Home (ip.11), so nothing beside it moves when the count comes
-    // (ds.t25); a plugin that has no notifications (an older one answers 404) takes it away.
+    // (ds.t25), and no press lands on it, nor the remote's focus, before there is a list to open; a plugin that has no notifications
+    // (an older one answers 404) takes it away.
     if (!data && isError) return null;
     const count = data?.unreadCount;
     let countLabel = '';
     if (count) countLabel = count > 99 ? '99+' : String(count);
     return <>
-        <button ref={ref} type='button' className={'bic focusable jfmod-nbBell' + (open ? ' on' : '')} aria-expanded={!!open}
+        <button ref={ref} type='button' className={'bic jfmod-nbBell' + (data ? ' focusable' : '') + (open ? ' on' : '')} disabled={!data} aria-expanded={!!open}
             aria-label={'Notifications' + (count ? `, ${count} unread` : '')} data-tip='Notifications' onClick={() => {
                 if (!open && data) setOpen(data);
             }}>
