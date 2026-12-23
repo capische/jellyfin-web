@@ -61,7 +61,7 @@ const normalId = (id: string) => id.replace(/-/g, '').toLowerCase();
 /** The entry a Jellyfin item belongs to (a native episode finds its series), or null when the plugin has none. */
 export const entryIdQuery = (api: Api, userId: string, jellyfinItemId: string) => queryOptions({
     queryKey: ['JellyfinMod', api.basePath, userId, 'EntryFor', normalId(jellyfinItemId)],
-    queryFn: async ({ signal }) => (await getEntries(api, { jellyfinItemId, limit: 1 }, { signal })).items[0]?.id ?? null,
+    queryFn: async ({ signal }): Promise<string | null> => (await getEntries(api, { jellyfinItemId, limit: 1 }, { signal })).items[0]?.id ?? null,
     retry: false
 });
 
@@ -169,29 +169,52 @@ export const nativeEpisodesQuery = (api: Api, userId: string, seriesId: string, 
     retry: false
 });
 
-/** Starts reading the entry of a native page's item (for a season, its series'), unless it is fresh already. */
-/**
- * A GET of the plugin's API that leaves at once. Axios sends its request a few promise turns after it is asked, and at an opening
- * those turns queue behind the page being built: the entry's read left 0.5 s after it was asked (CPU 20x), and a series' episodes
- * row waits for it (ip.15). Any failure goes the usual way, through axios.
- */
-const getNow = async <T>(api: Api, path: string, signal: AbortSignal): Promise<T> => {
-    const response = await fetch(api.basePath + path, { headers: api.authorizationHeader ? { Authorization: api.authorizationHeader } : {}, signal });
-    if (!response.ok) throw new Error(String(response.status));
-    return response.json() as Promise<T>;
+/** What a title being opened draws first: its other answers are taken in once it has been painted (`titleFirst.tsx`, ip.23). */
+let opening: Promise<unknown> | undefined;
+export const takeAfter = (painted: Promise<unknown>) => {
+    opening = painted;
 };
 
-export const prefetchNativeEntry = (api: Api, userId: string, jellyfinItemId: string) =>
-    queryClient.query({
-        ...entryIdQuery(api, userId, jellyfinItemId),
-        queryFn: ({ signal }) => getNow<{ items: { id: string }[] }>(api, '/JellyfinMod/Entries?jellyfinItemId=' + encodeURIComponent(jellyfinItemId) + '&limit=1', signal)
-            .catch(() => getEntries(api, { jellyfinItemId, limit: 1 }, { signal }))
-            .then(result => result.items[0]?.id ?? null)
-    }).then(entryId => (entryId ?
+/**
+ * A GET that leaves at once. Axios sends its request a few promise turns after it is asked, and at an opening those turns queue
+ * behind the page being built: the entry's read left 0.5 s after it was asked (CPU 20x), and a series' episodes row waits for it
+ * (ip.15). Any failure goes the `usual` way, through axios.
+ */
+export const getNow = async <T>(api: Api, path: string, signal: AbortSignal, usual: () => Promise<T>): Promise<T> => {
+    try {
+        const response = await fetch(api.basePath + path, { headers: api.authorizationHeader ? { Authorization: api.authorizationHeader } : {}, signal });
+        if (response.ok) {
+            await opening;
+            return await response.json() as T;
+        }
+    } catch {
+        // The usual way says what is wrong.
+    }
+    return usual();
+};
+
+/** The entry with its detail in one answer (ip.23), kept for the detail's readers; an older plugin is asked for one and then the other. */
+const readTitleEntry = async (api: Api, userId: string, jellyfinItemId: string, signal: AbortSignal) => {
+    const { entry } = await getNow<{ entry?: EntryDetail | null }>(api, '/JellyfinMod/Title/' + encodeURIComponent(jellyfinItemId), signal,
+        () => Promise.resolve({}));
+    if (entry === undefined) return (await getEntries(api, { jellyfinItemId, limit: 1 }, { signal })).items[0]?.id ?? null;
+    if (entry) queryClient.setQueryData(entryDetailQuery(api, userId, entry.entry.id).queryKey, entry);
+    return entry?.entry.id ?? null;
+};
+
+/**
+ * Starts reading the entry of a native page's item (for a season, its series'), unless it is fresh already. An `episode` of a series
+ * finds the same entry, and its page asks by it before the series is known: that answer is the series' too, not asked again.
+ */
+export const prefetchNativeEntry = (api: Api, userId: string, jellyfinItemId: string, episode?: string): Promise<EntryDetail | undefined> =>
+    queryClient.query({ ...entryIdQuery(api, userId, jellyfinItemId), queryFn: async ({ signal }) => {
+        const held = episode ? (await prefetchNativeEntry(api, userId, episode))?.entry : undefined;
+        if (held?.jellyfinItemId && normalId(held.jellyfinItemId) === normalId(jellyfinItemId)) return held.id;
+        return readTitleEntry(api, userId, jellyfinItemId, signal);
+    } }).then(entryId => (entryId ?
         queryClient.query({
             ...entryDetailQuery(api, userId, entryId),
-            queryFn: ({ signal }) => getNow<EntryDetail>(api, '/JellyfinMod/Entries/' + encodeURIComponent(entryId), signal)
-                .catch(() => getEntry(api, entryId, { signal }))
+            queryFn: ({ signal }) => getNow<EntryDetail>(api, '/JellyfinMod/Entries/' + encodeURIComponent(entryId), signal, () => getEntry(api, entryId, { signal }))
         }) : undefined)).catch(() => undefined);
 
 /** Starts the reads a native series or season page draws its missing seasons or episodes from (P1.FU11). */

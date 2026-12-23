@@ -296,6 +296,10 @@ the person page keep theirs. Nothing looks different once the page stands; where
   its row's place and no second fade of the episodes' names. Back or OK pressed in between are the page's: Back stays on the card.
 - **A press before it is built** draws the head at once from what is known, the row as shapes. A title not read yet has its words and its picture
   painted first, for 0.236 s (φ⁻³ s) at most each, before the address opens.
+  What its page needs besides the item is asked for at the press (a series' episodes, the files of the one it starts on, a movie's and a
+  series' entry: `readPressed`), and taken in once the words are painted, so Play and the tracks follow them in the page's own order. A title
+  opened by its address asks as its item comes, before the page is built (`readAround`). The entry and its detail are one request
+  (`GET /JellyfinMod/Title/{id}`, [API.md](../../API.md)), on every way in.
 - **What still comes after the press:** the ratings, a movie's cast (its shapes stay until the cast is there), and what stands below the fold.
   More pressed before the page is whole opens once it is, with all its items.
 - The ratings' waiting stand-in counts for its shape's width alone, so the head's plate no longer darkens the picture for a moment.

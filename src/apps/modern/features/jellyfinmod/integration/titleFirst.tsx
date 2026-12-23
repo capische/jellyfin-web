@@ -14,12 +14,13 @@ import { queryClient } from 'utils/query/queryClient';
 
 import { redesignedPage } from '../design/Root';
 import { hasEpisodeRow } from '../design/titleModel';
+import { takeAfter } from '../hooks/useEntries';
 import { giveTitleSlots, TitlePage } from '../design/TitlePage';
 import { knownWithoutFile } from './cardGetRelease';
 import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingAhead, openingKept, openingMark, openingStep, PAGE_LAID_OUT, PAGE_WHOLE } from './openingLog';
 import { holdStockRead } from './sharedItemRead';
 import { compactId, onTitlePressed } from './titleOpening';
-import { endSelection, keepTitle, keptTitle, onTitleSelected, readPressed, sameAsKept, shareRead, titleArt } from './titlePreload';
+import { endSelection, keepTitle, keptTitle, onTitleSelected, readAround, readPressed, sameAsKept, shareRead, titleArt } from './titlePreload';
 
 /**
  * A redesigned title page (a movie's, a series', a season's or an episode's on the computer and the TV) is one React tree (ip.23), from
@@ -53,6 +54,8 @@ interface First extends Tree {
     from: Element | null;
     /** Lets the press go on to the route, once the frame has been painted with what is known. */
     go?: () => void;
+    /** Settled once the frame with the text has been painted. */
+    words?: Promise<void>;
     /** Settled once the frame with the text has been painted, and with the picture if that comes soon. */
     painted?: Promise<void>;
     /** Its view has taken it in; the keys wait until it is whole. */
@@ -147,6 +150,8 @@ const draw = (item?: BaseItemDto) => {
     const { host, id, client } = tree;
     if (tree.item !== item || !host.firstChild) {
         tree.item = item;
+        // Asked before the page is built, which takes longer than an answer.
+        if (item && !tree.ahead && !tree.painted) void readAround(client, item, tree.path);
         // The page behind takes its own layout first, so a stall says which of the two it is in (`openingLog.ts`, TV only).
         if (layoutManager.tv && item && !tree.painted) {
             host.getBoundingClientRect();
@@ -160,7 +165,7 @@ const draw = (item?: BaseItemDto) => {
     const painted = (part: string) => {
         if (host.isConnected) openingMark(part, id);
     };
-    const text = nextPaint().then(() => painted(FIRST_TEXT));
+    const text = tree.words = nextPaint().then(() => painted(FIRST_TEXT));
     if (!titleArt(client, item)) {
         tree.painted = text;
         return;
@@ -336,7 +341,10 @@ onTitlePressed((id, type, client, read, path, go) => {
     opened.go = go;
     // It is given the time to open from when it goes on: the frame before that can take longer than that on a TV.
     clearTimeout(opened.timer);
-    if (!opened.item && type === 'Series') readPressed(client, id);
+    if (!opened.item) {
+        readPressed(client, id, type, path);
+        takeAfter(read.then(() => opened.words, () => undefined));
+    }
     const on = () => {
         if (first === opened) letGo();
     };

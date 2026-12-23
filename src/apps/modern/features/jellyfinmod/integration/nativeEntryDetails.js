@@ -296,15 +296,16 @@ export default function initializeNativeEntryDetails(view, params) {
         const partOf = facts => (redesignedPage(facts?.Type) && facts.Type !== 'Series' ? facts.SeriesId : undefined);
         const ratedOf = facts => (partOf(facts) ? { id: facts.SeriesId, type: 'Series' } : { id: params.id, type: facts?.Type ?? null });
         const isRated = facts => ['Movie', 'Series'].includes(ratedOf(facts).type);
-        const seriesTitle = async (seriesId, title) => {
-            const series = keptTitle(client, seriesId);
+        const seriesEntry = part => prefetchNativeEntry(api, userId, part.SeriesId, part.Type === 'Episode' ? params.id : undefined);
+        const seriesTitle = async part => {
+            const series = keptTitle(client, part.SeriesId);
             if (series) return nativeRatingTitle(series);
-            const entry = (await prefetchNativeEntry(api, userId, seriesId))?.entry;
-            return { title, movie: false, imdbId: entry?.imdbId, tmdbId: entry?.tmdbId };
+            const entry = (await seriesEntry(part))?.entry;
+            return { title: part.SeriesName, movie: false, imdbId: entry?.imdbId, tmdbId: entry?.tmdbId };
         };
         const ratingTitle = fullItem.then(fresh => {
             if (!isRated(fresh)) return undefined;
-            return partOf(fresh) ? seriesTitle(fresh.SeriesId, fresh.SeriesName) : nativeRatingTitle(fresh);
+            return partOf(fresh) ? seriesTitle(fresh) : nativeRatingTitle(fresh);
         });
         ratingTitle.catch(() => undefined);
         const paint = full => {
@@ -358,7 +359,7 @@ export default function initializeNativeEntryDetails(view, params) {
         if (redesignedPage(item?.Type)) watchUserData();
         if (ratedOf(item).id !== ratedOf(early).id) askRatings(item);
         watchRatingsRow(ratedOf(item), api, userId, ratingTitle);
-        if (item?.SeriesId && (item.Type === 'Season' || partOf(item))) prefetchNativeEntry(api, userId, item.SeriesId);
+        if (item?.SeriesId && (item.Type === 'Season' || partOf(item))) seriesEntry(item);
         if (!partOf(item)) prefetchNativeChildren(api, userId, params.id, item ?? {});
         // Shuffle stays in the header only for shows watched in any order; elsewhere it moves into More (P1.FU12).
         undoShuffle = moveShuffle(view, item, client);

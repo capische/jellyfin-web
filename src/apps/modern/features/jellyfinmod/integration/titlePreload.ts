@@ -11,7 +11,7 @@ import { queryClient } from 'utils/query/queryClient';
 
 import { prefetchNativeEntry } from '../hooks/useEntries';
 import { redesignedPage } from '../design/Root';
-import { episodeItemQuery, prefetchSeries, rowSeriesId, seriesEpisodesQuery } from '../design/SeriesEpisodes';
+import { episodeItemQuery, prefetchSeries, rowSeriesId } from '../design/SeriesEpisodes';
 import { languageNamesQuery } from '../design/TitlePage';
 import { backdropBlur } from '../design/imageReveal';
 import { itemText } from '../design/titleModel';
@@ -81,23 +81,26 @@ export const keptTitle = (client: ApiClient, id: string) => {
 /** The item as just read: the kept one itself where nothing in it has changed, so a page built from that is not drawn again (ip.23). */
 export const sameAsKept = (client: ApiClient, item: BaseItemDto) => replaceEqualDeep(keptTitle(client, item.Id ?? ''), item) as BaseItemDto;
 
-/** What the main button of a page with an episode row and a title's track line read besides the item, read ahead once per title (their own caches keep them). */
-const readAround = async (client: ApiClient, item: BaseItemDto, path: string) => {
+/**
+ * What the main button of a page with an episode row and a title's track line read besides the item, read ahead once per title (their own
+ * caches keep them), and by a title nothing read ahead as its item comes, before its page is built (ip.23).
+ */
+export const readAround = async (client: ApiClient, item: BaseItemDto, path: string) => {
     const api = ServerConnections.getApi(client.serverId());
     if (!api) return;
     const names = queryClient.query(languageNamesQuery(api)).catch(() => undefined);
     const seriesId = item.Type === 'Series' || redesignedPage(item.Type) ? rowSeriesId(item) : '';
     const userId = client.getCurrentUserId();
-    await Promise.all([names, seriesId && prefetchSeries(api, userId, item, path), seriesId && prefetchNativeEntry(api, userId, seriesId)]);
+    await Promise.all([names, seriesId && prefetchSeries(api, userId, item, path), seriesId && prefetchNativeEntry(api, userId, seriesId, item.Type === 'Episode' ? item.Id : undefined)]);
 };
 
-/** A series pressed before it was read: what its main button needs is asked for beside its item, not after it. */
-export const readPressed = (client: ApiClient, id: string) => {
+/** A title pressed before it was read: what its page needs is asked for beside its item, not after it. */
+export const readPressed = (client: ApiClient, id: string, type: string | undefined, path: string) => {
     const api = ServerConnections.getApi(client.serverId());
-    if (!api) return;
+    if (!api || type !== 'Movie' && type !== 'Series') return;
     const userId = client.getCurrentUserId();
-    queryClient.query(seriesEpisodesQuery(api, userId, id)).catch(() => undefined);
     void prefetchNativeEntry(api, userId, id);
+    if (type === 'Series') void prefetchSeries(api, userId, { Id: id, Type: type }, path);
 };
 
 /** Builds the selected title's page from what has been read, and drops it (`titleFirst.tsx`, ip.23). */
