@@ -424,7 +424,8 @@ the phone head's; nothing new is drawn.
 - **Ratings pill:** TMDb alone, as a percent ([ratings.md](ratings.md)).
 - **Actions:** **Add to Library**, blue, alone in Play's glass ([buttons-and-row-actions.md](buttons-and-row-actions.md)); the
   TV's first focus.
-- **Reading:** the description, cut as on the library page (`fitOf`, `useFitLines`, `Clamp`), and the credits line, *Directed
+- **Reading:** the description, cut as on the library page (`fitOf`, `useFitLines`, `Clamp`; on the TV its "more" is
+  a remote stop that opens the whole text, TVR34), and the credits line, *Directed
   by* or *Created by* and *Starring*, names not linked.
 - **A series:** the season pill and the episode row (`EpisodeStrip`, `useSeriesEpisodes(undefined, browse)`) on the first season
   TMDB has episodes for (regular seasons first, Specials last). The pill lists every season with episodes; choosing one reads

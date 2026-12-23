@@ -175,7 +175,7 @@ const TitleHero: FC<TmdbDetailsProps & { add: ReactNode }> = ({ api, data, serve
     const actors = (metadata.cast ?? []).slice().sort((a, b) => a.order - b.order);
     const reading = <div className='jfmod-titleReading'>
         <div className='jfmod-titleText'>{metadata.overview && <div ref={overview} className='overview'>
-            <Clamp lines={lines} computer={!poster}><p data-ds-overview=''>{metadata.overview}</p></Clamp></div>}</div>
+            <Clamp lines={lines} computer={!poster} full={{ title: metadata.title, text: metadata.overview }}><p data-ds-overview=''>{metadata.overview}</p></Clamp></div>}</div>
         {poster ? <PhoneFacts item={item} facts={facts} /> : <Credits item={item} byWords={byWords} by={by.length > 0 && by.join(', ')} />}
     </div>;
     const ratingsGroup = <div className='jfmod-metaRatings'>
