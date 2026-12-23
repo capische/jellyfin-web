@@ -78,7 +78,8 @@ const Hero: FC<{ art?: string; blur?: string; poster?: string; name: ReactNode; 
     const [cleared, setCleared] = useState(loaded ? art : undefined);
     const blurred = late && art && cleared !== art ? blur : undefined;
     let fading = late ? ' jfmod-heroFade' : '';
-    if (late && loaded) fading += ' jfmod-heroIn';
+    // Said of a picture in time too, which it changes nothing for: the page's build waits for it (`pictureShown` in titleFirst.tsx).
+    if (fade && loaded) fading += ' jfmod-heroIn';
     return <div ref={ref} className={'ground onart jfmod-hero' + (art ? '' : ' jfmod-heroPlain') + fading}>
         <div className='jfmod-heroArt'>
             {blurred && <div className='jfmod-heroBlurGround' style={{ backgroundImage: `url("${blurred}")` }} />}
