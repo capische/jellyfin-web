@@ -3624,6 +3624,7 @@ words and 21. Web and plugin `fix/astra-review-1222`; findings 1 to 12 (disk spa
 - **17, ip.17:** the first frame leaves the keys and the focus to a dialog over it. Before, OK in Watched's question was swallowed
   and then played the title.
 - **22, ip.12:** the TV's opening log takes a first frame's marks only from the title that is opening, while its frame stands.
+- **18, ip.13:** a watched change is written only into the reads of its own user and server.
 
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 

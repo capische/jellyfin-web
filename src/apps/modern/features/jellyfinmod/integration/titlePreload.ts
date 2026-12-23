@@ -108,16 +108,19 @@ function watchUserData(client: ApiClient) {
     if (watching === owner) return;
     unwatch?.();
     watching = owner;
-    unwatch = ServerConnections.getApi(client.serverId())?.subscribe([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
+    const api = ServerConnections.getApi(client.serverId());
+    unwatch = api?.subscribe([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
         if (compactId(Data?.UserId) !== compactId(client.getCurrentUserId())) return;
         const changed: Changed = new Map((Data?.UserDataList ?? []).map(userData => [compactId(userData.ItemId), userData]));
         for (const [id, entry] of kept) if (changed.has(id)) entry.item = withUserData(entry.item, changed);
-        for (const query of queryClient.getQueryCache().findAll({ predicate: candidate => candidate.queryKey[0] === 'JellyfinMod' && candidate.queryKey[3] === 'SeriesEpisodes' })) {
+        // This server's and this user's only: another's answers stay their own.
+        const mine = ['JellyfinMod', api.basePath, client.getCurrentUserId()];
+        for (const query of queryClient.getQueryCache().findAll({ queryKey: [...mine, 'SeriesEpisodes'] })) {
             const episodes = query.state.data as BaseItemDto[] | undefined;
             if (episodes?.some(episode => changed.has(compactId(episode.Id)))) queryClient.setQueryData(query.queryKey, episodes.map(episode => withUserData(episode, changed)));
         }
-        for (const query of queryClient.getQueryCache().findAll({ predicate: candidate => candidate.queryKey[0] === 'JellyfinMod' && candidate.queryKey[3] === 'EpisodeItem'
-            && changed.has(compactId(String(candidate.queryKey[4]))) })) {
+        for (const query of queryClient.getQueryCache().findAll({ queryKey: [...mine, 'EpisodeItem'],
+            predicate: candidate => changed.has(compactId(String(candidate.queryKey[4]))) })) {
             const episode = query.state.data as BaseItemDto | undefined;
             if (episode) queryClient.setQueryData(query.queryKey, withUserData(episode, changed));
         }
