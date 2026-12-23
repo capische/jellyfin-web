@@ -103,18 +103,21 @@ const pressMore = () => {
     if (first) first.more = true;
 };
 
+/** A dialog one of the first frame's controls opened (Watched's confirmation): the keys and the focus are its own. */
+const dialogOpen = () => !!document.querySelector('.dialogContainer > .opened');
+
 /**
  * The remote over the first frame: on its controls OK presses the focused one (once, not while held) and Left and Right move along
  * them (ip.17); anything else, or before there are controls, would move on the page left behind or open its card again.
  */
 const key = (event: KeyboardEvent) => {
     const name = getKeyName(event);
-    if (!first || !layoutManager.tv || !['Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(name)) return;
+    if (!first || !layoutManager.tv || dialogOpen() || !['Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(name)) return;
     const onControls = !!document.activeElement && first.host.contains(document.activeElement) && !!document.activeElement.closest('.actbar');
     if (onControls && (name === 'ArrowLeft' || name === 'ArrowRight' || (name === 'Enter' && !event.repeat))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (name === 'Enter' && !event.repeat) first.pressed = true;
+    if (name === 'Enter' && !event.repeat && !first.host.querySelector('.actbar button')) first.pressed = true;
 };
 
 /** Takes the first frame away: that title's only, when one is named. */
@@ -131,7 +134,7 @@ export function clearTitleFirst(title?: string | null) {
     // The page's same button takes the focus the first frame's had, before the frame goes, so the ring never leaves the screen.
     const page = document.querySelector('.page:not(.hide) .jfmod-dsTitleHost .actbar');
     const same = focused && page ? Array.from(page.querySelectorAll<HTMLElement>('button')).find(button => button.dataset.dsCommand === focused || (focused === MAIN && button.matches('button.play'))) : undefined;
-    if (same && opensHere(id)) focusManager.focus(same);
+    if (same && opensHere(id) && !dialogOpen()) focusManager.focus(same);
     host.remove();
     // Not while the page's React, which calls this as it commits, is rendering.
     setTimeout(() => root.unmount());

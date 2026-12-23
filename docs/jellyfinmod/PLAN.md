@@ -3621,6 +3621,8 @@ words and 21. Web and plugin `fix/astra-review-1222`; findings 1 to 12 (disk spa
   starts over the next page, and a failed read says Couldn't play.
 - **15, ip.17:** with another version of a movie chosen, the head shows and changes that file's resume point, watched and favourite
   state (one read of it, shared). Before, it said Play over a part-way file, and Watched and Favourite changed the other one.
+- **17, ip.17:** the first frame leaves the keys and the focus to a dialog over it. Before, OK in Watched's question was swallowed
+  and then played the title.
 
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 

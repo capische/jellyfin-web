@@ -298,7 +298,8 @@ after the page has taken over); the page shows it, and the first frame only if i
   is remembered and presses Play or Resume when they are, never Download. A series with combined episodes waits for their own watched
   state too, which can move the episode it starts on (read ahead with the card); a page drawn before that answers, a second at most,
   keeps an OK on its Play the same way and then plays the episode it settles on. When the page takes over, its same button takes the focus,
-  so the ring never leaves the screen. Back returns to the card. On a computer the head's controls take clicks; the shapes do not.
+  so the ring never leaves the screen. A dialog one of them opened (Watched's question) keeps the keys and the focus, also when the page
+  takes over under it. Back returns to the card. On a computer the head's controls take clicks; the shapes do not.
 - **The episode row's loading shapes** are shared: the phone's and the tablet's are flat too, with no "Season 1" text, at the same height.
 - **Preload.** A card focused on the TV, or under the mouse on a computer, for φ⁻² s (0.382 s) reads the title it would open and that
   page's backdrop at the page's own address; moving past cards reads nothing. An episode's or a season's card on Home reads its
