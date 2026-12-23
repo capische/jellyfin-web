@@ -81,9 +81,10 @@ const readAround = (client: ApiClient, item: BaseItemDto, path: string) => {
 
 const preload = async (client: ApiClient, id: string, path: string) => {
     const known = keptTitle(client, id);
-    // Kept already, with what it reads around it: the user data events keep both current.
+    // Kept already, current by the user data events. What it reads around it may not be: a card only passed over kept its item alone.
     if (known) {
         keepTitle(client, known);
+        readAround(client, known, path);
         return;
     }
     const asked = ownerOf(client);

@@ -13,7 +13,7 @@ import { pageDevice } from '../design/Root';
 import { TitleFirst } from '../design/TitleFirst';
 import { hasTitleFirst } from '../design/TitlePlaceholder';
 import { knownWithoutFile } from './cardGetRelease';
-import { FIRST_PICTURE, FIRST_TEXT, openingKept, openingMark } from './openingLog';
+import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingKept, openingMark, PAGE_LAID_OUT } from './openingLog';
 import { holdStockRead } from './sharedItemRead';
 import { compactId, onTitlePressed } from './titleOpening';
 import { endSelection, keptTitle, titleArt } from './titlePreload';
@@ -72,8 +72,14 @@ const draw = (item?: BaseItemDto) => {
     const { host, root, type, client, id, path } = first!;
     const art = item && titleArt(client, item);
     const noFile = item?.IsPlaceHolder || knownWithoutFile(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), id);
+    // The page behind takes its own layout first, so a stall says which of the two it is in (`openingLog.ts`, TV only).
+    if (layoutManager.tv && item && !first!.painted) {
+        host.getBoundingClientRect();
+        openingMark(PAGE_LAID_OUT, id);
+    }
     flushSync(() => root.render(<TitleFirst type={type} path={path} item={item} art={art} tracks={!noFile} host={host} takePress={takePress} pressMore={pressMore} />));
     if (!item || first!.painted) return;
+    openingMark(FIRST_BUILT, id);
     // A frame that has gone painted nothing, and another title may be opening.
     const painted = (part: string) => {
         if (host.isConnected) openingMark(part, id);

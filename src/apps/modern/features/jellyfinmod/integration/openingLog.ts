@@ -59,6 +59,9 @@ const TITLE_DRAWN = 'title drawn';
 /** A movie's or a series' first frame (`titleFirst.tsx`, ip.12), which stands before the page itself. */
 export const FIRST_TEXT = 'first frame, title and text';
 export const FIRST_PICTURE = 'first frame, picture';
+/** The steps of the press itself, before that frame can be painted. */
+export const PAGE_LAID_OUT = 'press: the page behind laid out';
+export const FIRST_BUILT = 'press: first frame built and laid out';
 const EPISODES_DRAWN = 'episodes row drawn';
 const PICTURE = 'first picture loaded';
 const TITLE: Record<string, Look> = {
@@ -78,6 +81,12 @@ const complete = ({ parts, marks, view }: Opening, now: number) => Object.keys(p
 let current: Opening | undefined;
 let pressed = 0;
 let pressedBack = false;
+
+/** The page's script memory, which Chromium alone tells. */
+const memory = () => {
+    const { memory: heap } = performance as Performance & { memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number } };
+    return heap ? `script memory ${Math.round(heap.usedJSHeapSize / 1e6)} of ${Math.round(heap.jsHeapSizeLimit / 1e6)} MB` : 'script memory unknown';
+};
 
 const row = (cells: (string | number)[]) => cells.map(cell => String(cell).padStart(7)).join('');
 
@@ -138,7 +147,7 @@ const finish = (why?: string) => {
         `JellyfinMod slow opening (TV diagnostic): ${opening.what}`,
         `${new Date().toISOString()}, ${window.innerWidth}x${window.innerHeight}, Chromium ${chromium}`,
         `${Math.round(end - start)} ms from ${from} to the last part${note}`,
-        `opened by ${opening.by}${readAhead}`,
+        `opened by ${opening.by}${readAhead}, ${Math.round(start / 1000)} s after the app's start, ${memory()}`,
         ...firstFrame,
         ...[...marks].sort((a, b) => a[1] - b[1]).map(([part, at]) => row([Math.round(at - start)]) + '  ' + part),
         ...Object.keys(opening.parts).filter(part => !marks.has(part)).map(part => row(['-']) + '  ' + part),
