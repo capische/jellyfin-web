@@ -11,7 +11,7 @@ import { enableBlurhash } from 'scripts/settings/userSettings';
  */
 
 /** A picture is late when it is not here after φ⁻³ s: one from the browser's own cache or a near server comes well before. */
-const GRACE_MS = 236;
+export const GRACE_MS = 236;
 
 /** The longest a decoded picture waits for one before it on the page, φ⁻³ s: a slow or missing picture holds nothing up. */
 const TURN_MS = 236;

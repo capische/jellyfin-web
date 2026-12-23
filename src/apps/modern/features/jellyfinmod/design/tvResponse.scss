@@ -257,18 +257,18 @@ html:not(.jfmod-startingPlayback) .jfds.jfmod-tvResponse.layout-tv.loadingportal
 .jfds.dev-tv .jfmod-footWait,
 .jfds.dev-computer .jfmod-footWait { min-height: 100vh; }
 
-// The backdrop fades in over the ground when it arrives, behind the fixed scrim; nothing else waits for it (Instant pages, ip.5;
+// A late backdrop (`useLate` in Head.tsx) fades in over the ground when it arrives, behind the fixed scrim; nothing else waits for it (Instant pages, ip.5;
 // the computer's too, ip.12).
 .jfds.dev-tv .jfmod-hero.jfmod-heroFade,
 .jfds.dev-computer .jfmod-hero.jfmod-heroFade {
     .art,
-    .jfmod-heroBox {
-        opacity: 0;
-        transition: opacity 0.236s cubic-bezier(0.236, 0, 0, 1);
-    }
+    .jfmod-heroBox { opacity: 0; }
 
     &.jfmod-heroIn .art,
-    &.jfmod-heroIn .jfmod-heroBox { opacity: 1; }
+    &.jfmod-heroIn .jfmod-heroBox {
+        opacity: 1;
+        transition: opacity 0.236s cubic-bezier(0.236, 0, 0, 1);
+    }
 
     // The backdrop's blurred copy stands in its place until it comes (the user, 2026-12-22): its ground without the live blur filter,
     // at that filter's brightness. It fades out only once the picture stands over it, so nothing darkens between them.

@@ -276,8 +276,9 @@ movie's and a series' page on a computer and the TV; the phone, the tablet and t
   then; a movie without a file keeps the shapes until its page knows its download. The ratings, the episode row and the cast stay
   shapes.
 - **The backdrop's blurred copy (ip.21, approved by the user 2026-12-22, "bluehash approve", on the mockup workspace
-  `reviews/image-reveal`, first look approved 2026-12-23; full matrix passed, not yet reviewed).** While the backdrop is on its way, the server's BlurHash of it stands in its
-  box from the first frame, over a ground at the usual φ⁻³ (0.236) brightness. The picture fades in over it once decoded (0.236 s,
+  `reviews/image-reveal`, first look approved 2026-12-23; full matrix passed, not yet reviewed).** A backdrop here within 0.236 s shows as it comes, with no copy and no
+  fade (the user, 2026-12-23: "same rule for the backdrop"; counted from the first frame, on through the finished page). While a later
+  one is on its way, the server's BlurHash of it stands in its box from then, over a ground at the usual φ⁻³ (0.236) brightness. The picture fades in over it once decoded (0.236 s,
   the design's ease), then the copy fades out under it. A backdrop the browser holds already shows at once, with no copy and no fade;
   a title without a BlurHash keeps the plain ground. The copy is 16 × 16 pixels, made when the card is selected (`backdropBlur`).
   The cards' pictures follow [poster-card.md](poster-card.md), How a picture arrives; a still on its way has its blur, or an

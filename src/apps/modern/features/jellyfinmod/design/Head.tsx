@@ -1,7 +1,7 @@
 import React, { type FC, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { DesignContext } from './Root';
 import type { IconName } from './Icon';
-import { useBackdropTurn } from './imageReveal';
+import { GRACE_MS, useBackdropTurn } from './imageReveal';
 import { Poster } from './Poster';
 
 /**
@@ -42,6 +42,28 @@ export const useLoaded = (url: string | undefined, on: boolean) => {
     return !!url && loaded === url;
 };
 
+/** When each backdrop on its way was first waited for: the finished page goes on from its first frame's wait. */
+const asked = new Map<string, number>();
+const waited = (url: string) => performance.now() - (asked.get(url) ?? performance.now());
+
+/** Whether a backdrop is late, by the cards' rule: one here before `GRACE_MS` shows as it comes, with no blur and no fade. */
+const useLate = (url: string | undefined, waiting: boolean) => {
+    const [late, setLate] = useState(() => (url && waiting && waited(url) >= GRACE_MS ? url : undefined));
+    useEffect(() => {
+        if (!url) return;
+        if (!waiting) {
+            asked.delete(url);
+            return;
+        }
+        if (!asked.has(url)) asked.set(url, performance.now());
+        const timer = setTimeout(() => {
+            if (!isHeld(url)) setLate(url);
+        }, GRACE_MS - waited(url));
+        return () => clearTimeout(timer);
+    }, [url, waiting]);
+    return !!url && late === url;
+};
+
 /**
  * `blur` (a picture of a few pixels) stands in for a backdrop on its way: under it while it fades in, then gone (the user,
  * 2026-12-22).
@@ -50,12 +72,13 @@ const Hero: FC<{ art?: string; blur?: string; poster?: string; name: ReactNode; 
     const ref = useRef<HTMLDivElement>(null);
     const ground = art || poster;
     const loaded = useLoaded(ground, !!fade);
-    useBackdropTurn(ref, !!fade && !!art && !loaded);
+    const late = useLate(ground, !!fade && !loaded);
+    useBackdropTurn(ref, late && !!art && !loaded);
     // The picture the blurred one has made room for; one the browser held already never has it.
     const [cleared, setCleared] = useState(loaded ? art : undefined);
-    const blurred = fade && art && cleared !== art ? blur : undefined;
-    let fading = fade ? ' jfmod-heroFade' : '';
-    if (fade && loaded) fading += ' jfmod-heroIn';
+    const blurred = late && art && cleared !== art ? blur : undefined;
+    let fading = late ? ' jfmod-heroFade' : '';
+    if (late && loaded) fading += ' jfmod-heroIn';
     return <div ref={ref} className={'ground onart jfmod-hero' + (art ? '' : ' jfmod-heroPlain') + fading}>
         <div className='jfmod-heroArt'>
             {blurred && <div className='jfmod-heroBlurGround' style={{ backgroundImage: `url("${blurred}")` }} />}
