@@ -3597,6 +3597,17 @@ Playwright Chromium, CPU 6×, every Home card that opens a series (11): the firs
 and on none after, on the TV with the card rested 1 s, the TV pressed at once and the computer. Not run: an OK pressed during the
 first frame, a season card whose season is not the one last watched, the LG TV, real Chrome, the light theme, the Codex review.
 
+**ip.21 now, 2026-12-23 (`55fe323c82`): built, on staging (marker `4fb92b360a27`), not reviewed.** The user on staging: "I still it slower,
+can you remove this bluehash effect? or lower so if image is loaded it's spitted out", then "This effect could be useful if it takes
+longer than 100ms to show, otherwise I see no sense in it". A picture shows the moment it has loaded; one that takes longer than 100 ms
+has its BlurHash until then. Gone: the fades (the title pages' backdrop fade of ip.5 and ip.12 too), and the page order, which held loaded
+pictures back. Home's hero on the TV keeps its fade (ip.6). Staging, real Chrome: every card shown as its picture came, no blur drawn;
+the title pages' backdrop with no blur, 5 of 5. Charlie: with 150 ms more latency the blur stood from about 0.11 s and the picture replaced it on
+arrival; slow and failed pictures, 3 combinations (Chrome computer light and phone dark, Chromium TV dark), 140 of 141, the one the disk
+cache artefact below. A title page shown, against staging's build before (`855f80f774`), medians: TV CPU 6× series 482 → 486 ms, movie
+505 → 505, CPU 20× series 1838 → 1667, computer 6× series 721 → 701: no change beyond the noise. Not run: the other 9 combinations, the
+LG TV, the Codex review. What follows is the record of the earlier forms.
+
 **ip.21 How pictures arrive: built, full matrix passed 2026-12-23, not yet reviewed (not accepted).** The user approved the first look
 on staging ("Yes, images load fine, start the remaining BlurHash tests and finish with it"). Added at gate 2: the phone's title pages,
 and the season and episode heads on every device, have the BlurHash under their blurred ground too. Matrix on local charlie, web
