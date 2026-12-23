@@ -6,10 +6,14 @@ export interface DiskSpace {
     toDownloadBytes: number;
     /** The movie and TV libraries with a folder on it. */
     libraries: string[];
+    /** Downloads land on it. Otherwise their folder cannot be found: figures to show, which say nothing about what fits. */
+    downloads: boolean;
 }
 
 export interface DiskSpaceFile {
     bindingId: string;
+    /** Names this very file: deleting it is refused once another file took its place. */
+    confirm: string;
     /** `S01E02`; null for a movie. */
     episode: string | null;
     sizeBytes: number;
@@ -35,6 +39,8 @@ export interface DiskSpaceTitle {
     /** Users who started it and have some of it left. */
     notFinishedBy: string[];
     seeding: boolean;
+    /** Nothing of it is left once its files that are not kept are removed, on any disk. */
+    lastCopy: boolean;
     files: DiskSpaceFile[];
 }
 

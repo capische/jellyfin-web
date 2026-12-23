@@ -225,6 +225,36 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
 
 **Status: approved 2026-11-06, D288–D295, built, not accepted.** Computer first look only; phone/TV specifics and full acceptance follow the user's first look. These values supersede the older presentation notes below.
 
+## Season and episode pages (ds.t29)
+
+**Status: approved by the user 2026-12-22 ("Yes, build the Season and Episode pages", mockup workspace
+`reviews/season-episode/mockup`); built, not accepted, gate 1 (computer and TV, dark). The phone and the touch tablet keep the older
+head until gate 2 (`redesignedPage` in `design/Root.tsx`, the one rule for every part); a TMDB season's and episode's page keeps its own.**
+
+- **The series page's own parts:** the hero, the facts line, the ratings pill, the action pill, the track line, the episode row
+  (`EpisodeStrip`), Cast, Guest Stars and About. Play stands where a movie's and a series' does whatever the episode (1920 × 1080:
+  72.6, 335.2 on the TV; 55.4, 290.3 on a computer), and the row under it too, but for an episode whose file is on its way: its download
+  stands in the tracks' room, and is taller, so the row stands lower (about Bφ⁴ on the TV); on a computer it has no main button, as a movie then.
+- **Title:** the season's name, or the episode's number and name, on **one line**, Bφ² at 700, at most Bφ⁸ + Bφ⁴ wide, cut with an
+  ellipsis; when it is cut, the whole name stands in the tagline's place over the description, with no gap, and takes one of its lines.
+- **Facts line** (`PathFacts` in `design/TitleAbout.tsx`), one line: the way back, then the facts. An episode: `Show › Season 5 • 14 Apr
+  2026 • 1h 6m • ★ 6.7 • TV-MA • ✓ Watched 20 Dec 2026 · 3 times`; a season: `Show • 2026 • 8 episodes`. The links are underlined
+  Bφ⁻⁶, Bφ⁻⁴ under the words, `›` with Bφ⁻¹ on each side; a long show's name is cut first. On the TV, Up from the ratings reaches
+  them: a Bφ⁻³ primary ring, corners Bφ⁻³, its box Bφ⁻³ wider than the words on each side.
+- **Ratings:** the pill holds the **show's** ratings (the plugin rates no season and no episode); the episode's own star is in the facts line.
+- **An episode's page follows its row.** The chosen episode is the page's: title, facts, Play, ✓ and ♥ from what is held, at once or, on the
+  TV, when the remote rests or leaves the row (as a series' page); the
+  description, credits and tracks with that episode's one read; and once the row rests (its glide, 0.486 s; at once when the focus has
+  left the row) the address, the download under the tracks, More's file items, Cast and Scenes (`useRowEpisode`,
+  `integration/followEpisode.ts`). Until then the last episode's download and notices keep their room unseen (`.jfmod-behind`) and its
+  playable rows are away; More waits for its own episode. An answer for an episode already left is dropped. With another file
+  of the episode chosen, ✓, ♥, Play from Start and More are that file's (`useVersion`). Back from the player
+  shows the kept page; a reload opens the episode at the address. An episode Jellyfin has no item for shows no ✓, ♥ or More.
+- **A season's page** holds that season's episodes and starts on the one to watch. Its pill lists every season of the show and opens the
+  chosen one's page. OK on a card opens the episode's page on the TV (as the season's list did); on a computer a click chooses it and its name links.
+- **Gone:** the poster head, More from Season and the season's own list (their two reads of the episodes with them); the row has both.
+- **First frame, preload and rows after the head** (ip.12 to ip.20) are the series page's.
+
 ## Home hero on a phone held sideways (ds.t23)
 
 **Status: approved 2026-12-07 (the user: "approved, build the iPhone landscape hero"; workspace
@@ -253,7 +283,7 @@ Code: the last block of `design/_golden.scss`, `heroHeight` in `design/Hero.tsx`
 
 **Status: approved by the user 2026-12-20 (the order on the mockup workspace `reviews/title-first/index.html`; "Can you preload when
 selected? And keep let's say 50 recent ones?"); built, not accepted, gate 1 (TV 1920 × 1080 and computer 1440 × 900, dark). A
-movie's and a series' page on a computer and the TV; the phone, the tablet and the season, episode and person pages keep theirs.**
+movie's and a series' page on a computer and the TV, a season's and an episode's since ds.t29; the phone, the tablet and the person page keep theirs.**
 
 - **Title, text and picture first.** The press draws the page's first frame: the backdrop, title, facts, tagline, description and the
   Starring and Directed by line, all real, with flat shapes where the ratings, the buttons, the tracks and the episodes or the cast
@@ -322,8 +352,8 @@ after the page has taken over); the page shows it, and the first frame only if i
 ## The head first, the rows after (ip.14, 2026-12-20)
 
 **Status: approved by the user 2026-12-20 ("yes, build the page code and repeated calls fixes"); built, not accepted, gate 1. Nothing
-looks different. A series' page on a computer and the TV; a movie's first row is in its first screen, so a movie, the phone, the
-tablet and the season, episode and person pages build their rows with their head, as before.**
+looks different. A series' page on a computer and the TV, a season's and an episode's since ds.t29; a movie's first row is in its first screen, so a
+movie, the phone, the tablet and the person page build their rows with their head, as before.**
 
 - **Order.** The buttons, the tracks, the ratings and the episodes row are built first. The rows under them (Cast, Guest Stars, Next
   Up, More Like This, extras, collections and About's foot) are built after the page is shown, in a task of their own that a key
@@ -381,7 +411,7 @@ swap are replaced by the first frame above (ip.12), on the computer too; the fad
 - **The details come from the item.** A movie's and a series' credit line and details (Created by or Directed by, Writers, Studios,
   Genre) are drawn from the item itself, with the same words, order and links (`itemDetails` in `design/titleModel.ts`, every
   layout). Upstream's hidden copy of them, `.itemDetailsGroup`, is taken off these two pages before its controller fills it
-  (`nativeEntryDetails.js`). Season, episode, person and entry pages keep it.
+  (`nativeEntryDetails.js`), and off a season's and an episode's on a computer and the TV (ds.t29). Person and entry pages keep it.
 - **The item is asked for on the click.** OK or a click on a card that opens a title page starts the page's own read in that frame
   (`readOpened` in `integration/titleOpening.ts`; a click that plays, opens a menu or marks Watched starts none, and resting on a card
   reads only its title's text and picture, ip.13). The answer waits for the page for two seconds at most and is forgotten once the page has taken it. Every click
@@ -487,7 +517,7 @@ the phone head's; nothing new is drawn.
   with loading cards: the season pill's room and blank stills with the poster card's TV glyph (the computer's and the TV's first
   card at the selected size); the pill keeps upstream's Play until the episodes arrive. With no episodes at all there is no row
   (`SeriesEpisodes.tsx` `loading`, `LoadingRow`).
-- **The ratings line is waited for on the older head** (season, episode, person; `useRatingsSettled`): it keeps a line's room while it reads and gives it back when the title
+- **The ratings line is waited for on the older head** (a person's, and a season's and an episode's on the phone and the tablet; `useRatingsSettled`): it keeps a line's room while it reads and gives it back when the title
   has none, which moved a season's and an episode's buttons and text up 65 px after the page was shown.
 - **The player's timeline keeps its height** before the times are known (a zero-width strut of the times' size, `_runtime.scss`),
   so the title and timeline do not jump when playback opens.

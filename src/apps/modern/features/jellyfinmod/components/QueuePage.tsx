@@ -2,6 +2,7 @@ import type { Api } from '@jellyfin/sdk/lib/api';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 import { CollectionType } from '@jellyfin/sdk/lib/generated-client/models/collection-type';
 import React, { type FC, type FocusEvent, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigationType } from 'react-router-dom';
 
 import focusManager from 'components/focusManager';
 import Page from 'components/Page';
@@ -31,6 +32,12 @@ import { QueueHead, QueueRowView } from '../design/Queue';
 type QueueLayout = 'desktop' | 'mobile' | 'tv';
 
 const FOCUS_SELECTOR = '.jfmod-queueFocus';
+
+/** Free Up Space was opened from here, so Back returns to its link and not to the first row (TV). */
+let leftForSpace = false;
+const openedSpace = () => {
+    leftForSpace = true;
+};
 
 /** The client could not be read: keep the last value and say how old it is, never 0 % (UX §14). */
 const freshnessOf = (row: QueueRow, generatedAt: string) => {
@@ -287,12 +294,15 @@ const QueueContent: FC<ContentProps> = ({ api, list, layout, isAdmin, serverId, 
 
     // TV: the first row (or the empty-state link) takes focus when the page opens (UX §13).
     const focusedOnce = useRef(false);
+    const returned = useNavigationType() === 'POP';
     useEffect(() => {
         if (layout !== 'tv' || focusedOnce.current || (!rows.length && !viewsReady)) return;
         focusedOnce.current = true;
-        const target = container.current?.querySelector<HTMLElement>(FOCUS_SELECTOR + ', .empty a');
+        const link = returned && leftForSpace ? document.querySelector<HTMLElement>('.jfmod-disk .lnk') : null;
+        leftForSpace = false;
+        const target = link ?? container.current?.querySelector<HTMLElement>(FOCUS_SELECTOR + ', .empty a');
         if (target) focusManager.focus(target);
-    }, [layout, rows.length, viewsReady]);
+    }, [layout, returned, rows.length, viewsReady]);
 
     const seeding = rows.some(row => row.state === 'seeding');
     // Administrators only; an older plugin sends no automation block and the line stays away (P6.M8).
@@ -408,7 +418,7 @@ const QueuePage: FC = () => {
         <div className='qwrap plain'>
             <div className='jfmod-qtop'>
                 <h1 className='ptitle'>Queue</h1>
-                {queue.data?.disk && !queue.adminOnly && <DiskLine disk={queue.data.disk} isAdmin={isAdmin} />}
+                {queue.data?.disk && !queue.adminOnly && <DiskLine disk={queue.data.disk} isAdmin={isAdmin} onOpen={openedSpace} />}
             </div>
             {content}
         </div>

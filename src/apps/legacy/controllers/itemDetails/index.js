@@ -1358,6 +1358,8 @@ function renderTags(page, item) {
 
 function renderChildren(page, item) {
     const childrenCollapsible = page.querySelector(LIST_VIEW_TYPES.includes(item.Type) ? '#listChildrenCollapsible' : '#childrenCollapsible');
+    // JellyfinMod: a season's page with its own episode row has no list here.
+    if (!childrenCollapsible) return;
     const childrenItemsContainer = childrenCollapsible.querySelector('.itemsContainer');
 
     let fields = 'ItemCounts,PrimaryImageAspectRatio,CanDelete,MediaSourceCount';
@@ -2159,6 +2161,14 @@ export default function (view, params) {
             reloadPlayButtons(view, currentItem);
             reloadUserDataButtons(view, currentItem);
         };
+        // JellyfinMod: an episode's page moved along its row to another episode, whose item it has read (ds.t29).
+        const designFollow = ({ detail: item }) => apiClient.getCurrentUser().then(user => {
+            if (item.Id !== params.id) return;
+            currentItem = item;
+            reloadFromItem(self, view, params, item, user, true);
+        });
+        view.addEventListener('ds-title-follow', designFollow);
+        view.addEventListener('viewdestroy', () => view.removeEventListener('ds-title-follow', designFollow), { once: true });
         view.addEventListener('ds-title-userdata', designUserData);
         view.addEventListener('viewdestroy', () => view.removeEventListener('ds-title-userdata', designUserData), { once: true });
         view.querySelector('.selectSource').addEventListener('change', function () {

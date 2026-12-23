@@ -71,24 +71,33 @@
     outline-offset: var(--jfmod-s-3);
 }
 
+/* A finger's 40 px around the link, without moving anything. */
+&.dev-tablet .jfmod-disk .lnk {
+    padding: var(--jfmod-s-1) 0;
+    margin-top: calc(-1 * var(--jfmod-s-1));
+    margin-bottom: calc(-1 * var(--jfmod-s-1));
+}
+
 &.dev-phone .jfmod-qtop { display: block; }
 
 &.dev-phone .jfmod-disk {
     flex-wrap: wrap;
-    margin: var(--jfmod-s-2) 0 0;
+    margin: var(--jfmod-s-2) 0 0 calc(-1 * var(--jfmod-s-1));
     white-space: normal;
 
-    .jfmod-dbar {
-        width: 100%;
-        margin-bottom: var(--jfmod-s-2);
-    }
+    > * { margin: 0 0 var(--jfmod-s-2) var(--jfmod-s-1); }
+    .jfmod-dbar { width: calc(100% - var(--jfmod-s-1)); }
 
-    .jfmod-fig { margin-left: 0; }
+    .lnk {
+        padding: var(--jfmod-s-1) 0;
+        margin-top: calc(-1 * var(--jfmod-s-1));
+        margin-bottom: calc(var(--jfmod-s-2) - var(--jfmod-s-1));
+    }
 }
 
 /* ---- the picker ---- */
 .rel.nofit .rcols .sz,
-&.dev-phone .rel.nofit .rcols > span:first-child:not([class]) { color: var(--err); }
+&.dev-phone .rel.nofit .rl:first-of-type .rcols > span:first-child:not([class]) { color: var(--err); }
 
 .jfmod-nofit {
     margin-bottom: var(--jfmod-s-3);
@@ -147,8 +156,8 @@
     .help { margin-left: 0; }
 }
 
-/* A question about the release under it, so on every layout but the phone it is a card over the picker, centred as confirms are. */
-&.dialogportal.jfmod-cardPortal:not(.dev-phone) {
+/* A question about what is under it, so on every layout it is a card over that, centred as confirms are; on the phone as wide as the page. */
+&.dialogportal.jfmod-cardPortal {
     align-items: center;
     background: none;
 
@@ -160,15 +169,20 @@
     }
 }
 
-/* A question's buttons in the card, stacked as the popup's (Remove on the TV). */
+&.dialogportal.jfmod-cardPortal.dev-phone > .dialog.narrow {
+    width: calc(100% - 2 * var(--jfmod-gut));
+    max-width: 29.03em;
+}
+
+/* A question's buttons in the card, stacked as the popup's (Remove on the TV and the phone). */
 .jfmod-cardFoot { margin-top: 1.618em; }
 
-/* The TV's picker fills the screen, so the layer dims it; elsewhere the dialog's own backdrop does. */
-&.dialogportal.jfmod-cardPortal.dev-tv { background: rgba(0, 0, 0, 0.618); }
+/* The TV's and the phone's picker fills the screen, so the layer dims it; elsewhere the dialog's own backdrop does. */
+&.dialogportal.jfmod-cardPortal.dev-tv,
+&.dialogportal.jfmod-cardPortal.dev-phone { background: rgba(0, 0, 0, 0.618); }
 
 /* ---- the Free Up Space page: on the TV the first row is on the screen without scrolling, so the bar stays ---- */
-&.layout-tv .jfmod-spacePage,
-&.layout-mobile .jfmod-spacePage { padding-top: var(--jfmod-barh); }
+&.layout-tv .jfmod-spacePage { padding-top: var(--jfmod-barh); }
 
 .jfmod-space {
     padding: 0 var(--jfmod-gut) var(--jfmod-s2);
@@ -193,11 +207,20 @@
     }
 
     .jfmod-goal {
-        display: flex;
-        align-items: flex-end;
-        max-width: var(--jfmod-s8);
         margin-top: var(--jfmod-s1);
         font-variant-numeric: tabular-nums;
+    }
+
+    .jfmod-goal .top {
+        display: flex;
+        align-items: flex-end;
+    }
+
+    /* New Releases' view icons on their paper pill (newReleases.scss, newReleasesPage.scss), over the bar's end. */
+    .jfmod-nrIcons {
+        padding: var(--jfmod-s-3);
+        border-radius: var(--jfmod-s2);
+        background: var(--paper);
     }
 
     .jfmod-goal .g {
@@ -425,10 +448,23 @@
 
 &.dev-phone .jfmod-space {
     .jfmod-gtitle .cols { display: none; }
-    .jfmod-goal { flex-wrap: wrap; }
+    .jfmod-goal .top { flex-wrap: wrap; }
+    .jfmod-goal .g { flex-basis: 0; }
+
+    .jfmod-nrIcons .dbtn {
+        width: 40px;
+        height: 40px;
+    }
 
     .jfmod-spaceBack {
+        order: 1;
         width: 100%;
         margin: var(--jfmod-s-1) 0 0;
     }
+}
+
+/* The primary as text is too pale on the light page; its darker shade there is the picker's status line's. */
+&:not(html)[data-theme='light'] {
+    .jfmod-disk .lnk,
+    .jfmod-crow .kept { color: #0277bd; }
 }

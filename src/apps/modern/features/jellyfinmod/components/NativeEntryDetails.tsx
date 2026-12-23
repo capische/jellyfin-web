@@ -2,7 +2,8 @@ import type { Api } from '@jellyfin/sdk/lib/api';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import type { MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client/models/media-source-info';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { type FC, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { getAncestorsQuery } from 'apps/modern/features/libraries/hooks/api/useAncestors';
 import layoutManager from 'components/layoutManager';
@@ -52,6 +53,8 @@ interface NativeEntryDetailsProps {
     /** A season page's season number (the item's `IndexNumber`). */
     seasonNumber?: number;
     isAdmin: boolean;
+    /** The page has its own episode row (ds.t29): its tracks, and a season's episodes, are the row's. */
+    ownRow?: boolean;
     /** The native detail view: its header row, Played button and track selections carry the mod's inserts. */
     view: HTMLElement;
 }
@@ -607,7 +610,7 @@ const useOpenWhenRead = (ready: boolean, gone: boolean, open: (button: HTMLEleme
 };
 
 /** Whether the page is the one on screen: a page kept for Back (ip.4) is hidden, with its React tree still mounted. */
-const useViewShown = (view: HTMLElement) => {
+export const useViewShown = (view: HTMLElement) => {
     const [shown, setShown] = useState(() => !view.classList.contains('hide'));
     useEffect(() => {
         const show = () => setShown(true);
@@ -709,9 +712,15 @@ const usePlaceholderSeries = (view: HTMLElement, data: EntryDetail | null | unde
     }, [placeholderSeries, view]);
 };
 
+/** A page with its own episode row has no track strip: another version on its way stands under the row's tracks instead (ds.t29). */
+const UnderTracks: FC<{ view: HTMLElement; ownRow?: boolean; files: boolean; children: ReactNode }> = ({ view, ownRow, files, children }) => {
+    const place = ownRow && files && view.querySelector('[data-ds-slot="download"]');
+    return place ? createPortal(<DesignEnvironment>{children}</DesignEnvironment>, place) : null;
+};
+
 /** Add catalog controls to upstream's own detail page without replacing native playback, seasons or track controls. */
 const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId, itemId, itemType, seriesId, seasonNumber, isAdmin,
-    view }) => {
+    ownRow, view }) => {
     const [busy, setBusy] = useState(false);
     const [historyFor, setHistoryFor] = useState<{ anchor: HTMLElement; version: VersionDto } | null>(null);
     // Every viewer reads the file rows and the badge, so capabilities are read for ordinary users too.
@@ -820,8 +829,8 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
     useDeleteReturn(api, userId, view, itemId, itemType, [itemId, ...(stockIds?.split(',') ?? []),
         ...versions.flatMap(version => [version.jellyfinItemId, version.mediaSourceId])].filter((id): id is string => !!id));
     // Video, Audio and Subtitles as one strip with the pending download under it (D4–D9), on a page that lists files.
-    const strip = useTrackStrip(view, versions.length > 0);
-    useVersionMenu(view, !!strip && isFilePage, [itemId, ...(stockIds?.split(',') ?? []),
+    const strip = useTrackStrip(view, versions.length > 0 && !ownRow);
+    useVersionMenu(view, versions.length > 0, [itemId, ...(stockIds?.split(',') ?? []),
         ...versions.flatMap(version => [version.jellyfinItemId, version.mediaSourceId])].filter((id): id is string => !!id), {
         versions, busy, history: capabilities.includes(HISTORY_FILES_CAPABILITY), pin, onPin, canRemove, onRemove: remove, onHistory: showHistory
     });
@@ -849,8 +858,8 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
     if (isSeasonPage) {
         return <>
             <SeasonTotal view={view} entryId={detail.data.entry.id} season={seasonOf ?? 0} />
-            <MissingEpisodeRows api={api} userId={userId} serverId={serverId} view={view} detail={detail.data} season={seasonOf ?? 0}
-                native={{ seriesItemId: seriesId ?? '', seasonItemId: itemId }} canAcquire={canAcquire} onChanged={refreshAfterPlayed} />
+            {!ownRow && <MissingEpisodeRows api={api} userId={userId} serverId={serverId} view={view} detail={detail.data} season={seasonOf ?? 0}
+                native={{ seriesItemId: seriesId ?? '', seasonItemId: itemId }} canAcquire={canAcquire} onChanged={refreshAfterPlayed} />}
         </>;
     }
     const entry = detail.data.entry;
@@ -875,16 +884,18 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
                 canAcquire={canAcquire} onGetRelease={openPicker} onChanged={refreshAfterPlayed} />
         </>;
     }
+    const pending = <PendingVersion entryId={entry.id} episodeId={episode?.id} versions={versions} isAdmin={isAdmin}
+        onFinished={pendingFinished} />;
     return <section aria-label='JellyfinMod' data-jfmod-entry-id={entry.id} data-jfmod-episode-id={episode?.id}>
         <LibraryUndo entryId={entry.id} view={view} />
         {/* The device decides the strip's look: a computer draws quiet controls and one chooser (ds.t19). */}
         {strip && <DesignEnvironment>
             <FileChooser view={view} versions={versions} preferred={preferred} removeDate={removeDate}
                 sources={sources.data} strip={strip}
-                pending={<PendingVersion entryId={entry.id} episodeId={episode?.id} versions={versions} isAdmin={isAdmin}
-                    onFinished={pendingFinished} />} />
+                pending={pending} />
             <TrackDropdowns api={api} view={view} sources={sources.data} strip={strip} />
         </DesignEnvironment>}
+        <UnderTracks view={view} ownRow={ownRow} files={versions.length > 0}>{pending}</UnderTracks>
         <FileHistoryPopover anchor={historyFor?.anchor ?? null} version={historyFor?.version ?? null} history={history}
             onClose={closeHistory} />
         {windowDialog}

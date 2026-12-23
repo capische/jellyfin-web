@@ -12,10 +12,10 @@ export const DiskBar: FC<{ disk: DiskSpace; className: string }> = ({ disk, clas
 };
 
 /** The Queue page's disk line, beside its title: the bar, used, free, and what the queue still has to download. */
-export const DiskLine: FC<{ disk: DiskSpace; isAdmin: boolean }> = ({ disk, isAdmin }) =>
-    <div className='jfmod-disk' title={'The disk that holds ' + listWords(disk.libraries)}>
+export const DiskLine: FC<{ disk: DiskSpace; isAdmin: boolean; onOpen: () => void }> = ({ disk, isAdmin, onOpen }) =>
+    <div className='jfmod-disk' title={disk.libraries.length ? 'The disk that holds ' + listWords(disk.libraries) : undefined}>
         <DiskBar disk={disk} className='jfmod-dbar' />
         <span className='jfmod-fig'><b>{formatDisk(disk.totalBytes - disk.freeBytes)}</b> used <i>·</i> <b>{formatDisk(disk.freeBytes)}</b> free
             {disk.toDownloadBytes > 0 && <> <i>·</i> {formatDisk(disk.toDownloadBytes)} to download</>}</span>
-        {isAdmin && <a className='lnk focusable' href={'#' + spacePath()}>Free Up Space</a>}
+        {isAdmin && disk.downloads && <a className='lnk focusable' href={'#' + spacePath()} onClick={onOpen}>Free Up Space</a>}
     </div>;

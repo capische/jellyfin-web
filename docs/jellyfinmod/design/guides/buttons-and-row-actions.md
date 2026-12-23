@@ -18,7 +18,7 @@ what Play will play (*24m left* part-way, else the runtime: *40m*, *1h 40m*), B�
 padding Bφ⁻² round Play and Bφ⁰ after the text. The *Ends* time is the viewer's clock and moves on each minute; the hidden widest
 lines (*8h 88m left*, *Ends 88:88 PM*) hold the width from first paint, so no time, minute or state moves anything, and with no
 runtime the lines are empty with the width held. The time is from the item's own runtime and position (a series page: the
-selected episode's; a Home hero for a series, whose Play picks its episode later, has none); no new request. **The actions'
+selected episode's, a season's and an episode's page too since ds.t29; a Home hero for a series, whose Play picks its episode later, has none); no new request. **The actions'
 glass** stands Bφ⁰ after it, Play's glass's outer height (3.333 B + 2 Bφ⁻²), its ends inset Bφ⁻² + (3.333 B − Bφ²) / 2 so its
 round buttons (Bφ² boxes, Bφ¹ glyphs) are concentric with them: the title page's trailer, Played, Favourite, More (a part-way
 title's rewind is not here: it is **Play from Start**, first in More, [menus.md](menus.md)); the hero's

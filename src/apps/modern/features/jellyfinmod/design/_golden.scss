@@ -175,6 +175,9 @@
     font-weight: 600;
 }
 
+/* The page's name keeps to one line where the bar is crowded (a 1280 TV); the search field gives way. */
+.tvbar .ttl { white-space: nowrap; }
+
 /* The phone's menu is a Bφ² stop like the icons after it. */
 &.dev-phone .bar svg.menu {
     box-sizing: border-box;

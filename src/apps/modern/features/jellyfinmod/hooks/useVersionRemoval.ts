@@ -5,7 +5,7 @@ import { useCallback, useRef } from 'react';
 import confirm from 'components/confirm/confirm';
 
 import { removeVersion } from '../api/modApi';
-import { REMOVE_VERSION_REFUSED, removeVersionText, versionName } from '../constants/versions';
+import { refusedWords, removeVersionText, versionName } from '../constants/versions';
 import type { VersionDto } from '../types/versions';
 
 interface VersionRemovalOptions {
@@ -39,14 +39,14 @@ const confirmVersionRemoval = (version: VersionDto, mediaType: 'movie' | 'series
     card: true
 });
 
-/** Removes one file through the plugin's guarded removal; a refusal rejects with its words in `jfmodMessage`. `deleteNow`: for good, at once. */
-export const removeOneVersion = async (api: Api, entryId: string, bindingId: string, deleteNow = false) => {
+/** Removes one file through the plugin's guarded removal; a refusal rejects with its words in `jfmodMessage`. */
+const removeOneVersion = async (api: Api, entryId: string, bindingId: string) => {
     try {
-        return await removeVersion(api, entryId, bindingId, deleteNow);
+        return await removeVersion(api, entryId, bindingId);
     } catch (error) {
         const reason = refusal(error);
         if (!reason) throw error;
-        const words = REMOVE_VERSION_REFUSED.get(reason) ?? `This version was not removed (${reason}).`;
+        const words = refusedWords(reason);
         throw Object.assign(new Error(words), { jfmodMessage: words });
     }
 };

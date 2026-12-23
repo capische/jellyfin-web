@@ -222,11 +222,11 @@ export const videoRangeTypes = (sources: MediaSourceInfo[]): VideoRangeTypes => 
 /** Everything a row shows, worded once for all layouts. */
 export const describeVersion = (version: VersionDto) => {
     const resolution = versionResolution(version);
-    // The label adds the source (`WEB-DL`, `Remux`) when it says more than the resolution alone.
-    const label = version.label && version.label !== resolution ? version.label : null;
+    // The label (`2160p WEB-DL`) adds what it says besides the resolution.
+    const label = version.label?.split(' ').filter(word => word !== version.resolution && word !== resolution).join(' ');
     return {
         resolution,
-        label,
+        label: label && label !== resolution ? label : null,
         video: versionVideo(version),
         audio: versionAudio(version),
         size: formatBytes(version.sizeBytes)
@@ -385,8 +385,13 @@ export const REMOVE_VERSION_REFUSED = new Map([
     ['multi_part_unsupported', 'This version is split into several parts and cannot be removed here.'],
     ['media_not_writable', 'The library folder cannot be written.'],
     ['shared_path_not_all_eligible', 'Another title uses this same file.'],
-    ['operation_open', 'A removal of this file is still in progress.']
+    ['operation_open', 'A removal of this file is still in progress.'],
+    ['media_identity_changed', 'Another file took its place since it was listed. The row shows it now.'],
+    ['reclaimed_native_cleanup_failed', 'Its file left the library but is not deleted yet, because Jellyfin still lists it. The plugin tries again later.']
 ]);
+
+/** Why a version was not removed, in words. */
+export const refusedWords = (reason: string) => REMOVE_VERSION_REFUSED.get(reason) ?? `This version was not removed (${reason}).`;
 
 /**
  * The line added to stock Delete media's confirmation when a title has more than one file (V1 decision 3, analysis C8).

@@ -25,5 +25,3 @@ export const CastPlaceholder: FC = () => <div className='sect plain' aria-hidden
         <div className='tile'><span className='post sk' /></div></div>)}</div></div>
 </div>;
 
-/** The pages with a first frame of their own: a movie's and a series'. */
-export const hasTitleFirst = (type: string | null | undefined) => type === 'Movie' || type === 'Series';

@@ -181,7 +181,7 @@ const getNow = async <T>(api: Api, path: string, signal: AbortSignal): Promise<T
     return response.json() as Promise<T>;
 };
 
-export const prefetchNativeEntry = (api: Api, userId: string, jellyfinItemId: string) => {
+export const prefetchNativeEntry = (api: Api, userId: string, jellyfinItemId: string) =>
     queryClient.query({
         ...entryIdQuery(api, userId, jellyfinItemId),
         queryFn: ({ signal }) => getNow<{ items: { id: string }[] }>(api, '/JellyfinMod/Entries?jellyfinItemId=' + encodeURIComponent(jellyfinItemId) + '&limit=1', signal)
@@ -193,7 +193,6 @@ export const prefetchNativeEntry = (api: Api, userId: string, jellyfinItemId: st
             queryFn: ({ signal }) => getNow<EntryDetail>(api, '/JellyfinMod/Entries/' + encodeURIComponent(entryId), signal)
                 .catch(() => getEntry(api, entryId, { signal }))
         }) : undefined)).catch(() => undefined);
-};
 
 /** Starts the reads a native series or season page draws its missing seasons or episodes from (P1.FU11). */
 export const prefetchNativeChildren = (api: Api, userId: string, itemId: string, facts: NativeItemFacts) => {

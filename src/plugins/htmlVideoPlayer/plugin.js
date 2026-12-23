@@ -353,6 +353,8 @@ const PRIMARY_TEXT_TRACK_INDEX = 0;
 const VOBSUB_DEBAND_THRESHOLD = 64;
 const VOBSUB_DEBAND_RANGE = 15;
 const SECONDARY_TEXT_TRACK_INDEX = 1;
+/** The longest a TV's old position is taken for a seek it has not caught up with. */
+const SEEK_SETTLE_MS = 3000;
 
 /**
  * Whether a transcode only repackages the video, so an HDR source stays HDR: the server's
@@ -529,6 +531,19 @@ export class HtmlVideoPlayer {
     #currentTime;
 
     /**
+     * The position the element itself last reported, in seconds.
+     * @type {number | null | undefined}
+     */
+    #reportedTime;
+
+    /**
+     * A seek the element has not caught up with: a TV goes on reporting the position before it for a moment, above all when a
+     * paused video is played on. `since` is when it first did, since a paused video reports nothing.
+     * @type {{ from: number, to: number, since?: number } | null}
+     */
+    #seek = null;
+
+    /**
      * @private (used in other files)
      * @type {any | undefined}
      */
@@ -684,6 +699,8 @@ export class HtmlVideoPlayer {
         this.#timeUpdated = false;
 
         this.#currentTime = null;
+        this.#reportedTime = null;
+        this.#seek = null;
 
         if (options.resetSubtitleOffset !== false) this.resetSubtitleOffset();
 
@@ -1243,6 +1260,21 @@ export class HtmlVideoPlayer {
     };
 
     /**
+     * The position to go by when the element reports `time`: the one last sought to, until the element is nearer to it than to where
+     * it was, or has kept to the old one for so long that the seek has failed.
+     * @param time {number}
+     */
+    #settledTime(time) {
+        this.#reportedTime = time;
+        const seek = this.#seek;
+        if (!seek) return time;
+        seek.since ??= performance.now();
+        if (Math.abs(time - seek.to) > Math.abs(time - seek.from) && performance.now() - seek.since < SEEK_SETTLE_MS) return seek.to;
+        this.#seek = null;
+        return time;
+    }
+
+    /**
      * @private
      * @param e {Event} The event received from the `<video>` element
      */
@@ -1252,7 +1284,7 @@ export class HtmlVideoPlayer {
          */
         const elem = e.target;
         // get the player position and the transcoding offset
-        const time = elem.currentTime;
+        const time = this.#settledTime(elem.currentTime);
 
         if (time && !this.#timeUpdated) {
             this.#timeUpdated = true;
@@ -2698,7 +2730,10 @@ export class HtmlVideoPlayer {
         const mediaElement = this.#mediaElement;
         if (mediaElement) {
             if (val != null) {
-                mediaElement.currentTime = val / 1000;
+                const to = val / 1000;
+                this.#seek = { from: this.#reportedTime ?? mediaElement.currentTime, to };
+                this.#currentTime = to;
+                mediaElement.currentTime = to;
                 return;
             }
 

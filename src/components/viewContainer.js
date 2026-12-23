@@ -220,6 +220,12 @@ export function tryRestoreView(options) {
     return Promise.reject();
 }
 
+/** JellyfinMod: a kept view that became another address's page in place (an episode's page along its row) is found by that address. */
+export function renameView(view, url) {
+    const index = allPages.indexOf(view);
+    if (index !== -1) currentUrls[index] = url;
+}
+
 function triggerDestroy(view) {
     view.dispatchEvent(new CustomEvent('viewdestroy', {}));
 }

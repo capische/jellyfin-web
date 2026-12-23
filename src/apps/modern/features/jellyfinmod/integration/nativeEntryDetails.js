@@ -1,4 +1,6 @@
 import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
+import focusManager from 'components/focusManager';
+import layoutManager from 'components/layoutManager';
 import loading from 'components/loading/loading';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { queryClient } from 'utils/query/queryClient';
@@ -8,9 +10,11 @@ import { renderComponent } from 'utils/reactUtils';
 import { getEntries } from '../api/modApi';
 import { nativeItemFacts, nativeItemKey, prefetchNativeChildren, prefetchNativeEntry } from '../hooks/useEntries';
 import NativeEntryDetails, { mediaSourcesKey } from '../components/NativeEntryDetails';
-import { hasItemDetails, TITLE_REFRESH } from '../design/titleModel';
-import { clearTitleFirst, firstFrame, hasFirstFrame, titleFirst } from './titleFirst';
-import { keepTitle } from './titlePreload';
+import { redesignedPage } from '../design/Root';
+import { TITLE_REFRESH } from '../design/titleModel';
+import { TITLE_FOLLOW } from './followEpisode';
+import { clearTitleFirst, firstFrame, titleFirst } from './titleFirst';
+import { keepTitle, keptTitle } from './titlePreload';
 import { nativeRatingTitle } from '../utils/ratingLinks';
 import NativeRatingsLine, { prefetchItemRatings } from '../components/NativeRatingsLine';
 import TraktIndicator from '../components/TraktIndicator';
@@ -77,28 +81,32 @@ export default function initializeNativeEntryDetails(view, params) {
     let unmountRatings;
     let ratingsRowWatch;
     let generation = 0;
+    /** What the page shows for its item: the plugin's parts and the Trakt mark. */
+    const unmountItem = () => {
+        unmount?.();
+        unmount = undefined;
+        unmountTrakt?.();
+        unmountTrakt = undefined;
+        traktMount?.remove();
+        traktMount = undefined;
+        mount?.remove();
+        mount = undefined;
+    };
     const hide = () => {
         clearTitlePage(view);
         // Upstream sets the title's Backdrop on the whole window, under the painted page; left there it shows for the frames
         // between this page and the next (the user, 2026-11-25: "the background blinks" on a click in Cast).
         clearBackdrop();
         generation++;
-        unmount?.();
-        unmount = undefined;
-        unmountTrakt?.();
-        unmountTrakt = undefined;
+        unmountItem();
         undoShuffle?.();
         undoShuffle = undefined;
-        traktMount?.remove();
-        traktMount = undefined;
         ratingsRowWatch?.disconnect();
         ratingsRowWatch = undefined;
         unmountRatings?.();
         unmountRatings = undefined;
         ratingsMount?.remove();
         ratingsMount = undefined;
-        mount?.remove();
-        mount = undefined;
         view.removeAttribute(PLACEHOLDER_ATTRIBUTE);
     };
     /**
@@ -109,20 +117,12 @@ export default function initializeNativeEntryDetails(view, params) {
      * Play has focus, so the reserved space is there from the first paint; on a refill, at the same place, giving focus back
      * to the group if the refill took it away (web review 2026-10-08, P2 2).
      */
-    const watchRatingsRow = (itemRequest, api, userId, title) => {
+    const watchRatingsRow = (rated, api, userId, title) => {
         const row = view.querySelector('[data-ds-slot="ratings"]') ?? view.querySelector('.detailRibbon .itemMiscInfo-primary');
         if (!row) return;
         ratingsMount = document.createElement('span');
         ratingsMount.className = 'jfmod-ratingsMount';
         const mountNode = ratingsMount;
-        // The item's type, once this page's own request for it has answered: usually before upstream fills the row (it asks
-        // the same question), so the group knows at its first paint whether it belongs here at all.
-        let knownType;
-        itemRequest.then(found => {
-            knownType = found?.Type ?? null;
-        }, () => {
-            knownType = null;
-        });
         // Whether the group had focus when upstream's refill took it out. Focus moving elsewhere names where it went; a removal
         // does not, and the refill's MutationObserver (a microtask) runs before the timer that settles an unexplained loss
         // (a click on nothing, the window losing focus) once the group is back in the page.
@@ -145,8 +145,8 @@ export default function initializeNativeEntryDetails(view, params) {
             if (mountNode.parentNode === row && (!before || mountNode.nextSibling === before)) return;
             row.insertBefore(mountNode, before);
             if (!unmountRatings) {
-                unmountRatings = renderComponent(NativeRatingsLine, { api, userId, itemId: params.id, knownType, title,
-                    itemType: itemRequest.then(found => found?.Type) }, mountNode);
+                unmountRatings = renderComponent(NativeRatingsLine, { api, userId, itemId: rated.id, knownType: rated.type, title,
+                    itemType: Promise.resolve(rated.type) }, mountNode);
             } else if (focused && (!document.activeElement || document.activeElement === document.body)) {
                 mountNode.querySelector('[data-jfmod-ratings-group]')?.focus({ preventScroll: true });
             }
@@ -162,9 +162,9 @@ export default function initializeNativeEntryDetails(view, params) {
     const stillSignedIn = (client, userId) => !!userId && client.getCurrentUserId() === userId;
     const remember = (client, userId, item) => {
         if (!stillSignedIn(client, userId)) return;
-        // A movie's or a series' text and picture for its next first frame (ip.13); its state is read fresh. The other pages draw
+        // A redesigned page's text and picture for its next first frame (ip.13); its state is read fresh. The other pages draw
         // from the whole item as last read.
-        if (hasFirstFrame(item.Type)) keepTitle(client, item);
+        if (redesignedPage(item.Type)) keepTitle(client, item);
         else queryClient.setQueryData([...nativeItemKey(ServerConnections.getApi(client.serverId()), userId, params.id), 'Seen'], item);
     };
     const compactId = id => String(id ?? '').replace(/-/g, '').toLowerCase();
@@ -190,9 +190,11 @@ export default function initializeNativeEntryDetails(view, params) {
             titlePage(view, fresh.Type, getItemBackdropImageUrl(client, fresh, { maxWidth: window.innerWidth }) ?? '', fresh.MediaSources, fresh);
             // A series page's episodes hold each one's position and watched mark, which its Resume sends (Codex Astra review of the
             // web, P1 2): they are read again too, in place, keeping the selected episode.
-            if (fresh.Type === 'Series') {
+            // So are those of a season's and an episode's page.
+            const seriesId = redesignedPage(fresh.Type) ? fresh.SeriesId : undefined;
+            if (fresh.Type === 'Series' || seriesId) {
                 const own = ['JellyfinMod', ServerConnections.getApi(client.serverId())?.basePath, userId];
-                for (const surface of [['SeriesEpisodes', params.id], ['CoveredEpisodeFiles', params.id], ['EpisodeItem']]) {
+                for (const surface of [['SeriesEpisodes', seriesId ?? params.id], ['CoveredEpisodeFiles', seriesId ?? params.id], ['EpisodeItem']]) {
                     queryClient.invalidateQueries({ queryKey: [...own, ...surface] }).catch(() => undefined);
                 }
             }
@@ -229,7 +231,16 @@ export default function initializeNativeEntryDetails(view, params) {
     // A read still on its way belongs to the visit that ended: it no longer draws a first frame, paints or redirects (Codex Astra
     // review of the web, P2 7). Back to a page that was built reads its item again (`refresh`); one left before it was built is
     // built again.
+    //
+    // The control the remote was last on goes with it: the view cache keeps the one focused as the page goes, which by then is the
+    // next title's first frame's, and Back from the show or the season went to the first link, not the one pressed (ds.t29).
+    let lastFocused;
+    let leftOn;
+    const noteFocus = event => {
+        lastFocused = event.target;
+    };
     const leave = () => {
+        leftOn = lastFocused;
         generation++;
         clearTitleFirst(params.id);
         unwatch?.();
@@ -239,6 +250,7 @@ export default function initializeNativeEntryDetails(view, params) {
     const show = async event => {
         if (event?.detail?.isRestored && mount) {
             clearTitleFirst();
+            if (layoutManager.tv && leftOn?.isConnected && document.activeElement !== leftOn) focusManager.focus(leftOn);
             refresh();
             watchUserData();
             return;
@@ -278,15 +290,31 @@ export default function initializeNativeEntryDetails(view, params) {
         const opening = known?.Type ?? openedType(params.id);
         titleFirst(params.id, opening, client);
         const fullItem = itemRead(client, userId, params.id);
-        // The plugin rates only movies and series (Ratings/Items answers a season, an episode or a person with none): their
-        // pages read no ratings and no parent series for the ratings' links (Codex Astra's performance review, A1).
-        const rated = type => type === 'Movie' || type === 'Series';
-        const ratingTitle = fullItem.then(fresh => (rated(fresh?.Type) ? nativeRatingTitle(fresh) : undefined));
+        // The plugin rates only movies and series (Ratings/Items answers a season, an episode or a person with none): a redesigned
+        // season's and episode's page shows its series' ratings (ds.t29), the others read none (Codex Astra's performance review, A1).
+        // The ratings' links take the series' own ids from its item where it is held, else from its entry, which the row reads anyway.
+        const partOf = facts => (redesignedPage(facts?.Type) && facts.Type !== 'Series' ? facts.SeriesId : undefined);
+        const ratedOf = facts => (partOf(facts) ? { id: facts.SeriesId, type: 'Series' } : { id: params.id, type: facts?.Type ?? null });
+        const isRated = facts => ['Movie', 'Series'].includes(ratedOf(facts).type);
+        const seriesTitle = async (seriesId, title) => {
+            const series = keptTitle(client, seriesId);
+            if (series) return nativeRatingTitle(series);
+            const entry = (await prefetchNativeEntry(api, userId, seriesId))?.entry;
+            return { title, movie: false, imdbId: entry?.imdbId, tmdbId: entry?.tmdbId };
+        };
+        const ratingTitle = fullItem.then(fresh => {
+            if (!isRated(fresh)) return undefined;
+            return partOf(fresh) ? seriesTitle(fresh.SeriesId, fresh.SeriesName) : nativeRatingTitle(fresh);
+        });
         ratingTitle.catch(() => undefined);
         const paint = full => {
-            // The movie and series pages draw these lines from the item (`titleModel.ts`): upstream's hidden copy, six React roots,
-            // is not drawn at all (ip.7). Its controller passes over a page without the block.
-            if (hasItemDetails(full.Type)) view.querySelector('.itemDetailsGroup')?.remove();
+            // The movie, series and redesigned pages draw these lines from the item (`titleModel.ts`): upstream's hidden copy, six React
+            // roots, is not drawn at all (ip.7). Its controller passes over a page without the block. The same for an episode's More
+            // from Season and a season's list, each a read of the episodes the page's own row has (ds.t29).
+            const own = redesignedPage(full.Type);
+            if (own || full.Type === 'Movie' || full.Type === 'Series') view.querySelector('.itemDetailsGroup')?.remove();
+            if (own) view.querySelector('.moreFromSeasonSection')?.remove();
+            if (own && full.Type === 'Season') view.querySelector('#listChildrenCollapsible')?.remove();
             titlePage(view, full.Type, getItemBackdropImageUrl(client, full, { maxWidth: window.innerWidth }) ?? '', full.MediaSources, full);
         };
         const read = fullItem.then(async fresh => {
@@ -302,13 +330,17 @@ export default function initializeNativeEntryDetails(view, params) {
             return facts;
         });
         // Behind its first frame the page waits for the read: what the viewer watched and what is on disk are never an older read's.
-        const listed = hasFirstFrame(opening) ? undefined : known;
+        const listed = redesignedPage(opening) ? undefined : known;
         if (listed) read.catch(missing);
         // The ratings group goes into upstream's first metadata row before upstream fills it, and its data is read beside the
         // page's own reads (Phase 9). Nothing waits for it: the group reserves its place at its first paint, and the page's own
         // state (a placeholder's hidden Play, review 2026-10-28 P2 2) is applied as soon as the item is known.
-
-        if (!known?.Type || rated(known.Type)) prefetchItemRatings(api, userId, params.id).catch(() => undefined);
+        const askRatings = facts => {
+            if (isRated(facts)) prefetchItemRatings(api, userId, ratedOf(facts).id).catch(() => undefined);
+        };
+        // Before the type is known a title is asked for as if it were rated.
+        const early = known?.Type ? known : { Type: opening ?? 'Movie' };
+        askRatings(early);
         let item;
         let user;
         try {
@@ -321,15 +353,20 @@ export default function initializeNativeEntryDetails(view, params) {
         if (currentGeneration !== generation) return;
         if (seen && !arrived) paint(seen);
         else titlePage(view, item?.Type);
-        // A movie's and a series' head draws Watched, Favourite and Resume from the item (ip.17): it follows the item's user data
+        // A redesigned head draws Watched, Favourite and Resume from the item (ip.17): it follows the item's user data
         // while shown, as upstream's controller did for its own buttons.
-        if (hasFirstFrame(item?.Type)) watchUserData();
-        watchRatingsRow(Promise.resolve(item), api, userId, ratingTitle);
-        view.toggleAttribute(PLACEHOLDER_ATTRIBUTE, !!item?.IsPlaceHolder);
-        if (item?.Type === 'Season' && item.SeriesId) prefetchNativeEntry(api, userId, item.SeriesId);
-        prefetchNativeChildren(api, userId, params.id, item ?? {});
+        if (redesignedPage(item?.Type)) watchUserData();
+        if (ratedOf(item).id !== ratedOf(early).id) askRatings(item);
+        watchRatingsRow(ratedOf(item), api, userId, ratingTitle);
+        if (item?.SeriesId && (item.Type === 'Season' || partOf(item))) prefetchNativeEntry(api, userId, item.SeriesId);
+        if (!partOf(item)) prefetchNativeChildren(api, userId, params.id, item ?? {});
         // Shuffle stays in the header only for shows watched in any order; elsewhere it moves into More (P1.FU12).
         undoShuffle = moveShuffle(view, item, client);
+        mountItem(item, user, client, api, target);
+    };
+    /** The plugin's parts for the page's item, in the head's slots. */
+    function mountItem(item, user, client, api, target) {
+        view.toggleAttribute(PLACEHOLDER_ATTRIBUTE, !!item?.IsPlaceHolder);
         mount = document.createElement('div');
         mount.className = 'jfmod-nativeEntryDetails';
         (view.querySelector('[data-ds-slot="augment"]') ?? target).appendChild(mount);
@@ -360,21 +397,48 @@ export default function initializeNativeEntryDetails(view, params) {
             seriesId: item?.SeriesId,
             seasonNumber: item?.IndexNumber,
             isAdmin: !!user?.Policy?.IsAdministrator,
+            ownRow: redesignedPage(item?.Type) && !!item?.SeriesId,
             view
         }, mount);
+    }
+    /**
+     * An episode's page moved along its row (ds.t29, `followEpisode.ts`): it is that episode's now. Only what hangs on the item is
+     * mounted again; the ratings are the show's and stay. What was still on its way for the last episode is dropped.
+     */
+    const follow = async ({ detail: item }) => {
+        const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
+        const api = client && ServerConnections.getApi(client.serverId());
+        const target = view.querySelector('.detailSectionContent');
+        if (!api || !target) return;
+        generation++;
+        const visit = generation;
+        unmountItem();
+        params.id = item.Id;
+        const userId = client.getCurrentUserId();
+        prefetchNativeEntry(api, userId, item.Id);
+        queryClient.setQueryData(nativeItemKey(api, userId, item.Id), nativeItemFacts(item));
+        if (item.MediaSources) queryClient.setQueryData(mediaSourcesKey(api, userId, item.Id), item.MediaSources);
+        remember(client, userId, item);
+        titlePage(view, item.Type, getItemBackdropImageUrl(client, item, { maxWidth: window.innerWidth }) ?? '', item.MediaSources, item);
+        const user = await client.getCurrentUser();
+        if (visit === generation) mountItem(item, user, client, api, target);
     };
     const destroy = () => {
         leave();
         hide();
         stopNote();
+        view.removeEventListener('focusin', noteFocus);
         view.removeEventListener('viewshow', show);
         view.removeEventListener('viewbeforehide', leave);
         view.removeEventListener('viewdestroy', destroy);
         view.removeEventListener(TITLE_REFRESH, refresh);
+        view.removeEventListener(TITLE_FOLLOW, follow);
     };
+    view.addEventListener('focusin', noteFocus);
     view.addEventListener('viewshow', show);
     view.addEventListener('viewbeforehide', leave);
     view.addEventListener('viewdestroy', destroy);
     // The head's More changed the item (an edit, a metadata refresh): read it again in place (ip.17, `titleCommands.ts`).
     view.addEventListener(TITLE_REFRESH, refresh);
+    view.addEventListener(TITLE_FOLLOW, follow);
 }

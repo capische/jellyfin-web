@@ -1757,7 +1757,95 @@ html.jfmod-webos-legacy .jfds.layout-tv .jfmod-titleTop {
     > .art { clip-path: inset(calc(6.8966% + 1px)); }
 }
 
-/* The first frame of a movie's or a series' page (ip.12, title-pages.md), over the page and under the bar until the page is drawn.
+/* A season's and an episode's head (ds.t29): the name on one line, cut with an ellipsis, so the buttons stand where a movie's and a
+   series' do whatever it is called; the box is Bφ² × 0.136 taller on each side, for the letters' ends. The same for the facts line,
+   whose show name gives way first. */
+.jfds .jfmod-titleTop.jfmod-oneLine {
+    .jfmod-hero .itemName {
+        max-width: calc(var(--jfmod-s8) + var(--jfmod-s4));
+        margin: calc(-0.136 * var(--jfmod-s2)) 0;
+        padding: calc(0.136 * var(--jfmod-s2)) 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* The whole name takes one line of the description, no more, so the row under it stays too. */
+    .jfmod-hero .jfmod-titleText .jfmod-tagline + .overview { margin-top: 0; }
+
+    .jfmod-pathFacts {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        max-width: 100%;
+        margin-right: 0;
+        white-space: nowrap;
+    }
+
+    .jfmod-pathFacts > * {
+        flex: none;
+        line-height: 1.618;
+    }
+
+    .jfmod-pathFacts > .jfmod-pathLink:first-child {
+        flex: 0 1 auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .jfmod-pathFact::before {
+        content: '\2022';
+        margin: 0 var(--jfmod-s-1);
+        opacity: 0.809;
+    }
+
+    .jfmod-pathStep { margin: 0 var(--jfmod-s-1); }
+
+    .jfmod-pathLink {
+        color: var(--text);
+        text-decoration: underline;
+        text-decoration-thickness: var(--jfmod-s-6);
+        text-underline-offset: var(--jfmod-s-4);
+    }
+
+    /* The ring's box is wider than the words, and they do not move for it. */
+    .jfmod-pathLink:focus {
+        margin: 0 calc(-1 * var(--jfmod-s-3));
+        padding: 0 var(--jfmod-s-3);
+        border-radius: var(--jfmod-s-3);
+        outline: none;
+        text-decoration: none;
+        box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary);
+    }
+
+    .jfmod-pathFact,
+    .jfmod-pathFact .star,
+    .jfmod-pathFact .jfmod-watchedMeta {
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .jfmod-pathFact .star svg {
+        width: 1em;
+        height: 1em;
+        margin-right: var(--jfmod-s-3);
+    }
+
+    /* The last episode's parts until the page has followed the row: their room, not their words. */
+    .jfmod-behind {
+        visibility: hidden;
+        pointer-events: none;
+    }
+}
+
+html.ds-pointer .jfds.dev-computer .jfmod-titleTop.jfmod-oneLine .jfmod-pathLink:focus {
+    margin: 0;
+    padding: 0;
+    text-decoration: underline;
+    box-shadow: none;
+}
+
+/* The first frame of a movie's, a series', a season's or an episode's page (ip.12, title-pages.md), over the page and under the bar until the page is drawn.
    Flat shapes: paper at 65 %, the loading cell's look (`.post.sk`), in the page's own layout; no shimmer, blur or animation. */
 .jfmod-titleFirst {
     position: fixed;

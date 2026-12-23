@@ -9,17 +9,16 @@ import layoutManager from 'components/layoutManager';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { getKeyName } from 'scripts/keyboardNavigation';
 
-import { pageDevice } from '../design/Root';
+import { redesignedPage } from '../design/Root';
 import { TitleFirst } from '../design/TitleFirst';
-import { hasTitleFirst } from '../design/TitlePlaceholder';
 import { knownWithoutFile } from './cardGetRelease';
-import { FIRST_PICTURE, FIRST_TEXT, openingKept, openingMark } from './openingLog';
+import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingKept, openingMark, PAGE_LAID_OUT } from './openingLog';
 import { holdStockRead } from './sharedItemRead';
 import { compactId, onTitlePressed } from './titleOpening';
-import { endSelection, keptTitle, titleArt } from './titlePreload';
+import { endSelection, keptTitle, shareRead, titleArt } from './titlePreload';
 
 /**
- * The first frame of a movie's or a series' page (ip.12), over the page until that is drawn: at the press when the card says what
+ * The first frame of a redesigned title page (ip.12: a movie's, a series', a season's or an episode's), over the page until that is drawn: at the press when the card says what
  * opens, else when the page comes. It is a page of its own in the body, so it stands before the route, the template and the page's
  * React are there, and everything else waits until its text has been painted (`firstFrame`, and upstream's controller through
  * `sharedItemRead.js`). The computer and the TV; a phone keeps its page.
@@ -72,8 +71,14 @@ const draw = (item?: BaseItemDto) => {
     const { host, root, type, client, id, path } = first!;
     const art = item && titleArt(client, item);
     const noFile = item?.IsPlaceHolder || knownWithoutFile(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), id);
+    // The page behind takes its own layout first, so a stall says which of the two it is in (`openingLog.ts`, TV only).
+    if (layoutManager.tv && item && !first!.painted) {
+        host.getBoundingClientRect();
+        openingMark(PAGE_LAID_OUT, id);
+    }
     flushSync(() => root.render(<TitleFirst type={type} path={path} item={item} art={art} tracks={!noFile} host={host} takePress={takePress} pressMore={pressMore} />));
     if (!item || first!.painted) return;
+    openingMark(FIRST_BUILT, id);
     // A frame that has gone painted nothing, and another title may be opening.
     const painted = (part: string) => {
         if (host.isConnected) openingMark(part, id);
@@ -152,7 +157,7 @@ const open = (id: string, type: string | null | undefined, client: ApiClient, pa
     endSelection();
     if (first?.id === compactId(id)) return;
     clearTitleFirst();
-    if (!hasTitleFirst(type) || !['computer', 'tv'].includes(pageDevice())) return;
+    if (!redesignedPage(type)) return;
     const host = document.createElement('div');
     // The page's own classes give it the page's own place under the bar (`_runtime.scss`).
     host.className = 'jfmod-titleFirst jfmod-dsTitle';
@@ -179,7 +184,9 @@ const open = (id: string, type: string | null | undefined, client: ApiClient, pa
 onTitlePressed((id, type, client, read, path) => {
     open(id, type, client, path);
     read.then(item => {
-        if (first?.id === compactId(id)) draw(item);
+        if (first?.id !== compactId(id)) return;
+        shareRead(client, item);
+        draw(item);
     }, () => undefined);
 });
 
@@ -192,10 +199,10 @@ export const titleFirst = (id: string, type: string | null | undefined, client: 
 /** The item as read now: the first frame shows it; settled when the rest of the page may be built. */
 export const firstFrame = (client: ApiClient, item: BaseItemDto) => {
     if (!item.Id) return undefined;
+    shareRead(client, item);
     titleFirst(item.Id, item.Type, client);
     if (first) draw(item);
     return first?.painted;
 };
 
 holdStockRead((id: string) => (first?.id === compactId(id) ? first.painted : undefined));
-export const hasFirstFrame = (type: string | null | undefined) => hasTitleFirst(type) && ['computer', 'tv'].includes(pageDevice());
