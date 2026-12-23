@@ -115,7 +115,8 @@ function watchUserData(client: ApiClient) {
         for (const [id, entry] of kept) if (changed.has(id)) entry.item = withUserData(entry.item, changed);
         // This server's and this user's only: another's answers stay their own.
         const mine = ['JellyfinMod', api.basePath, client.getCurrentUserId()];
-        for (const query of queryClient.getQueryCache().findAll({ queryKey: [...mine, 'SeriesEpisodes'] })) {
+        const lists = ['SeriesEpisodes', 'CoveredEpisodeFiles'].flatMap(surface => queryClient.getQueryCache().findAll({ queryKey: [...mine, surface] }));
+        for (const query of lists) {
             const episodes = query.state.data as BaseItemDto[] | undefined;
             if (episodes?.some(episode => changed.has(compactId(episode.Id)))) queryClient.setQueryData(query.queryKey, episodes.map(episode => withUserData(episode, changed)));
         }

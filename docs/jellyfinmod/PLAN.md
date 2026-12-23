@@ -3632,6 +3632,9 @@ words and 21. Web and plugin `fix/astra-review-1222`; findings 1 to 12 (disk spa
 - **23, ds.t25:** the bell takes no press, and the remote passes it, until its list is read; it stands in its place, unchanged.
 - **20, cw:** Continue Watching reads Next Up on, once, when placeholders left fewer than 24 shows with a file in the first 48 and
   the feed has more; the plugin and the web's fallback alike. The usual case stays one read. The Phase 1 suite covers it.
+- **14's cost:** the combined episodes' state is read ahead with the card, so Play comes as early as before. CPU 6x, answers 60 ms
+  late, medians of 5, press to Play, before and after: TV 51 and 74 ms, computer 65 and 74 ms with the card selected first, computer 501
+  and 458 ms pressed at once; a plain series 62 and 77, 64 and 59, 467 and 497 ms (the runs' own spread).
 
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 

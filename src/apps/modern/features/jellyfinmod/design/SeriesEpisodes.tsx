@@ -324,9 +324,19 @@ export const seriesEpisodesQuery = (api: Api | undefined, userId: string, series
     staleTime: EVENTED_MS, retry: false
 });
 
+/** The hidden combined versions the page's own list plays, by its entry (read beside this, `prefetchNativeEntry`); most series have none. */
+const prefetchCovered = async (api: Api, userId: string, seriesId: string, items: BaseItemDto[]) => {
+    const entryId = await queryClient.query({ ...entryIdQuery(api, userId, seriesId), staleTime: EVENTED_MS });
+    const detail = entryId ? await queryClient.query({ ...entryDetailQuery(api, userId, entryId), staleTime: EVENTED_MS }) : undefined;
+    if (!detail?.episodes.some(episode => episode.versions?.some(version => !sameItemId(version.mediaSourceId, version.jellyfinItemId)))) return;
+    const ids = coveredIds(mergeEpisodes(api.basePath, items, detail.episodes));
+    if (ids.length) await queryClient.query(coveredEpisodeItemsQuery(api, userId, seriesId, ids));
+};
+
 /**
  * A series' card selected (`titlePreload.ts`, ip.17): its episodes, and the files of the episode its page will start on (by the
  * page's own choice over Jellyfin's episodes, at the address `path` the card opens), so its first frame draws the main button and the track line at once.
+ * A series with combined episodes reads their own watched state too, which that choice waits for.
  */
 export const prefetchSeries = (api: Api, userId: string, seriesId: string, path: string) => {
     const episodes = seriesEpisodesQuery(api, userId, seriesId);
@@ -335,7 +345,8 @@ export const prefetchSeries = (api: Api, userId: string, seriesId: string, path:
     queryClient.query(episodes).then(items => {
         const merged = mergeEpisodes(api.basePath, items, undefined);
         const episode = merged[startIndex(merged, selectedEpisodeParam(path), selectedSeasonParam(path))];
-        return episode?.hasFile && episode.item?.Id ? queryClient.query(episodeItemQuery(api, userId, episode.item.Id)) : undefined;
+        return Promise.all([prefetchCovered(api, userId, seriesId, items),
+            episode?.hasFile && episode.item?.Id ? queryClient.query(episodeItemQuery(api, userId, episode.item.Id)) : undefined]);
     }).catch(() => undefined);
 };
 
@@ -389,7 +400,7 @@ export const useSeriesEpisodes = (series?: BaseItemDto, browse?: BrowseSeason, p
         [api, natives.data, detail.data?.episodes, fallback]);
     // Hidden combined versions are omitted from episode lists. Their own watch state is needed before choosing the
     // recent episode; fetch each distinct covered source once for this visit, rather than on every focus move.
-    const sourceIds = useMemo(() => [...new Set(merged.map(episode => episode.sourceId).filter((id): id is string => !!id))], [merged]);
+    const sourceIds = useMemo(() => coveredIds(merged), [merged]);
     const sourceItems = useQuery({ ...coveredEpisodeItemsQuery(api, userId, seriesId, sourceIds), placeholderData: keepPreviousData });
     const browseEpisodes = browse?.episodes;
     const episodes = useMemo(() => {
@@ -1663,6 +1674,8 @@ const EpisodeSlider: FC<{ series: SeriesModel }> = ({ series }) => {
 
 const personImage = (basePath: string, person: BaseItemPerson) => (person.Id && person.PrimaryImageTag ?
     `${basePath}/Items/${encodeURIComponent(person.Id)}/Images/Primary?fillWidth=240&quality=90&tag=${encodeURIComponent(person.PrimaryImageTag)}` : undefined);
+
+const coveredIds = (episodes: SeriesEpisode[]) => [...new Set(episodes.map(episode => episode.sourceId).filter((id): id is string => !!id))];
 
 /** Watch state for the hidden combined files needed to choose this series' most recent episode. */
 const coveredEpisodeItemsQuery = (api: Api | undefined, userId: string, seriesId: string, ids: string[]) => queryOptions({
