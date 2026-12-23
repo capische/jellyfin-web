@@ -290,7 +290,7 @@ movie's and a series' page on a computer and the TV, a season's and an episode's
   will be. The rest of the page is built only after that frame has been painted, and the two change places in one frame with no
   fade; nothing moves, only the shapes' widths become the controls' own. No big spinner shows over it.
 - **A picture that is late** does not hold the text: the text shows, the rest of the page waits φ⁻³ s (0.236 s) more for the picture,
-  and after that the picture fades in whenever it comes (`.jfmod-heroFade`). Text not known yet is bars, one per line.
+  and after that the picture shows whenever it comes. Text not known yet is bars, one per line.
 - **The shapes:** paper at 65 % (`.post.sk`'s look), no shimmer, blur or animation, round ends, in the page's own layout, so their
   places need no table of boxes. Ratings Bφ⁴ × Bφ²; the buttons one pill Bφ⁷ wide and as high as Play's glass; tracks Bφ⁴, Bφ⁵
   and Bφ⁴; the season pill at least Bφ⁴; text bars Bφ⁻¹ high, Bφ⁸ wide, the last line's 61.8 %. A title without a file has no track
@@ -305,18 +305,13 @@ movie's and a series' page on a computer and the TV, a season's and an episode's
   until then. A series draws them once its episodes are known (kept from the card's selection, else its read), the shapes until
   then; a movie without a file keeps the shapes until its page knows its download. The ratings, the episode row and the cast stay
   shapes.
-- **The backdrop's blurred copy (ip.21, approved by the user 2026-12-22, "bluehash approve", on the mockup workspace
-  `reviews/image-reveal`, first look approved 2026-12-23; full matrix passed, not yet reviewed).** A backdrop here within 0.236 s shows as it comes, with no copy and no
-  fade (the user, 2026-12-23: "same rule for the backdrop"; counted from the first frame, on through the finished page). While a later
-  one is on its way, the server's BlurHash of it stands in its box from then, over a ground at the usual φ⁻³ (0.236) brightness. The picture fades in over it once decoded (0.236 s,
-  the design's ease), then the copy fades out under it. A backdrop the browser holds already shows at once, with no copy and no fade;
-  a title without a BlurHash keeps the plain ground. The copy is 16 × 16 pixels, made when the card is selected (`backdropBlur`).
-  The cards' pictures follow [poster-card.md](poster-card.md), How a picture arrives; a still on its way has its blur, or an
-  empty room where it has no BlurHash. A TMDB title's backdrop fades in with no blur.
-  Where the backdrop is only the blurred ground behind a poster (the phone's title pages; the season, episode and old person heads on
-  every device), the copy lies under the picture in the same box (`Head.tsx`), and the picture covers it with no fade: the ground's own
-  blur makes the two look alike. A phone's page still waits up to 1 s for its backdrop before it shows, so the copy is seen only when
-  the picture is later than that.
+- **How the backdrop arrives (ip.21, the user 2026-12-23: "if image is loaded it's spitted out", "useful if it takes longer than 100ms to show, otherwise I see no sense in it";
+  built, on staging for the user's look).** It shows the moment it has loaded, with no fade. One that takes longer than 100 ms, counted
+  from the first frame on through the finished page, has the server's BlurHash of it in its box until then, over a ground at the usual
+  φ⁻³ (0.236) brightness (`useLate` in `Head.tsx`); a title without a BlurHash, and TMDB's, keeps the plain ground. The copy is 16 × 16
+  pixels, made when the card is selected (`backdropBlur`). Where the backdrop is only the blurred ground behind a poster (the phone's
+  title pages, the older person head), the copy lies under the picture in the same box, and the picture covers it. The cards follow
+  [poster-card.md](poster-card.md), How a picture arrives.
 - **The same episode from the first frame (ip.20).** The first frame draws before the address changes, so a card on Home carries the
   address it opens (`data-jfmod-opens`; a name's link has its own `href`), and the first frame and the read ahead pick the episode
   or the season from that, by the page's own rule (`startIndex` in `SeriesEpisodes.tsx`).
@@ -396,7 +391,7 @@ different; every layout.**
 and series pages; the computer, phone, tablet and the TV's season, episode and person pages keep it. Its placeholders and its
 swap are replaced by the first frame above (ip.12), on the computer too; the fade, the track line and Back stand.**
 
-- **The backdrop fades in** over the ground in φ⁻³ s (0.236 s), behind the fixed scrim (`.jfmod-heroFade`, `Head.tsx`).
+- **The backdrop shows at once** when it has loaded, behind the fixed scrim (its 0.236 s fade went on 2026-12-23).
 - **The track line is drawn once.** A playable movie's line keeps its room from the first frame (flat shapes, `TrackPlaceholder`) and
   shows once its labels are final (`data-ds-tracks-final`: the strip's sources and language names are read, or no strip will come),
   a second at most; it is not drawn from upstream's first render and then again (`.jfmod-trackWait`, `tvResponse.scss`).

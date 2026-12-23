@@ -24,7 +24,6 @@ import { BrowseCell } from './BrowsePage';
 import { Icon, Cloud } from './Icon';
 import { Menu } from './Menu';
 import { episodeCode, partWay, PlayFill, PlaySmall, PlayTime, playPercent } from './playParts';
-import { prepareBlurs } from './imageReveal';
 import { Poster } from './Poster';
 import { DownloadMark } from './StateMark';
 import { ProgressDisc, discState } from './ProgressDisc';
@@ -1357,8 +1356,6 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         if (card && document.activeElement !== card) focusManager.focus(card);
         moving.current = false;
     }, [focusKey, first]);
-    // The blurs of a row's width on both sides are ready before their cards come in.
-    useEffect(() => prepareBlurs(episodes.slice(Math.max(0, first - count), first + 2 * count + 1).map(episode => episode.blur)), [episodes, first, count]);
     if (!total) return null;
     // One card more than fit whole, cut off at the window's edge, so the row shows more follow (Group B, the user 2026-11-26).
     const shown = episodes.slice(first, first + count + 1);

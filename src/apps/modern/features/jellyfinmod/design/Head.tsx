@@ -1,7 +1,7 @@
-import React, { type FC, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import React, { type FC, type ReactNode, useContext, useEffect, useState } from 'react';
 import { DesignContext } from './Root';
 import type { IconName } from './Icon';
-import { GRACE_MS, useBackdropTurn } from './imageReveal';
+import { BLUR_AFTER_MS } from './imageReveal';
 import { Poster } from './Poster';
 
 /**
@@ -17,7 +17,7 @@ const isHeld = (url: string) => {
     return image.complete;
 };
 
-/** Whether a picture has loaded (or failed), for a backdrop that fades in when it arrives (Instant pages, ip.5; Home's hero, ip.6). */
+/** Whether a picture has loaded (or failed), for what waits for a backdrop: `jfmod-heroIn` (the first frame, the TV's log) and the fade of Home's hero (ip.6). */
 export const useLoaded = (url: string | undefined, on: boolean) => {
     // A picture the browser holds already (the preload's, or the first frame's) shows with the first paint.
     const [loaded, setLoaded] = useState(() => (on && url && isHeld(url) ? url : undefined));
@@ -46,9 +46,9 @@ export const useLoaded = (url: string | undefined, on: boolean) => {
 const asked = new Map<string, number>();
 const waited = (url: string) => performance.now() - (asked.get(url) ?? performance.now());
 
-/** Whether a backdrop is late, by the cards' rule: one here before `GRACE_MS` shows as it comes, with no blur and no fade. */
+/** Whether a backdrop is late, by the cards' rule (`imageReveal.ts`): only then does its blurred copy stand in for it. */
 const useLate = (url: string | undefined, waiting: boolean) => {
-    const [late, setLate] = useState(() => (url && waiting && waited(url) >= GRACE_MS ? url : undefined));
+    const [late, setLate] = useState(() => (url && waiting && waited(url) >= BLUR_AFTER_MS ? url : undefined));
     useEffect(() => {
         if (!url) return;
         if (!waiting) {
@@ -58,33 +58,25 @@ const useLate = (url: string | undefined, waiting: boolean) => {
         if (!asked.has(url)) asked.set(url, performance.now());
         const timer = setTimeout(() => {
             if (!isHeld(url)) setLate(url);
-        }, GRACE_MS - waited(url));
+        }, BLUR_AFTER_MS - waited(url));
         return () => clearTimeout(timer);
     }, [url, waiting]);
     return !!url && late === url;
 };
 
-/**
- * `blur` (a picture of a few pixels) stands in for a backdrop on its way: under it while it fades in, then gone (the user,
- * 2026-12-22).
- */
+/** `blur` (a picture of a few pixels) stands in for a late backdrop until it has loaded (the user, 2026-12-23). */
 const Hero: FC<{ art?: string; blur?: string; poster?: string; name: ReactNode; pill: ReactNode; children: ReactNode; reading?: ReactNode; fade?: boolean }> = ({ art, blur, poster, name, pill, children, reading, fade }) => {
-    const ref = useRef<HTMLDivElement>(null);
     const ground = art || poster;
     const loaded = useLoaded(ground, !!fade);
     const late = useLate(ground, !!fade && !loaded);
-    useBackdropTurn(ref, late && !!art && !loaded);
-    // The picture the blurred one has made room for; one the browser held already never has it.
-    const [cleared, setCleared] = useState(loaded ? art : undefined);
-    const blurred = late && art && cleared !== art ? blur : undefined;
-    let fading = late ? ' jfmod-heroFade' : '';
-    // Said of a picture in time too, which it changes nothing for: the page's build waits for it (`pictureShown` in titleFirst.tsx).
-    if (fade && loaded) fading += ' jfmod-heroIn';
-    return <div ref={ref} className={'ground onart jfmod-hero' + (art ? '' : ' jfmod-heroPlain') + fading}>
+    const blurred = late && art && !loaded ? blur : undefined;
+    let state = fade ? ' jfmod-heroFade' : '';
+    if (fade && loaded) state += ' jfmod-heroIn';
+    return <div className={'ground onart jfmod-hero' + (art ? '' : ' jfmod-heroPlain') + state}>
         <div className='jfmod-heroArt'>
             {blurred && <div className='jfmod-heroBlurGround' style={{ backgroundImage: `url("${blurred}")` }} />}
             <div className='art' style={ground ? { backgroundImage: `url("${ground}")` } : undefined} />
-            {blurred && <div className='jfmod-heroBox jfmod-heroBlur' onTransitionEnd={() => setCleared(art)}>
+            {blurred && <div className='jfmod-heroBox jfmod-heroBlur'>
                 <div className='jfmod-heroPic' style={{ backgroundImage: `url("${blurred}")` }} /></div>}
             {art && <div className='jfmod-heroBox'><div className='jfmod-heroPic' style={{ backgroundImage: `url("${art}")` }} /></div>}
             <div className='jfmod-heroScrim' />
