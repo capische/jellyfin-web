@@ -40,9 +40,7 @@ export interface DiskSpaceTitle {
 
 export interface DiskSpaceTitles {
     disk: DiskSpace;
-    /** What removed files still take on the disk, until the plugin deletes them. */
-    heldBytes: number;
-    /** How many days a removed file stays on the disk before it is deleted. */
+    /** How many days a removed file that could not be deleted at once stays on the disk. */
     holdDays: number;
     items: DiskSpaceTitle[];
 }

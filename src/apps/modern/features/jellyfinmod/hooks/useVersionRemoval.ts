@@ -28,22 +28,21 @@ const refusal = (error: unknown): string | null => {
     return data?.status === 409 && data.data?.reason ? data.data.reason : null;
 };
 
-/** The confirmation before one file is removed, on its row and on the Free Up Space page; rejects when it is refused. `lead` names the title. */
-export const confirmVersionRemoval = (name: string, version: Pick<VersionDto, 'isLast' | 'episodeRange'>, mediaType: 'movie' | 'series',
-    lead?: string) => confirm({
+/** The confirmation before one file is removed, on its row; rejects when it is refused. */
+const confirmVersionRemoval = (version: VersionDto, mediaType: 'movie' | 'series') => confirm({
     title: 'Remove This Version',
     // The stock dialog renders its text as sanitized HTML and treats any .btnOption inside it as an answer, so file
     // names and labels from metadata are escaped: never markup, never a working button (whole-review P1 11).
-    text: (lead ? `<b>${escapeHtml(lead)}</b><br><br>` : '') + escapeHtml(removeVersionText(name, version, mediaType)),
+    text: escapeHtml(removeVersionText(versionName(version), version, mediaType)),
     confirmText: version.isLast ? 'Remove the Last Copy' : 'Remove This Version',
     primary: 'delete',
     card: true
 });
 
-/** Removes one file through the plugin's guarded removal; a refusal rejects with its words in `jfmodMessage`. */
-export const removeOneVersion = async (api: Api, entryId: string, bindingId: string) => {
+/** Removes one file through the plugin's guarded removal; a refusal rejects with its words in `jfmodMessage`. `deleteNow`: for good, at once. */
+export const removeOneVersion = async (api: Api, entryId: string, bindingId: string, deleteNow = false) => {
     try {
-        return await removeVersion(api, entryId, bindingId);
+        return await removeVersion(api, entryId, bindingId, deleteNow);
     } catch (error) {
         const reason = refusal(error);
         if (!reason) throw error;
@@ -63,7 +62,7 @@ export const useVersionRemoval = ({ api, entryId, mediaType, busy, change, onRem
     return useCallback((version: VersionDto) => {
         if (!entryId || !mediaType || busy || pending.current) return;
         pending.current = true;
-        confirmVersionRemoval(versionName(version), version, mediaType).then(() => change(async () => {
+        confirmVersionRemoval(version, mediaType).then(() => change(async () => {
             await removeOneVersion(api, entryId, version.bindingId);
         }, version.isLast ? 'The last copy was removed. The title is no longer monitored.' : 'The version was removed.'),
         () => false).then(removed => {

@@ -17,67 +17,89 @@ import { DiskBar } from '../design/DiskLine';
 import { Icon } from '../design/Icon';
 import { Poster } from '../design/Poster';
 import { DesignContext, Root } from '../design/Root';
-import { confirmVersionRemoval, removeOneVersion } from '../hooks/useVersionRemoval';
+import { removeOneVersion } from '../hooks/useVersionRemoval';
 import { openReleasePickerForEntry } from '../integration/openPicker';
-import type { DiskSpaceFile, DiskSpaceTitle, DiskSpaceTitles } from '../types/diskSpace';
+import type { DiskSpace, DiskSpaceFile, DiskSpaceTitle, DiskSpaceTitles } from '../types/diskSpace';
 import { watchedDate } from '../utils/watched';
 
 const keyOf = (title: DiskSpaceTitle) => title.entryId + ':' + (title.seasonNumber ?? '');
 const removable = (title: DiskSpaceTitle) => title.files.filter(file => !file.kept);
 const days = (count: number) => count + (count === 1 ? ' day' : ' days');
 
+/** A removed file: what it gave back, and whether the plugin could not delete it yet and still holds it on the disk. */
+interface Gone {
+    file: DiskSpaceFile;
+    freed: number;
+    waits: boolean;
+}
+
 /** What Remove did to a row so far: the files gone, and why it stopped before the rest. */
 interface Outcome {
-    gone: DiskSpaceFile[];
+    gone: Gone[];
     /** The file being removed now, of how many. */
     running?: { at: number; of: number };
     stopped?: string;
 }
+
+const freedBy = (gone: Gone[]) => gone.reduce((sum, item) => sum + item.freed, 0);
 
 const posterOf = (api: Api, title: DiskSpaceTitle) => (title.imageItemId ?
     api.basePath + '/Items/' + encodeURIComponent(title.imageItemId) + '/Images/Primary?fillHeight=180&quality=90' : undefined);
 
 const NOTHING: Outcome = { gone: [] };
 
-/** The one question before a season's files, or a movie's several files: what goes, what stays, and that a refusal ends it. */
-const removeAllText = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
-    const kept = title.files.length - files.length;
-    const stays = title.seasonNumber === null ? 'the title stays' : 'the episodes stay';
-    const question = `Delete the ${filesWord(files.length, title)} of ${titleWords(title)} (${formatDisk(sizeOf(files))})?`;
-    let text = `Their folders, subtitles and artwork stay, and ${stays} in the library as not downloaded and no longer monitored. `
-        + 'They are removed one by one; if one cannot be removed, for example because it is playing, removal stops there and says so.';
-    if (kept > 0) text += kept === 1 ? ' One kept file stays.' : ` ${kept} kept files stay.`;
-    return `<b>${escapeHtml(question)}</b><br><br>${text}`;
+/** What the library keeps of the title. */
+const staysWords = (movie: boolean, one: boolean, kept: number) => {
+    if (movie) return 'the title stays in the library' + (kept > 0 ? '' : ' as not downloaded');
+    return (one ? 'the episode stays' : 'the episodes stay') + ' in the library as not downloaded and no longer monitored';
 };
 
-/** A movie's own confirmation is the file row's; a season (or a movie with several files) asks once for all of its files. */
+/** The one question before a row's files go: what is deleted for good, what stays, and that a refusal ends it. */
 const askRemoval = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
-    if (title.seasonNumber === null && title.files.length === 1) {
-        const quality = titleQuality(title);
-        return confirmVersionRemoval(quality, { isLast: true }, 'movie', [titleName(title), quality, formatDisk(sizeOf(files))].filter(Boolean).join(' · '));
+    const movie = title.seasonNumber === null;
+    const last = movie && title.files.length === 1;
+    const one = files.length === 1;
+    const kept = title.files.length - files.length;
+    const quality = titleQuality(title);
+    let label = one ? 'Remove 1 File' : `Remove ${files.length} Files`;
+    let question = `Delete the ${filesWord(files.length, title)} of ${titleWords(title)} (${formatDisk(sizeOf(files))})?`;
+    let what = one ? 'The file is' : 'The files are';
+    if (last) {
+        label = 'Remove the Last Copy';
+        question = [titleName(title), quality, formatDisk(sizeOf(files))].filter(Boolean).join(' · ');
+        what = `This removes the last copy and stops monitoring. The ${quality ? quality + ' ' : ''}file is`;
     }
-    const label = files.length === 1 ? 'Remove 1 File' : `Remove ${files.length} Files`;
-    return confirm({ title: title.seasonNumber === null ? label : 'Remove ' + seasonName(title), text: removeAllText(title, files), confirmText: label, primary: 'delete', card: true });
+    let text = `${what} deleted permanently and cannot be recovered. ${one ? 'Its' : 'Their'} folder, artwork, subtitles and NFO stay, and ${staysWords(movie, one, kept)}.`;
+    if (!one) text += ' If one cannot be removed, for example because it is playing, removal stops there and says so.';
+    if (kept > 0) text += kept === 1 ? ' One kept file stays.' : ` ${kept} kept files stay.`;
+    let heading = label;
+    if (last) heading = 'Remove This Version';
+    else if (!movie) heading = 'Remove ' + seasonName(title);
+    // The dialog takes sanitized HTML, so names from metadata are escaped (hooks/useVersionRemoval).
+    return confirm({ title: heading, text: `<b>${escapeHtml(question)}</b><br><br>${escapeHtml(text)}`, confirmText: label, primary: 'delete', card: true });
 };
 
 const failureWords = (error: unknown) => (error as { jfmodMessage?: string } | null)?.jfmodMessage
     ?? 'The server did not confirm it. Open this page again to see what is left.';
 
-/** Removes files one after another through the guarded removal, and stops at the first that is not removed. */
-const removeFiles = async (api: Api, title: DiskSpaceTitle, files: DiskSpaceFile[], gone: DiskSpaceFile[], report: (outcome: Outcome) => void) => {
+/** Removes files one after another, each deleted for good through the guarded removal, and stops at the first that is not removed. */
+const removeFiles = async (api: Api, title: DiskSpaceTitle, files: DiskSpaceFile[], gone: Gone[], report: (outcome: Outcome, disk?: DiskSpace | null) => void) => {
     const removed = [...gone];
+    let disk: DiskSpace | null | undefined;
     for (const [index, file] of files.entries()) {
-        report({ gone: [...removed], running: { at: index + 1, of: files.length } });
+        report({ gone: [...removed], running: { at: index + 1, of: files.length } }, disk);
         try {
-            await removeOneVersion(api, title.entryId, file.bindingId);
+            const result = await removeOneVersion(api, title.entryId, file.bindingId, true);
+            // Freed only when the plugin says the file itself is deleted.
+            removed.push({ file, freed: (result.deleted && result.physicalBytesReleased) || 0, waits: !result.deleted && !file.linked });
+            disk = result.disk;
         } catch (error) {
             const count = files.length > 1 ? `${index} of ${files.length} removed. ` : '';
-            report({ gone: [...removed], stopped: `${count}Stopped${file.episode ? ' at ' + file.episode : ''}: ${failureWords(error)}` });
+            report({ gone: [...removed], stopped: `${count}Stopped${file.episode ? ' at ' + file.episode : ''}: ${failureWords(error)}` }, disk);
             return;
         }
-        removed.push(file);
     }
-    report({ gone: removed });
+    report({ gone: removed }, disk);
 };
 
 /** `6 episodes · 1080p WEB-DL`; a movie with one file is its quality alone. */
@@ -88,15 +110,22 @@ const factsOf = (title: DiskSpaceTitle, count: number) => {
     return [files, titleQuality(title)].filter(Boolean).join(' · ');
 };
 
-/** A row whose files are all gone: what that gives back, and when. */
-const RemovedFacts: FC<{ gone: DiskSpaceFile[]; holdDays: number }> = ({ gone, holdDays }) => {
-    const freed = freesOf(gone);
-    if (freed > 0) return <span className='done'>Removed · frees {formatDisk(freed)} after {days(holdDays)}</span>;
-    return <><span className='done'>Removed</span><span>· nothing freed: the copy in the download folder stays</span></>;
+/** Removed files the plugin could not delete at once: they still take their space until its clean-up. */
+const Waiting: FC<{ gone: Gone[]; holdDays: number }> = ({ gone, holdDays }) => {
+    const waiting = sizeOf(gone.filter(item => item.waits).map(item => item.file));
+    return waiting > 0 ? <span className='line'>{formatDisk(waiting)} could not be deleted yet and leaves the disk after {days(holdDays)}</span> : null;
+};
+
+/** A row whose files are all gone: what that gave back. */
+const RemovedFacts: FC<{ gone: Gone[]; holdDays: number }> = ({ gone, holdDays }) => {
+    const freed = freedBy(gone);
+    const linked = gone.every(item => !item.waits) && freed === 0;
+    return <><span className='done'>Removed{freed > 0 && ` · ${formatDisk(freed)} freed`}</span>
+        {linked && <span>· nothing freed: the copy in the download folder stays</span>}<Waiting gone={gone} holdDays={holdDays} /></>;
 };
 
 /** The second line of a row with files: what it is, then what decides whether to remove it, and why a removal stopped. */
-const RowFacts: FC<{ title: DiskSpaceTitle; left: DiskSpaceFile[]; stopped?: string }> = ({ title, left, stopped }) => {
+const RowFacts: FC<{ title: DiskSpaceTitle; left: DiskSpaceFile[]; outcome: Outcome; holdDays: number }> = ({ title, left, outcome, holdDays }) => {
     const others = left.filter(file => !file.kept);
     const kept = left.length - others.length;
     const facts = factsOf(title, left.length);
@@ -107,7 +136,8 @@ const RowFacts: FC<{ title: DiskSpaceTitle; left: DiskSpaceFile[]; stopped?: str
         {others.length > 0 && freesOf(others) === 0 && <span className='line'>
             {title.seeding ? 'Still seeding, so its copy' : 'Its copy'} in the download folder stays: removing it here frees nothing
         </span>}
-        {stopped && <span className='line no' role='alert'>{stopped}</span>}
+        <Waiting gone={outcome.gone} holdDays={holdDays} />
+        {outcome.stopped && <span className='line no' role='alert'>{outcome.stopped}</span>}
     </>;
 };
 
@@ -139,8 +169,8 @@ const RowAction: FC<{ name: string; tv: boolean; done: boolean; refused: boolean
 
 const SpaceRow: FC<RowProps> = ({ api, title, outcome, holdDays, onRemove }) => {
     const tv = useContext(DesignContext) === 'tv';
-    const { gone, running, stopped } = outcome;
-    const left = title.files.filter(file => !gone.includes(file));
+    const { gone, running } = outcome;
+    const left = title.files.filter(file => !gone.some(item => item.file === file));
     const done = left.length === 0;
     const refused = !done && left.every(file => file.kept);
     const off = done || refused || !!running;
@@ -153,7 +183,7 @@ const SpaceRow: FC<RowProps> = ({ api, title, outcome, holdDays, onRemove }) => 
         press();
     }, [press]);
     const name = 'Remove ' + titleWords(title);
-    let facts = <RowFacts title={title} left={left} stopped={stopped} />;
+    let facts = <RowFacts title={title} left={left} outcome={outcome} holdDays={holdDays} />;
     if (running) facts = <span role='status'>Removing{ofMany(running)}…</span>;
     else if (done) facts = <RemovedFacts gone={gone} holdDays={holdDays} />;
     const stop = tv ? { role: 'button', tabIndex: 0, 'aria-label': done ? titleWords(title) + ', removed' : name, 'aria-disabled': off, onClick: press, onKeyDown: key } : {};
@@ -166,34 +196,28 @@ const SpaceRow: FC<RowProps> = ({ api, title, outcome, holdDays, onRemove }) => 
     </div>;
 };
 
-/** What the visit is for: the disk's own figures, or how much a release that does not fit still needs. */
-const Goal: FC<{ list: DiskSpaceTitles; goal: SpaceGoal | null; removed: number; back: () => void }> = ({ list, goal, removed, back }) => {
-    const { disk, holdDays } = list;
-    // Removed files stay on the disk until the plugin deletes them, those of an earlier visit too.
-    const held = list.heldBytes + removed;
+/** What the visit is for: the disk's own figures, or how much a release that does not fit still needs. Both follow the free space as read
+ * after each removal; `start` is the disk when the page opened, `freed` what was deleted here. */
+const Goal: FC<{ disk: DiskSpace; start: DiskSpace; goal: SpaceGoal | null; freed: number; back: () => void }> = ({ disk, start, goal, freed, back }) => {
     if (!goal) {
         return <div className='jfmod-goal'><div className='g'>
-            <div className='big'>{formatDisk(disk.freeBytes)} free</div>
+            <div className='big' role='status'>{formatDisk(disk.freeBytes)} free</div>
             <div className='line2'><b>{formatDisk(disk.totalBytes - disk.freeBytes)}</b> used of {formatDisk(disk.totalBytes)}
-                {held > 0 && <> · <b>{formatDisk(held)}</b> of it removed, free after {days(holdDays)}</>}</div>
+                {freed > 0 && <> · freed <b>{formatDisk(freed)}</b> here</>}</div>
             <DiskBar disk={disk} className='jfmod-gbar' />
         </div></div>;
     }
-    const needed = goal.size - spaceLeft(disk);
-    let big: ReactNode = `${formatDisk(Math.max(0, needed - held))} still needed`;
-    let line: ReactNode = 'Nothing removed yet. Remove titles below until the bar is full';
-    if (held > 0) line = <>Removed <b>{formatDisk(held)}</b> of the {formatDisk(needed)} needed · it leaves the disk after {days(holdDays)}</>;
-    if (held >= needed) big = `Enough removed for ${goal.quality}`;
+    const needed = goal.size - spaceLeft(start);
+    const short = goal.size - spaceLeft(disk);
     const fits = !doesNotFit(goal.size, disk);
-    if (fits) {
-        big = <><Icon name='check' />Enough space for {goal.quality}</>;
-        line = <><b>{formatDisk(spaceLeft(disk))}</b> free, {formatDisk(goal.size)} needed</>;
-    }
-    const share = fits ? 100 : Math.min(100, held / needed * 100);
+    let line: ReactNode = 'Nothing freed yet. Remove titles below until the bar is full';
+    if (freed > 0 && needed > 0) line = <>Freed <b>{formatDisk(freed)}</b> of the {formatDisk(needed)} needed</>;
+    else if (fits) line = <><b>{formatDisk(spaceLeft(disk))}</b> free, {formatDisk(goal.size)} needed</>;
+    const share = fits ? 100 : Math.max(0, Math.min(100, (needed - short) / needed * 100));
     return <div className='jfmod-goal'><div className='g'>
-        <div className={'big' + (fits ? ' ok' : '')} role='status'>{big}</div>
+        <div className={'big' + (fits ? ' ok' : '')} role='status'>{fits ? <><Icon name='check' />Enough space for {goal.quality}</> : `${formatDisk(short)} still needed`}</div>
         <div className='line2'>{line}</div>
-        <div className='jfmod-gbar' role='progressbar' aria-label='Space removed' aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share)}>
+        <div className='jfmod-gbar' role='progressbar' aria-label='Space freed' aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share)}>
             <i style={{ width: share + '%' }} /></div>
     </div>{fits && <Button kind='main' className='jfmod-spaceBack' onClick={back}>Back to Get a Release</Button>}</div>;
 };
@@ -215,6 +239,8 @@ const FreeUpSpacePage: FC = () => {
     const page = useRef<HTMLDivElement>(null);
     // Read once per visit, never polled and out of the catalog's own reads: a removal here would otherwise read the whole list again.
     const [list, setList] = useState<DiskSpaceTitles | null>(null);
+    // The disk as read after the last removal; the list's own until then.
+    const [diskNow, setDiskNow] = useState<DiskSpace | null>(null);
     const [failed, setFailed] = useState(false);
     const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
     // One removal at a time, from the first press: a second one while a confirmation is open or a request runs does nothing.
@@ -242,10 +268,13 @@ const FreeUpSpacePage: FC = () => {
         if (!api || pending.current) return;
         const key = keyOf(title);
         const { gone } = outcomes[key] ?? NOTHING;
-        const files = removable(title).filter(file => !gone.includes(file));
+        const files = removable(title).filter(file => !gone.some(item => item.file === file));
         if (!files.length) return;
         pending.current = true;
-        const report = (outcome: Outcome) => setOutcomes(current => ({ ...current, [key]: outcome }));
+        const report = (outcome: Outcome, disk?: DiskSpace | null) => {
+            setOutcomes(current => ({ ...current, [key]: outcome }));
+            if (disk) setDiskNow(disk);
+        };
         askRemoval(title, files).then(() => removeFiles(api, title, files, gone, report), () => undefined).finally(() => {
             pending.current = false;
         });
@@ -265,15 +294,15 @@ const FreeUpSpacePage: FC = () => {
     } else if (!list || !api) {
         content = <p className='jfmod-for' role='status'>Reading the disk…</p>;
     } else {
-        const removed = Object.values(outcomes).reduce((sum, outcome) => sum + freesOf(outcome.gone), 0);
+        const freed = Object.values(outcomes).reduce((sum, outcome) => sum + freedBy(outcome.gone), 0);
         const holds = 'the disk that holds ' + listWords(list.disk.libraries);
         const row = (title: DiskSpaceTitle) => <SpaceRow key={keyOf(title)} api={api} title={title} outcome={outcomes[keyOf(title)] ?? NOTHING}
             holdDays={list.holdDays} onRemove={onRemove} />;
         content = <>
             <div className='jfmod-for'>{goal ? <>To get <b>{[goal.title, goal.quality].filter(Boolean).join(' · ')}</b> ({formatDisk(goal.size)}) on {holds}</> :
                 holds.charAt(0).toUpperCase() + holds.slice(1)}</div>
-            <Goal list={list} goal={goal} removed={removed} back={back} />
-            <div className='jfmod-order'>Watched longest ago first. Removed files leave the disk at the first daily clean-up after {days(list.holdDays)}.</div>
+            <Goal disk={diskNow ?? list.disk} start={list.disk} goal={goal} freed={freed} back={back} />
+            <div className='jfmod-order'>Watched longest ago first. Remove deletes the files and keeps the title in your library as not downloaded.</div>
             <Group name='Watched' column='Last Watched' titles={list.items.filter(title => title.watchedAt)} row={row} />
             <Group name='Not Watched Yet' column='Added' note=' · added longest ago first' titles={list.items.filter(title => !title.watchedAt)} row={row} />
         </>;

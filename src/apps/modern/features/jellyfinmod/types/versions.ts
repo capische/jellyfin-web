@@ -1,3 +1,5 @@
+import type { DiskSpace } from './diskSpace';
+
 /**
  * Phase 6 version contract, mirroring the plugin's VersionDto and UpgradeStateDto (PHASE6.md, M8). Every field
  * comes from what the pinned host's `MediaSources` expose (M1); a field the host did not report is null.
@@ -55,6 +57,10 @@ export interface VersionRemoveResult {
     physicalBytesReleased: number | null;
     state: string;
     monitored: boolean;
+    /** The file was deleted for good; otherwise the plugin still holds it. */
+    deleted?: boolean;
+    /** With `deleteNow`: the disk after the removal; absent when it could not be read. */
+    disk?: DiskSpace | null;
 }
 
 export type UpgradeBlockedReason = 'upgrade_not_allowed' | 'already_held_at_cutoff' | 'held_quality_unknown'

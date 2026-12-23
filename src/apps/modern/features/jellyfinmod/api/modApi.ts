@@ -268,12 +268,12 @@ export const getLanguageNames = async (api: Api, options?: AxiosRequestConfig): 
 
 /**
  * Removes exactly one version's file (V1 decision 3). Administrators only; the folder, sidecars and other versions stay,
- * and removing the last copy stops monitoring. A refusal is a 409 whose body names the `reason`.
+ * and removing the last copy stops monitoring. A refusal is a 409 whose body names the `reason`. The plugin holds the file for a
+ * week; `deleteNow` (the Free Up Space page) deletes it for good at once.
  */
-export const removeVersion = async (api: Api, entryId: string, bindingId: string,
-    options?: AxiosRequestConfig): Promise<VersionRemoveResult> => {
+export const removeVersion = async (api: Api, entryId: string, bindingId: string, deleteNow = false): Promise<VersionRemoveResult> => {
     const url = api.basePath + BASE + '/Entries/' + encodeURIComponent(entryId) + '/Versions/' + encodeURIComponent(bindingId) + '/Remove';
-    return (await api.axiosInstance.post<VersionRemoveResult>(url, undefined, { ...options, headers: authorization(api) })).data;
+    return (await api.axiosInstance.post<VersionRemoveResult>(url, undefined, { params: deleteNow ? { deleteNow } : undefined, headers: authorization(api) })).data;
 };
 
 export const patchEpisode = async (api: Api, entryId: string, episodeId: string, monitored: boolean, options?: AxiosRequestConfig): Promise<EntryEpisode> => {
