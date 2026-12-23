@@ -1,4 +1,4 @@
-import type { BaseItemDto, MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client';
+import type { BaseItemDto, BaseItemPerson, MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client';
 import type { Api } from '@jellyfin/sdk/lib/api';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useApi } from 'hooks/useApi';
@@ -20,6 +20,7 @@ import { watchedLabel, watchedDate } from '../utils/watched';
 import RatingIcon from '../components/RatingIcon';
 import { Root, DesignContext, quietLook } from './Root';
 import { Icon, Cloud, Clock, type IconName } from './Icon';
+import { backdropBlur } from './imageReveal';
 import { Poster } from './Poster';
 import { Dialog } from './Dialog';
 import { Button } from './Controls';
@@ -717,7 +718,13 @@ const cardState = (card: TitleCard) => {
     return <DownloadMark kind={mark.kind} progress={mark.progress} size={card.row ? 'row' : 'card'} link={mark.link} />;
 };
 
-const CardStill: FC<{ card: TitleCard }> = ({ card }) => <Poster src={card.image} icon='tv' className='stillimage' frame='still'>
+/** A person's BlurHash: upstream's cast cards have none, the page's item does. */
+const personBlur = (people: BaseItemPerson[] | null | undefined, card: TitleCard) => {
+    const person = card.shape === 'c' ? people?.find(({ Id }) => Id === card.attributes['data-id']) : undefined;
+    return person?.PrimaryImageTag ? person.ImageBlurHashes?.Primary?.[person.PrimaryImageTag] : undefined;
+};
+
+const CardStill: FC<{ card: TitleCard }> = ({ card }) => <Poster src={card.image} blur={card.blur} icon='tv' className='stillimage' frame='still'>
     {card.played && <span className='pill2 tick'><Icon name='check' /></span>}
     {card.downloadProgress && <span className='prog' data-ds-progress=''><i className='dl' style={{ width: card.downloadProgress }} /></span>}
     {card.progress && <span className='prog'><i style={{ width: card.progress }} /></span>}</Poster>;
@@ -734,7 +741,7 @@ const phoneRowCommands = (card: TitleCard, marked: boolean) => {
     return card.commands.filter(command => command.icon !== 'check' && (command.icon !== 'heart' || !hasState));
 };
 
-const Card: FC<{ card: TitleCard; view: HTMLElement }> = ({ card, view }) => {
+const Card: FC<{ card: TitleCard; view: HTMLElement; blur?: string | null }> = ({ card, view, blur = card.blur }) => {
     const device = useContext(DesignContext);
     const [focus, setFocus] = useState(false);
     const host = useRef<HTMLDivElement>(null);
@@ -786,7 +793,7 @@ const Card: FC<{ card: TitleCard; view: HTMLElement }> = ({ card, view }) => {
         </div>;
     }
     return <div className={'cell jfmod-posterCell focusable ' + card.shape + (card.shape !== 'c' ? ' act' : '') + (card.downloadProgress ? ' ds-downloading' : '') + (focus && device !== 'phone' ? ' focus' : '')} data-ds-source-classes={card.node.className} data-ds-href={card.href} {...card.attributes} {...attributes}>
-        <div className='tile'><Poster src={card.image} icon={({ c: 'person', p: 'movie', w: 'tv' } as const)[card.shape]}>
+        <div className='tile'><Poster src={card.image} blur={blur} icon={({ c: 'person', p: 'movie', w: 'tv' } as const)[card.shape]}>
             <CardCorner card={card} state={state} />
             {card.downloadProgress && <span className='prog' data-ds-progress=''><i className='dl' style={{ width: card.downloadProgress }} /></span>}
             {card.progress && <span className='prog'><i style={{ width: card.progress }} /></span>}
@@ -911,13 +918,13 @@ const AboutFoot: FC<{ view: HTMLElement; model: TitleModel; item: BaseItemDto; s
     <SeriesAbout view={view} model={model} item={item} series={series} /> : <MovieAbout view={view} model={model} item={item} />);
 
 /** The rows under the head: the series' episodes first, then Cast, Guest Stars (a series' selected episode's), the rest, More Like This. */
-const FootRows: FC<{ view: HTMLElement; sections: Sections; series: SeriesModel; serverId?: string | null; strip: boolean }> = ({ view, sections, series, serverId, strip }) => {
+const FootRows: FC<{ view: HTMLElement; sections: Sections; series: SeriesModel; item?: BaseItemDto; strip: boolean }> = ({ view, sections, series, item, strip }) => {
     const guestsAfter = sections.filter(section => sectionRank(section.key) < 2).pop();
-    const guests = series.active && <GuestStars series={series} serverId={serverId} />;
+    const guests = series.active && <GuestStars series={series} serverId={item?.ServerId} />;
     return <>{strip && (series.active || series.loading) && <EpisodeStrip series={series} />}{!guestsAfter && guests}
         {sections.map(section => <React.Fragment key={section.key}>{section.cards.some(card => card.row) ?
             <div className='eps plain' data-ds-section={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} />)}</div> :
-            <Section title={sectionRank(section.key) === 0 ? 'Cast' : section.title} name={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} />)}</Section>}
+            <Section title={sectionRank(section.key) === 0 ? 'Cast' : section.title} name={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} blur={personBlur(item?.People, card)} />)}</Section>}
         {section === guestsAfter && guests}</React.Fragment>)}</>;
 };
 
@@ -1454,7 +1461,7 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
     // A person's page takes the golden title head and rows on a computer (ds.t15); phone, tablet and TV keep its old head.
     const titleTop = environment.type !== 'Person' || device === 'computer';
     return <div ref={ref} className={rootClass(titleTop, redesign, seriesPage) + waitClass} style={drawn ? undefined : { opacity: 0, pointerEvents: 'none' }}>
-        <Screen1 redesign={redesign} series={series}><Head titleTop={titleTop} title={words.title} poster={model.image} art={headArt} lines={lines} pill={pill} wide={environment.type === 'Episode'} icon={environment.type === 'Person' ? 'person' : undefined}
+        <Screen1 redesign={redesign} series={series}><Head titleTop={titleTop} title={words.title} poster={model.image} posterBlur={model.blur} art={headArt} blur={placeheld ? backdropBlur(item) : undefined} lines={lines} pill={pill} wide={environment.type === 'Episode'} icon={environment.type === 'Person' ? 'person' : undefined}
             hero={redesign} reading={redesign && reading} fade={placeheld}>
             <Slot view={view} name='notice' />{trackHold}<Slot view={view} name='tracks' />
             {seriesMain && <EpisodeTrackFields series={series} />}
@@ -1473,7 +1480,7 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
             <Slot view={view} name='augment' />
         </Head></Screen1>
         <div className={'plain titlefoot' + (footReady ? '' : ' jfmod-footWait')}><Slot view={view} name='sections' />
-            {footReady && <FootRows view={view} sections={sections} series={series} serverId={item?.ServerId} strip={!redesign} />}
+            {footReady && <FootRows view={view} sections={sections} series={series} item={item} strip={!redesign} />}
             {footReady && redesign && item && <AboutFoot view={view} model={model} item={item} series={series} />}</div>
     </div>;
 };

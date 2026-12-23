@@ -43,7 +43,6 @@ function drawBlurhash(target, pixels, width, height) {
 
         target.parentNode.insertBefore(canvas, target);
         target.classList.add('blurhashed');
-        target.removeAttribute('data-blurhash');
     });
 }
 

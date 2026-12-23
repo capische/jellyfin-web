@@ -11,6 +11,7 @@ import { queryClient } from 'utils/query/queryClient';
 import { prefetchNativeEntry } from '../hooks/useEntries';
 import { prefetchSeries } from '../design/SeriesEpisodes';
 import { languageNamesQuery } from '../design/TitlePage';
+import { backdropBlur } from '../design/imageReveal';
 import { itemText } from '../design/titleModel';
 import { compactId, opensPath, opensTitle } from './titleOpening';
 
@@ -56,8 +57,9 @@ export const keepTitle = (client: ApiClient, item: BaseItemDto) => {
     kept.delete(id);
     kept.set(id, { item, picture: art ? picture : undefined });
     if (kept.size > LIMIT) kept.delete(kept.keys().next().value!);
-    // The head's words, so the press does no Markdown work.
+    // The head's words and the backdrop's blurred copy, so the press does neither work.
     itemText(item);
+    backdropBlur(item);
     watchUserData(client);
 };
 

@@ -1,6 +1,7 @@
-import React, { type FC, type ReactNode, useContext, useEffect, useState } from 'react';
+import React, { type FC, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { DesignContext } from './Root';
 import type { IconName } from './Icon';
+import { useBackdropTurn } from './imageReveal';
 import { Poster } from './Poster';
 
 /**
@@ -23,23 +24,44 @@ export const useLoaded = (url: string | undefined, on: boolean) => {
     useEffect(() => {
         if (!on || !url) return;
         const image = new Image();
-        image.onload = image.onerror = () => setLoaded(url);
+        let live = true;
+        const show = () => {
+            if (live) setLoaded(url);
+        };
+        // Decoded before it fades in, so the fade does not wait on it.
+        image.onload = () => {
+            image.decode().then(show, show);
+        };
+        image.onerror = show;
         image.src = url;
         return () => {
+            live = false;
             image.onload = image.onerror = null;
         };
     }, [url, on]);
     return !!url && loaded === url;
 };
 
-const Hero: FC<{ art?: string; poster?: string; name: ReactNode; pill: ReactNode; children: ReactNode; reading?: ReactNode; fade?: boolean }> = ({ art, poster, name, pill, children, reading, fade }) => {
+/**
+ * `blur` (a picture of a few pixels) stands in for a backdrop on its way: under it while it fades in, then gone (the user,
+ * 2026-12-22).
+ */
+const Hero: FC<{ art?: string; blur?: string; poster?: string; name: ReactNode; pill: ReactNode; children: ReactNode; reading?: ReactNode; fade?: boolean }> = ({ art, blur, poster, name, pill, children, reading, fade }) => {
+    const ref = useRef<HTMLDivElement>(null);
     const ground = art || poster;
     const loaded = useLoaded(ground, !!fade);
+    useBackdropTurn(ref, !!fade && !!art && !loaded);
+    // The picture the blurred one has made room for; one the browser held already never has it.
+    const [cleared, setCleared] = useState(loaded ? art : undefined);
+    const blurred = fade && art && cleared !== art ? blur : undefined;
     let fading = fade ? ' jfmod-heroFade' : '';
     if (fade && loaded) fading += ' jfmod-heroIn';
-    return <div className={'ground onart jfmod-hero' + (art ? '' : ' jfmod-heroPlain') + fading}>
+    return <div ref={ref} className={'ground onart jfmod-hero' + (art ? '' : ' jfmod-heroPlain') + fading}>
         <div className='jfmod-heroArt'>
+            {blurred && <div className='jfmod-heroBlurGround' style={{ backgroundImage: `url("${blurred}")` }} />}
             <div className='art' style={ground ? { backgroundImage: `url("${ground}")` } : undefined} />
+            {blurred && <div className='jfmod-heroBox jfmod-heroBlur' onTransitionEnd={() => setCleared(art)}>
+                <div className='jfmod-heroPic' style={{ backgroundImage: `url("${blurred}")` }} /></div>}
             {art && <div className='jfmod-heroBox'><div className='jfmod-heroPic' style={{ backgroundImage: `url("${art}")` }} /></div>}
             <div className='jfmod-heroScrim' />
         </div>
@@ -54,11 +76,11 @@ const Hero: FC<{ art?: string; poster?: string; name: ReactNode; pill: ReactNode
 };
 
 /** ds.js head/ground: phone puts the pill and copy outside the centred poster/name block. */
-export const Head: FC<{ art?: string; poster?: string; title: ReactNode; lines: ReactNode; pill: ReactNode; children: ReactNode; wide?: boolean; icon?: IconName; titleTop?: boolean; hero?: boolean; reading?: ReactNode; fade?: boolean }> = ({ art, poster, title, lines, pill, children, wide, icon, titleTop, hero, reading, fade }) => {
+export const Head: FC<{ art?: string; blur?: string; poster?: string; posterBlur?: string; title: ReactNode; lines: ReactNode; pill: ReactNode; children: ReactNode; wide?: boolean; icon?: IconName; titleTop?: boolean; hero?: boolean; reading?: ReactNode; fade?: boolean }> = ({ art, blur, poster, posterBlur, title, lines, pill, children, wide, icon, titleTop, hero, reading, fade }) => {
     const phone = useContext(DesignContext) === 'phone';
     const name = <><h1 className='itemName'>{title}</h1>{lines}</>;
-    if (hero) return <Hero art={art} poster={poster} name={name} pill={pill} reading={reading} fade={fade}>{children}</Hero>;
-    const image = <div className={'poster' + (wide ? ' wide' : '')}><Poster src={poster} icon={icon ?? (wide ? 'tv' : 'movie')} /></div>;
+    if (hero) return <Hero art={art} blur={blur} poster={poster} name={name} pill={pill} reading={reading} fade={fade}>{children}</Hero>;
+    const image = <div className={'poster' + (wide ? ' wide' : '')}><Poster src={poster} blur={posterBlur} icon={icon ?? (wide ? 'tv' : 'movie')} /></div>;
     return <div className='ground onart'>
         <div className='art' style={art ? { backgroundImage: `url("${art}")` } : undefined} /><div className='fade' />
         <div className={'dhead' + (titleTop ? ' jfmod-titleHead' : '')}>{image}{phone ? name : <div className='col'>{name}{pill}{children}</div>}</div>

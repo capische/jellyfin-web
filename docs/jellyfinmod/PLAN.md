@@ -3597,6 +3597,16 @@ Playwright Chromium, CPU 6×, every Home card that opens a series (11): the firs
 and on none after, on the TV with the card rested 1 s, the TV pressed at once and the computer. Not run: an OK pressed during the
 first frame, a season card whose season is not the one last watched, the LG TV, real Chrome, the light theme, the Codex review.
 
+**ip.21 How pictures arrive, 2026-12-22: built (not accepted), gate 1.** The user approved the mockup (workspace `reviews/image-reveal`):
+a title page's backdrop and the cards have their BlurHash in their place until they come (the cards since the user's "BlurHash on the
+cards too", 2026-12-22), and pictures show in the page's order. Web `feat/image-reveal`, on `preview/staging-20261214`; put on staging
+at the user's word to test it with the rest. The figures below are from before the cards had blurs. Guides: [title pages](design/guides/title-pages.md), [poster card](design/guides/poster-card.md).
+Local charlie, Playwright Chromium, TV 1920 × 1080 and computer 1440 × 900, pictures delayed at random by 40 to 220 ms: in order in
+all but one case, where a card had waited its 0.236 s; delayed by 150 to 1100 ms, several come out of order, as the limit means. Going
+back and opening again draws no effect; a missing picture leaves none hidden. Page shown, TV, CPU 20×, 6 runs each, before and after in
+turn: series 1416 → 1377 ms, movie 1465 → 1417 ms, first frame 343 → 361 and 217 → 229 ms, all within their ranges. Home's hero keeps
+its own fade on the TV and none on the computer. Not run: the LG TV, real Chrome, the light theme, the phone's fades, the Codex review.
+
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 
 The player's Subtitles list, the Size and Color of a subtitle in it, the second subtitle (Dual Subtitles) and the Subtitle

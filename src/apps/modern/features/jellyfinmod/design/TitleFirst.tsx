@@ -5,6 +5,7 @@ import focusManager from 'components/focusManager';
 import { queryClient } from 'utils/query/queryClient';
 
 import { Head } from './Head';
+import { backdropBlur } from './imageReveal';
 import { DesignContext, Root } from './Root';
 import { LoadingRow, useSeriesEpisodes, type SeriesModel } from './SeriesEpisodes';
 import { FactsLine } from './TitleAbout';
@@ -56,7 +57,7 @@ const FirstContent: FC<FirstProps> = ({ type, path, item: read, art, tracks, hos
     }, [ready, device, takePress]);
     return <div ref={ref} className={rootClass(true, true, series)}>
         <div className={'jfmod-screen1' + (series ? ' jfmod-screenRow' : '')}>
-            <Head titleTop hero fade art={art} title={text ? text.title : <TextPlaceholder lines={1} />}
+            <Head titleTop hero fade art={art} blur={backdropBlur(item)} title={text ? text.title : <TextPlaceholder lines={1} />}
                 lines={item ? <FactsLine item={item}><RatingsPlaceholder /></FactsLine> :
                     <div className='meta jfmod-factsLine'><TextPlaceholder lines={1} /><RatingsPlaceholder /></div>}
                 pill={item && pill.length > 0 ? <TitlePill view={host} item={item} commands={pill} series={episodes} split='stack' redesign download={false} /> :

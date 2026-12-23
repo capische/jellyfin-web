@@ -8,6 +8,7 @@ import type { BrowseRow } from '../types/browse';
 import { cardRatingValue } from '../constants/ratings';
 import RatingIcon from '../components/RatingIcon';
 import { Cloud, Icon } from './Icon';
+import { useImageReveal } from './imageReveal';
 import { useCellModel } from './useCellModel';
 import { DesignContext } from './Root';
 
@@ -110,10 +111,11 @@ const fallbackIcon = (type: string | null | undefined, shape: string) => {
 /** ds.js cell: native actions stay delegated to ItemsContainer's existing command logic. */
 export const Cell: FC<{ row: BrowseRow; options: CardOptions; alwaysShowCountdown?: boolean; gridIndex?: number }> = ({ row, options, alwaysShowCountdown, gridIndex }) => {
     const model = useCellModel(row, options, alwaysShowCountdown);
-    const { action, item, entry, empty, pending, noFile, shape, source, failedSource, setFailedSource, title, data, open, menu } = model;
+    const { action, item, entry, empty, pending, noFile, shape, source, blur, failedSource, setFailedSource, title, data, open, menu } = model;
     // The download marks read the file state of the episode the disc stands for (`data-jfmod-download-id`): a New Releases card
     // that opens another episode is marked by that episode's, so its ring ends once that one plays (review P2, 2026-11-29).
     const markNoFile = model.disc ? model.disc.noFile : noFile;
+    const picture = useImageReveal(source === failedSource ? undefined : source, blur);
     const fallback = fallbackIcon(item?.Type, shape);
     const { flightMenu } = model;
     return <div className={`cell jfmod-posterCell ${shape}${shape === 'c' ? '' : ' act'} focusable${item ? ' itemAction' : ''}`}
@@ -124,7 +126,7 @@ export const Cell: FC<{ row: BrowseRow; options: CardOptions; alwaysShowCountdow
         data-jfmod-opens={model.opens} data-jfmod-grid-index={gridIndex}
         onClick={open} onKeyDown={activate} ref={flightMenu.ref} onMouseEnter={model.prepareRelease} onFocus={event => focusCell(event, model.prepareRelease)} onBlur={blurCell} onContextMenu={flightMenu.onContextMenu ?? menu}>
         <div className='tile'><span className='post'>
-            {source && source !== failedSource ? <img src={source} loading='lazy' alt='' onError={() => setFailedSource(source)} /> :
+            {source && source !== failedSource ? <img ref={picture} src={source} loading='lazy' alt='' onError={() => setFailedSource(source)} /> :
                 <Icon name={fallback} className='fallback' />}
             <CellMarks model={model} />
             <CellDisc model={model} />

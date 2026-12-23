@@ -23,6 +23,7 @@ import { BrowseCell } from './BrowsePage';
 import { Icon, Cloud } from './Icon';
 import { Menu } from './Menu';
 import { episodeCode, partWay, PlayFill, PlaySmall, PlayTime, playPercent } from './playParts';
+import { prepareBlurs } from './imageReveal';
 import { Poster } from './Poster';
 import { DownloadMark } from './StateMark';
 import { ProgressDisc, discState } from './ProgressDisc';
@@ -42,6 +43,8 @@ export interface SeriesEpisode {
     ticks?: number | null;
     rating?: number | null;
     image?: string;
+    /** Its BlurHash, for Jellyfin's own pictures. */
+    blur?: string;
     item?: BaseItemDto;
     /** A covered episode must play this combined source, rather than its owner's single-episode default. */
     sourceId?: string;
@@ -93,6 +96,15 @@ const stillWidth = () => (layoutManager.tv ? Math.min(640, 448 * Math.ceil(windo
 const nativeImage = (basePath: string, item: BaseItemDto) => (item.Id && item.ImageTags?.Primary ?
     `${basePath}/Items/${encodeURIComponent(item.Id)}/Images/Primary?fillWidth=${stillWidth()}&quality=90&tag=${encodeURIComponent(item.ImageTags.Primary)}` : undefined);
 
+type Still = Pick<SeriesEpisode, 'image' | 'blur'>;
+/** An episode's picture: Jellyfin's, else TMDB's, else the series' Backdrop. */
+const stillOf = (basePath: string, item: BaseItemDto | undefined, stillPath: string | null | undefined, fallback: Still | undefined): Still => {
+    const native = item && nativeImage(basePath, item);
+    if (native) return { image: native, blur: item.ImageBlurHashes?.Primary?.[item.ImageTags!.Primary!] || undefined };
+    const image = getTmdbImage(stillPath, 'w500');
+    return image ? { image } : fallback ?? {};
+};
+
 const identityKey = (id: string) => 'id:' + id.replace(/-/g, '').toLowerCase();
 const positionKey = (season: number | null | undefined, episode: number | null | undefined) => `position:${season}:${episode}`;
 
@@ -104,7 +116,7 @@ const withEpisodeFile = (episode: SeriesEpisode | undefined, file: BaseItemDto |
 };
 
 /** Jellyfin's episodes, joined to the plugin's list where the series has an entry: its file state, air dates and missing episodes. */
-const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: EntryEpisode[] | undefined, fallback?: string): SeriesEpisode[] => {
+const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: EntryEpisode[] | undefined, fallback?: Still): SeriesEpisode[] => {
     const left = new Set(entryEpisodes ?? []);
     const indexed = new Map<string, EntryEpisode[]>();
     const ranks = new Map((entryEpisodes ?? []).map((episode, index) => [episode, index]));
@@ -142,7 +154,7 @@ const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: En
         const sourceId = owner ? covered?.mediaSourceId : undefined;
         return withEpisodeFile({ key: item.Id ?? String(item.IndexNumber), season: item.ParentIndexNumber ?? 0, number: item.IndexNumber ?? null,
             title: item.Name ?? '', ticks: sourceId ? undefined : item.RunTimeTicks, rating: item.CommunityRating,
-            image: nativeImage(basePath, item) ?? getTmdbImage(entryEpisode?.stillPath, 'w500') ?? fallback,
+            ...stillOf(basePath, item, entryEpisode?.stillPath, fallback),
             item: owner ?? item, sourceId, borrowedItem: !!owner, entryEpisode,
             lastPlayedDate: (covered ?? versionsBySource.get(identityKey(item.Id ?? '')))?.lastPlayedDate,
             played: false, hasFile, airs: hasFile ? undefined : airsLabel(entryEpisode?.airDate ?? item.PremiereDate) }, sourceId ? undefined : item)!;
@@ -158,7 +170,7 @@ const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: En
         const position = data?.PlaybackPositionTicks ?? 0;
         const hasFile = episode.availability === 'onDisk';
         merged.push({ key: 'entry:' + episode.id, season: episode.seasonNumber, number: episode.episodeNumber, title: episode.title,
-            ticks: item?.RunTimeTicks ?? (episode.runtimeMinutes ? episode.runtimeMinutes * 600000000 : null), image: getTmdbImage(episode.stillPath, 'w500') ?? fallback,
+            ticks: item?.RunTimeTicks ?? (episode.runtimeMinutes ? episode.runtimeMinutes * 600000000 : null), ...stillOf(basePath, undefined, episode.stillPath, fallback),
             item, sourceId: owner?.Id && version?.mediaSourceId, borrowedItem: !!item, entryEpisode: episode, played: !!data?.Played,
             progress: !data?.Played && position && item?.RunTimeTicks ? 100 * position / item.RunTimeTicks : undefined,
             hasFile, airs: hasFile ? undefined : airsLabel(episode.airDate) });
@@ -364,8 +376,9 @@ export const useSeriesEpisodes = (series?: BaseItemDto, browse?: BrowseSeason, p
     // An episode with no still of its own (one not aired yet, a season TMDB has no pictures for) shows the series' Backdrop, not a
     // grey box (the user, 2026-11-26).
     const backdropTag = series?.BackdropImageTags?.[0];
-    const fallback = api && seriesId && backdropTag ?
-        `${api.basePath}/Items/${encodeURIComponent(seriesId)}/Images/Backdrop/0?fillWidth=${stillWidth()}&quality=90&tag=${encodeURIComponent(backdropTag)}` : undefined;
+    const backdropHash = backdropTag && series?.ImageBlurHashes?.Backdrop?.[backdropTag] || undefined;
+    const fallback = useMemo(() => (api && seriesId && backdropTag ? { blur: backdropHash, image:
+        `${api.basePath}/Items/${encodeURIComponent(seriesId)}/Images/Backdrop/0?fillWidth=${stillWidth()}&quality=90&tag=${encodeURIComponent(backdropTag)}` } : undefined), [api, seriesId, backdropTag, backdropHash]);
     const merged = useMemo(() => (natives.data && api ? mergeEpisodes(api.basePath, natives.data, detail.data?.episodes, fallback) : []),
         [api, natives.data, detail.data?.episodes, fallback]);
     // Hidden combined versions are omitted from episode lists. Their own watch state is needed before choosing the
@@ -558,7 +571,7 @@ const EpisodeCard: FC<{ episode: SeriesEpisode; selected: boolean; boundary: boo
         aria-label={`S${episode.season}:E${episode.number ?? ''} ${episode.title}`}
         className={'cell w focusable ecard' + (onDownload ? ' act' : '') + (selected ? ' sel' : '') + (boundary ? ' sfirst' : '') + (download ? ' jfmod-pdOn' : '')}
         onClick={onSelect} onKeyDown={event => { if (event.key === 'Enter') onSelect(); }}>
-        <div className='tile'><Poster src={episode.image} icon='tv' decoding='async'>
+        <div className='tile'><Poster src={episode.image} blur={episode.blur} icon='tv' decoding='async'>
             <span className='corner'>
                 {episode.played && <span className='pill2 tick'><Icon name='check' /></span>}
                 {episode.airs && <span className='cmark glassy air'>Airs {episode.airs}</span>}
@@ -1253,6 +1266,8 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         if (card && document.activeElement !== card) focusManager.focus(card);
         moving.current = false;
     }, [focusKey, first]);
+    // The blurs of a row's width on both sides are ready before their cards come in.
+    useEffect(() => prepareBlurs(episodes.slice(Math.max(0, first - count), first + 2 * count + 1).map(episode => episode.blur)), [episodes, first, count]);
     if (!total) return null;
     // One card more than fit whole, cut off at the window's edge, so the row shows more follow (Group B, the user 2026-11-26).
     const shown = episodes.slice(first, first + count + 1);
@@ -1652,13 +1667,13 @@ export const GuestStars: FC<{ series: SeriesModel; serverId?: string | null }> =
     });
     if (!episode || !api) return null;
     const native = (people.data ?? []).filter(person => person.Type === 'GuestStar').map(person => ({ key: person.Id ?? person.Name ?? '',
-        name: person.Name ?? '', role: person.Role ?? '', image: personImage(api.basePath, person),
+        name: person.Name ?? '', role: person.Role ?? '', image: personImage(api.basePath, person), blur: person.ImageBlurHashes?.Primary?.[person.PrimaryImageTag ?? ''] || undefined,
         href: person.Id ? `#/details?id=${encodeURIComponent(person.Id)}&serverId=${encodeURIComponent(serverId ?? '')}` : undefined }));
     const guests = native.length || itemId ? native : (episode.entryEpisode?.credits?.guestStars ?? []).map(person => ({ key: String(person.id),
-        name: person.name, role: person.character ?? '', image: getTmdbImage(person.profilePath, 'w185'), href: undefined }));
+        name: person.name, role: person.character ?? '', image: getTmdbImage(person.profilePath, 'w185'), blur: undefined, href: undefined }));
     if (!guests.length) return null;
     const code = `S${episode.season}:E${episode.number ?? ''}`;
     return <TitleRow name='guests' title={<>Guest Stars<small className='rowsub'>{code} · {episode.title}</small></>}>
-        {guests.map(person => <BrowseCell key={person.key} person image={person.image} title={person.name} second={person.role} href={person.href} />)}
+        {guests.map(person => <BrowseCell key={person.key} person image={person.image} blur={person.blur} title={person.name} second={person.role} href={person.href} />)}
     </TitleRow>;
 };

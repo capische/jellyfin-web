@@ -138,7 +138,8 @@ export const useCellModel = (row: BrowseRow, options: CardOptions, alwaysShowCou
     const shape = cellShape(item, options);
     let source = getTmdbImage(entry?.posterPath);
     if (shape === 'w') source = getTmdbImage(entry?.metadata?.backdropPath ?? entry?.posterPath);
-    if (item) source = getCardImageUrl({ api, item: posterItem(item, shape), options, shape: shape === 'w' ? CardShape.Backdrop : CardShape.Portrait }).imgUrl;
+    let blur: string | null | undefined;
+    if (item) ({ imgUrl: source, blurhash: blur } = getCardImageUrl({ api, item: posterItem(item, shape), options, shape: shape === 'w' ? CardShape.Backdrop : CardShape.Portrait }));
     const [failedSource, setFailedSource] = useState<string>();
     const title = item?.Name ?? entry?.title ?? '';
     const { name, second } = rowCaption(row, captionOf(item, title, item?.ProductionYear ?? entry?.year ?? ''));
@@ -214,5 +215,5 @@ export const useCellModel = (row: BrowseRow, options: CardOptions, alwaysShowCou
     const rating = visibleRating(row.rating);
     const aired = row.kind === 'native' ? row.aired : undefined;
     const disc = otherDisc(openId, openEmpty, item, options);
-    return { disc, aired, action, opens, seriesHref, prepareRelease: release.prepare, countdown, searching, flightMenu, empty, item, entry, get, pending, noFile, queue, shape, source, failedSource, setFailedSource, title, name, second, progress, count, data, open, download, toggle, menu, rating, isPlayed: shown.played, isFavorite: shown.favorite };
+    return { disc, aired, action, opens, seriesHref, prepareRelease: release.prepare, countdown, searching, flightMenu, empty, item, entry, get, pending, noFile, queue, shape, source, blur, failedSource, setFailedSource, title, name, second, progress, count, data, open, download, toggle, menu, rating, isPlayed: shown.played, isFavorite: shown.favorite };
 };

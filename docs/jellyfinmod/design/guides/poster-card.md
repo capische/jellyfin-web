@@ -1,5 +1,16 @@
 # Poster card
 
+**How a picture arrives (ip.21, approved by the user 2026-12-22 on the mockup workspace `reviews/image-reveal`; built, not accepted,
+gate 1).** Four rules, for every card drawn by `Cell` or `Poster`: its room is held before it comes; it is decoded before it shows;
+one loaded or shown before shows at once with no effect; and the pictures on the screen show in the page's order, the backdrop, then
+each row from the left (the user: "images arrive in the order of they appear on the page"). A late one fades in over 0.236 s (φ⁻³,
+`cubic-bezier(0.236, 0, 0, 1)`) over its BlurHash (the user, 2026-12-22: "BlurHash on the cards too"), which fills the picture's box
+until then: 16 × 16 pixels, one per picture, made in idle time and kept; an episode row makes a row's width on both sides ahead. It is
+left out when Display's BlurHash setting is off. A picture without a BlurHash (TMDB's, the rows of a season's own page, Search,
+New Releases' List and Calendar) keeps its flat paper or empty room; the last two also have no fade. A decoded picture waits at most 0.236 s for one before it, so
+a slow or missing picture holds nothing up, and a much slower one comes out of order. Code: `design/imageReveal.ts`, `.jfmod-late` in
+`_runtime.scss`.
+
 **The TV's Posters view of New Releases (TVR25, a bug; the user: "approve the bug slice and speed fixes 2-5"; built, not accepted,
 gate 1, TV only):** each poster fills its slot, a sixth of the row, as on the computer. Home's TV rule for a poster card's width
 (`.jfds.dev-tv .cell.p`, a sixth of a row, `_ds.scss`) also reached the card inside the grid's slot, so each poster was a sixth of

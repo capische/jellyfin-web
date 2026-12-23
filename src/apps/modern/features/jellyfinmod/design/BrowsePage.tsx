@@ -24,13 +24,13 @@ import { Clamp, fitOf, useDpad } from './TitlePage';
 const yearOf = (date?: string | null) => date?.slice(0, 4);
 const shortDate = (date: string) => datetime.toLocaleDateString(datetime.parseISO8601Date(date, false));
 
-export const BrowseCell: FC<{ image?: string; wide?: boolean; person?: boolean; title: string; second?: string; href?: string }> = ({ image, wide, person, title, second, href }) => {
+export const BrowseCell: FC<{ image?: string; blur?: string; wide?: boolean; person?: boolean; title: string; second?: string; href?: string }> = ({ image, blur, wide, person, title, second, href }) => {
     const device = useContext(DesignContext);
     const [focused, setFocused] = useState(false);
     const shape = wide ? 'w' : 'p';
     return <a href={href} tabIndex={0} aria-label={second ? `${title}, ${second}` : title} className={'cell focusable ' + (person ? 'c' : shape) + (focused && device !== 'phone' ? ' focus' : '')}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
-        <div className='tile'><Poster src={image} icon={person ? 'person' : 'tv'} />
+        <div className='tile'><Poster src={image} blur={blur} icon={person ? 'person' : 'tv'} />
             <div className='capt'><div className='ln t'>{title}</div><div className='ln d'>{second}</div><div className='ln d' /></div>
         </div>
     </a>;
@@ -183,7 +183,7 @@ const TitleHero: FC<TmdbDetailsProps & { add: ReactNode }> = ({ api, data, serve
     </div>;
     const lineOfFacts = poster ? <PhoneLines item={item} by={by} byWords={byWords}>{ratingsGroup}</PhoneLines> : <FactsLine item={item}>{ratingsGroup}</FactsLine>;
     const pill = <div className={'actbar focuscontainer-x jfmod-split' + (device === 'phone' ? ' jfmod-inside' : '')}><div className='jfmod-glP glassy nf'>{add}</div></div>;
-    const head = <Head titleTop hero={!poster} title={metadata.title} art={getTmdbImage(metadata.backdropPath, 'w1280')} poster={getTmdbImage(metadata.posterPath, 'w500')}
+    const head = <Head titleTop hero={!poster} fade title={metadata.title} art={getTmdbImage(metadata.backdropPath, 'w1280')} poster={getTmdbImage(metadata.posterPath, 'w500')}
         lines={lineOfFacts} pill={pill} reading={!poster && reading}>{poster ? reading : null}</Head>;
     return <div ref={root} className={heroClass(poster, row)}>
         {poster ? head : <div className={'jfmod-screen1' + (row ? ' jfmod-screenRow' : '')}>{head}{row && <EpisodeStrip series={series} />}</div>}
