@@ -4,10 +4,11 @@ import { useEffect, useRef } from 'react';
 import dialogHelper from 'components/dialogHelper/dialogHelper';
 import layoutManager from 'components/layoutManager';
 import { appRouter } from 'components/router/appRouter';
+import { history } from 'RootAppRouter';
 import { renderComponent } from 'utils/reactUtils';
 
 import { type EntryDetail, getEntry, loadEntryEpisodeList } from '../api/modApi';
-import { type SpaceGoal, spacePath } from '../constants/diskSpace';
+import { DISK_SPACE_ROUTE, type SpaceGoal, spacePath } from '../constants/diskSpace';
 import { type ReleasePickerEpisode } from '../components/ReleasePickerDialog';
 import { ReleasePicker } from '../design/ReleasePicker';
 import { isTopDialog, returnFocus } from '../design/dialogHost';
@@ -145,7 +146,11 @@ export const openReleasePicker = (options: OpenOptions): Promise<void> => {
         unmount();
         returnFocus(opener);
         // Only once the picker has left the history, or closing it would take the new page back out.
-        if (goal) appRouter.show(spacePath(goal)).catch(() => undefined);
+        // From that very page (it opened the picker again) only its address changes: the router's own show would wait for a page
+        // that never comes, and every later dialog with it.
+        if (!goal) return;
+        if (history.location.pathname === DISK_SPACE_ROUTE) history.replace(spacePath(goal));
+        else appRouter.show(spacePath(goal)).catch(() => undefined);
     };
     return dialogHelper.open(dlg).then(release, release);
 };

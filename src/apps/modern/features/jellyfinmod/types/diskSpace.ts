@@ -35,6 +35,8 @@ export interface DiskSpaceTitle {
     /** Users who started it and have some of it left. */
     notFinishedBy: string[];
     seeding: boolean;
+    /** It has files on another disk too, which are not listed here. */
+    elsewhere?: boolean;
     files: DiskSpaceFile[];
 }
 

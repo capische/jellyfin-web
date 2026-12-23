@@ -49,28 +49,29 @@ const posterOf = (api: Api, title: DiskSpaceTitle) => (title.imageItemId ?
 const NOTHING: Outcome = { gone: [] };
 
 /** What the library keeps of the title. */
-const staysWords = (movie: boolean, one: boolean, kept: number) => {
-    if (movie) return 'the title stays in the library' + (kept > 0 ? '' : ' as not downloaded');
-    return (one ? 'the episode stays' : 'the episodes stay') + ' in the library as not downloaded and no longer monitored';
+const staysWords = (title: DiskSpaceTitle, one: boolean, kept: number) => {
+    if (title.seasonNumber === null) return 'the title stays in the library' + (kept > 0 || title.elsewhere ? '' : ' as not downloaded');
+    return (one ? 'the episode stays' : 'the episodes stay') + ' in the library' + (title.elsewhere ? '' : ' as not downloaded and no longer monitored');
 };
 
 /** The one question before a row's files go: what is deleted for good, what stays, and that a refusal ends it. */
 const askRemoval = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
     const movie = title.seasonNumber === null;
-    const last = movie && title.files.length === 1;
+    const last = movie && title.files.length === 1 && !title.elsewhere;
     const one = files.length === 1;
     const kept = title.files.length - files.length;
     const quality = titleQuality(title);
     let label = one ? 'Remove 1 File' : `Remove ${files.length} Files`;
-    let question = `Delete the ${filesWord(files.length, title)} of ${titleWords(title)} (${formatDisk(sizeOf(files))})?`;
+    let question = `Delete the ${filesWord(files.length, title).replace(/^1 /, '')} of ${titleWords(title)} (${formatDisk(sizeOf(files))})?`;
     let what = one ? 'The file is' : 'The files are';
     if (last) {
         label = 'Remove the Last Copy';
         question = [titleName(title), quality, formatDisk(sizeOf(files))].filter(Boolean).join(' · ');
         what = `This removes the last copy and stops monitoring. The ${quality ? quality + ' ' : ''}file is`;
     }
-    let text = `${what} deleted permanently and cannot be recovered. ${one ? 'Its' : 'Their'} folder, artwork, subtitles and NFO stay, and ${staysWords(movie, one, kept)}.`;
+    let text = `${what} deleted permanently and cannot be recovered. ${one ? 'Its' : 'Their'} folder, artwork, subtitles and NFO stay, and ${staysWords(title, one, kept)}.`;
     if (!one) text += ' If one cannot be removed, for example because it is playing, removal stops there and says so.';
+    if (title.elsewhere) text += ' Its files on another disk stay.';
     if (kept > 0) text += kept === 1 ? ' One kept file stays.' : ` ${kept} kept files stay.`;
     let heading = label;
     if (last) heading = 'Remove This Version';
@@ -262,7 +263,7 @@ const FreeUpSpacePage: FC = () => {
     useEffect(() => {
         const first = tv && list ? page.current?.querySelector<HTMLElement>('.jfmod-spaceBack, .jfmod-crow:not([aria-disabled="true"])') : null;
         if (first) focusManager.focus(first);
-    }, [list, tv]);
+    }, [goal, list, tv]);
 
     const onRemove = useCallback((title: DiskSpaceTitle) => {
         if (!api || pending.current) return;

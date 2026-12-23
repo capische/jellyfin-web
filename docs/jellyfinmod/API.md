@@ -941,7 +941,8 @@ read: the disk that holds the selected download client's folder, or the fullest 
 `GET /JellyfinMod/DiskSpace/Titles` — administrators only (it names other users' plays). `disk`, `holdDays` (how long a removed file
 that was not deleted at once waits) and `items`: one per movie and per season with files on that disk, by the newest play of any user
 (`watchedAt`, longest ago first), then the never-watched ones by `addedAt`. Each has `entryId`, `mediaType`, `title`, `year`,
-`seasonNumber`, `imageItemId`, `quality`, `resolution`, `notFinishedBy` (users who started it and have some left), `seeding` and
+`seasonNumber`, `imageItemId`, `quality`, `resolution`, `notFinishedBy` (users who started it and have some left), `seeding`,
+`elsewhere` (it also has files on another disk, which are not listed) and
 `files[]`: `bindingId`, `episode`, `sizeBytes`, `linked` (another hardlink: removing it frees nothing) and `kept`. Read-only; files are
 removed with `POST …/Versions/{bindingId}/Remove`.
 

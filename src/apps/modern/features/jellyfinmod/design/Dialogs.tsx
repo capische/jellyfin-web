@@ -1,10 +1,10 @@
 import DOMPurify from 'dompurify';
 import React, { type FC, useState } from 'react';
 import dialogHelper from 'components/dialogHelper/dialogHelper';
-import layoutManager from 'components/layoutManager';
 import globalize from 'lib/globalize';
 import { Button, DialogContent, Input } from './Controls';
 import { mountDialog } from './dialogHost';
+import { readEnvironment } from './Root';
 
 interface DialogOptions {
     title?: string;
@@ -12,7 +12,7 @@ interface DialogOptions {
     html?: string;
     /** The prompt's column instead of the full width (the server list's dialogs). */
     narrow?: boolean;
-    /** On the TV a centred card over the dimmed page, its buttons stacked, the action above the safe answer, which keeps the first focus. */
+    /** On the TV and the phone a centred card over the dimmed page, its buttons stacked, the action above the safe answer, which keeps the first focus. */
     card?: boolean;
     dialogOptions?: Record<string, unknown>;
     buttons?: { id: string;
@@ -30,7 +30,7 @@ export const showDesignDialog = (options: DialogOptions) => {
     const close = () => {
         if (!closing) dialogHelper.close(host);
     };
-    const card = !!options.card && layoutManager.tv;
+    const card = !!options.card && ['tv', 'phone'].includes(readEnvironment().device);
     const first = options.buttons?.find(button => button.focus) ?? options.buttons?.[0];
     const buttons = card ? options.buttons?.slice().reverse() : options.buttons;
     mountDialog(host, <DialogContent title={options.title} close={close} narrow={options.narrow || card}>

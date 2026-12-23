@@ -222,11 +222,11 @@ export const videoRangeTypes = (sources: MediaSourceInfo[]): VideoRangeTypes => 
 /** Everything a row shows, worded once for all layouts. */
 export const describeVersion = (version: VersionDto) => {
     const resolution = versionResolution(version);
-    // The label adds the source (`WEB-DL`, `Remux`) when it says more than the resolution alone.
-    const label = version.label && version.label !== resolution ? version.label : null;
+    // The label (`2160p WEB-DL`) adds what it says besides the resolution.
+    const label = version.label?.split(' ').filter(word => word !== version.resolution && word !== resolution).join(' ');
     return {
         resolution,
-        label,
+        label: label && label !== resolution ? label : null,
         video: versionVideo(version),
         audio: versionAudio(version),
         size: formatBytes(version.sizeBytes)
