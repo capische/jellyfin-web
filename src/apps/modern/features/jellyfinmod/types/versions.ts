@@ -67,6 +67,10 @@ export interface VersionsDeleteResult {
     files: VersionRemoveResult[];
     /** Why it stopped before the rest. */
     reason: string | null;
+    /** What deleting the torrents that seeded them freed. */
+    seedingBytesReleased: number;
+    /** Why a torrent that was to go is still there. */
+    seedingReason: string | null;
     /** The disk after it; absent when it could not be read. */
     disk?: DiskSpace | null;
 }

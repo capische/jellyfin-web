@@ -59,8 +59,35 @@ export const listWords = (names: string[]) => (names.length < 2 ? names.join('')
     names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
 
 export const sizeOf = (files: DiskSpaceTitle['files']) => files.reduce((sum, file) => sum + file.sizeBytes, 0);
-/** What removing these files gives back: nothing for one with another hardlink. */
-export const freesOf = (files: DiskSpaceTitle['files']) => sizeOf(files.filter(file => !file.linked));
+/** Whether removing the file leaves its copy in the download folder: another hardlink, whose torrent does not go with it. */
+export const leavesCopy = (file: DiskSpaceTitle['files'][number]) => file.linked && file.seeding !== 'ends';
+/** What removing these files gives back: nothing for one that leaves its copy. */
+export const freesOf = (files: DiskSpaceTitle['files']) => sizeOf(files.filter(file => !leavesCopy(file)));
+
+/** What to do about a copy whose library file went and that is still there: the Queue has the torrent's row unless the client let go of it. */
+export const copyLeftWords = (reason: string, holdDays: number) => {
+    if (reason === 'copy_left') return 'The download client ended the seeding but left the copy in the download folder. Delete it there.';
+    if (reason === 'library_file_waits') {
+        return `The library file could not be deleted yet, so its torrent seeds on and the copy in the download folder stays. Remove it in the Queue after ${holdDays} days.`;
+    }
+    return 'Its torrent could not be deleted, so the copy in the download folder is still there. Remove it in the Queue.';
+};
+
+/** Why a copy stays although it is seeded by a pack: another part of the pack is in use. */
+const PACK_STAYS = { kept: 'A kept file is in the same pack', used: 'The library still uses another part of its pack' };
+
+/** What removing these files does to the copy in the download folder, or null when there is none (ds.t31). */
+export const copyWords = (files: DiskSpaceTitle['files']) => {
+    if (files.some(file => file.seeding === 'ends')) return 'Still seeding: removing it also ends the seeding';
+    const stays = files.filter(leavesCopy);
+    const why = stays.find(file => file.seeding)?.seeding;
+    const nothing = freesOf(files) === 0;
+    if (why === 'kept' || why === 'used') {
+        return PACK_STAYS[why] + ', so its copy in the download folder stays' + (nothing ? ': removing it here frees nothing' : '');
+    }
+    if (!stays.length || !nothing) return null;
+    return (why ? 'Still seeding, so its copy' : 'Its copy') + ' in the download folder stays: removing it here frees nothing';
+};
 
 /** `1080p WEB-DL` as everywhere (constants/quality). */
 export const titleQuality = (title: DiskSpaceTitle) => qualityName(title.quality) || qualityLabel(title.resolution, null);

@@ -10,7 +10,7 @@ import Page from 'components/Page';
 import { useApi } from 'hooks/useApi';
 
 import { deleteVersions, getDiskSpaceTitles } from '../api/modApi';
-import { doesNotFit, filesWord, formatDisk, freesOf, listWords, seasonName, sizeOf, type SpaceGoal, spaceGoalOf, spaceLeft, spaceShort, titleName,
+import { copyLeftWords, copyWords, doesNotFit, filesWord, formatDisk, freesOf, listWords, seasonName, sizeOf, type SpaceGoal, spaceGoalOf, spaceLeft, spaceShort, titleName,
     titleQuality, titleWords } from '../constants/diskSpace';
 import { refusedWords } from '../constants/versions';
 import { Button } from '../design/Controls';
@@ -41,9 +41,13 @@ interface Outcome {
     /** How many files are being removed now. */
     running?: number;
     stopped?: string;
+    /** What the torrents that went with them gave back. */
+    seedFreed?: number;
+    /** Why a copy that was to go is still there. */
+    copyLeft?: string;
 }
 
-const freedBy = (gone: Gone[]) => gone.reduce((sum, item) => sum + item.freed, 0);
+const freedBy = ({ gone, seedFreed = 0 }: Outcome) => gone.reduce((sum, item) => sum + item.freed, seedFreed);
 
 const posterOf = (api: Api, title: DiskSpaceTitle) => (title.imageItemId ?
     api.basePath + '/Items/' + encodeURIComponent(title.imageItemId) + '/Images/Primary?fillHeight=180&quality=90' : undefined);
@@ -58,6 +62,18 @@ const staysWords = (title: DiskSpaceTitle, one: boolean) => {
 
 const withRow = (list: DiskSpaceTitles, fresh: DiskSpaceTitle): DiskSpaceTitles =>
     ({ ...list, items: list.items.map(item => (keyOf(item) === keyOf(fresh) ? fresh : item)) });
+
+/** The row after its torrent turned out not to be deletable, which the list cannot always tell: the next press leaves it alone. */
+const withoutEnding = (title: DiskSpaceTitle): DiskSpaceTitle =>
+    ({ ...title, files: title.files.map(file => (file.seeding === 'ends' ? { ...file, seeding: 'stays' as const } : file)) });
+
+/** The question's word on the torrent that seeds the files: that it goes too, or why its pack stays. */
+const seedingWords = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
+    if (files.some(file => file.seeding === 'ends')) {
+        return ` It is still seeding, so the torrent and its copy in the download folder are deleted too${title.beforeGoal ? ', before its seeding goal is met' : ''}.`;
+    }
+    return files.some(file => file.seeding === 'kept' || file.seeding === 'used') ? ` ${copyWords(files)}.` : '';
+};
 
 /** The one question before a row's files go: what is deleted for good, what stays, and that a refusal ends it. */
 const askRemoval = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
@@ -76,6 +92,7 @@ const askRemoval = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
     }
     let text = `${what} deleted permanently and cannot be recovered. ${one ? 'Its' : 'Their'} folder, artwork, subtitles and NFO stay, and ${staysWords(title, one)}.`;
     if (!one) text += ' If one cannot be removed, for example because it is playing, removal stops there and says so.';
+    text += seedingWords(title, files);
     if (!title.lastCopy && kept === 0) text += ' Its other copies stay.';
     if (kept > 0) text += kept === 1 ? ' One kept file stays.' : ` ${kept} kept files stay.`;
     let heading = label;
@@ -85,21 +102,27 @@ const askRemoval = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
     return confirm({ title: heading, text: `<b>${escapeHtml(question)}</b><br><br>${escapeHtml(text)}`, confirmText: label, primary: 'delete', card: true });
 };
 
+/** The refusals about the torrent that seeds the files. */
+const BEFORE_ANY = new Set(['client_unreachable', 'seeding_copy_stays']);
+
 /** Deletes the files for good through the guarded removal, which stops at the first that is not removed. */
-const removeFiles = async (api: Api, title: DiskSpaceTitle, files: DiskSpaceFile[], gone: Gone[]): Promise<[Outcome, DiskSpace | null | undefined]> => {
+const removeFiles = async (api: Api, title: DiskSpaceTitle, files: DiskSpaceFile[], before: Outcome): Promise<[Outcome, DiskSpace | null | undefined]> => {
     try {
-        const { files: done, reason, disk } = await deleteVersions(api, title.entryId, files);
+        const { files: done, reason, disk, seedingBytesReleased, seedingReason } = await deleteVersions(api, title.entryId, files);
         const removed = done.map((result, index) => ({
             // Freed only when the plugin says the file itself is deleted.
             file: files[index], freed: (result.deleted && result.physicalBytesReleased) || 0, waits: !result.deleted && !files[index].linked
         }));
-        if (!reason) return [{ gone: [...gone, ...removed] }, disk];
+        const outcome = { gone: [...before.gone, ...removed], seedFreed: (before.seedFreed ?? 0) + seedingBytesReleased, copyLeft: seedingReason ?? before.copyLeft };
+        if (!reason) return [outcome, disk];
+        // The torrents are looked at before the first file, so nothing went.
+        if (BEFORE_ANY.has(reason)) return [{ ...outcome, stopped: refusedWords(reason) }, disk];
         // A file Jellyfin did not let go of is among the removed ones, and is where it stopped.
         const at = files[reason === 'reclaimed_native_cleanup_failed' ? removed.length - 1 : removed.length];
         const count = files.length > 1 ? `${removed.length} of ${files.length} removed. ` : '';
-        return [{ gone: [...gone, ...removed], stopped: `${count}Stopped${at?.episode ? ' at ' + at.episode : ''}: ${refusedWords(reason)}` }, disk];
+        return [{ ...outcome, stopped: `${count}Stopped${at?.episode ? ' at ' + at.episode : ''}: ${refusedWords(reason)}` }, disk];
     } catch {
-        return [{ gone, stopped: 'The server did not confirm it. Open this page again to see what is left.' }, null];
+        return [{ ...before, stopped: 'The server did not confirm it. Open this page again to see what is left.' }, null];
     }
 };
 
@@ -117,12 +140,17 @@ const Waiting: FC<{ gone: Gone[]; holdDays: number }> = ({ gone, holdDays }) => 
     return waiting > 0 ? <span className='line'>{formatDisk(waiting)} could not be deleted yet and leaves the disk after {days(holdDays)}</span> : null;
 };
 
+/** The library files went and their copy did not. */
+const CopyLeft: FC<{ outcome: Outcome; holdDays: number }> = ({ outcome, holdDays }) => (outcome.copyLeft ?
+    <span className='line no' role='alert'>{copyLeftWords(outcome.copyLeft, holdDays)}</span> : null);
+
 /** A row whose files are all gone: what that gave back. */
-const RemovedFacts: FC<{ gone: Gone[]; holdDays: number }> = ({ gone, holdDays }) => {
-    const freed = freedBy(gone);
-    const linked = gone.every(item => !item.waits) && freed === 0;
+const RemovedFacts: FC<{ outcome: Outcome; holdDays: number }> = ({ outcome, holdDays }) => {
+    const { gone } = outcome;
+    const freed = freedBy(outcome);
+    const linked = gone.every(item => !item.waits) && freed === 0 && !outcome.copyLeft;
     return <><span className='done'>Removed{freed > 0 && ` · ${formatDisk(freed)} freed`}</span>
-        {linked && <span>· nothing freed: the copy in the download folder stays</span>}<Waiting gone={gone} holdDays={holdDays} /></>;
+        {linked && <span>· nothing freed: the copy in the download folder stays</span>}<Waiting gone={gone} holdDays={holdDays} /><CopyLeft outcome={outcome} holdDays={holdDays} /></>;
 };
 
 /** The second line of a row with files: what it is, then what decides whether to remove it, and why a removal stopped. */
@@ -130,14 +158,13 @@ const RowFacts: FC<{ title: DiskSpaceTitle; left: DiskSpaceFile[]; outcome: Outc
     const others = left.filter(file => !file.kept);
     const kept = left.length - others.length;
     const facts = factsOf(title, left.length);
+    const copy = others.length > 0 ? copyWords(others) : null;
     return <>
         {kept > 0 && <span className='kept'><Icon name='pin' />{others.length ? `${kept} kept` : 'Kept'}</span>}
         <span>{kept > 0 && facts ? '· ' : ''}{facts}</span>
         {title.notFinishedBy.length > 0 && <span>· not finished by {listWords(title.notFinishedBy)}</span>}
-        {others.length > 0 && freesOf(others) === 0 && <span className='line'>
-            {title.seeding ? 'Still seeding, so its copy' : 'Its copy'} in the download folder stays: removing it here frees nothing
-        </span>}
-        <Waiting gone={outcome.gone} holdDays={holdDays} />
+        {copy && <span className='line'>{copy}</span>}
+        <Waiting gone={outcome.gone} holdDays={holdDays} /><CopyLeft outcome={outcome} holdDays={holdDays} />
         {outcome.stopped && <span className='line no' role='alert'>{outcome.stopped}</span>}
     </>;
 };
@@ -184,7 +211,7 @@ const SpaceRow: FC<RowProps> = ({ api, title, outcome, holdDays, onRemove }) => 
     const name = 'Remove ' + titleWords(title);
     let facts = <RowFacts title={title} left={left} outcome={outcome} holdDays={holdDays} />;
     if (running) facts = <span role='status'>Removing{running > 1 && ` ${running} files`}…</span>;
-    else if (done) facts = <RemovedFacts gone={gone} holdDays={holdDays} />;
+    else if (done) facts = <RemovedFacts outcome={outcome} holdDays={holdDays} />;
     const stop = tv ? { role: 'button', tabIndex: 0, 'aria-label': done ? titleWords(title) + ', removed' : name, 'aria-disabled': off, onClick: press, onKeyDown: key } : {};
     return <div className={classNames('jfmod-crow', { removed: done, focusable: tv })} data-jfmod-space={keyOf(title)} {...stop}>
         <Poster className='th' icon={title.mediaType === 'movie' ? 'movie' : 'tv'} decoding='async' src={posterOf(api, title)} />
@@ -290,19 +317,19 @@ const FreeUpSpacePage: FC = () => {
     const onRemove = useCallback((title: DiskSpaceTitle) => {
         if (!api || pending.current) return;
         const key = keyOf(title);
-        const { gone } = outcomes[key] ?? NOTHING;
-        const files = removable(title).filter(file => !gone.some(item => item.file.bindingId === file.bindingId));
+        const before = { ...outcomes[key] ?? NOTHING, stopped: undefined };
+        const files = removable(title).filter(file => !before.gone.some(item => item.file.bindingId === file.bindingId));
         if (!files.length) return;
         pending.current = true;
         const report = (outcome: Outcome) => setOutcomes(current => ({ ...current, [key]: outcome }));
         askRemoval(title, files).then(async () => {
-            report({ gone, running: files.length });
-            const [outcome, disk] = await removeFiles(api, title, files, gone);
+            report({ ...before, running: files.length });
+            const [outcome, disk] = await removeFiles(api, title, files, before);
             report(outcome);
             if (disk) setDiskNow(disk);
             // It stopped: the row is read again, since a file that is not the one it showed must not be offered as it was.
             const fresh = outcome.stopped ? (await getDiskSpaceTitles(api)).items.find(item => keyOf(item) === key) : null;
-            if (fresh) setList(current => current && withRow(current, fresh));
+            if (fresh) setList(current => current && withRow(current, outcome.stopped === refusedWords('seeding_copy_stays') ? withoutEnding(fresh) : fresh));
         }).catch(() => undefined).finally(() => {
             pending.current = false;
         });
@@ -325,7 +352,7 @@ const FreeUpSpacePage: FC = () => {
         content = <p className='jfmod-for' role='status'>The folder downloads go to cannot be found, so it is not known which files to remove to make room.
             Check the download client in Settings.</p>;
     } else {
-        const freed = Object.values(outcomes).reduce((sum, outcome) => sum + freedBy(outcome.gone), 0);
+        const freed = Object.values(outcomes).reduce((sum, outcome) => sum + freedBy(outcome), 0);
         const holds = 'the disk that holds ' + listWords(list.disk.libraries);
         const ordered = recent ? list.items.slice().reverse() : list.items;
         const watched = ordered.filter(title => title.watchedAt);

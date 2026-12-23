@@ -17,10 +17,15 @@ export interface DiskSpaceFile {
     /** `S01E02`; null for a movie. */
     episode: string | null;
     sizeBytes: number;
-    /** The file has another hardlink, so removing it here frees nothing. */
+    /** The file has another hardlink, so removing it here frees nothing unless its torrent goes with it. */
     linked: boolean;
     /** An administrator's Keep refuses its removal. */
     kept: boolean;
+    /**
+     * What removing the row does to the torrent that still seeds the file: it is deleted with its copy (`ends`), or stays because a
+     * kept file of the row is part of it (`kept`), the library uses another part (`used`), or it may not be deleted (`stays`).
+     */
+    seeding: 'ends' | 'kept' | 'used' | 'stays' | null;
 }
 
 /** One movie, or one season of a series. */
@@ -38,7 +43,8 @@ export interface DiskSpaceTitle {
     addedAt: string | null;
     /** Users who started it and have some of it left. */
     notFinishedBy: string[];
-    seeding: boolean;
+    /** A torrent that ends with the row has not met its seeding goal. */
+    beforeGoal: boolean;
     /** Nothing of it is left once its files that are not kept are removed, on any disk. */
     lastCopy: boolean;
     files: DiskSpaceFile[];

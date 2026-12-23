@@ -279,7 +279,7 @@ export const removeVersion = async (api: Api, entryId: string, bindingId: string
 /** Administrator-only. Deletes these files of one title for good, in order, up to the first that is refused (the Free Up Space page). */
 export const deleteVersions = async (api: Api, entryId: string, files: DiskSpaceFile[]): Promise<VersionsDeleteResult> => {
     const url = api.basePath + BASE + '/Entries/' + encodeURIComponent(entryId) + '/Versions/Delete';
-    const body = { files: files.map(({ bindingId, confirm }) => ({ bindingId, confirm })) };
+    const body = { files: files.map(({ bindingId, confirm, seeding }) => ({ bindingId, confirm, endsSeeding: seeding === 'ends' })) };
     // A 409 is an answer too: what was removed before it stopped, and why.
     return (await api.axiosInstance.post<VersionsDeleteResult>(url, body, {
         headers: authorization(api), validateStatus: status => (status >= 200 && status < 300) || status === 409
