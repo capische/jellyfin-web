@@ -906,10 +906,12 @@ disk (user decisions 2026-10-02: 0.1.0.0 never deletes downloaded files; a clean
 for a later version). An unreachable client answers 503 `client_unreachable` and nothing changes. `blocklist` stores the infohash so later searches reject it as `blocklisted`. Library
 files are never deleted by this route. Other refusals: 409 `not_in_queue`,
 `seed_release_in_progress`, `client_missing`.
-With `deleteFiles` as well (user, 2026-10-26) the client deletes what the torrent downloaded instead, only while nothing of it may
-be in a library: no import of its grab or infohash linked, bound or reached a linking state, no seed release of either, and no
+With `deleteFiles` as well (user, 2026-10-26) the client deletes what the torrent downloaded instead, only while the library uses none of
+it: no import of its grab or infohash linked, bound or reached a linking state, and no
 file at a destination an import recorded (the destination is recorded before the link is made, so a link that failed leaves
-nothing there; any file there, or a path that cannot be read, counts; 2026-10-29). Otherwise, and for a file linked elsewhere,
+nothing there; any file there, or a path that cannot be read, counts; 2026-10-29). An import with a seed release is judged by its library
+file alone: once that is gone, or is another file, for every import of the torrent, a row that only seeds may be deleted (ds.t31, user,
+2026-12-23). Otherwise, and for a file linked elsewhere,
 data outside the mapped folder or a torrent JellyfinMod did not add, 409 `delete_not_allowed` with nothing changed.
 Administrators' queue rows carry `canDeleteFiles` (2026-10-29, additive), the first of those tests, read for every row at once,
 so a page offers the delete only where it is accepted; null for a held grab and absent for other users.
@@ -946,9 +948,14 @@ user who is no administrator gets only the names of their own libraries and only
 `GET /JellyfinMod/DiskSpace/Titles` — administrators only (it names other users' plays). `disk`, `holdDays` (how long a removed file
 that was not deleted at once waits) and `items`: one per movie and per season with files on that disk, by the newest play of any user
 (`watchedAt`, longest ago first), then the never-watched ones by `addedAt`. Each has `entryId`, `mediaType`, `title`, `year`,
-`seasonNumber`, `imageItemId`, `quality`, `resolution`, `notFinishedBy` (users who started it and have some left), `seeding`,
-`lastCopy` (removing its files that are not kept leaves the movie or the season without any, on any disk) and
-`files[]`: `bindingId`, `confirm` (names this very file), `episode`, `sizeBytes`, `linked` (another hardlink: removing it frees nothing) and `kept`. Files hidden from the
+`seasonNumber`, `imageItemId`, `quality`, `resolution`, `notFinishedBy` (users who started it and have some left), `beforeGoal` (a
+torrent that ends with it has not met its seeding goal), `lastCopy` (removing its files that are not kept leaves the movie or the season without any, on any disk) and
+`files[]`: `bindingId`, `confirm` (names this very file), `episode`, `sizeBytes`, `linked` (another hardlink: removing it
+frees nothing unless its torrent goes too), `kept` and `seeding`: what removing the row's files does to the torrent that seeds this one
+(ds.t31). `ends`: it is deleted with its copy; `kept`: a kept file of the row is part of it, so all of it stays; `used`: the library uses
+another part, or an import of it is open; `stays`: it may not be deleted (not added by JellyfinMod, linked elsewhere, inside a library);
+null: no torrent seeds it. The client is read at most once a minute for it; a client that does not answer still gives `ends`, and the
+delete below refuses. Files hidden from the
 user by their own tags or rating are not listed, and `items` is empty while `disk.downloads` is false. Read-only.
 
 `POST /JellyfinMod/Entries/{id}/Versions/Delete` — administrators only (ds.t28, the Free Up Space page). Deletes files of one title for
@@ -956,9 +963,17 @@ good, in the order given: `{"files":[{"bindingId":"…","confirm":"…"}]}`, 400
 hidden from the user. Each file goes through the whole of Remove (Versions v1) with its own checks, locks and record, and is then
 deleted from the quarantine, no other entry with it.
 
+`"endsSeeding":true` on a file (what `seeding: "ends"` was confirmed as; ds.t31) also has the client delete the torrent that seeds it, with
+its data, once every library file of that torrent is gone, by the Queue's own removal (`DELETE …/Queue/{id}` with `deleteFiles`) and all its
+checks. The same checks run before the first file goes: 409 `client_unreachable` or `seeding_copy_stays` with `files` empty and nothing
+changed. Without it the torrent is left alone. `seedingBytesReleased` is what that freed, counted once the client confirmed and the
+files are gone; `seedingReason` says why a copy is still there after its library files went, or null: `client_unreachable` or
+`delete_not_allowed` (its Queue row stays and can be removed there, as after a restart between the two), `copy_left` (the client let go
+of the torrent and left the file), `library_file_waits` (a library file was removed with `deleted: false`, so the torrent was not touched).
+
 ```json
 {"files":[{"bindingId":"…","logicalBytesUnlinked":64000000,"physicalBytesReleased":64000000,"state":"none","monitored":false,"deleted":true}],
- "reason":null,"disk":{"totalBytes":3936818806784,"freeBytes":222227042304,"toDownloadBytes":0,"libraries":["Movies"],"downloads":true}}
+ "reason":null,"seedingBytesReleased":0,"seedingReason":null,"disk":{"totalBytes":3936818806784,"freeBytes":222227042304,"toDownloadBytes":0,"libraries":["Movies"],"downloads":true}}
 ```
 
 It stops at the first file that is not removed: 409 with the same body, `files` the ones removed before it and `reason` one of Remove's;

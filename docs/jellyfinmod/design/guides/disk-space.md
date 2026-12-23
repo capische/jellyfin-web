@@ -1,7 +1,8 @@
 # Disk space
 
 **Status:** design approved by the user 2026-12-22 (workspace `reviews/disk-space/mockup`); ds.t27, first look passed the same day
-(computer and TV); ds.t28 (deleted at once) and gate 2 (phone, touch tablet, light theme on every layout), built, not accepted; the order's icons and the full-width bar (ds.t30) approved by the user 2026-12-23 (workspace `reviews/disk-space/order/icons`), built, not accepted. Code: `design/DiskLine.tsx`, `integration/notEnoughSpace.tsx`,
+(computer and TV); ds.t28 (deleted at once) and gate 2 (phone, touch tablet, light theme on every layout), built, not accepted; the order's icons and the full-width bar (ds.t30) approved by the user 2026-12-23 (workspace `reviews/disk-space/order/icons`), built, not accepted; removing what still seeds
+(ds.t31, words only; the user, 2026-12-23), built, not accepted. Code: `design/DiskLine.tsx`, `integration/notEnoughSpace.tsx`,
 `routes/FreeUpSpacePage.tsx`, `constants/diskSpace.ts`, `design/_diskSpace.scss`; the picker's part in
 `components/ReleasePickerDialog.tsx`. Every length is a step of the golden scale (`--jfmod-s<n>`, B 18 px / TV 24.2 px); Bφ^-0.5
 is 0.786 B. Exceptions: 2:3 posters, the 40 px target.
@@ -53,7 +54,12 @@ download anyway.
   keeps the page at its top.
   Phone: names wrap, no date column, no hover ground; Back to Get a Release as wide as the page.
 - **Second line:** the pin and *Kept* (the bin at 45 %, refused), *6 episodes · 576p DVD*, *not finished by Anna* (started, some of
-  it left), and for a file with another hardlink *Its copy in the download folder stays: removing it here frees nothing*.
+  it left), and what becomes of a copy in the download folder (`copyWords`):
+  - *Still seeding: removing it also ends the seeding*: its torrent goes too, so the size is the full one, without *frees 0*.
+  - *A kept file is in the same pack* (or *The library still uses another part of its pack*)*, so its copy in the download folder stays:
+    removing it here frees nothing*, with *frees 0*.
+  - *Its copy in the download folder stays: removing it here frees nothing* for any other hardlink, *Still seeding, so its copy …* when its
+    torrent may not be deleted. With *frees 0*.
 - **Removed:** the row at 61.8 %, a green check, *Removed · 4.4 GB freed*, or *Removed · nothing freed: the copy in the download folder
   stays*.
 
@@ -63,6 +69,17 @@ delete the files it takes out (`POST …/Versions/Delete`), naming each as it li
 read again. The folder, artwork, subtitles and NFO stay. Freed is said only when the plugin says
 the file is deleted; when it could not delete it, the row says *700 MB could not be deleted yet and leaves the disk after 7 days*
 (`holdDays`): the plugin's daily clean-up takes it then, up to a day later.
+
+**What still seeds** (ds.t31; the user, 2026-12-23: "seeding should not prevent me from removing"). Only here and in the Queue, by the
+administrator's own press; retention, upgrades, Replace and Remove This Version respect the seeding goals. The question adds *It is still
+seeding, so the torrent and its copy in the download folder are deleted too*, and *before its seeding goal is met* when that is so; for a
+pack that stays, the row's own sentence. *Freed* counts the copy only once the client confirmed and the files are gone. Before anything
+goes: *It is still seeding and the download client does not answer, so nothing was removed. Try again when it is back.*, or *Its torrent
+cannot be deleted from here, so nothing was removed. Removing it now leaves the copy in the download folder.*, and then the next press
+does that. After the library's files went, on the removed row in error ink: *Its torrent could not be deleted, so the copy in the download
+folder is still there. Remove it in the Queue.*, or *The download client ended the seeding but left the copy in the download folder.
+Delete it there.*, or, while the library file itself waits in the quarantine, *The library file could not be deleted yet, so its torrent
+seeds on and the copy in the download folder stays. Remove it in the Queue after 7 days.*
 
 **Remove** is Remove This Version, file by file ([buttons-and-row-actions.md](buttons-and-row-actions.md)). Both
 questions say the files are *deleted permanently and cannot be recovered*, and that the folder, artwork, subtitles and NFO stay. A

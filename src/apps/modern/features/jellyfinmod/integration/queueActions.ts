@@ -77,9 +77,41 @@ const libraryWord = (row: QueueRow) => {
     return row.episode ? 'The episode stays in your library.' : 'The film stays in your library.';
 };
 
-/** Stop Seeding (D122): no delete, no blocklist; its file is the library's under a second name. */
-const seedingPlan = (row: QueueRow): RemovalPlan => {
+/** How much is on disk: `3.1 GB`, from the client's bytes or the progress of the size. */
+const downloadedWords = (row: QueueRow) => {
+    if (row.downloadedBytes !== null) return formatBytes(row.downloadedBytes);
+    return row.progress !== null && row.sizeBytes !== null ? formatBytes(row.progress * row.sizeBytes) : null;
+};
+
+/** Delete the Download, and for a failure Keep the Files (D121). */
+const deleteChoices = (row: QueueRow, underWay: boolean): RemovalChoice[] => {
+    const client = clientName(row);
+    const downloaded = downloadedWords(row);
+    let what = 'what it downloaded.';
+    if (downloaded) what = underWay ? 'the ' + downloaded + ' downloaded so far.' : 'its ' + downloaded + '.';
+    const choices: RemovalChoice[] = [{ id: 'delete', name: 'Delete the Download', red: true, text: client + ' removes the torrent and deletes ' + what }];
+    if (!underWay) {
+        const kept = downloaded ? 'the ' + downloaded : 'what it downloaded';
+        choices.push({ id: 'keep', name: 'Keep the Files', text: client + ' removes the torrent; ' + kept + ' stays in the download folder.' });
+    }
+    return choices;
+};
+
+/**
+ * Stop Seeding (D122): no blocklist, and no delete while its file is the library's under a second name. Once the library has none of
+ * it (`canDeleteFiles`), its download may be deleted too (ds.t31).
+ */
+const seedingPlan = (row: QueueRow, refused: string | null): RemovalPlan => {
     const figures = row.seeding ? seedingFacts(row.seeding).figures : null;
+    if (canDeleteFiles(row)) {
+        // Refused all the same (its copy is linked elsewhere): the library still has none of it, so only the delete goes.
+        const choices = deleteChoices(row, false).filter(choice => !refused || choice.id !== 'delete');
+        return {
+            title: 'Stop Seeding', question: 'Stop seeding ' + queueRowTitle(row) + ' now?',
+            facts: [{ html: escapeHtml(['Not in your library any more', figures].filter(Boolean).join(' · ')) }], notes: [seedingNote(row.seeding), ...(refused ? [refused] : [])],
+            choices: [...choices, { id: 'cancel', name: 'Keep Seeding' }], blocklist: false
+        };
+    }
     const files = row.seeding?.libraryLinkPresent === false ?
         'Its file stays in the download folder; it is not deleted from here.' :
         'Nothing to delete: the seeding file and the library file are one file under two names (a hardlink), so it takes no extra space.';
@@ -106,12 +138,6 @@ const inLibrary = (episode: { importState: string | null; reason: string | null 
     && (IN_LIBRARY.has(episode.importState) || (episode.importState === 'blocked' && !!episode.reason && BLOCKED_AFTER_LINK.has(episode.reason)));
 
 const importedEpisodes = (row: QueueRow) => row.pack?.episodes.filter(inLibrary).length ?? 0;
-
-/** How much is on disk: `3.1 GB`, from the client's bytes or the progress of the size. */
-const downloadedWords = (row: QueueRow) => {
-    if (row.downloadedBytes !== null) return formatBytes(row.downloadedBytes);
-    return row.progress !== null && row.sizeBytes !== null ? formatBytes(row.progress * row.sizeBytes) : null;
-};
 
 /** The waiting episodes' own files together (P5.FU3), when the plugin sends each one's progress. */
 const waitingPercent = (waiting: NonNullable<QueueRow['pack']>['episodes']) => {
@@ -149,20 +175,6 @@ const keptNote = (row: QueueRow, refused: string | null) => {
         + (imported > 0 && others > 0 ? ' What the other ' + others + ' episodes downloaded stays in the download folder.' : '');
 };
 
-/** Delete the Download, and for a failure Keep the Files (D121). */
-const deleteChoices = (row: QueueRow, underWay: boolean): RemovalChoice[] => {
-    const client = clientName(row);
-    const downloaded = downloadedWords(row);
-    let what = 'what it downloaded.';
-    if (downloaded) what = underWay ? 'the ' + downloaded + ' downloaded so far.' : 'its ' + downloaded + '.';
-    const choices: RemovalChoice[] = [{ id: 'delete', name: 'Delete the Download', red: true, text: client + ' removes the torrent and deletes ' + what }];
-    if (!underWay) {
-        const kept = downloaded ? 'the ' + downloaded : 'what it downloaded';
-        choices.push({ id: 'keep', name: 'Keep the Files', text: client + ' removes the torrent; ' + kept + ' stays in the download folder.' });
-    }
-    return choices;
-};
-
 /** The choices (D121, D123): Delete the Download where it may, else a removal keeping the files; then the safe one. */
 const removalChoices = (row: QueueRow, underWay: boolean, deletable: boolean): RemovalChoice[] => {
     let choices: RemovalChoice[];
@@ -181,7 +193,7 @@ const removalChoices = (row: QueueRow, underWay: boolean, deletable: boolean): R
 
 /** The plan of the dialog for a row (D119–D123); `refused` is the plugin's sentence when it refused a delete. */
 const removalPlan = (row: QueueRow, refused: string | null): RemovalPlan => {
-    if (row.state === 'seeding') return seedingPlan(row);
+    if (row.state === 'seeding') return seedingPlan(row, refused);
     const underWay = UNDER_WAY_STATES.has(row.state);
     const deletable = !refused && canDeleteFiles(row);
     const facts: RemovalPlan['facts'] = [];
