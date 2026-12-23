@@ -5,7 +5,7 @@ import React, { type FC } from 'react';
  * own layout, so it stands where the real part will and nothing moves when that part arrives. Widths are φ steps of B near the
  * usual control's; heights are the control's own.
  */
-export const RatingsPlaceholder: FC = () => <span className='jfmod-metaRatings'><span className='rgwrap'><i className='jfmod-ph jfmod-phRatings' /></span></span>;
+export const RatingsPlaceholder: FC = () => <span className='rgwrap jfmod-phHold'><i className='jfmod-ph jfmod-phRatings' /></span>;
 
 export const ActionsPlaceholder: FC = () => <div className='actbar jfmod-split jfmod-phActions'><i className='jfmod-ph' /></div>;
 
@@ -19,7 +19,7 @@ export const TextPlaceholder: FC<{ lines: number }> = ({ lines }) => <div classN
     {Array.from({ length: lines }, (_, index) => <div key={index} className='jfmod-phLine'>&nbsp;<i className='jfmod-ph' /></div>)}</div>;
 
 /** Cast under a movie. */
-export const CastPlaceholder: FC = () => <div className='sect plain' aria-hidden='true'>
+export const CastPlaceholder: FC = () => <div className='sect plain' aria-hidden='true' style={{ pointerEvents: 'none' }}>
     <h2 className='rowt'>Cast</h2>
     <div className='ds-rowframe'><div className='rowx'>{Array.from({ length: 10 }, (_, index) => <div key={index} className='cell c'>
         <div className='tile'><span className='post sk' /></div></div>)}</div></div>

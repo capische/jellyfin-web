@@ -13,8 +13,8 @@ import NativeEntryDetails, { mediaSourcesKey } from '../components/NativeEntryDe
 import { redesignedPage } from '../design/Root';
 import { TITLE_REFRESH } from '../design/titleModel';
 import { TITLE_FOLLOW } from './followEpisode';
-import { clearTitleFirst, firstFrame, titleFirst } from './titleFirst';
-import { keepTitle, keptTitle } from './titlePreload';
+import { clearTitleFirst, firstFrame, openMore, titleFirst } from './titleFirst';
+import { keepTitle, keptTitle, sameAsKept } from './titlePreload';
 import { nativeRatingTitle } from '../utils/ratingLinks';
 import NativeRatingsLine, { prefetchItemRatings } from '../components/NativeRatingsLine';
 import TraktIndicator from '../components/TraktIndicator';
@@ -289,7 +289,7 @@ export default function initializeNativeEntryDetails(view, params) {
         // type comes from the page's facts or the card it was opened from, else with the item. The rest is built once it is painted.
         const opening = known?.Type ?? openedType(params.id);
         titleFirst(params.id, opening, client);
-        const fullItem = itemRead(client, userId, params.id);
+        const fullItem = itemRead(client, userId, params.id).then(item => sameAsKept(client, item));
         // The plugin rates only movies and series (Ratings/Items answers a season, an episode or a person with none): a redesigned
         // season's and episode's page shows its series' ratings (ds.t29), the others read none (Codex Astra's performance review, A1).
         // The ratings' links take the series' own ids from its item where it is held, else from its entry, which the row reads anyway.
@@ -400,6 +400,7 @@ export default function initializeNativeEntryDetails(view, params) {
             ownRow: redesignedPage(item?.Type) && !!item?.SeriesId,
             view
         }, mount);
+        openMore();
     }
     /**
      * An episode's page moved along its row (ds.t29, `followEpisode.ts`): it is that episode's now. Only what hangs on the item is

@@ -1,11 +1,19 @@
 import { renderComponent } from 'utils/reactUtils';
 import { TitlePage, clearTitleSlots } from '../design/TitlePage';
 import { setTitleSources } from '../design/titleModel';
-import { clearTitleFirst } from './titleFirst';
+import { clearTitleFirst, takeTitleFirst } from './titleFirst';
 import { TITLE_STOCK, TITLE_TYPES } from './titleOpening';
 import type { BaseItemDto, MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client';
 
 const visits = new WeakMap<HTMLElement, { type: string; art: string; item?: BaseItemDto; host: HTMLElement; unmount: () => void; cleanup?: () => void }>();
+
+/** A page with no first frame (a phone's, a person's, an entry's), or one whose first frame has gone. */
+const drawPage = (view: HTMLElement, type: string, art?: string, item?: BaseItemDto) => {
+    const host = document.createElement('div');
+    host.className = 'jfmod-dsTitleHost';
+    view.appendChild(host);
+    return { host, unmount: renderComponent(TitlePage, { view, host, type, art, item, onDrawn: () => clearTitleFirst(visits.get(view)?.item?.Id) }, host) };
+};
 
 /** Keep the legacy template as the controller's private state; React owns the painted page. */
 export const titlePage = (view: HTMLElement, type: string, image?: string, sources?: MediaSourceInfo[], item?: BaseItemDto) => {
@@ -28,10 +36,7 @@ export const titlePage = (view: HTMLElement, type: string, image?: string, sourc
         view.dispatchEvent(new CustomEvent('ds-title-update', { detail: { type, art: previous.art, item: previous.item } }));
         return;
     }
-    const host = document.createElement('div');
-    host.className = 'jfmod-dsTitleHost';
-    view.appendChild(host);
-    const unmount = renderComponent(TitlePage, { view, type, art: image ?? '', item, onDrawn: () => clearTitleFirst(visits.get(view)?.item?.Id) }, host);
+    const { host, unmount } = takeTitleFirst(view, type, item) ?? drawPage(view, type, image, item);
     visits.set(view, { type, art: image ?? '', item, host, unmount });
     // Kept while the page is hidden: the controller that drew it ends it (`clearTitlePage`) on a new visit or when the view cache
     // drops the view (Instant pages, ip.4: Back shows the page as it was left).

@@ -3611,7 +3611,54 @@ LG TV, the Codex review. What follows is the record of the earlier forms.
 **ip.23 One request, and a page built ahead, 2026-12-23: approved by the user, in five steps** ("Yes, build all steps and deploy to staging"; Codex Astra's
 answer in the workspace's `reviews/tv-one-request/ANSWER.md`). 1: the TV's opening report times each step that measures the page and tells the first
 two openings after a start whatever they took. 2: Home's hero asks for its picture at the screen's width, at the title page's own address. 3: one title
-tree, built while its card is selected. 4: one request for Home's first screen. 5: one request for a title. Steps 1 and 2 built (not accepted).
+tree, built while its card is selected. 4: one request for Home's first screen. 5: one request for a title. Steps 1 to 3 built (not accepted).
+
+**ip.23 step 3, one title page built ahead, 2026-12-23: built (not accepted), gate 1.** Web `perf/one-tree`. The first frame's own React root is gone:
+`TitlePage` draws the press and the finished page, and upstream's view comes to it late. A card at rest has its page built in idle time (0.618 s after
+the selection; the head, then the episode row), laid out and unseen outside the document's body; the press shows it, focuses Play, lets it paint, and
+then the held click goes on to the route, whose view takes the same page in. One page at a time. Guide: [title-pages.md](design/guides/title-pages.md)
+(One page, built ahead). Two smaller changes came with it: a series pressed before it was read asks for its episodes and its entry at the press, and
+the route waits for a title's words and picture then (0.236 s at most each).
+
+Local alpha's server, the build before (`e8b31fc876`) and this one in turn from two local ports with the browser's own cache, Playwright Chromium, TV 1920 × 1080 and computer
+1440 × 900, medians in ms from the key press or the click, before → after. First: the first title after a start (3 runs each); series and movie: the later
+ones (6 runs each). Whole: Play, the tracks and the row or the cast stand, with no shape left but the ratings'.
+
+| Rested, CPU | First frame, picture, working Play | Episode row | Whole |
+|---|---|---|---|
+| TV 20×, first | 435 → **94** | 1299 → 94 | 1299 → 805 |
+| TV 20×, series | 284 → **71** | 915 → 72 | 915 → 572 |
+| TV 20×, movie | 146 → **66** | | 1045 → 893 |
+| TV 6×, first | 123 → **25** | 384 → 25 | 384 → 237 |
+| TV 6×, series | 82 → **24** | 285 → 24 | 286 → 196 |
+| TV 6×, movie | 41 → **19** | | 301 → 259 |
+| Computer 20×, first | 477 → **168** | 1697 → 168 | 1697 → 1084 |
+| Computer 20×, series | 348 → **144** | 1357 → 144 | 1357 → 848 |
+| Computer 20×, movie | 156 → **92** | | 1256 → 1133 |
+| Computer 6×, first | 135 → **55** | 523 → 55 | 523 → 330 |
+| Computer 6×, series | 93 → **40** | 371 → 40 | 371 → 273 |
+| Computer 6×, movie | 46 → **21** | | 358 → 311 |
+
+| Pressed at once, TV | Words | Picture | Working Play | Whole |
+|---|---|---|---|---|
+| 20×, first | 550 → 402 | 615 → 503 | 1606 → 1196 | 1678 → 1520 |
+| 20×, series | 379 → 208 | 462 → 326 | 942 → 364 | 1145 → 927 |
+| 20×, movie | 318 → 195 | 383 → 255 | 318 → 195 | 1060 → 1073 |
+| 6×, first | 155 → 115 | 223 → 204 | 443 → 204 | 511 → 423 |
+| 6×, series | 103 → 63 | 188 → 110 | 191 → 85 | 367 → 284 |
+| 6×, movie | 102 → 58 | 161 → 100 | 102 → 58 | 352 → 373 |
+
+A card rested 1 s measures as one rested 3 s (20×: series 323 → 75, movie 152 → 64). Keys along Home's rows, to their paint, median / p90 / longest:
+every 180 to 340 ms at 20× 19/29/41 → 20/31/50 (120 presses each); every 420 to 580 ms 21/30/69 → 22/33/53 (120); every 640 to 800 ms, so that a press lands while a page is being built,
+20/30/41 → **24/53/80** (96), at 6× 14/20/23 → 11/19/24 (48). So a press in the 0.2 s a page is built in can come about 40 ms later at 20× (**open**: it was not to get slower; the page's first style and layout are the next to cut). After 30 titles: script memory 28.7 → 29.2 MB, DOM
+nodes 12018 → 10591, never more than one page ready. A rested series also loads its row's stills.
+
+Found on the way: Home's badges and progress bars showed through the first frame until the view came, and the ring left Play for the same time
+(upstream's click focuses its card); both are gone. The head's plate widened over the picture while the ratings were on their way; it keeps its width. A
+page of a season only the plugin knows (`entryId` and `season`) stayed blank on the computer and the TV; it shows as the older page it is (seen with a
+season number the show does not have; no real one was at hand).
+Left out: the ratings, the Trakt mark and the entry's parts as children of the page's one root (each still mounts the app's full providers), and
+upstream's hidden page, which is still what the whole page waits for (S6.T slices 3 and 5).
 
 **ip.21 How pictures arrive: built, full matrix passed 2026-12-23, not yet reviewed (not accepted).** The user approved the first look
 on staging ("Yes, images load fine, start the remaining BlurHash tests and finish with it"). Added at gate 2: the phone's title pages,

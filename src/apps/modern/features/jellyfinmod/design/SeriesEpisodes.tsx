@@ -362,8 +362,8 @@ export const prefetchSeries = (api: Api, userId: string, page: BaseItemDto, path
     const { chosen, inSeason } = openedOn(page, path);
     const episodes = seriesEpisodesQuery(api, userId, seriesId);
     // Read once: the user data events keep what is held current (`titlePreload.ts`), and the page reads it again as it opens.
-    if (queryClient.getQueryData(episodes.queryKey)) return;
-    queryClient.query(episodes).then(items => {
+    if (queryClient.getQueryData(episodes.queryKey)) return Promise.resolve();
+    return queryClient.query(episodes).then(items => {
         const merged = mergeEpisodes(api.basePath, items, undefined);
         const episode = merged[startIndex(merged, chosen, inSeason)];
         return Promise.all([prefetchCovered(api, userId, seriesId, items),
@@ -409,9 +409,10 @@ export const episodePath = (episode: SeriesEpisode, serverId?: string | null) =>
 /**
  * A title page's episode row, the selected episode, and what its main button does (title-pages.md, ds.t14): a series' page's, and a
  * season's (that season's episodes) and an episode's (the page is the selected episode's, ds.t29). `browse` stands in for a
- * TMDB title's. `path` is the address the page opens at while the window's is still the one before (its first frame).
+ * TMDB title's. `path` is the address the page opens at while the window's is still the one before (its first frame), and `open`
+ * is false until it has come: a page only prepared asks the plugin for nothing to be done.
  */
-export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, path?: string) => {
+export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, path?: string, open = true) => {
     const { api, user } = useApi();
     const userId = user?.Id ?? '';
     const seriesId = rowSeriesId(page);
@@ -458,7 +459,7 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
     const [listDone, setListDone] = useState('');
     const refetchDetail = detail.refetch;
     useEffect(() => {
-        if (!api || !listEntry) return;
+        if (!api || !listEntry || !open) return;
         let live = true;
         const done = () => {
             if (live) setListDone(listEntry);
@@ -467,7 +468,7 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
         return () => {
             live = false;
         };
-    }, [api, listEntry, refetchDetail]);
+    }, [api, listEntry, open, refetchDetail]);
     // Opened from an episode or a season's card on Home, that one starts selected (`seriesEpisodePath`, `seriesSeasonPath`).
     const start = useMemo(() => openedOn(opened, path), [opened, path]);
     const [moved, setMoved] = useState<{ on: typeof start; key: string }>();
@@ -802,7 +803,8 @@ const useTvScreen = (row: React.RefObject<HTMLDivElement>, on: boolean, selected
             return !!own;
         };
         const focus = (event: FocusEvent) => {
-            if (!keyboard) return;
+            // Before the page's view has come, what scrolls is still the page it opened from.
+            if (!keyboard || screen.closest('.jfmod-titleFirst')) return;
             const element = event.target as HTMLElement;
             // The row's own Left or Right (`useTvKeys`): the focus was on a card and is on the next one, so the page is where
             // it was and there is nothing to measure (review 2026-12-12, performance 3: a layout read on every held press).

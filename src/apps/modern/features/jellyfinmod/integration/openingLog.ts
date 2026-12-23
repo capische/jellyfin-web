@@ -46,6 +46,8 @@ interface Opening {
     /** What opened it, and whether its item was read ahead (undefined: a page with no first frame). */
     by: string;
     kept?: boolean;
+    /** How long its page took to build before the press; undefined when it was not built. */
+    ahead?: number;
     frames: LongFrame[];
     observer?: PerformanceObserver;
     last: number;
@@ -68,6 +70,8 @@ export const FIRST_PICTURE = 'first frame, picture';
 /** The steps of the press itself, before that frame can be painted. */
 export const PAGE_LAID_OUT = 'press: the page behind laid out';
 export const FIRST_BUILT = 'press: first frame built and laid out';
+/** The page has all its parts (ip.23: from the press on it is one page, and the last of them come in its place). */
+export const PAGE_WHOLE = 'page whole';
 const EPISODES_DRAWN = 'episodes row drawn';
 const PICTURE = 'first picture loaded';
 const TITLE: Record<string, Look> = {
@@ -126,6 +130,12 @@ const itemAnswered = (opening: Opening) => {
     return entry ? entry.responseEnd : undefined;
 };
 
+/** 0: built, with no controls to time it by (a title with no file). */
+const builtIn = (ms?: number) => {
+    if (ms === undefined) return 'no';
+    return ms ? `in ${Math.round(ms)} ms` : 'yes';
+};
+
 const finish = (why?: string) => {
     const opening = current;
     if (!opening) return;
@@ -148,7 +158,7 @@ const finish = (why?: string) => {
     const chromium = /Chrom\w+\/(\d+)/.exec(navigator.userAgent)?.[1] ?? '?';
     const stalls = opening.stalls.filter(([at]) => at < end);
     const kept = opening.kept ? 'yes' : 'no';
-    const readAhead = opening.kept === undefined ? '' : `, read ahead: ${kept}`;
+    const readAhead = opening.kept === undefined ? '' : `, read ahead: ${kept}, built ahead: ${builtIn(opening.ahead)}`;
     const firstFrame = [FIRST_TEXT, FIRST_PICTURE].filter(part => marks.has(part)).map(part => `${Math.round(marks.get(part)! - start)} ms to the ${part}`);
     const text = [
         `JellyfinMod ${end - start > SLOW_MS ? 'slow ' : ''}opening (TV diagnostic): ${opening.what}`,
@@ -194,6 +204,11 @@ export const openingStep = <T>(name: string, run: () => T): T => {
 /** Whether the title's item was kept as its first frame opened (`titleFirst.tsx`). */
 export const openingKept = (kept: boolean) => {
     if (current?.parts === TITLE) current.kept ??= kept;
+};
+
+/** How long the page was in building before the press, if it was. */
+export const openingAhead = (ms?: number) => {
+    if (current?.parts === TITLE) current.ahead ??= ms;
 };
 
 const look = () => {

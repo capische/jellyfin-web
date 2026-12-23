@@ -6,11 +6,12 @@ import { getItemBackdropImageUrl } from 'lib/jellyfin-apiclient/utils/backdropIm
 import Events from 'utils/events';
 
 import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
+import { replaceEqualDeep } from '@tanstack/react-query';
 import { queryClient } from 'utils/query/queryClient';
 
 import { prefetchNativeEntry } from '../hooks/useEntries';
 import { redesignedPage } from '../design/Root';
-import { episodeItemQuery, prefetchSeries, rowSeriesId } from '../design/SeriesEpisodes';
+import { episodeItemQuery, prefetchSeries, rowSeriesId, seriesEpisodesQuery } from '../design/SeriesEpisodes';
 import { languageNamesQuery } from '../design/TitlePage';
 import { backdropBlur } from '../design/imageReveal';
 import { itemText } from '../design/titleModel';
@@ -27,6 +28,8 @@ import { compactId, opensPath, opensTitle } from './titleOpening';
 const LIMIT = 50;
 /** How long a card stays selected before its title is read: φ⁻² s, more than a step of a held arrow key. */
 const SELECTED_MS = 382;
+/** How long until its page is built from that: φ⁻¹ s, more than a steady step from card to card, which the building would hold up. */
+const BUILD_MS = 618;
 
 /** The image element holds the picture's compressed bytes in the browser's memory; it is decoded only where it is drawn. */
 interface Kept { item: BaseItemDto; picture?: HTMLImageElement }
@@ -75,16 +78,40 @@ export const keptTitle = (client: ApiClient, id: string) => {
     return kept.get(compactId(id))?.item;
 };
 
+/** The item as just read: the kept one itself where nothing in it has changed, so a page built from that is not drawn again (ip.23). */
+export const sameAsKept = (client: ApiClient, item: BaseItemDto) => replaceEqualDeep(keptTitle(client, item.Id ?? ''), item) as BaseItemDto;
+
 /** What the main button of a page with an episode row and a title's track line read besides the item, read ahead once per title (their own caches keep them). */
-const readAround = (client: ApiClient, item: BaseItemDto, path: string) => {
+const readAround = async (client: ApiClient, item: BaseItemDto, path: string) => {
     const api = ServerConnections.getApi(client.serverId());
     if (!api) return;
-    queryClient.query(languageNamesQuery(api)).catch(() => undefined);
+    const names = queryClient.query(languageNamesQuery(api)).catch(() => undefined);
     const seriesId = item.Type === 'Series' || redesignedPage(item.Type) ? rowSeriesId(item) : '';
-    if (!seriesId) return;
     const userId = client.getCurrentUserId();
-    prefetchSeries(api, userId, item, path);
-    void prefetchNativeEntry(api, userId, seriesId);
+    await Promise.all([names, seriesId && prefetchSeries(api, userId, item, path), seriesId && prefetchNativeEntry(api, userId, seriesId)]);
+};
+
+/** A series pressed before it was read: what its main button needs is asked for beside its item, not after it. */
+export const readPressed = (client: ApiClient, id: string) => {
+    const api = ServerConnections.getApi(client.serverId());
+    if (!api) return;
+    const userId = client.getCurrentUserId();
+    queryClient.query(seriesEpisodesQuery(api, userId, id)).catch(() => undefined);
+    void prefetchNativeEntry(api, userId, id);
+};
+
+/** Builds the selected title's page from what has been read, and drops it (`titleFirst.tsx`, ip.23). */
+let page: { build: (client: ApiClient, item: BaseItemDto, path: string) => void; drop: () => void } | undefined;
+export const onTitleSelected = (build: NonNullable<typeof page>['build'], drop: () => void) => {
+    page = { build, drop };
+};
+const buildAhead = async (client: ApiClient, id: string, path: string) => {
+    const item = keptTitle(client, id)!;
+    const rested = new Promise(resolve => {
+        setTimeout(resolve, selectedAt + BUILD_MS - performance.now());
+    });
+    await Promise.all([readAround(client, item, path), rested, kept.get(compactId(id))?.picture?.decode().catch(() => undefined)]);
+    if (selected === id) page?.build(client, keptTitle(client, id) ?? item, path);
 };
 
 const preload = async (client: ApiClient, id: string, path: string) => {
@@ -92,7 +119,7 @@ const preload = async (client: ApiClient, id: string, path: string) => {
     // Kept already, current by the user data events. What it reads around it may not be: a card only passed over kept its item alone.
     if (known) {
         keepTitle(client, known);
-        readAround(client, known, path);
+        await buildAhead(client, id, path);
         return;
     }
     const asked = ownerOf(client);
@@ -100,7 +127,7 @@ const preload = async (client: ApiClient, id: string, path: string) => {
     if (ownerOf(client) !== asked) return;
     shareRead(client, item);
     keepTitle(client, item);
-    if (selected === id) readAround(client, item, path);
+    if (selected === id) await buildAhead(client, id, path);
 };
 
 /**
@@ -139,11 +166,13 @@ function watchUserData(client: ApiClient) {
 }
 
 let selected: string | null = null;
+let selectedAt = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** Nothing is selected any more, or the press has come: the page reads for itself. */
 export const endSelection = () => {
     clearTimeout(timer);
     selected = null;
+    page?.drop();
 };
 
 const select = (target: EventTarget | null) => {
@@ -156,6 +185,7 @@ const select = (target: EventTarget | null) => {
     const client = serverId ? ServerConnections.getApiClient(serverId) : ServerConnections.currentApiClient();
     if (!id || !client?.getCurrentUserId()) return;
     selected = id;
+    selectedAt = performance.now();
     const path = opensPath(target as Element, card!);
     timer = setTimeout(() => {
         preload(client, id, path).catch(() => undefined);

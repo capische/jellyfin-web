@@ -1853,7 +1853,7 @@ html.ds-pointer .jfds.dev-computer .jfmod-titleTop.jfmod-oneLine .jfmod-pathLink
     right: 0;
     bottom: 0;
     left: 0;
-    z-index: 1;
+    z-index: 3; /* Over the marks of the page behind (its cards' are 2). */
     overflow: hidden;
 
     /* The page's own place, under the bar. */
@@ -1864,6 +1864,20 @@ html.ds-pointer .jfds.dev-computer .jfmod-titleTop.jfmod-oneLine .jfmod-pathLink
     /* Its controls work from the first moment (ip.17). */
     .jfds .actbar { pointer-events: auto; }
 }
+
+/* The selected card's page, laid out in its place, unseen until the press (ip.23). Not by `visibility`, which every part would
+   take over again at the press, each with its own transition. */
+.jfmod-titleAhead {
+    z-index: -1;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* The view takes the page in (`takeTitleFirst`): what stands already does not fade in again. */
+.jfmod-dsTitleHost.jfmod-titleMoved .jfds .jfmod-titleTop.jfmod-titleE .jfmod-epRow.estrip[data-ds-section] .erail .cell .capt { animation-duration: 0s; }
+
+/* The ratings' shape, until they take its place. */
+.jfds .jfmod-titleTop .jfmod-metaRatings > [data-ds-slot]:not(:empty) + .rgwrap.jfmod-phHold { display: none; }
 
 .jfmod-titleFirstOn .jfds.loadingportal { display: none; }
 
@@ -1891,6 +1905,9 @@ html.ds-pointer .jfds.dev-computer .jfmod-titleTop.jfmod-oneLine .jfmod-pathLink
     background: var(--paper);
     opacity: 0.65;
 }
+
+/* It counts for the shape's width alone, or the head's plate would widen over the picture meanwhile and darken it (ip.23). */
+.jfds .jfmod-titleTop .jfmod-heroFade .rgwrap.jfmod-rwait { margin-right: calc(var(--jfmod-s4) - var(--jfmod-ratingsReserve, 0em)); }
 
 /* As high as Play's glass (the split row above), with no line box's descent under it: it has no text. */
 .jfds .jfmod-titleTop .jfmod-phActions { vertical-align: top; }

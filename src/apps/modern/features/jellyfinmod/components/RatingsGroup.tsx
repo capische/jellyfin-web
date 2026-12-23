@@ -325,6 +325,7 @@ const useRowLayout = (box: React.RefObject<HTMLElement>, row: () => Element | nu
         const before = target?.getBoundingClientRect().height ?? 0;
         const put = (next: RowLayout) => {
             node.style.minWidth = next.minWidth;
+            node.style.setProperty('--jfmod-ratingsReserve', next.minWidth);
             node.style.display = next.gone ? 'none' : '';
             // A held layout keeps the row as high as it was (a wrapped row included); any other gives the row its own height.
             if (target instanceof HTMLElement) target.style.minHeight = next.held ? before + 'px' : '';

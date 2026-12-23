@@ -45,30 +45,46 @@ export const opensTitle = (target: Element, card: HTMLElement) => {
 /** The address that click opens, when it says more than the title: a series' page on an episode or a season (`Cell.tsx`). */
 export const opensPath = (target: Element, card: HTMLElement) =>
     target.closest('a')?.getAttribute('href') ?? card.getAttribute('data-jfmod-opens') ?? '';
-/** Draws the page's first frame at the press (`titleFirst.tsx`, loaded with the title page's code once Home stands). */
-let drawFirst: ((id: string, type: string | undefined, client: ApiClient, read: Promise<BaseItemDto>, path: string) => void) | undefined;
+/**
+ * Draws the page's first frame at the press (`titleFirst.tsx`, loaded with the title page's code once Home stands). True when it holds the
+ * press until that frame has been painted, and then calls `go`.
+ */
+let drawFirst: ((id: string, type: string | undefined, client: ApiClient, read: Promise<BaseItemDto>, path: string, go: () => void) => boolean) | undefined;
 export const onTitlePressed = (draw: typeof drawFirst) => {
     drawFirst = draw;
 };
-/** The page's item is asked for as the click opens it, not once its view is loaded (ip.7). */
-const readOpened = (target: Element, card: HTMLElement) => {
+/** The page's item is asked for as the click opens it, not once its view is loaded (ip.7). True when the press waits for the first frame. */
+const readOpened = (target: Element, card: HTMLElement, go: () => void) => {
     const id = opensTitle(target, card);
     if (id) titlePressed(id);
     const serverId = card.getAttribute('data-serverid');
     const client = serverId ? ServerConnections.getApiClient(serverId) : ServerConnections.currentApiClient();
-    if (!id || !client) return;
+    if (!id || !client) return false;
     const read: Promise<BaseItemDto> = openItemRead(client, client.getCurrentUserId(), id);
-    drawFirst?.(id, openedType(id), client, read, opensPath(target, card));
+    const held = !!drawFirst?.(id, openedType(id), client, read, opensPath(target, card), go);
     // Upstream's theme music asks for the same item as the page shows (`themeMediaPlayer.js`): it takes this read (ip.15).
     queryClient.query({ ...getItemQuery(ServerConnections.getApi(client.serverId()), id, client.getCurrentUserId()), queryFn: () => read })
         .catch(() => undefined);
+    return held;
 };
+/** What was pressed, while its press goes on to the page after the first frame (ip.23). */
+let going: Element | undefined;
 document.addEventListener('click', event => {
+    if (going && event.target === going) return;
     const card = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-id][data-type]') : null;
     if (!card) return;
     opened = { id: compactId(card.getAttribute('data-id')), type: card.getAttribute('data-type') ?? '', series: compactId(seriesOf(card)) };
     // A click with a modifier opens another tab: this page stays.
-    if (!event.ctrlKey && !event.metaKey && !event.shiftKey) readOpened(event.target as Element, card);
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target as Element;
+    const held = readOpened(target, card, () => {
+        going = target;
+        target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+        going = undefined;
+    });
+    if (!held) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
 }, true);
 export const openedType = (id: string) => {
     if (!opened) return undefined;

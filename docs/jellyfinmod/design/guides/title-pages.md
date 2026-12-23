@@ -279,6 +279,29 @@ are `env(safe-area-inset-left/right)` (the page is `viewport-fit=cover`).
 
 Code: the last block of `design/_golden.scss`, `heroHeight` in `design/Hero.tsx`.
 
+## One page, built ahead (ip.23, 2026-12-23)
+
+**Status: asked for by the user 2026-12-23 ("make sure the page is built before it reaches TV so it's almost immediate to display",
+"Yes, build all steps and deploy to staging"); built, not accepted. The computer and the TV; the phone, the tablet's seasons and episodes and
+the person page keep theirs. Nothing looks different once the page stands; where this section and the next one differ, this one holds.**
+
+- **One page from the press to Back.** A movie's, a series', a season's and an episode's page is drawn once. There is no first frame apart from
+  it, and nothing takes over: the shapes of the parts not known yet are the page's own, and each part comes in its shape's place.
+- **Built while its card is selected.** A card at rest reads its title after φ⁻² s (0.382 s); φ⁻¹ s (0.618 s) after its selection, once
+  that has answered, its page is built in idle time,
+  laid out in its place and unseen (`jfmod-titleAhead`), with its backdrop decoded: the head, the working controls, the tracks and the episode
+  row with its stills. One page at a time; another selection, signing out or another user drops it. It is outside the document's body and
+  `inert`, so the remote never finds its controls. It asks the plugin for nothing to be done and reads nothing at rest.
+- **The press shows it,** focuses Play, lets it paint, and only then opens the address; the page's view takes the same page in, with its focus,
+  its row's place and no second fade of the episodes' names. Back or OK pressed in between are the page's: Back stays on the card.
+- **A press before it is built** draws the head at once from what is known, the row as shapes. A title not read yet has its words and its picture
+  painted first, for 0.236 s (φ⁻³ s) at most each, before the address opens.
+- **What still comes after the press:** the ratings, a movie's cast (its shapes stay until the cast is there), and what stands below the fold.
+  More pressed before the page is whole opens once it is, with all its items.
+- The ratings' waiting stand-in counts for its shape's width alone, so the head's plate no longer darkens the picture for a moment.
+- Code: `integration/titleFirst.tsx` (building, showing and handing over the page, the held press), `integration/titlePreload.ts` (when),
+  `integration/titleOpening.ts` (the press), `integration/titlePage.ts`, `design/TitlePage.tsx` (`view` comes late), the foot of `design/titleTop.scss`.
+
 ## First frame and preload (ip.12–ip.13, 2026-12-20)
 
 **Status: approved by the user 2026-12-20 (the order on the mockup workspace `reviews/title-first/index.html`; "Can you preload when
@@ -337,10 +360,10 @@ after the page has taken over); the page shows it, and the first frame only if i
   it (with its watched state, progress and files, ip.17) and the compressed picture, in memory only; the head's words are worked out
   then, so the press does no Markdown work. A title's first selection also reads the server's language names (once) and, for a
   series, its episodes, its entry and the files of the episode its page will start on; a title kept already reads nothing more.
-  Signing out, or another user or server, empties it. Nothing is decoded before it is drawn.
+  Signing out, or another user or server, empties it. Only the selected title's backdrop is decoded before it is drawn (ip.23).
 - **Kept data stays current:** the server's user data events (watched, progress, favourite) are written into the kept titles, the
   series' episodes and their files, and the visit's own read draws over what was kept.
-- Code: `integration/titleFirst.tsx` (when it stands and goes, its keys), `design/TitleFirst.tsx`, `design/TitlePlaceholder.tsx`,
+- Code: `integration/titleFirst.tsx` (when it stands and goes, its keys), `design/TitlePage.tsx`, `design/TitlePlaceholder.tsx`,
   `design/titleCommands.ts` (the head's commands from the item, also the finished page's), `integration/titlePreload.ts`, the foot
   of `design/titleTop.scss`. Upstream's controller waits through `sharedItemRead.js`.
 

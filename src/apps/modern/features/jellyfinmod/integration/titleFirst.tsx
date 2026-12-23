@@ -1,55 +1,80 @@
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { ApiClient } from 'jellyfin-apiclient';
-import React from 'react';
+import React, { startTransition } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
+import { ApiProvider } from 'hooks/useApi';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { getKeyName } from 'scripts/keyboardNavigation';
+import { queryClient } from 'utils/query/queryClient';
 
 import { redesignedPage } from '../design/Root';
-import { TitleFirst } from '../design/TitleFirst';
+import { hasEpisodeRow } from '../design/titleModel';
+import { giveTitleSlots, TitlePage } from '../design/TitlePage';
 import { knownWithoutFile } from './cardGetRelease';
-import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingKept, openingMark, PAGE_LAID_OUT } from './openingLog';
+import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingAhead, openingKept, openingMark, openingStep, PAGE_LAID_OUT, PAGE_WHOLE } from './openingLog';
 import { holdStockRead } from './sharedItemRead';
 import { compactId, onTitlePressed } from './titleOpening';
-import { endSelection, keptTitle, shareRead, titleArt } from './titlePreload';
+import { endSelection, keepTitle, keptTitle, onTitleSelected, readPressed, sameAsKept, shareRead, titleArt } from './titlePreload';
 
 /**
- * The first frame of a redesigned title page (ip.12: a movie's, a series', a season's or an episode's), over the page until that is drawn: at the press when the card says what
- * opens, else when the page comes. It is a page of its own in the body, so it stands before the route, the template and the page's
- * React are there, and everything else waits until its text has been painted (`firstFrame`, and upstream's controller through
- * `sharedItemRead.js`). The computer and the TV; a phone keeps its page.
+ * A redesigned title page (a movie's, a series', a season's or an episode's on the computer and the TV) is one React tree (ip.23), from
+ * the press to Back. It is built out of sight while its card rests selected, shown at the press over the page left behind, painted, and
+ * only then does the press go on to the route, whose view takes the same tree in (`titlePage.ts`). A press before it is built draws it
+ * then, from what is known (ip.12). Everything else waits until its text has been painted (`firstFrame`, and upstream's controller
+ * through `sharedItemRead.js`). A phone keeps its page.
  */
-interface First {
+interface Tree {
     id: string;
     type: string;
     client: ApiClient;
     /** The address the page opens at: at the press it is not the window's yet. */
     path: string;
     item?: BaseItemDto;
+    /** Over the page left behind until the view takes the page's own element (`host`) out of it. */
+    frame: HTMLElement;
     host: HTMLElement;
     root: Root;
+    /** The same for the page's whole life, so a new draw of it never takes the focus again. */
+    calls: { onControls: () => void; onMore: () => void; onDrawn: () => void };
+    /** Built while its card was selected: when that began, and how long until its controls stood. */
+    ahead?: { start: number; ms?: number };
+    /** It has its episode row, which is built after its head. */
+    rows?: boolean;
+    /** The head's controls stand. */
+    controls?: boolean;
+}
+interface First extends Tree {
+    /** Where the focus was: it goes back there when nothing opened. */
+    from: Element | null;
+    /** Lets the press go on to the route, once the frame has been painted with what is known. */
+    go?: () => void;
     /** Settled once the frame with the text has been painted, and with the picture if that comes soon. */
     painted?: Promise<void>;
+    /** Its view has taken it in; the keys wait until it is whole. */
+    taken?: boolean;
     /** OK was pressed before there was a button to press. */
     pressed?: boolean;
-    /** The first frame's button the remote was last on, for the page's same button to take over (ip.17). */
-    focused?: string;
-    /** More was pressed: the page's own More opens as it takes over, with the page's own items (ip.17). */
+    /** More was pressed: it opens once the page is whole, with the page's own items (ip.17). */
     more?: boolean;
     timer: ReturnType<typeof setTimeout>;
 }
 let first: First | undefined;
+let ahead: Tree | undefined;
 
 const ON = 'jfmod-titleFirstOn';
-const MAIN = 'main';
+const AHEAD = 'jfmod-titleAhead';
+const MOVED = 'jfmod-titleMoved';
+/** As long as the episode names' own fade (`jfmod-epCaption`), which is over by then. */
+const MOVED_MS = 486;
 /** A press that opened nothing after all gives the page back. */
 const OPENS_MS = 1500;
-/** The longest the rest of the page waits for the picture, φ⁻³ s. */
-const PICTURE_MS = 236;
+/** The longest the rest of the page waits for the picture, and the route for the item, φ⁻³ s. */
+const SOON_MS = 236;
 
 /** The next frame has been painted. A hidden window paints none. */
 const nextPaint = () => new Promise<void>(resolve => {
@@ -65,63 +90,132 @@ const pictureShown = async (host: HTMLElement) => {
 
 const opensHere = (id: string) => window.location.hash.startsWith('#/details') && compactId(new URLSearchParams(window.location.hash.split('?')[1]).get('id')) === id;
 
-const draw = (item?: BaseItemDto) => {
-    if (item && first!.item === item) return;
-    first!.item = item;
-    const { host, root, type, client, id, path } = first!;
-    const art = item && titleArt(client, item);
-    const noFile = item?.IsPlaceHolder || knownWithoutFile(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), id);
-    // The page behind takes its own layout first, so a stall says which of the two it is in (`openingLog.ts`, TV only).
-    if (layoutManager.tv && item && !first!.painted) {
-        host.getBoundingClientRect();
-        openingMark(PAGE_LAID_OUT, id);
+/** The page's own classes give it the page's own place under the bar (`_runtime.scss`). */
+const plant = (id: string, type: string, client: ApiClient, path: string): Tree => {
+    const frame = document.createElement('div');
+    frame.className = 'jfmod-titleFirst jfmod-dsTitle';
+    const host = document.createElement('div');
+    host.className = 'jfmod-dsTitleHost';
+    frame.appendChild(host);
+    const tree: Tree = { id: compactId(id), type, client, path, frame, host, root: createRoot(host), calls: {
+        onControls: () => {
+            tree.controls = true;
+            if (tree.ahead) tree.ahead.ms ??= performance.now() - tree.ahead.start;
+            if (ahead === tree) buildRow(tree);
+            if (first?.host === host) toControls();
+        },
+        // Its menu holds items only the whole page adds (Play from Start, versions, ratings), so it opens then.
+        onMore: () => {
+            if (first?.host === host) first.more = true;
+        },
+        onDrawn: () => {
+            if (first?.host === host) whole(first);
+        }
+    } };
+    return tree;
+};
+
+/** Not while the page's React, which can be what ends it, is rendering. */
+const fell = ({ frame, root }: Tree) => {
+    frame.remove();
+    setTimeout(() => root.unmount());
+};
+
+const page = (tree: Tree, view?: HTMLElement) => {
+    const { id, type, client, path, item, host } = tree;
+    const noFile = !!item?.IsPlaceHolder || knownWithoutFile(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), id);
+    return <QueryClientProvider client={queryClient}><ApiProvider>
+        <TitlePage view={view} host={host} type={type} path={path} item={item} art={item && titleArt(client, item)} noFile={noFile} rows={tree.rows} {...tree.calls} />
+    </ApiProvider></QueryClientProvider>;
+};
+
+/** The remote goes to the head's main button. An OK pressed before there was one is what it would have pressed now. */
+const toControls = () => {
+    if (!first || first.taken || !layoutManager.tv || dialogOpen()) return;
+    const main = first.host.querySelector<HTMLElement>('.actbar button.play') ?? first.host.querySelector<HTMLElement>('.actbar button');
+    if (!main) return;
+    openingStep('focus', () => focusManager.focus(main));
+    if (first.pressed && main.matches('button.play:not(.mainb)')) {
+        first.pressed = false;
+        main.click();
     }
-    flushSync(() => root.render(<TitleFirst type={type} path={path} item={item} art={art} tracks={!noFile} host={host} takePress={takePress} pressMore={pressMore} />));
-    if (!item || first!.painted) return;
+};
+
+const draw = (item?: BaseItemDto) => {
+    const tree = first;
+    if (!tree || tree.taken) return;
+    const { host, id, client } = tree;
+    if (tree.item !== item || !host.firstChild) {
+        tree.item = item;
+        // The page behind takes its own layout first, so a stall says which of the two it is in (`openingLog.ts`, TV only).
+        if (layoutManager.tv && item && !tree.painted) {
+            host.getBoundingClientRect();
+            openingMark(PAGE_LAID_OUT, id);
+        }
+        flushSync(() => tree.root.render(page(tree)));
+    }
+    if (!item || tree.painted) return;
     openingMark(FIRST_BUILT, id);
     // A frame that has gone painted nothing, and another title may be opening.
     const painted = (part: string) => {
         if (host.isConnected) openingMark(part, id);
     };
     const text = nextPaint().then(() => painted(FIRST_TEXT));
-    if (!art) {
-        first!.painted = text;
+    if (!titleArt(client, item)) {
+        tree.painted = text;
         return;
     }
     const picture = pictureShown(host).then(() => painted(FIRST_PICTURE));
     // Building the page keeps the browser from drawing: a picture about to come is let in first.
     const enough = new Promise<void>(resolve => {
-        setTimeout(resolve, PICTURE_MS);
+        setTimeout(resolve, SOON_MS);
     });
-    first!.painted = text.then(() => Promise.race([picture, enough]));
+    tree.painted = text.then(() => Promise.race([picture, enough]));
 };
 
 const leave = () => {
     if (first && !opensHere(first.id)) clearTitleFirst();
 };
 
-/** OK pressed early, once: the first frame's controls press it when they are drawn (`TitleFirst.tsx`). */
-const takePress = () => {
-    const pressed = !!first?.pressed;
-    if (first) first.pressed = false;
-    return pressed;
+/** Nothing opened: the page left behind is back, with its focus. */
+const giveBack = () => {
+    const from = first?.from;
+    leave();
+    if (!first && layoutManager.tv && from instanceof HTMLElement && from.isConnected && document.activeElement === document.body) focusManager.focus(from);
 };
 
-/** More pressed on the first frame: its menu holds items only the page adds (Play from Start, versions, ratings), so the page's opens. */
-const pressMore = () => {
-    if (first) first.more = true;
+/** The press goes on to its page: the frame has been painted, or the viewer has pressed again. */
+const letGo = () => {
+    const go = first?.go;
+    if (!first || !go) return;
+    first.go = undefined;
+    first.timer = setTimeout(giveBack, OPENS_MS);
+    const focused = document.activeElement;
+    go();
+    // Upstream's own click focuses the card it was on: the ring stays on the page's button.
+    if (focused instanceof HTMLElement && first?.host.contains(focused)) focusManager.focus(focused);
 };
 
-/** A dialog one of the first frame's controls opened (Watched's confirmation): the keys and the focus are its own. */
+/** A dialog one of the head's controls opened (Watched's confirmation): the keys and the focus are its own. */
 const dialogOpen = () => !!document.querySelector('.dialogContainer > .opened');
 
 /**
- * The remote over the first frame: on its controls OK presses the focused one (once, not while held) and Left and Right move along
+ * The remote until the page is whole: on its head's controls OK presses the focused one (once, not while held) and Left and Right move along
  * them (ip.17); anything else, or before there are controls, would move on the page left behind or open its card again.
  */
 const key = (event: KeyboardEvent) => {
     const name = getKeyName(event);
-    if (!first || !layoutManager.tv || dialogOpen() || !['Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(name)) return;
+    if (!first || !layoutManager.tv || dialogOpen()) return;
+    if (first.go && (name === 'Escape' || name === 'Back')) {
+        // Back before the route has moved: there is nowhere to go back from.
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        giveBack();
+        return;
+    }
+    if (!['Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(name)) return;
+    // A press on the page plays or opens from the page's own address.
+    if (name === 'Enter') letGo();
     const onControls = !!document.activeElement && first.host.contains(document.activeElement) && !!document.activeElement.closest('.actbar');
     if (onControls && (name === 'ArrowLeft' || name === 'ArrowRight' || (name === 'Enter' && !event.repeat))) return;
     event.preventDefault();
@@ -129,65 +223,134 @@ const key = (event: KeyboardEvent) => {
     if (name === 'Enter' && !event.repeat && !first.host.querySelector('.actbar button')) first.pressed = true;
 };
 
-/** Takes the first frame away: that title's only, when one is named. */
+/** The opening is over: a page its view has not taken goes; that title's only, when one is named. */
 export function clearTitleFirst(title?: string | null) {
     if (!first || title && compactId(title) !== first.id) return;
-    const { id, host, root, timer, pressed, focused, more } = first;
+    const ended = first;
     first = undefined;
-    clearTimeout(timer);
+    clearTimeout(ended.timer);
     window.removeEventListener('keydown', key, true);
+    window.removeEventListener('pointerdown', letGo, true);
     window.removeEventListener('popstate', leave);
     window.removeEventListener('hashchange', leave);
     document.removeEventListener('viewbeforeshow', leave);
     document.body.classList.remove(ON);
-    // The page's same button takes the focus the first frame's had, before the frame goes, so the ring never leaves the screen.
-    const page = document.querySelector('.page:not(.hide) .jfmod-dsTitleHost .actbar');
-    const same = focused && page ? Array.from(page.querySelectorAll<HTMLElement>('button')).find(button => button.dataset.dsCommand === focused || (focused === MAIN && button.matches('button.play'))) : undefined;
-    if (same && opensHere(id) && !dialogOpen()) focusManager.focus(same);
-    host.remove();
-    // Not while the page's React, which calls this as it commits, is rendering.
-    setTimeout(() => root.unmount());
-    // OK pressed early plays, as it would have on the button that takes the focus now; it never starts a download nobody has seen
-    // offered.
-    if (pressed && opensHere(id)) document.querySelector<HTMLElement>('.page:not(.hide) .jfmod-dsTitleHost .actbar button.play:not(.mainb):not(.off)')?.click();
-    if (more && opensHere(id)) page?.querySelector<HTMLElement>('button[data-ds-command="btnMoreCommands"]')?.click();
+    if (!ended.taken) fell(ended);
 }
 
+/** The page whose More was pressed before it was whole. */
+let asked: HTMLElement | undefined;
+/** More opens once the page is whole and the plugin's own items are in it (`nativeEntryDetails.js` calls this then). */
+export const openMore = () => {
+    if (!asked?.querySelector('.jfmod-nativeEntryDetails')) return;
+    const host = asked;
+    asked = undefined;
+    if (!host.closest('.hide')) host.querySelector<HTMLElement>('.actbar button[data-ds-command="btnMoreCommands"]')?.click();
+};
+
+/**
+ * The page is whole. OK pressed early plays, as it would have on the button that has the focus now; it never starts a download nobody
+ * has seen offered. More pressed early opens.
+ */
+const whole = ({ id, host, pressed, more }: First) => {
+    openingMark(PAGE_WHOLE, id);
+    clearTitleFirst();
+    if (!opensHere(id)) return;
+    if (pressed) host.querySelector<HTMLElement>('.actbar button.play:not(.mainb):not(.off)')?.click();
+    if (more) asked = host;
+    openMore();
+};
+
+/** The route's view takes the opening title's page in, as it stands; its own element and how to end it. */
+export const takeTitleFirst = (view: HTMLElement, type: string, item?: BaseItemDto) => {
+    const tree = first;
+    if (!tree || tree.taken || !item || compactId(item.Id) !== tree.id) return undefined;
+    tree.taken = true;
+    tree.type = type;
+    tree.item = item;
+    const { host, frame, root } = tree;
+    const focused = document.activeElement;
+    // A moved element starts its animations again: the episodes' names, which stand already, are not faded in twice.
+    host.classList.add(MOVED);
+    setTimeout(() => host.classList.remove(MOVED), MOVED_MS);
+    giveTitleSlots(host, view);
+    // Moving an element also takes its scroll: the computer's episode row stands at the chosen one.
+    const row = host.querySelector('.jfmod-epFrame');
+    const scrolled = row?.scrollLeft;
+    view.appendChild(host);
+    frame.remove();
+    if (row && scrolled) row.scrollLeft = scrolled;
+    // And its focus: back in the same frame, so the ring never leaves the screen.
+    if (focused instanceof HTMLElement && host.contains(focused)) focusManager.focus(focused);
+    flushSync(() => root.render(page(tree, view)));
+    return { host, unmount: () => setTimeout(() => root.unmount()) };
+};
+
+/** What the plugin's and Jellyfin's events keep current while a page is ready, read again if an event may have been missed. */
+const READ_AGAIN = ['SeriesEpisodes', 'CoveredEpisodeFiles', 'EpisodeItem'];
+
 const open = (id: string, type: string | null | undefined, client: ApiClient, path = window.location.hash) => {
+    const ready = ahead?.id === compactId(id) && ahead.type === type && ahead.path === path && ahead.client === client ? ahead : undefined;
+    if (ready) ahead = undefined;
     endSelection();
     if (first?.id === compactId(id)) return;
     clearTitleFirst();
-    if (!redesignedPage(type)) return;
-    const host = document.createElement('div');
-    // The page's own classes give it the page's own place under the bar (`_runtime.scss`).
-    host.className = 'jfmod-titleFirst jfmod-dsTitle';
-    // Which of its buttons the remote is on (the main button has no command of its own on a series).
-    host.addEventListener('focusin', event => {
-        const button = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('.actbar button') : null;
-        if (first?.host === host && button) first.focused = button.matches('button.play') ? MAIN : button.dataset.dsCommand;
-    });
-    const page = document.createElement('div');
-    page.className = 'jfmod-dsTitleHost';
-    host.appendChild(page);
-    document.body.appendChild(host);
-    document.body.classList.add(ON);
-    first = { id: compactId(id), type: type!, client, path, host, root: createRoot(page), timer: setTimeout(leave, OPENS_MS) };
+    if (!redesignedPage(type)) {
+        if (ready) fell(ready);
+        return;
+    }
+    // One whose drawing is still under way is drawn at once instead, the head first.
+    if (ready && !ready.host.firstChild) ready.ahead = undefined;
+    const tree = ready ?? plant(id, type!, client, path);
+    asked = undefined;
+    first = Object.assign(tree, { from: document.activeElement, timer: setTimeout(giveBack, OPENS_MS) });
     window.addEventListener('keydown', key, true);
+    window.addEventListener('pointerdown', letGo, true);
     window.addEventListener('popstate', leave);
     window.addEventListener('hashchange', leave);
     document.addEventListener('viewbeforeshow', leave);
+    document.body.classList.add(ON);
+    tree.frame.classList.remove(AHEAD);
+    tree.frame.removeAttribute('inert');
+    if (!tree.frame.isConnected) document.documentElement.appendChild(tree.frame);
     const kept = keptTitle(client, id);
     openingKept(!!kept);
+    openingAhead(tree.ahead && (tree.ahead.ms ?? 0));
     draw(kept);
+    if (!tree.ahead) return;
+    if (tree.controls) toControls();
+    void first.painted?.then(() => queryClient.refetchQueries({ type: 'active', stale: true, predicate: ({ queryKey }) => READ_AGAIN.includes(String(queryKey[3])) }));
 };
 // At the press: the item's read is under way, and may answer before the page comes.
-onTitlePressed((id, type, client, read, path) => {
+onTitlePressed((id, type, client, read, path, go) => {
     open(id, type, client, path);
     read.then(item => {
         if (first?.id !== compactId(id)) return;
-        shareRead(client, item);
-        draw(item);
+        const now = sameAsKept(client, item);
+        keepTitle(client, now);
+        shareRead(client, now);
+        draw(now);
     }, () => undefined);
+    if (first?.id !== compactId(id)) return false;
+    const opened = first;
+    opened.go = go;
+    // It is given the time to open from when it goes on: the frame before that can take longer than that on a TV.
+    clearTimeout(opened.timer);
+    if (!opened.item && type === 'Series') readPressed(client, id);
+    const on = () => {
+        if (first === opened) letGo();
+    };
+    // The route's own work holds the page up: a title not read ahead has its words and its picture in first, if they come soon.
+    if (opened.item) {
+        void nextPaint().then(on);
+    } else {
+        const late = setTimeout(on, SOON_MS);
+        read.then(() => {
+            clearTimeout(late);
+            return opened.painted;
+        }).then(on, on);
+    }
+    return true;
 });
 
 /** As the page comes: its first frame stands, unless the press has drawn it already. `type` when it is known before the item. */
@@ -204,5 +367,46 @@ export const firstFrame = (client: ApiClient, item: BaseItemDto) => {
     if (first) draw(item);
     return first?.painted;
 };
+
+// eslint-disable-next-line compat/compat -- capability detection: an engine without it takes the next task.
+const whenIdle = (run: () => void) => (window.requestIdleCallback ? window.requestIdleCallback(run) : window.setTimeout(run));
+
+const buildRow = (tree: Tree) => {
+    if (tree.rows || !hasEpisodeRow(tree.type)) return;
+    whenIdle(() => {
+        if (ahead !== tree) return;
+        tree.rows = true;
+        startTransition(() => tree.root.render(page(tree)));
+    });
+};
+
+/**
+ * The selected card's page, built out of sight in idle time and laid out in its place, so the press only shows it. One at a time, its
+ * head and then its episode row; React draws each in slices a key press is served between. Outside the body, so nothing that looks for the page's controls there (the
+ * remote's way from card to card) finds this one's.
+ */
+const build = (client: ApiClient, item: BaseItemDto, path: string) => {
+    const id = compactId(item.Id);
+    if (ahead?.id === id && ahead.path === path || !redesignedPage(item.Type)) return;
+    drop();
+    const tree = ahead = plant(id, item.Type!, client, path);
+    tree.item = item;
+    whenIdle(() => {
+        if (ahead !== tree) return;
+        tree.ahead = { start: performance.now() };
+        tree.frame.classList.add(AHEAD);
+        tree.frame.setAttribute('inert', '');
+        document.documentElement.appendChild(tree.frame);
+        startTransition(() => tree.root.render(page(tree)));
+    });
+};
+/** Another card is selected, or none: at the next quiet moment, so the key press that moved is not held up. */
+const drop = () => {
+    const tree = ahead;
+    ahead = undefined;
+    if (tree?.host.firstChild) whenIdle(() => fell(tree));
+    else if (tree) fell(tree);
+};
+onTitleSelected(build, drop);
 
 holdStockRead((id: string) => (first?.id === compactId(id) ? first.painted : undefined));

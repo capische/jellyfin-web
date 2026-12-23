@@ -31,7 +31,7 @@ export const shareUserData = (from: Element, detail: OwnUserData) => (from.isCon
 
 /**
  * The file and tracks chosen on the page, as upstream's own hidden selects hold them; in a first frame, which has none, the ones its
- * track line shows (`TitleFirst.tsx`): the file this device starts and that file's default tracks, as those selects start.
+ * track line shows (`MovieTracks` in `TitlePage.tsx`): the file this device starts and that file's default tracks, as those selects start.
  */
 const choiceIn = (item: BaseItemDto, view?: HTMLElement) => {
     const select = (name: string) => view?.querySelector<HTMLSelectElement>(name)?.value || undefined;

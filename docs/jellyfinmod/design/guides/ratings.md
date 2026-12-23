@@ -5,7 +5,7 @@ accepted, gate 1.** With ratings on and the values not yet answered, the hero's 
 ticked sources at their widest values, hidden) with the same spinner (`.jfmod-rspin`, s0) where the first mark goes, absolutely
 placed so it never adds width to the measured reserve; the values replace it, and the pill takes its own width. It is not a focus
 stop (`aria-hidden`, `tabIndex -1`). Other pages keep the hidden stand-in; a movie's and a series' page on a computer and the TV
-shows the first frame's flat shape over it, and the first values stand at their own width at once, with no glide from the stand-in's
+shows the first frame's flat shape over it, which is all it counts for in the head's width meanwhile (`--jfmod-ratingsReserve`, ip.23), and the first values stand at their own width at once, with no glide from the stand-in's
 (ip.12, 2026-12-20, [title-pages.md](title-pages.md)). Code: `waiting` in `RatingsGroup.tsx` and
 `design/Ratings.tsx` (`.jfmod-rwait`), styles in `design/tvResponse.scss`. The Home hero itself: [title-pages.md](title-pages.md).
 
