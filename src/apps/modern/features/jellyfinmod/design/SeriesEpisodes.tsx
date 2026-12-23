@@ -1536,8 +1536,10 @@ const EpisodeSlider: FC<{ series: SeriesModel }> = ({ series }) => {
     const [ends, setEnds] = useState({ start: true, end: true });
     const { episodes, selectedIndex } = series;
     const downloads = useEpisodeDownloads(episodes);
-    const seasons = useMemo(() => [...new Set(episodes.map(episode => episode.season))]
+    const derived = useMemo(() => [...new Set(episodes.map(episode => episode.season))]
         .map(number => ({ number, count: episodes.filter(episode => episode.season === number).length })), [episodes]);
+    // A TMDB title not in the library (ds.t26) holds one season at a time: the pill lists TMDB's seasons and reads the one chosen.
+    const seasons = series.browse?.seasons ?? derived;
     const sync = useCallback(() => {
         const node = strip.current;
         if (!node) return;
@@ -1595,7 +1597,7 @@ const EpisodeSlider: FC<{ series: SeriesModel }> = ({ series }) => {
     };
     const close = useCallback(() => setOpen(false), []);
     if (!episodes.length) return null;
-    const shown = season ?? episodes[0].season;
+    const shown = series.browse ? episodes[0].season : season ?? episodes[0].season;
     return <div className='sect plain estrip' data-ds-section='episodes'>
         <div className='etop'>
             <button ref={pill} type='button' className='spill glassy focusable' aria-haspopup='menu' aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -1608,7 +1610,8 @@ const EpisodeSlider: FC<{ series: SeriesModel }> = ({ series }) => {
         {open && pill.current && <Menu close={close} label='Seasons' anchor={pill.current} anchored>
             {seasons.map(item => <button type='button' key={item.number} className={'mi focusable' + (item.number === shown ? ' sel' : '')} onClick={() => {
                 close();
-                jump(item.number);
+                if (series.browse) series.browse.open(item.number);
+                else jump(item.number);
             }}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
         </Menu>}
         <div ref={strip} className='erail' onScroll={sync}>

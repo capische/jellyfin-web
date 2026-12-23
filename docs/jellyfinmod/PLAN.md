@@ -3101,6 +3101,42 @@ user's own iPhone.
 
 **Built (not accepted).** The user: "when home page opens first the top bar has one style and then changes and you can see it". Cause, measured frame by frame at CPU 6× on the production copy: on the computer the bar was drawn before the signed-in user and the libraries were known, so Shows and Movies arrived about 350 ms later and pushed the field, and the bell arrived about 1 s later still (once Home stood, ip.11) and moved SyncPlay and Cast 51 px left. On the TV the legacy header's paper band faded in under the page and its own buttons showed for about 50 ms before the bar, overlapping it for a frame, because `html.jfmod-chrome` waited for the signed-in user; then Shows and Movies arrived and shrank the field, then the bell came. Now the bar is held hidden until the user and the libraries are known and shows complete in one frame, the bell stands from that frame and only its count comes later, and on the TV the page's marker follows the route from its first frame and CSS keeps the legacy header's buttons hidden on mod pages. No look changes. Playwright Chromium, CPU 6×, cold start of Home, medians of 7 (before → after): the bar's first frame computer 206 → 584 ms and TV 520 → 635 ms (it now waits for what it draws), the bar complete 1365 → 584 ms and 1373 → 635 ms, the hero's words 825 → 800 ms and 833 → 719 ms, the first card 938 → 855 ms and 963 → 883 ms. With every API answer slowed by 250 ms (medians of 3): the bar's first frame computer 220 → 1822 ms and TV 1528 → 1854 ms, the bar complete 2719 → 1822 ms and 2720 → 1854 ms, the hero's words 2081 → 1968 ms and 2053 → 1947 ms; the bar now shows with the page instead of before it. These runs start with no saved query cache (a returning browser has the libraries saved and waits only for the user). The phone (it waits only for the user) and the tablet draw one bar layout in every visible frame. Not run: real Chrome, the LG TV, TV 1280 × 720, the light theme, the Codex review. Guides: [top bar](design/guides/top-bar.md), [notifications panel](design/guides/notifications-panel.md).
 
+## ds.t26 — the Add to Library page on the title page's hero (2026-12-22)
+
+The page of a TMDB movie or series that is not in the library (TM2, `#/details?tmdbType=…&tmdbId=…`) still drew the old poster
+head (D288–D295) while the library's title pages had moved to the ds.t20 hero. Approved design (the user, through the
+coordinating session: "Approved"): workspace `reviews/add-to-library/mockup`. On a computer and the TV the page draws the library title page's hero
+from TMDB's answer: the facts line, the ratings pill with TMDb only, **Add to Library** alone in Play's glass (no Add and
+Download), the description and credits; a series the season pill and the episode row on its first season; Cast (actors only)
+and About below. After Add the library page opens as before, in the same layout. The phone, a tablet and a TMDB season's or
+episode's page keep the poster head. Cost: a series reads its shown season once more (`Discover/Title?season=N`; the plugin
+returns episodes only for a season asked for), after the hero is drawn; a movie reads nothing new. Guides:
+[title pages](design/guides/title-pages.md) (The Add to Library page), [ratings](design/guides/ratings.md),
+[buttons](design/guides/buttons-and-row-actions.md). Owner: this slice.
+
+**Gate 2 (2026-12-22, the user passed gate 1: "yes"; the TV description keeps up to 4 lines, "keep buttons on the same position
+everywhere"):** the page follows the library title page's layout rule everywhere: the hero on a computer, a touch tablet
+(`tabletAsComputer`) and the TV; the poster head on a phone and a window under 900 px without touch (title, *Directed by* /
+*Created by*, year, runtime, age badge, TMDb, a series' episodes and seasons; Add, across the split row on a phone; the
+description at 3 lines; the library's fact lines; the season pill and slider; Cast; no About); the light theme on every layout. The TMDB page's
+old poster head now serves only a TMDB season's and episode's page (its series Seasons row is gone). The TV focus fault seen at
+gate 1 is not one: opened from the search grid with OK, Add has the focus; it stays in the top bar only when the page was opened
+while the bar held it (focus ownership).
+
+**Status 2026-12-22: built (not accepted), gate 2 matrix run** on the local environment echo (12096), built from a merge with
+`preview/staging-20261214` (plugin `preview/staging-20261218`), in Playwright Chromium and then headless real Google Chrome:
+computer 1920, touch tablet 820, phone 390, a window 820 wide without touch, TV 1920 and TV 1280, dark and light; not in the
+library (a movie, a series, a title with no backdrop, score or description, a two-line name, a series whose only season is
+Specials, a series whose Specials TMDB will not answer), Add pressed (OK on the TV), the added and downloading states (stand-in
+Torznab and Transmission at 42 %), season switching, the TV's search → OK path and a TMDB season's and episode's page. All pass
+but one: under the poster head (phone, narrow window) the library page opened by Add has no *Directed by* / *Created by* line
+until Jellyfin reads the new item's people (not within 150 s on echo; there after a later refresh), so its main button starts a
+line (25 px) above where Add stood; with the people read, the places match. Not run: the LG G2, the Codex review.
+
+**Status 2026-12-22: built (not accepted), gate 1** on staging 28096 in Playwright Chromium (computer 1920×1080, TV layout,
+dark; a movie and a series not in the library): season switching (one read per new season, none on going back), the TV path
+Add → season pill → card → Cast and back, OK on a card selects, a card's title opens the TMDB episode page. Not run: the phone, the light theme, real Chrome, the LG G2, the Codex review.
+
 ## nr — New Releases on Home (2026-11-28)
 
 A Home row under Start Watching: the aired seasons and episodes not on disk of shows the user has watched, a season out in full as

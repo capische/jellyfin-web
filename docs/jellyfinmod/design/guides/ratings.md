@@ -9,6 +9,12 @@ shows the first frame's flat shape over it, and the first values stand at their 
 (ip.12, 2026-12-20, [title-pages.md](title-pages.md)). Code: `waiting` in `RatingsGroup.tsx` and
 `design/Ratings.tsx` (`.jfmod-rwait`), styles in `design/tvResponse.scss`. The Home hero itself: [title-pages.md](title-pages.md).
 
+**The Add to Library page (ds.t26): approved by the user (workspace `reviews/add-to-library/mockup`), built, not
+accepted.** A TMDB title not in the library draws the group with TMDb alone on every layout (the pill on a computer, a tablet
+and the TV, the stacked mark under the poster head): TMDB's score × 10 as a percent with its mark, the popup's TMDb row linked to
+TMDB. After Add the library's own pill shows TMDb on its 10-point scale (81 % becomes 8.1). Nothing else is read before Add (the plugin's sources need the title
+in the library); after Add the library page's pill takes over as below. Code: `design/BrowsePage.tsx` (`tmdbRatings`).
+
 **While the plugin fetches (ds.t16): approved by the user 2026-11-07, option B "Hand-over" (workspace
 `reviews/progress-ratings/ratings.html`, `DECISIONS.md`), built, not accepted.** The plugin's ratings answer (`GET
 /JellyfinMod/Ratings/Items/{id}`) carries `fetching`, and the entry detail `ratingsFetching`: true while an arrival waits for its

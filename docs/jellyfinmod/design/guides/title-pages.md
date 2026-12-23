@@ -168,7 +168,7 @@ focused card takes the 0.236em one; the pill takes an s-3 primary ring on focus 
 the TV instead: the wash and the blue ring, as above).
 A card selected while partly off the strip slides to its left edge, whole (the user, 2026-11-10).
 **Description and Tags on phone and tablet (the user, 2026-11-10, built, not accepted, gate 1 on beta):** a description longer than
-3 lines is cut at 3 and Tags at 1, with an ellipsis and a lowercase **more** (white 700, the text's own size, s-2 after it) at
+3 lines is cut at 3 and Tags at 1, with an ellipsis and a lowercase **more** (the full ink `--text`, 700, the text's own size, s-2 after it) at
 the end of the last line; opened, the full text ends in **less**. A text that fits gets neither; the TV shows it whole, a computer
 cuts Tags and a series' description since ds.t20 (below) (`Clamp` in TitlePage.tsx, `.jfmod-clamp` in titleTop.scss).
 **Quieter facts on Season and Episode pages (ds.t20, the user, 2026-11-11, `reviews/fable-design-review` P2, built, not accepted):** on a
@@ -393,6 +393,43 @@ waits for the right one"); built, not accepted, gate 1 (TV 1920 × 1080, dark). 
   settled read (`HomeHero.tsx`), so Home draws at mount the last hero when nothing changed and the new one when something was
   watched elsewhere; when the check has not answered by then, the hero room waits for it and the hero is drawn once. Not sped up:
   an empty Continue Watching (the newest-title fallback is not asked early) and an episode that needs its series read.
+
+## The Add to Library page (ds.t26)
+
+**Status: approved by the user (through the coordinating session: "Approved"; workspace `reviews/add-to-library/mockup`), built, not accepted; gate 1
+passed on staging (computer and TV, dark; the user, 2026-12-22); gate 2 (phone, tablet, light) built.** The page of a TMDB movie
+or series that is not in the library (`#/details?tmdbType=movie|series&tmdbId=N`, `BrowsePage.tsx` `TitleHero`) is drawn as that
+title's library page will be, from TMDB's answer, on every layout, by the library's own rule (`Root tabletAsComputer`): the
+hero on a computer, a touch tablet and the TV; the poster head (D288–D295) elsewhere (a phone, a window under 900 px without
+touch). After Add the library page opens with the main button in the same place (the user: "keep buttons on the same position
+everywhere"); only its label changes. A TMDB season's or episode's page keeps the old poster head. Every value is the hero's or
+the phone head's; nothing new is drawn.
+
+- **Root:** `jfmod-titleTop jfmod-titleE` (`jfmod-titleMovie` without an episode row), `jfmod-screen1`, `Head hero`.
+- **Facts line** (`FactsLine`): year, three genres at most, the runtime or the regular seasons, the US age rating (else the
+  first); no Ended / Continuing (Jellyfin's, after Add).
+- **Ratings pill:** TMDb alone, as a percent ([ratings.md](ratings.md)).
+- **Actions:** **Add to Library**, blue, alone in Play's glass ([buttons-and-row-actions.md](buttons-and-row-actions.md)); the
+  TV's first focus.
+- **Reading:** the description, cut as on the library page (`fitOf`, `useFitLines`, `Clamp`), and the credits line, *Directed
+  by* or *Created by* and *Starring*, names not linked.
+- **A series:** the season pill and the episode row (`EpisodeStrip`, `useSeriesEpisodes(undefined, browse)`) on the first season
+  TMDB has episodes for (regular seasons first, Specials last). The pill lists every season with episodes; choosing one reads
+  that season (one `Discover/Title?season=N` per season shown, the last kept on screen while the next is read). While the first
+  is read the loading row holds the room and the hero is already drawn. Cards carry no file mark; on a computer a card's title
+  opens the episode's TMDB page; OK on the TV selects only.
+- **Below:** **Cast** (TMDB's billed actors, the character under the name) and **About ⟨title⟩** (Directed or Created by,
+  Writers, Producers, Genres, Age rating; no file column).
+- **Keys:** the title page's path (`useDpad`): Add → season pill → the row → Cast, Up retracing it. Opened from the search grid
+  with OK, Add has the focus (focus ownership: a page opened while the top bar holds the focus leaves it there).
+- **Poster head (a phone):** the library's poster head: the poster, the title, *Directed by* or *Created by* underlined, then the
+  year, the runtime, the age rating as a badge and the TMDb rating stacked, and a series' *N episodes · M seasons* line (TMDB's
+  regular seasons, as the library's line holds it, so Add stands where the library's main button will); **Add to Library**
+  alone, across the split row's glass on a phone (`jfmod-split jfmod-inside`); the description at 3 lines with "more"; then the library phone's fact lines (*Starring*,
+  *Writers*, *Producers*, *Genres*); a series' season pill and slider (`EpisodeSlider`, its pill reading the chosen season as
+  above), then Cast. No About (the library phone has none).
+- **Without TMDB data:** no backdrop draws the poster in the hero's place, as a library title does; no score, no ratings line; no
+  description, no reading text. A season TMDB does not answer for leaves the row out.
 
 ## Drawing the page (smoothness, 2026-11-25)
 
