@@ -3623,6 +3623,7 @@ words and 21. Web and plugin `fix/astra-review-1222`; findings 1 to 12 (disk spa
   state (one read of it, shared). Before, it said Play over a part-way file, and Watched and Favourite changed the other one.
 - **17, ip.17:** the first frame leaves the keys and the focus to a dialog over it. Before, OK in Watched's question was swallowed
   and then played the title.
+- **22, ip.12:** the TV's opening log takes a first frame's marks only from the title that is opening, while its frame stands.
 
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 

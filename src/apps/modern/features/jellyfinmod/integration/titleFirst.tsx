@@ -58,7 +58,7 @@ const nextPaint = () => new Promise<void>(resolve => {
     else requestAnimationFrame(() => setTimeout(resolve));
 });
 
-/** The hero has its picture (`Head.tsx` `useLoaded`) and has been painted with it. */
+/** The hero has its picture (`Head.tsx` `useLoaded`) and has been painted with it, or the frame has gone. */
 const pictureShown = async (host: HTMLElement) => {
     while (host.isConnected && !host.querySelector('.jfmod-heroIn')) await nextPaint();
     await nextPaint();
@@ -74,12 +74,16 @@ const draw = (item?: BaseItemDto) => {
     const noFile = item?.IsPlaceHolder || knownWithoutFile(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), id);
     flushSync(() => root.render(<TitleFirst type={type} path={path} item={item} art={art} tracks={!noFile} host={host} takePress={takePress} pressMore={pressMore} />));
     if (!item || first!.painted) return;
-    const text = nextPaint().then(() => openingMark(FIRST_TEXT));
+    // A frame that has gone painted nothing, and another title may be opening.
+    const painted = (part: string) => {
+        if (host.isConnected) openingMark(part, id);
+    };
+    const text = nextPaint().then(() => painted(FIRST_TEXT));
     if (!art) {
         first!.painted = text;
         return;
     }
-    const picture = pictureShown(host).then(() => openingMark(FIRST_PICTURE));
+    const picture = pictureShown(host).then(() => painted(FIRST_PICTURE));
     // Building the page keeps the browser from drawing: a picture about to come is let in first.
     const enough = new Promise<void>(resolve => {
         setTimeout(resolve, PICTURE_MS);

@@ -157,9 +157,9 @@ const mark = (opening: Opening, part: string) => {
     }));
 };
 
-/** A part painted outside the page's view, told by the code that painted it. */
-export const openingMark = (part: string) => {
-    if (current?.parts === TITLE && !current.marks.has(part)) current.marks.set(part, performance.now());
+/** A part painted outside the page's view, told by the code that painted it for the title `id`; nothing while another title opens. */
+export const openingMark = (part: string, id: string) => {
+    if (current?.what === TITLE_PAGE + id && !current.marks.has(part)) current.marks.set(part, performance.now());
 };
 
 /** Whether the title's item was kept as its first frame opened (`titleFirst.tsx`). */
