@@ -1,3 +1,5 @@
+import { ServerConnections } from 'lib/jellyfin-apiclient';
+import Events from 'utils/events';
 import { renderComponent } from 'utils/reactUtils';
 import { TitlePage, clearTitleSlots } from '../design/TitlePage';
 import { setTitleSources } from '../design/titleModel';
@@ -53,3 +55,11 @@ export const titlePage = (view: HTMLElement, type: string, image?: string, sourc
 };
 
 export const clearTitlePage = (view: HTMLElement) => visits.get(view)?.cleanup?.();
+
+/**
+ * Upstream's sign-out empties its view cache with no word to the views in it (`viewContainer.js` `reset`), and their pages' React
+ * trees lived on, one more set at every sign-out: they are told here, as when the cache drops one.
+ */
+Events.on(ServerConnections, 'localusersignedout', () => {
+    for (const view of document.querySelectorAll('.jfmod-titlePage')) view.dispatchEvent(new CustomEvent('viewdestroy', {}));
+});
