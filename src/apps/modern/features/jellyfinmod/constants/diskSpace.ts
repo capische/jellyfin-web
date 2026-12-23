@@ -70,6 +70,7 @@ export const copyLeftWords = (reason: string, holdDays: number) => {
     if (reason === 'library_file_waits') {
         return `The library file could not be deleted yet, so its torrent seeds on and the copy in the download folder stays. Remove it in the Queue after ${holdDays} days.`;
     }
+    if (reason === 'torrent_gone') return 'The download client no longer had its torrent, so nothing was deleted there. Its download may still be on the disk.';
     return 'Its torrent could not be deleted, so the copy in the download folder is still there. Remove it in the Queue.';
 };
 

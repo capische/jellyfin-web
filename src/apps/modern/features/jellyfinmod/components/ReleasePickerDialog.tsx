@@ -1173,24 +1173,28 @@ const useQueueRead = (api: Api, entryId: string, grabId: string | null): QueueRe
 
 /**
  * The disk downloads land on: as the search read it, then read again whenever a grab made here starts or ends (it holds the rows
- * meanwhile), so the next one is judged by the space there is then.
+ * meanwhile, until that reading is there), so the next one is judged by the space there is then. A reading that says nothing leaves the disk
+ * unknown; the search's is too old by then.
  */
-const useDiskNow = (api: Api, search: ReleaseSearch | undefined, holding: boolean) => {
-    const [read, setRead] = useState<{ searchId?: string; disk?: DiskSpace | null }>({});
-    const held = useRef(holding);
+const useDiskNow = (api: Api, search: ReleaseSearch | undefined, holding: boolean): [DiskSpace | null | undefined, boolean] => {
+    const [read, setRead] = useState<{ turn: number; searchId?: string; disk?: DiskSpace | null }>({ turn: 0 });
+    // Each start and end is a turn of its own: one that ended before its start was read still needs a reading.
+    const [turn, setTurn] = useState({ holding, count: 0 });
+    if (turn.holding !== holding) setTurn({ holding, count: turn.count + 1 });
+    const reading = read.turn !== turn.count;
     const searchId = search?.searchId;
     useEffect(() => {
-        if (held.current === holding) return;
-        held.current = holding;
+        if (!reading) return;
         let live = true;
-        getQueue(api, {}).then(({ disk }) => {
-            if (live) setRead({ searchId, disk });
-        }, () => undefined);
+        const answer = (disk?: DiskSpace | null) => {
+            if (live) setRead({ turn: turn.count, searchId, disk });
+        };
+        getQueue(api, {}).then(({ disk }) => answer(disk), () => answer());
         return () => {
             live = false;
         };
-    }, [api, holding, searchId]);
-    return (read.searchId === searchId && read.disk) || search?.grab.disk;
+    }, [api, reading, searchId, turn.count]);
+    return [searchId && read.searchId === searchId ? read.disk : search?.grab.disk, reading];
 };
 
 type Grab = ReturnType<typeof useGrab>;
@@ -1778,7 +1782,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
 
     const { busy, operation, start } = grab;
     // A grab in the client holds the rows; a finished one a refusal named does not (user report, 2026-10-28).
-    const holding = isLive(operation) && operation.state === 'accepted';
+    const inClient = isLive(operation) && operation.state === 'accepted';
     // One confirmation at a time (Replace, a rejected release, Remove the Torrent); a second activation while one is open does
     // nothing.
     const confirming = useRef(false);
@@ -1792,7 +1796,8 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     const { waitingForRows, soFar, held } = listState({ refreshing, fetching: search.isFetching, extras, data, addedId, grab });
     const arrived = useArrivals(data);
     useKeepPlace(container, data?.searchId ?? '', data?.candidates.length ?? 0);
-    const disk = useDiskNow(api, data, holding);
+    const [disk, readingDisk] = useDiskNow(api, data, inClient);
+    const holding = inClient || readingDisk;
     const onGrab = useCallback((candidate: ReleaseCandidate, mode: GrabMode | undefined, plan: RowPlan) => {
         const refused = candidate.inLibrary || (mode === 'replace' && candidate.heldQuality);
         if (!data?.grab.available || busy || holding || waitingForRows || refused) return;

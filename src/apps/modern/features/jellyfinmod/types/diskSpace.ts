@@ -12,7 +12,7 @@ export interface DiskSpace {
 
 export interface DiskSpaceFile {
     bindingId: string;
-    /** Names this very file: deleting it is refused once another file took its place. */
+    /** Names what the row shows of it: deleting it is refused once another file, another last copy or another download took its place. */
     confirm: string;
     /** `S01E02`; null for a movie. */
     episode: string | null;
@@ -43,8 +43,8 @@ export interface DiskSpaceTitle {
     addedAt: string | null;
     /** Users who started it and have some of it left. */
     notFinishedBy: string[];
-    /** A torrent that ends with the row has not met its seeding goal. */
-    beforeGoal: boolean;
+    /** A torrent that ends with the row has not met its seeding goal; null when the download client does not answer. */
+    beforeGoal: boolean | null;
     /** Nothing of it is left once its files that are not kept are removed, on any disk. */
     lastCopy: boolean;
     files: DiskSpaceFile[];

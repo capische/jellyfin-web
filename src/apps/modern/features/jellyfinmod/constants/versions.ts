@@ -388,6 +388,8 @@ export const REMOVE_VERSION_REFUSED = new Map([
     ['operation_open', 'A removal of this file is still in progress.'],
     ['client_unreachable', 'It is still seeding and the download client does not answer, so nothing was removed. Try again when it is back.'],
     ['seeding_copy_stays', 'Its torrent cannot be deleted from here, so nothing was removed. Removing it now leaves the copy in the download folder.'],
+    ['binding_unavailable', 'This file is not in the library any more.'],
+    ['confirmation_changed', 'Removing it would not do what was asked any more, so it was not removed. The row shows it as it is now.'],
     ['media_identity_changed', 'Another file took its place since it was listed. The row shows it now.'],
     ['reclaimed_native_cleanup_failed', 'Its file left the library but is not deleted yet, because Jellyfin still lists it. The plugin tries again later.']
 ]);

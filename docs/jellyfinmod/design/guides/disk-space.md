@@ -72,14 +72,25 @@ the file is deleted; when it could not delete it, the row says *700 MB could not
 
 **What still seeds** (ds.t31; the user, 2026-12-23: "seeding should not prevent me from removing"). Only here and in the Queue, by the
 administrator's own press; retention, upgrades, Replace and Remove This Version respect the seeding goals. The question adds *It is still
-seeding, so the torrent and its copy in the download folder are deleted too*, and *before its seeding goal is met* when that is so; for a
-pack that stays, the row's own sentence. *Freed* counts the copy only once the client confirmed and the files are gone. Before anything
+seeding, so its whole download is deleted too, with anything else in it*, and *before its seeding goal is met* when that is so (*The download
+client does not answer, so its seeding goal may not be met yet* when that is not known); for a pack that stays, the row's own sentence.
+What stays is the library's: *Its library folder, artwork, subtitles and NFO stay*. *Freed* counts the copy only once the client confirmed and the files are gone. Before anything
 goes: *It is still seeding and the download client does not answer, so nothing was removed. Try again when it is back.*, or *Its torrent
 cannot be deleted from here, so nothing was removed. Removing it now leaves the copy in the download folder.*, and then the next press
 does that. After the library's files went, on the removed row in error ink: *Its torrent could not be deleted, so the copy in the download
 folder is still there. Remove it in the Queue.*, or *The download client ended the seeding but left the copy in the download folder.
 Delete it there.*, or, while the library file itself waits in the quarantine, *The library file could not be deleted yet, so its torrent
-seeds on and the copy in the download folder stays. Remove it in the Queue after 7 days.*
+seeds on and the copy in the download folder stays. Remove it in the Queue after 7 days.*, or *The download client no longer had its torrent, so nothing was deleted there. Its download may
+still be on the disk.*
+
+**Only what was asked** (Codex review 2026-12-23): the plugin deletes what the row showed, and checks again before each step: this file, whether
+it is the last copy, which download goes with it and whether that is before its goal. When one of them changed, nothing more goes and the
+row, read again, says *Removing it would not do what was asked any more, so it was not removed. The row shows it as it is now.* After a refusal,
+and after a file of a pack another row shares, the rows are read again before the next question. A row that is not there any more says *It is
+not on this disk any more. The list was read before it went.*; when the list cannot be read, *The list could not be read again. Open this page
+again to see what is left.*; both with the bin off. A reason to stop shows on a row whose files all went, too. When the downloads' disk cannot
+be read after a removal the headline is *Free space not known* and nothing is said to fit. A refusal keeps the focus on its row.
+Back to Get a Release opens Get a Release, not Get Another Quality, when the title's last copy went.
 
 **Remove** is Remove This Version, file by file ([buttons-and-row-actions.md](buttons-and-row-actions.md)). Both
 questions say the files are *deleted permanently and cannot be recovered*, and that the folder, artwork, subtitles and NFO stay. A
