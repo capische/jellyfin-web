@@ -420,8 +420,6 @@
         display: block;
         -webkit-line-clamp: unset;
     }
-
-    .jfmod-clamp .jfmod-more { color: var(--text); }
 }
 
 /* ds.t20, the computer's series and movie title pages (the user, 2026-11-15/16; workspace reviews/fable-design-review/REVIEW.md,
@@ -1125,7 +1123,7 @@
 }
 
 /* Phone and tablet: a long description cut at 3 lines and Tags at 1, "more" at the end of the last line (floated into it after the
-   ellipsis), "less" after the full text (the user, 2026-11-10). The text's own type; the word in white 700, s-2 after the text. */
+   ellipsis), "less" after the full text (the user, 2026-11-10). The text's own type; the word in the full ink (`--text`) 700, s-2 after the text. */
 .jfds .jfmod-titleTop .jfmod-clamp {
     display: flex;
 
@@ -1152,7 +1150,7 @@
         padding: 0;
         border: 0;
         background: none;
-        color: #fff;
+        color: var(--text);
         font: inherit;
         font-weight: 700;
         line-height: inherit;

@@ -168,7 +168,7 @@ focused card takes the 0.236em one; the pill takes an s-3 primary ring on focus 
 the TV instead: the wash and the blue ring, as above).
 A card selected while partly off the strip slides to its left edge, whole (the user, 2026-11-10).
 **Description and Tags on phone and tablet (the user, 2026-11-10, built, not accepted, gate 1 on beta):** a description longer than
-3 lines is cut at 3 and Tags at 1, with an ellipsis and a lowercase **more** (white 700, the text's own size, s-2 after it) at
+3 lines is cut at 3 and Tags at 1, with an ellipsis and a lowercase **more** (the full ink `--text`, 700, the text's own size, s-2 after it) at
 the end of the last line; opened, the full text ends in **less**. A text that fits gets neither; the TV shows it whole, a computer
 cuts Tags and a series' description since ds.t20 (below) (`Clamp` in TitlePage.tsx, `.jfmod-clamp` in titleTop.scss).
 **Quieter facts on Season and Episode pages (ds.t20, the user, 2026-11-11, `reviews/fable-design-review` P2, built, not accepted):** on a
