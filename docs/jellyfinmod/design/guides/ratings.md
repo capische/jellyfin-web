@@ -1,8 +1,9 @@
 # Ratings: the group, its popup and the card rating
 
 **The Add to Library page (ds.t26): approved by the user (workspace `reviews/add-to-library/mockup`), built, not
-accepted.** A TMDB title not in the library draws the computer's and the TV's pill with TMDb alone: TMDB's score × 10 as a
-percent with its mark, the popup's TMDb row linked to TMDB. Nothing else is read before Add (the plugin's sources need the title
+accepted.** A TMDB title not in the library draws the group with TMDb alone on every layout (the pill on a computer, a tablet
+and the TV, the stacked mark under the poster head): TMDB's score × 10 as a percent with its mark, the popup's TMDb row linked to
+TMDB. After Add the library's own pill shows TMDb on its 10-point scale (81 % becomes 8.1). Nothing else is read before Add (the plugin's sources need the title
 in the library); after Add the library page's pill takes over as below. Code: `design/BrowsePage.tsx` (`tmdbRatings`).
 
 **While the plugin fetches (ds.t16): approved by the user 2026-11-07, option B "Hand-over" (workspace

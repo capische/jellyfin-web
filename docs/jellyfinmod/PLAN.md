@@ -2941,6 +2941,25 @@ returns episodes only for a season asked for), after the hero is drawn; a movie 
 [title pages](design/guides/title-pages.md) (The Add to Library page), [ratings](design/guides/ratings.md),
 [buttons](design/guides/buttons-and-row-actions.md). Owner: this slice.
 
+**Gate 2 (2026-12-22, the user passed gate 1: "yes"; the TV description keeps up to 4 lines, "keep buttons on the same position
+everywhere"):** the page follows the library title page's layout rule everywhere: the hero on a computer, a touch tablet
+(`tabletAsComputer`) and the TV; the poster head on a phone and a window under 900 px without touch (title, *Directed by* /
+*Created by*, year, runtime, age badge, TMDb, a series' episodes and seasons; Add, across the split row on a phone; the
+description at 3 lines; the library's fact lines; the season pill and slider; Cast; no About); the light theme on every layout. The TMDB page's
+old poster head now serves only a TMDB season's and episode's page (its series Seasons row is gone). The TV focus fault seen at
+gate 1 is not one: opened from the search grid with OK, Add has the focus; it stays in the top bar only when the page was opened
+while the bar held it (focus ownership).
+
+**Status 2026-12-22: built (not accepted), gate 2 matrix run** on the local environment echo (12096), built from a merge with
+`preview/staging-20261214` (plugin `preview/staging-20261218`), in Playwright Chromium and then headless real Google Chrome:
+computer 1920, touch tablet 820, phone 390, a window 820 wide without touch, TV 1920 and TV 1280, dark and light; not in the
+library (a movie, a series, a title with no backdrop, score or description, a two-line name, a series whose only season is
+Specials, a series whose Specials TMDB will not answer), Add pressed (OK on the TV), the added and downloading states (stand-in
+Torznab and Transmission at 42 %), season switching, the TV's search → OK path and a TMDB season's and episode's page. All pass
+but one: under the poster head (phone, narrow window) the library page opened by Add has no *Directed by* / *Created by* line
+until Jellyfin reads the new item's people (not within 150 s on echo; there after a later refresh), so its main button starts a
+line (25 px) above where Add stood; with the people read, the places match. Not run: the LG G2, the Codex review.
+
 **Status 2026-12-22: built (not accepted), gate 1** on staging 28096 in Playwright Chromium (computer 1920×1080, TV layout,
 dark; a movie and a series not in the library): season switching (one read per new season, none on going back), the TV path
 Add → season pill → card → Cast and back, OK on a card selects, a card's title opens the TMDB episode page. Not run: the phone, the light theme, real Chrome, the LG G2, the Codex review.

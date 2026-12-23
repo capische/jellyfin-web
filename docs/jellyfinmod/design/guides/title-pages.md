@@ -252,11 +252,13 @@ Code: the last block of `design/_golden.scss`, `heroHeight` in `design/Hero.tsx`
 ## The Add to Library page (ds.t26)
 
 **Status: approved by the user (through the coordinating session: "Approved"; workspace `reviews/add-to-library/mockup`), built, not accepted; gate 1
-on staging (computer and TV, dark).** The page of a TMDB movie or series that is not in the library
-(`#/details?tmdbType=movie|series&tmdbId=N`, `BrowsePage.tsx` `TitleHero`) draws this guide's hero on a computer and the TV
-from TMDB's answer, so after Add the title's library page keeps the layout and only the main button changes. The phone, a
-tablet, and a TMDB season's or episode's page keep the poster head (D288–D295). Every value is the hero's above; nothing new is
-drawn.
+passed on staging (computer and TV, dark; the user, 2026-12-22); gate 2 (phone, tablet, light) built.** The page of a TMDB movie
+or series that is not in the library (`#/details?tmdbType=movie|series&tmdbId=N`, `BrowsePage.tsx` `TitleHero`) is drawn as that
+title's library page will be, from TMDB's answer, on every layout, by the library's own rule (`Root tabletAsComputer`): the
+hero on a computer, a touch tablet and the TV; the poster head (D288–D295) elsewhere (a phone, a window under 900 px without
+touch). After Add the library page opens with the main button in the same place (the user: "keep buttons on the same position
+everywhere"); only its label changes. A TMDB season's or episode's page keeps the old poster head. Every value is the hero's or
+the phone head's; nothing new is drawn.
 
 - **Root:** `jfmod-titleTop jfmod-titleE` (`jfmod-titleMovie` without an episode row), `jfmod-screen1`, `Head hero`.
 - **Facts line** (`FactsLine`): year, three genres at most, the runtime or the regular seasons, the US age rating (else the
@@ -273,7 +275,16 @@ drawn.
   opens the episode's TMDB page; OK on the TV selects only.
 - **Below:** **Cast** (TMDB's billed actors, the character under the name) and **About ⟨title⟩** (Directed or Created by,
   Writers, Producers, Genres, Age rating; no file column).
-- **Keys:** the title page's path (`useDpad`): Add → season pill → the row → Cast, Up retracing it.
+- **Keys:** the title page's path (`useDpad`): Add → season pill → the row → Cast, Up retracing it. Opened from the search grid
+  with OK, Add has the focus (focus ownership: a page opened while the top bar holds the focus leaves it there).
+- **Poster head (a phone):** the library's poster head: the poster, the title, *Directed by* or *Created by* underlined, then the
+  year, the runtime, the age rating as a badge and the TMDb rating stacked, and a series' *N episodes · M seasons* line (TMDB's
+  regular seasons, as the library's line holds it, so Add stands where the library's main button will); **Add to Library**
+  alone, across the split row's glass on a phone (`jfmod-split jfmod-inside`); the description at 3 lines with "more"; then the library phone's fact lines (*Starring*,
+  *Writers*, *Producers*, *Genres*); a series' season pill and slider (`EpisodeSlider`, its pill reading the chosen season as
+  above), then Cast. No About (the library phone has none).
+- **Without TMDB data:** no backdrop draws the poster in the hero's place, as a library title does; no score, no ratings line; no
+  description, no reading text. A season TMDB does not answer for leaves the row out.
 
 ## Drawing the page (smoothness, 2026-11-25)
 
