@@ -81,8 +81,10 @@ export const Head: FC<{ art?: string; blur?: string; poster?: string; posterBlur
     const name = <><h1 className='itemName'>{title}</h1>{lines}</>;
     if (hero) return <Hero art={art} blur={blur} poster={poster} name={name} pill={pill} reading={reading} fade={fade}>{children}</Hero>;
     const image = <div className={'poster' + (wide ? ' wide' : '')}><Poster src={poster} blur={posterBlur} icon={icon ?? (wide ? 'tv' : 'movie')} /></div>;
+    // This backdrop is blurred by its own filter: the stand-in lies under it, and the picture covers it when it comes.
+    const ground = blur ? { backgroundImage: `url("${art}"), url("${blur}")`, backgroundSize: 'cover, 100% 100%' } : { backgroundImage: `url("${art}")` };
     return <div className='ground onart'>
-        <div className='art' style={art ? { backgroundImage: `url("${art}")` } : undefined} /><div className='fade' />
+        <div className='art' style={art ? ground : undefined} /><div className='fade' />
         <div className={'dhead' + (titleTop ? ' jfmod-titleHead' : '')}>{image}{phone ? name : <div className='col'>{name}{pill}{children}</div>}</div>
         {phone && <>{pill}<div className='pad primary' style={{ paddingLeft: '5%', paddingRight: '5%' }}>{children}</div></>}
     </div>;

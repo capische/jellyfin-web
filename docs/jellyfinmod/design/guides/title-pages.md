@@ -282,6 +282,10 @@ movie's and a series' page on a computer and the TV; the phone, the tablet and t
   a title without a BlurHash keeps the plain ground. The copy is 16 × 16 pixels, made when the card is selected (`backdropBlur`).
   The cards' pictures follow [poster-card.md](poster-card.md), How a picture arrives; a still on its way has its blur, or an
   empty room where it has no BlurHash. A TMDB title's backdrop fades in with no blur.
+  Where the backdrop is only the blurred ground behind a poster (the phone's title pages; the season, episode and old person heads on
+  every device), the copy lies under the picture in the same box (`Head.tsx`), and the picture covers it with no fade: the ground's own
+  blur makes the two look alike. A phone's page still waits up to 1 s for its backdrop before it shows, so the copy is seen only when
+  the picture is later than that.
 - **The same episode from the first frame (ip.20).** The first frame draws before the address changes, so a card on Home carries the
   address it opens (`data-jfmod-opens`; a name's link has its own `href`), and the first frame and the read ahead pick the episode
   or the season from that, by the page's own rule (`startIndex` in `SeriesEpisodes.tsx`).
