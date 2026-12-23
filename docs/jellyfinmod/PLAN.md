@@ -3610,6 +3610,12 @@ movie's 1488 → 1575, first frame 398 → 400 and 242 → 267; CPU 6×: 1388 �
 within their ranges. No blur, as before: TMDB pictures, the season page's own list, Search, New Releases' List and Calendar; Home's hero
 too. Not run: the LG TV on this build, tablet, the Codex review.
 
+**No effect for a picture in time, 2026-12-23 (`79314c9c4f`).** The user on Mac Chrome: "if it's not loading - no need for the effect, it
+should be immediately". On staging in Chrome the cards' pictures came 25 to 74 ms after their card, and the blur and fade kept them back
+to 226 to 286 ms. A card's picture here within 0.236 s now shows as it comes, with no blur, fade or turn. Charlie, real Chrome, the browser's own
+cache: no effect on any picture, first visit or reload; with 100 ms more latency, one of four on Home, at 269 ms. Slow pictures again,
+4 combinations: 182 of 184 (the 2 are the same disk cache artefact as above), phone order 12 of 12. A title page's backdrop is unchanged.
+
 **First look, 2026-12-22.** The user approved the mockup (workspace `reviews/image-reveal`):
 a title page's backdrop and the cards have their BlurHash in their place until they come (the cards since the user's "BlurHash on the
 cards too", 2026-12-22), and pictures show in the page's order. Web `feat/image-reveal`, on `preview/staging-20261214`; put on staging
