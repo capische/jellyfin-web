@@ -938,7 +938,7 @@ unchanged until Phase 2 binds the imported file. `DELETE /JellyfinMod/Entries/{i
 Capability `diskSpace`. `GET /Queue` (without `entryId`) and a release search's `grab` carry `disk`, null when no library folder can be
 read: the disk that holds the selected download client's folder and its libraries, `downloads: true`. When that folder, or a library on
 its disk, cannot be found (no client, a mount that is gone) it is the fullest library disk with `downloads: false`: figures to show, never
-to decide what fits. `toDownloadBytes` counts each grab once: what its torrent still lacks, or the grab's size until the client says. A
+to decide what fits. `toDownloadBytes` counts each grab once, one whose imports are all done included: what its torrent still lacks, or the grab's size until the client says. A
 user who is no administrator gets only the names of their own libraries and only the downloads they see in the queue.
 
 ```json
@@ -949,8 +949,9 @@ user who is no administrator gets only the names of their own libraries and only
 that was not deleted at once waits) and `items`: one per movie and per season with files on that disk, by the newest play of any user
 (`watchedAt`, longest ago first), then the never-watched ones by `addedAt`. Each has `entryId`, `mediaType`, `title`, `year`,
 `seasonNumber`, `imageItemId`, `quality`, `resolution`, `notFinishedBy` (users who started it and have some left), `beforeGoal` (a
-torrent that ends with it has not met its seeding goal), `lastCopy` (removing its files that are not kept leaves the movie or the season without any, on any disk) and
-`files[]`: `bindingId`, `confirm` (names this very file), `episode`, `sizeBytes`, `linked` (another hardlink: removing it
+torrent that ends with it has not met its seeding goal; null when the client does not answer), `lastCopy` (removing its files that are not kept leaves the movie or the season without any, on any disk) and
+`files[]`: `bindingId`, `confirm` (names what is shown of it: this very file, whether no other copy stays, and the data and goal of the
+torrent that goes with it), `episode`, `sizeBytes`, `linked` (another hardlink: removing it
 frees nothing unless its torrent goes too), `kept` and `seeding`: what removing the row's files does to the torrent that seeds this one
 (ds.t31). `ends`: it is deleted with its copy; `kept`: a kept file of the row is part of it, so all of it stays; `used`: the library uses
 another part, or an import of it is open; `stays`: it may not be deleted (not added by JellyfinMod, linked elsewhere, inside a library);
@@ -966,10 +967,12 @@ deleted from the quarantine, no other entry with it.
 `"endsSeeding":true` on a file (what `seeding: "ends"` was confirmed as; ds.t31) also has the client delete the torrent that seeds it, with
 its data, once every library file of that torrent is gone, by the Queue's own removal (`DELETE …/Queue/{id}` with `deleteFiles`) and all its
 checks. The same checks run before the first file goes: 409 `client_unreachable` or `seeding_copy_stays` with `files` empty and nothing
-changed. Without it the torrent is left alone. `seedingBytesReleased` is what that freed, counted once the client confirmed and the
+changed. What `confirm` said must still be so (Codex review 2026-12-23): the torrent's data and goal before the first file goes, its data again
+right before the client is asked, whether another copy stays right before each file goes; and an import of the torrent that opened meanwhile
+keeps it. A difference is `confirmation_changed`, as `reason` or as `seedingReason`. Without it the torrent is left alone. `seedingBytesReleased` is what that freed, counted once the client confirmed and the
 files are gone; `seedingReason` says why a copy is still there after its library files went, or null: `client_unreachable` or
 `delete_not_allowed` (its Queue row stays and can be removed there, as after a restart between the two), `copy_left` (the client let go
-of the torrent and left the file), `library_file_waits` (a library file was removed with `deleted: false`, so the torrent was not touched).
+of the torrent and left the file), `torrent_gone` (the client no longer had the torrent, so nothing was deleted there and nothing is counted), `library_file_waits` (a library file was removed with `deleted: false`, so the torrent was not touched).
 
 ```json
 {"files":[{"bindingId":"…","logicalBytesUnlinked":64000000,"physicalBytesReleased":64000000,"state":"none","monitored":false,"deleted":true}],

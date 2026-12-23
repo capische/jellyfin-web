@@ -45,6 +45,8 @@ interface Outcome {
     seedFreed?: number;
     /** Why a copy that was to go is still there. */
     copyLeft?: string;
+    /** The row may no longer be what is on the disk, and could not be read again: nothing is offered from it. */
+    stale?: boolean;
 }
 
 const freedBy = ({ gone, seedFreed = 0 }: Outcome) => gone.reduce((sum, item) => sum + item.freed, seedFreed);
@@ -60,8 +62,12 @@ const staysWords = (title: DiskSpaceTitle, one: boolean) => {
     return (one ? 'the episode stays' : 'the episodes stay') + ' in the library as not downloaded and no longer monitored' + (title.lastCopy ? '' : ' where no copy is left');
 };
 
-const withRow = (list: DiskSpaceTitles, fresh: DiskSpaceTitle): DiskSpaceTitles =>
-    ({ ...list, items: list.items.map(item => (keyOf(item) === keyOf(fresh) ? fresh : item)) });
+/** The rows as they are now, in their places; one that is not there any more stays as it was shown. */
+const withRows = (list: DiskSpaceTitles, fresh: DiskSpaceTitle[]): DiskSpaceTitles =>
+    ({ ...list, items: list.items.map(item => fresh.find(row => keyOf(row) === keyOf(item)) ?? item) });
+
+const GONE_NOW = 'It is not on this disk any more. The list was read before it went.';
+const NOT_READ = ' The list could not be read again. Open this page again to see what is left.';
 
 /** The row after its torrent turned out not to be deletable, which the list cannot always tell: the next press leaves it alone. */
 const withoutEnding = (title: DiskSpaceTitle): DiskSpaceTitle =>
@@ -70,7 +76,8 @@ const withoutEnding = (title: DiskSpaceTitle): DiskSpaceTitle =>
 /** The question's word on the torrent that seeds the files: that it goes too, or why its pack stays. */
 const seedingWords = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
     if (files.some(file => file.seeding === 'ends')) {
-        return ` It is still seeding, so the torrent and its copy in the download folder are deleted too${title.beforeGoal ? ', before its seeding goal is met' : ''}.`;
+        return ` It is still seeding, so its whole download is deleted too, with anything else in it${title.beforeGoal ? ', before its seeding goal is met' : ''}.`
+            + (title.beforeGoal === null ? ' The download client does not answer, so its seeding goal may not be met yet.' : '');
     }
     return files.some(file => file.seeding === 'kept' || file.seeding === 'used') ? ` ${copyWords(files)}.` : '';
 };
@@ -90,7 +97,7 @@ const askRemoval = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
         question = [titleName(title), quality, formatDisk(sizeOf(files))].filter(Boolean).join(' · ');
         what = `This removes the last copy and stops monitoring. The ${quality ? quality + ' ' : ''}file is`;
     }
-    let text = `${what} deleted permanently and cannot be recovered. ${one ? 'Its' : 'Their'} folder, artwork, subtitles and NFO stay, and ${staysWords(title, one)}.`;
+    let text = `${what} deleted permanently and cannot be recovered. ${one ? 'Its' : 'Their'} library folder, artwork, subtitles and NFO stay, and ${staysWords(title, one)}.`;
     if (!one) text += ' If one cannot be removed, for example because it is playing, removal stops there and says so.';
     text += seedingWords(title, files);
     if (!title.lastCopy && kept === 0) text += ' Its other copies stay.';
@@ -102,8 +109,8 @@ const askRemoval = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
     return confirm({ title: heading, text: `<b>${escapeHtml(question)}</b><br><br>${escapeHtml(text)}`, confirmText: label, primary: 'delete', card: true });
 };
 
-/** The refusals about the torrent that seeds the files. */
-const BEFORE_ANY = new Set(['client_unreachable', 'seeding_copy_stays']);
+/** The refusals about the row as a whole. */
+const BEFORE_ANY = new Set(['client_unreachable', 'seeding_copy_stays', 'confirmation_changed']);
 
 /** Deletes the files for good through the guarded removal, which stops at the first that is not removed. */
 const removeFiles = async (api: Api, title: DiskSpaceTitle, files: DiskSpaceFile[], before: Outcome): Promise<[Outcome, DiskSpace | null | undefined]> => {
@@ -115,14 +122,14 @@ const removeFiles = async (api: Api, title: DiskSpaceTitle, files: DiskSpaceFile
         }));
         const outcome = { gone: [...before.gone, ...removed], seedFreed: (before.seedFreed ?? 0) + seedingBytesReleased, copyLeft: seedingReason ?? before.copyLeft };
         if (!reason) return [outcome, disk];
-        // The torrents are looked at before the first file, so nothing went.
-        if (BEFORE_ANY.has(reason)) return [{ ...outcome, stopped: refusedWords(reason) }, disk];
+        // They come before the first file, so nothing went.
+        if (BEFORE_ANY.has(reason) && !removed.length) return [{ ...outcome, stopped: refusedWords(reason) }, disk];
         // A file Jellyfin did not let go of is among the removed ones, and is where it stopped.
         const at = files[reason === 'reclaimed_native_cleanup_failed' ? removed.length - 1 : removed.length];
         const count = files.length > 1 ? `${removed.length} of ${files.length} removed. ` : '';
         return [{ ...outcome, stopped: `${count}Stopped${at?.episode ? ' at ' + at.episode : ''}: ${refusedWords(reason)}` }, disk];
     } catch {
-        return [{ ...before, stopped: 'The server did not confirm it. Open this page again to see what is left.' }, null];
+        return [{ ...before, stopped: 'The server did not confirm it.' }, null];
     }
 };
 
@@ -150,7 +157,8 @@ const RemovedFacts: FC<{ outcome: Outcome; holdDays: number }> = ({ outcome, hol
     const freed = freedBy(outcome);
     const linked = gone.every(item => !item.waits) && freed === 0 && !outcome.copyLeft;
     return <><span className='done'>Removed{freed > 0 && ` · ${formatDisk(freed)} freed`}</span>
-        {linked && <span>· nothing freed: the copy in the download folder stays</span>}<Waiting gone={gone} holdDays={holdDays} /><CopyLeft outcome={outcome} holdDays={holdDays} /></>;
+        {linked && <span>· nothing freed: the copy in the download folder stays</span>}<Waiting gone={gone} holdDays={holdDays} /><CopyLeft outcome={outcome} holdDays={holdDays} />
+        {outcome.stopped && <span className='line no' role='alert'>{outcome.stopped}</span>}</>;
 };
 
 /** The second line of a row with files: what it is, then what decides whether to remove it, and why a removal stopped. */
@@ -185,12 +193,12 @@ interface RowProps {
 }
 
 /** The round bin (a green check once removed). The TV's row is the one stop, so there it only shows what OK does. */
-const RowAction: FC<{ name: string; tv: boolean; done: boolean; refused: boolean; off: boolean; press: () => void }> = (
-    { name, tv, done, refused, off, press }) => {
+const RowAction: FC<{ name: string; tv: boolean; done: boolean; refused: boolean; stale?: boolean; off: boolean; press: () => void }> = (
+    { name, tv, done, refused, stale, off, press }) => {
     if (done) return <span className='rb ok' role='img' aria-label='Removed'><Icon name='check' /></span>;
     if (tv) return <span className='rb red' aria-hidden='true' aria-disabled={refused}><Icon name='trash' /></span>;
     return <button type='button' className='rb red focusable' data-jfmod-space-remove='' aria-label={name} aria-disabled={off}
-        data-tip={refused ? 'This file is kept. Stop keeping it first.' : name} onClick={press}><Icon name='trash' /></button>;
+        data-tip={refused && !stale ? 'This file is kept. Stop keeping it first.' : name} onClick={press}><Icon name='trash' /></button>;
 };
 
 const SpaceRow: FC<RowProps> = ({ api, title, outcome, holdDays, onRemove }) => {
@@ -198,7 +206,7 @@ const SpaceRow: FC<RowProps> = ({ api, title, outcome, holdDays, onRemove }) => 
     const { gone, running } = outcome;
     const left = title.files.filter(file => !gone.some(item => item.file.bindingId === file.bindingId));
     const done = left.length === 0;
-    const refused = !done && left.every(file => file.kept);
+    const refused = !done && (!!outcome.stale || left.every(file => file.kept));
     const off = done || refused || !!running;
     const press = useCallback(() => {
         if (!off) onRemove(title);
@@ -218,7 +226,7 @@ const SpaceRow: FC<RowProps> = ({ api, title, outcome, holdDays, onRemove }) => 
         <div className='t'><div className='a'>{titleName(title)}</div><div className='s'>{facts}</div></div>
         <span className='w'>{watchedDate({ LastPlayedDate: title.watchedAt ?? title.addedAt })}</span>
         <RowSize files={done ? title.files : left} />
-        <RowAction name={name} tv={tv} done={done} refused={refused} off={off} press={press} />
+        <RowAction name={name} tv={tv} done={done} refused={refused} stale={outcome.stale} off={off} press={press} />
     </div>;
 };
 
@@ -237,8 +245,15 @@ const OrderIcons: FC<{ recent: boolean; onPick: (recent: boolean) => void }> = (
 
 /** What the visit is for: the disk's own figures, or how much a release that does not fit still needs. Both follow the free space as read
  * after each removal; `start` is the disk when the page opened, `freed` what was deleted here. `order` stands at the line's end, over the bar. */
-const Goal: FC<{ disk: DiskSpace; start: DiskSpace; goal: SpaceGoal | null; freed: number; back: () => void; order: ReactNode }> = (
+const Goal: FC<{ disk: DiskSpace | null; start: DiskSpace; goal: SpaceGoal | null; freed: number; back: () => void; order: ReactNode }> = (
     { disk, start, goal, freed, back, order }) => {
+    // The downloads' own disk was not found after a removal: nothing is said about what fits until it is read again.
+    if (!disk) {
+        return <div className='jfmod-goal'><div className='top'><div className='g'>
+            <div className='big' role='status'>Free space not known</div>
+            <div className='line2'>The disk downloads go to could not be read after the last removal. Open this page again.</div>
+        </div>{order}</div></div>;
+    }
     if (!goal) {
         return <div className='jfmod-goal'>
             <div className='top'><div className='g'>
@@ -288,8 +303,8 @@ const FreeUpSpacePage: FC = () => {
     const page = useRef<HTMLDivElement>(null);
     // Read once per visit, never polled and out of the catalog's own reads: a removal here would otherwise read the whole list again.
     const [list, setList] = useState<DiskSpaceTitles | null>(null);
-    // The disk as read after the last removal; the list's own until then.
-    const [diskNow, setDiskNow] = useState<DiskSpace | null>(null);
+    // The disk as read after the last removal, null when it could not be; the list's own until then.
+    const [diskNow, setDiskNow] = useState<DiskSpace | null>();
     const [failed, setFailed] = useState(false);
     const [recent, setRecent] = useState(false);
     const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
@@ -309,10 +324,11 @@ const FreeUpSpacePage: FC = () => {
         };
     }, [api, isAdmin]);
 
+    const ready = !!list;
     useEffect(() => {
-        const first = tv && list ? page.current?.querySelector<HTMLElement>('.jfmod-spaceBack, .jfmod-crow:not([aria-disabled="true"])') : null;
+        const first = tv && ready ? page.current?.querySelector<HTMLElement>('.jfmod-spaceBack, .jfmod-crow:not([aria-disabled="true"])') : null;
         if (first) focusManager.focus(first);
-    }, [goal, list, tv]);
+    }, [goal, ready, tv]);
 
     const onRemove = useCallback((title: DiskSpaceTitle) => {
         if (!api || pending.current) return;
@@ -326,10 +342,20 @@ const FreeUpSpacePage: FC = () => {
             report({ ...before, running: files.length });
             const [outcome, disk] = await removeFiles(api, title, files, before);
             report(outcome);
-            if (disk) setDiskNow(disk);
-            // It stopped: the row is read again, since a file that is not the one it showed must not be offered as it was.
-            const fresh = outcome.stopped ? (await getDiskSpaceTitles(api)).items.find(item => keyOf(item) === key) : null;
-            if (fresh) setList(current => current && withRow(current, outcome.stopped === refusedWords('seeding_copy_stays') ? withoutEnding(fresh) : fresh));
+            setDiskNow(disk?.downloads ? disk : null);
+            // It stopped, or its pack is another row's too: the rows are read again before anything more is asked, since what they showed may
+            // not be so any more.
+            if (!outcome.stopped && !files.some(file => file.seeding === 'used')) return;
+            const now = await getDiskSpaceTitles(api).catch(() => null);
+            if (!now?.disk.downloads) {
+                if (outcome.stopped) report({ ...outcome, stopped: outcome.stopped + NOT_READ, stale: true });
+                return;
+            }
+            setDiskNow(now.disk);
+            const fresh = outcome.stopped === refusedWords('seeding_copy_stays') ? now.items.map(item => (keyOf(item) === key ? withoutEnding(item) : item)) : now.items;
+            setList(current => current && withRows(current, fresh));
+            const whole = files.length === outcome.gone.length - before.gone.length;
+            if (outcome.stopped && !whole && !fresh.some(item => keyOf(item) === key)) report({ ...outcome, stopped: GONE_NOW, stale: true });
         }).catch(() => undefined).finally(() => {
             pending.current = false;
         });
@@ -365,7 +391,7 @@ const FreeUpSpacePage: FC = () => {
         content = <>
             <div className='jfmod-for'>{goal ? <>To get <b>{[goal.title, goal.quality].filter(Boolean).join(' · ')}</b> ({formatDisk(goal.size)}) on {holds}</> :
                 holds.charAt(0).toUpperCase() + holds.slice(1)}</div>
-            <Goal disk={diskNow ?? list.disk} start={list.disk} goal={goal} freed={freed} back={back} order={<OrderIcons recent={recent} onPick={setRecent} />} />
+            <Goal disk={diskNow === undefined ? list.disk : diskNow} start={list.disk} goal={goal} freed={freed} back={back} order={<OrderIcons recent={recent} onPick={setRecent} />} />
             <div className='jfmod-order' role='status'>{ORDERS.find(order => order.recent === recent)?.first}. Remove deletes the files and keeps the title in your library as not downloaded.</div>
             <Group name='Watched' column='Last Watched' titles={watched} row={row} />
             <Group name='Not Watched Yet' column='Added' note={` · added ${recent ? 'most recently' : 'longest ago'} first`} titles={unwatched} row={row} />
