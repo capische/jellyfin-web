@@ -1616,7 +1616,7 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
     // A person's page takes the golden title head and rows on a computer (ds.t15); phone, tablet and TV keep its old head.
     const titleTop = environment.type !== 'Person' || device === 'computer';
     return <div ref={ref} className={rootClass(titleTop, redesign, seriesPage, type) + waitClass} style={drawn ? undefined : { opacity: 0, pointerEvents: 'none' }}>
-        <Screen1 redesign={redesign} series={series}><Head titleTop={titleTop} title={words.title} poster={model.image} posterBlur={model.blur} art={headArt} blur={placeheld ? backdropBlur(environment.item) : undefined} lines={lines} pill={pill} wide={environment.type === 'Episode'} icon={environment.type === 'Person' ? 'person' : undefined}
+        <Screen1 redesign={redesign} series={series}><Head titleTop={titleTop} title={words.title} poster={model.image} posterBlur={model.blur} art={headArt} blur={backdropBlur(environment.item)} lines={lines} pill={pill} wide={environment.type === 'Episode'} icon={environment.type === 'Person' ? 'person' : undefined}
             hero={redesign} reading={redesign && reading} fade={placeheld}>
             <Slot view={view} name='notice' className={late} />{trackHold}<Slot view={view} name='tracks' />
             {seriesMain && !underWayWord(series, episode, rowModel.downloadKind) && <EpisodeTrackFields series={series} />}

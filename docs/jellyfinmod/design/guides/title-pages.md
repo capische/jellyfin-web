@@ -306,12 +306,16 @@ movie's and a series' page on a computer and the TV, a season's and an episode's
   then; a movie without a file keeps the shapes until its page knows its download. The ratings, the episode row and the cast stay
   shapes.
 - **The backdrop's blurred copy (ip.21, approved by the user 2026-12-22, "bluehash approve", on the mockup workspace
-  `reviews/image-reveal`; built, not accepted, gate 1).** While the backdrop is on its way, the server's BlurHash of it stands in its
+  `reviews/image-reveal`, first look approved 2026-12-23; full matrix passed, not yet reviewed).** While the backdrop is on its way, the server's BlurHash of it stands in its
   box from the first frame, over a ground at the usual φ⁻³ (0.236) brightness. The picture fades in over it once decoded (0.236 s,
   the design's ease), then the copy fades out under it. A backdrop the browser holds already shows at once, with no copy and no fade;
   a title without a BlurHash keeps the plain ground. The copy is 16 × 16 pixels, made when the card is selected (`backdropBlur`).
   The cards' pictures follow [poster-card.md](poster-card.md), How a picture arrives; a still on its way has its blur, or an
   empty room where it has no BlurHash. A TMDB title's backdrop fades in with no blur.
+  Where the backdrop is only the blurred ground behind a poster (the phone's title pages; the season, episode and old person heads on
+  every device), the copy lies under the picture in the same box (`Head.tsx`), and the picture covers it with no fade: the ground's own
+  blur makes the two look alike. A phone's page still waits up to 1 s for its backdrop before it shows, so the copy is seen only when
+  the picture is later than that.
 - **The same episode from the first frame (ip.20).** The first frame draws before the address changes, so a card on Home carries the
   address it opens (`data-jfmod-opens`; a name's link has its own `href`), and the first frame and the read ahead pick the episode
   or the season from that, by the page's own rule (`startIndex` in `SeriesEpisodes.tsx`).
