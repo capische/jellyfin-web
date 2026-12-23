@@ -11,7 +11,7 @@ import { queryClient } from 'utils/query/queryClient';
 
 import { prefetchNativeEntry } from '../hooks/useEntries';
 import { redesignedPage } from '../design/Root';
-import { episodeItemQuery, prefetchSeries, rowSeriesId, seriesEpisodesQuery } from '../design/SeriesEpisodes';
+import { episodeItemQuery, prefetchSeries, rowSeriesId } from '../design/SeriesEpisodes';
 import { languageNamesQuery } from '../design/TitlePage';
 import { backdropBlur } from '../design/imageReveal';
 import { itemText } from '../design/titleModel';
@@ -64,7 +64,7 @@ export const keepTitle = (client: ApiClient, item: BaseItemDto) => {
     // The head's words and the backdrop's blurred copy, so the press does neither work.
     itemText(item);
     backdropBlur(item);
-    watchUserData(client);
+    watchChanges(client);
 };
 
 /** An episode's item just read for its page is its row's too (the tracks, the cast): it is not read again (ds.t29). */
@@ -81,23 +81,26 @@ export const keptTitle = (client: ApiClient, id: string) => {
 /** The item as just read: the kept one itself where nothing in it has changed, so a page built from that is not drawn again (ip.23). */
 export const sameAsKept = (client: ApiClient, item: BaseItemDto) => replaceEqualDeep(keptTitle(client, item.Id ?? ''), item) as BaseItemDto;
 
-/** What the main button of a page with an episode row and a title's track line read besides the item, read ahead once per title (their own caches keep them). */
-const readAround = async (client: ApiClient, item: BaseItemDto, path: string) => {
+/**
+ * What the main button of a page with an episode row and a title's track line read besides the item, read ahead once per title (their own
+ * caches keep them), and by a title nothing read ahead as its item comes, before its page is built (ip.23).
+ */
+export const readAround = async (client: ApiClient, item: BaseItemDto, path: string) => {
     const api = ServerConnections.getApi(client.serverId());
     if (!api) return;
     const names = queryClient.query(languageNamesQuery(api)).catch(() => undefined);
     const seriesId = item.Type === 'Series' || redesignedPage(item.Type) ? rowSeriesId(item) : '';
     const userId = client.getCurrentUserId();
-    await Promise.all([names, seriesId && prefetchSeries(api, userId, item, path), seriesId && prefetchNativeEntry(api, userId, seriesId)]);
+    await Promise.all([names, seriesId && prefetchSeries(api, userId, item, path), seriesId && prefetchNativeEntry(api, userId, seriesId, item.Type === 'Episode' ? item.Id : undefined)]);
 };
 
-/** A series pressed before it was read: what its main button needs is asked for beside its item, not after it. */
-export const readPressed = (client: ApiClient, id: string) => {
+/** A title pressed before it was read: what its page needs is asked for beside its item, not after it. */
+export const readPressed = (client: ApiClient, id: string, type: string | undefined, path: string) => {
     const api = ServerConnections.getApi(client.serverId());
-    if (!api) return;
+    if (!api || type !== 'Movie' && type !== 'Series') return;
     const userId = client.getCurrentUserId();
-    queryClient.query(seriesEpisodesQuery(api, userId, id)).catch(() => undefined);
     void prefetchNativeEntry(api, userId, id);
+    if (type === 'Series') void prefetchSeries(api, userId, { Id: id, Type: type }, path);
 };
 
 /** Builds the selected title's page from what has been read, and drops it (`titleFirst.tsx`, ip.23). */
@@ -141,12 +144,19 @@ const withUserData = (item: BaseItemDto, changed: Changed) => {
     const userData = changed.get(compactId(item.Id));
     return userData ? { ...item, UserData: userData } : item;
 };
-function watchUserData(client: ApiClient) {
+function watchChanges(client: ApiClient) {
     if (watching === owner) return;
     unwatch?.();
     watching = owner;
     const api = ServerConnections.getApi(client.serverId());
-    unwatch = api?.subscribe([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
+    // A title's files, words or picture may be others now, and an added version names only itself: what was read goes, and the card that is selected is read again.
+    const unwatchLibrary = api?.subscribe([OutboundWebSocketMessageType.LibraryChanged], ({ Data }) => {
+        if (!Data?.ItemsAdded?.length && !Data?.ItemsUpdated?.length && !Data?.ItemsRemoved?.length) return;
+        kept.clear();
+        page?.drop();
+        if (selected) void preload(client, selected, selectedPath).catch(() => undefined);
+    });
+    const unwatchUserData = api?.subscribe([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
         if (compactId(Data?.UserId) !== compactId(client.getCurrentUserId())) return;
         const changed: Changed = new Map((Data?.UserDataList ?? []).map(userData => [compactId(userData.ItemId), userData]));
         for (const [id, entry] of kept) if (changed.has(id)) entry.item = withUserData(entry.item, changed);
@@ -163,9 +173,14 @@ function watchUserData(client: ApiClient) {
             if (episode) queryClient.setQueryData(query.queryKey, withUserData(episode, changed));
         }
     });
+    unwatch = () => {
+        unwatchLibrary?.();
+        unwatchUserData?.();
+    };
 }
 
 let selected: string | null = null;
+let selectedPath = '';
 let selectedAt = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** Nothing is selected any more, or the press has come: the page reads for itself. */
@@ -186,7 +201,7 @@ const select = (target: EventTarget | null) => {
     if (!id || !client?.getCurrentUserId()) return;
     selected = id;
     selectedAt = performance.now();
-    const path = opensPath(target as Element, card!);
+    const path = selectedPath = opensPath(target as Element, card!);
     timer = setTimeout(() => {
         preload(client, id, path).catch(() => undefined);
     }, SELECTED_MS);

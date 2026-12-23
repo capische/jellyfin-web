@@ -131,6 +131,10 @@ Response shape is `{"items": [<Entry>], "totalRecordCount": 1}`; the count is af
 filter checks and before pagination. This endpoint lists plugin records. It does not yet supply
 the combined native/plugin browse contract.
 
+`GET /JellyfinMod/Title/{jellyfinItemId}` (ip.23) is that lookup and the found entry's detail in one answer, for a title's page:
+`{"entry": <EntryDetail>}`, what `Entries?jellyfinItemId=` finds first and `Entries/{id}` answers for it. A title the user may not see,
+one that is not there and one without an entry all answer `{"entry": null}`.
+
 **Correction (review 2026-09-18):** `jellyfinItemId` matches only the entry's primary bound item
 (`Entry.JellyfinItemId`), in List and in Browse. It does not match the other `EntryBindings`
 that Phase 2 records for separate copies, and the web details page filters on the primary ID

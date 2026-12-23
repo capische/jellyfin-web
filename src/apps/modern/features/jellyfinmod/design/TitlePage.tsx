@@ -45,6 +45,8 @@ import { deviceMediaSource } from '../integration/deviceSource';
 import { openingStep } from '../integration/openingLog';
 import { PLAYBACK_FAILED, type PlaybackFailure } from '../integration/playbackStart';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
+import { titleVisit } from '../integration/titleVisit';
+import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { createFocusOwnership, type FocusOwnership } from '../utils/focusOwnership';
 import { useSeriesEpisodes, useLiveEpisode, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, LoadingRow, episodePath, inFlight, GuestStars, episodeWords, episodeLabel, episodeItemQuery, type SeriesEpisode, type SeriesModel } from './SeriesEpisodes';
 import { useInsideFit, PlayFill, PlaySmall, PlayTime, PillLines, usePlayTime, runtimeText, partWay, playPercent, playWord, resumeTicks } from './playParts';
@@ -230,10 +232,12 @@ const useTitleCommand = (view: HTMLElement, item?: PlayedItem) => {
             if (live()) runTitleCommand(view, command, opener);
         };
         if (command.icon === 'check') {
-            const itemId = target.Id;
+            const itemId = command.of?.shown() ?? target.Id;
             const isPlayed = !!command.pressed;
+            const here = titleVisit(command.of?.item.Id ?? new URLSearchParams(window.location.hash.split('?')[1]).get('id'),
+                command.of?.item.ServerId ?? ServerConnections.currentApiClient()?.serverId(), opener);
             void runPlayed({ ...target, UserData: { Played: isPlayed } }, async () => {
-                if (!itemId || !live()) return;
+                if (!itemId || !live() || !here()) return;
                 const state = await played.mutateAsync({ itemId, isPlayed });
                 // Native header controls own their state; card controls refresh through their query keys. A page that draws
                 // upstream's Watched from the item still sets upstream's hidden one, whose change the retention countdown follows
@@ -244,7 +248,7 @@ const useTitleCommand = (view: HTMLElement, item?: PlayedItem) => {
                     Type: target.Type, UserData: { Played: state } });
                 if (command.run) shareUserData(opener, { itemId, userData: { Played: state } });
                 Events.trigger(document, EventType.REFRESH_NEEDED);
-            }).catch(console.error);
+            }, here).catch(console.error);
         } else {
             run();
         }
@@ -1349,6 +1353,25 @@ const useHeadCommands = (view: HTMLElement | undefined, item: BaseItemDto | unde
     }, [own, badge, mod, listed, type]);
 };
 
+/**
+ * Play on a series' or a season's page while its episodes are still read (they were slower than the second the page waits): it is the
+ * episode's the page starts on, once that is known, and never Jellyfin's Next Up in its place. Nothing starts once the page has been left.
+ */
+const useRowPlay = (series: SeriesModel, item: BaseItemDto | undefined, type: string, redesign: boolean, commands: TitleCommand[]) => {
+    const early = useRef<() => boolean>();
+    const { pending, selected, play } = series;
+    useEffect(() => {
+        const here = early.current;
+        if (pending || !here) return;
+        early.current = undefined;
+        if (here() && selected?.hasFile) play(selected);
+    }, [pending, selected, play]);
+    if (!pending || !item || !redesign || (type !== 'Series' && type !== 'Season')) return commands;
+    return commands.map(command => (command.play ? { ...command, run: (opener: HTMLElement) => {
+        early.current ??= titleVisit(item.Id, item.ServerId, opener);
+    } } : command));
+};
+
 /** What an episode the plugin alone knows shows: it has no Jellyfin item, so its page has no Watched, Favourite or More. */
 const entryItem = (episode: SeriesEpisode, page: BaseItemDto): BaseItemDto => ({ Type: 'Episode', Name: episode.title, IndexNumber: episode.number,
     ParentIndexNumber: episode.season, SeriesId: page.SeriesId, SeriesName: page.SeriesName, ServerId: page.ServerId, RunTimeTicks: episode.ticks,
@@ -1704,7 +1727,7 @@ const Content: FC<TitlePageProps> = ({ view: page, host, type: openedAs, art: op
         <TitleLines view={view} model={model} type={environment.type} item={item} />;
     const { commands: listed, anotherQuality, download } = headPill(headCommands, series, rowModel.downloadKind);
     usePillMenuItem(view, anotherQuality, headItem, ANOTHER_QUALITY);
-    const commands = withMore(listed, waiting, onMore);
+    const commands = useRowPlay(series, item, type, redesign, withMore(listed, waiting, onMore));
     const pill = shapes ? <ActionsPlaceholder /> : commands.length > 0 && <TitlePill view={view} item={headItem} commands={commands} series={series} split={splitKind(device, environment.type)}
         redesign={redesign} download={download} state={rowModel} />;
     // A series' seasons are the slider's now: no season row (ds.t14). The last episode's rows go when the row moves (they play it), its

@@ -1,7 +1,9 @@
+import { ServerConnections } from 'lib/jellyfin-apiclient';
+import Events from 'utils/events';
 import { renderComponent } from 'utils/reactUtils';
 import { TitlePage, clearTitleSlots } from '../design/TitlePage';
 import { setTitleSources } from '../design/titleModel';
-import { clearTitleFirst, takeTitleFirst } from './titleFirst';
+import { endOpening, openingOf, takeTitleFirst } from './titleFirst';
 import { TITLE_STOCK, TITLE_TYPES } from './titleOpening';
 import type { BaseItemDto, MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client';
 
@@ -12,7 +14,7 @@ const drawPage = (view: HTMLElement, type: string, art?: string, item?: BaseItem
     const host = document.createElement('div');
     host.className = 'jfmod-dsTitleHost';
     view.appendChild(host);
-    return { host, unmount: renderComponent(TitlePage, { view, host, type, art, item, onDrawn: () => clearTitleFirst(visits.get(view)?.item?.Id) }, host) };
+    return { host, unmount: renderComponent(TitlePage, { view, host, type, art, item, onDrawn: () => endOpening(openingOf(visits.get(view)?.item?.Id)) }, host) };
 };
 
 /** Keep the legacy template as the controller's private state; React owns the painted page. */
@@ -53,3 +55,11 @@ export const titlePage = (view: HTMLElement, type: string, image?: string, sourc
 };
 
 export const clearTitlePage = (view: HTMLElement) => visits.get(view)?.cleanup?.();
+
+/**
+ * Upstream's sign-out empties its view cache with no word to the views in it (`viewContainer.js` `reset`), and their pages' React
+ * trees lived on, one more set at every sign-out: they are told here, as when the cache drops one.
+ */
+Events.on(ServerConnections, 'localusersignedout', () => {
+    for (const view of document.querySelectorAll('.jfmod-titlePage')) view.dispatchEvent(new CustomEvent('viewdestroy', {}));
+});

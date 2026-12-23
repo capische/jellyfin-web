@@ -13,6 +13,8 @@ export const BLUR_AFTER_MS = 100;
 
 /** The side of the blurred picture, in pixels: the browser smooths it over its box. */
 const BLUR = 16;
+/** Under 1 KB each; the oldest goes, and is made again if its picture is ever late again. */
+const BLURS_KEPT = 500;
 const blurs = new Map<string, string | undefined>();
 const blurUrl = (hash: string) => {
     if (blurs.has(hash)) return blurs.get(hash);
@@ -29,6 +31,7 @@ const blurUrl = (hash: string) => {
         console.warn('[JellyfinMod] a picture has a BlurHash that cannot be read', error);
     }
     blurs.set(hash, url);
+    if (blurs.size > BLURS_KEPT) blurs.delete(blurs.keys().next().value!);
     return url;
 };
 
@@ -41,6 +44,8 @@ const whenIdle: (work: (deadline?: IdleDeadline) => void) => void = 'requestIdle
 const makeWanted = (deadline?: IdleDeadline) => {
     for (const [hash, waiting] of wanted) {
         wanted.delete(hash);
+        // Its card has its picture, or has gone.
+        if (!waiting.size) continue;
         const url = blurUrl(hash);
         for (const show of waiting) show(url);
         if (!deadline || deadline.timeRemaining() <= 0) break;

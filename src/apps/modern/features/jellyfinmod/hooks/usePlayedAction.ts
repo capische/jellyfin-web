@@ -62,11 +62,11 @@ const confirmationFor = (item: PlayedItem, episodes: BaseItemDto[] | null | unde
         cancelText: 'Cancel', confirmText: `Mark ${action}` };
 };
 
-/** D281: only design-owned Series/Season actions ask; the caller awaits the captured mutation and refresh. */
+/** D281: only design-owned Series/Season actions ask; the caller awaits the captured mutation and refresh. Nothing is asked once `stands` says the page it was pressed on has been left. */
 export const usePlayedAction = () => {
     const { api, user } = useApi();
     const pending = useRef(false);
-    return async (source: PlayedItem, toggle: () => unknown | Promise<unknown>) => {
+    return async (source: PlayedItem, toggle: () => unknown | Promise<unknown>, stands?: () => boolean) => {
         if (pending.current) return;
         pending.current = true;
         try {
@@ -85,6 +85,7 @@ export const usePlayedAction = () => {
                     // A failed read never bypasses confirmation or invents a count.
                     episodes = undefined;
                 }
+                if (stands && !stands()) return;
                 try {
                     await confirm(confirmationFor(item, episodes, unplayed));
                 } catch {

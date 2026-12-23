@@ -11,7 +11,7 @@ import { playbackManager } from 'components/playback/playbackmanager';
 import datetime from 'scripts/datetime';
 import globalize from 'lib/globalize';
 import { useApi } from 'hooks/useApi';
-import { entryDetailQuery, entryIdQuery } from '../hooks/useEntries';
+import { entryDetailQuery, entryIdQuery, getNow } from '../hooks/useEntries';
 import { RELEASES_CAPABILITY, usePluginCapabilities } from '../hooks/useAcquisition';
 import { loadEpisodeList, openReleasePicker } from '../integration/releasePicker';
 import { restoreFocusTo } from '../integration/stockHeaderButton';
@@ -329,10 +329,13 @@ type LiveSelection = ReturnType<typeof createLiveSelection>;
  */
 const EVENTED_MS = 60_000;
 
+const readEpisodes = async (api: Api, userId: string, seriesId: string, signal: AbortSignal) =>
+    (await getShowApi(api).getEpisodes({ seriesId, userId, fields: [ItemFields.PrimaryImageAspectRatio] }, { signal })).data.Items ?? [];
+
 /** A series' episodes as Jellyfin has them; a series' card selected reads them ahead (`titlePreload.ts`, ip.17). */
 export const seriesEpisodesQuery = (api: Api | undefined, userId: string, seriesId: string) => queryOptions({
     queryKey: ['JellyfinMod', api?.basePath, userId, 'SeriesEpisodes', seriesId],
-    queryFn: async ({ signal }) => (await getShowApi(api!).getEpisodes({ seriesId, userId, fields: [ItemFields.PrimaryImageAspectRatio] }, { signal })).data.Items ?? [],
+    queryFn: ({ signal }) => readEpisodes(api!, userId, seriesId, signal),
     staleTime: EVENTED_MS, retry: false
 });
 
@@ -352,6 +355,12 @@ const inSeasonOf = (page: BaseItemDto) => (episode: SeriesEpisode) => (episode.n
 const openedOn = (page: BaseItemDto | undefined, path?: string) => ({ chosen: selectedEpisodeParam(path) ?? (page?.Type === 'Episode' ? page.Id ?? undefined : undefined),
     inSeason: selectedSeasonParam(path) ?? (page?.Type === 'Season' ? page.IndexNumber ?? undefined : undefined) });
 
+const readEpisodeItem = (api: Api, userId: string, itemId: string) => {
+    const usual = episodeItemQuery(api, userId, itemId);
+    return queryClient.query({ ...usual, queryFn: ({ signal }) => getNow<BaseItemDto>(api, `/Items/${encodeURIComponent(itemId)}?userId=${encodeURIComponent(userId)}`, signal,
+        async () => (await getLibraryApi(api).getItem({ itemId, userId }, { signal })).data) });
+};
+
 /**
  * A title's card selected (`titlePreload.ts`, ip.17): its row's episodes, and the files of the episode its page will start on (by the
  * page's own choice over Jellyfin's episodes, at the address `path` the card opens), so its first frame draws the main button and the track line at once.
@@ -363,11 +372,15 @@ export const prefetchSeries = (api: Api, userId: string, page: BaseItemDto, path
     const episodes = seriesEpisodesQuery(api, userId, seriesId);
     // Read once: the user data events keep what is held current (`titlePreload.ts`), and the page reads it again as it opens.
     if (queryClient.getQueryData(episodes.queryKey)) return Promise.resolve();
-    return queryClient.query(episodes).then(items => {
+    // At once, before the page they are for is built (`getNow`).
+    const list = queryClient.query({ ...episodes, queryFn: ({ signal }) => getNow<{ Items?: BaseItemDto[] }>(api,
+        `/Shows/${encodeURIComponent(seriesId)}/Episodes?userId=${encodeURIComponent(userId)}&fields=${ItemFields.PrimaryImageAspectRatio}`, signal,
+        async () => ({ Items: await readEpisodes(api, userId, seriesId, signal) })).then(answer => answer.Items ?? []) });
+    return list.then(items => {
         const merged = mergeEpisodes(api.basePath, items, undefined);
         const episode = merged[startIndex(merged, chosen, inSeason)];
         return Promise.all([prefetchCovered(api, userId, seriesId, items),
-            episode?.hasFile && episode.item?.Id ? queryClient.query(episodeItemQuery(api, userId, episode.item.Id)) : undefined]);
+            episode?.hasFile && episode.item?.Id ? readEpisodeItem(api, userId, episode.item.Id) : undefined]);
     }).catch(() => undefined);
 };
 

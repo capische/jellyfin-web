@@ -296,6 +296,10 @@ the person page keep theirs. Nothing looks different once the page stands; where
   its row's place and no second fade of the episodes' names. Back or OK pressed in between are the page's: Back stays on the card.
 - **A press before it is built** draws the head at once from what is known, the row as shapes. A title not read yet has its words and its picture
   painted first, for 0.236 s (φ⁻³ s) at most each, before the address opens.
+  What its page needs besides the item is asked for at the press (a series' episodes, the files of the one it starts on, a movie's and a
+  series' entry: `readPressed`), and taken in once the words are painted, so Play and the tracks follow them in the page's own order. A title
+  opened by its address asks as its item comes, before the page is built (`readAround`). The entry and its detail are one request
+  (`GET /JellyfinMod/Title/{id}`, [API.md](../../API.md)), on every way in.
 - **What still comes after the press:** the ratings, a movie's cast (its shapes stay until the cast is there), and what stands below the fold.
   More pressed before the page is whole opens once it is, with all its items.
 - The ratings' waiting stand-in counts for its shape's width alone, so the head's plate no longer darkens the picture for a moment.
@@ -340,7 +344,9 @@ movie's and a series' page on a computer and the TV, a season's and an episode's
   or the season from that, by the page's own rule (`startIndex` in `SeriesEpisodes.tsx`).
 - **They work from the first moment.** Play, Trailer, Shuffle, Watched and Favourite run what the finished page's do, with the same
   file and tracks. A press that waits for a read (a version's, a combined episode's) runs only if its page has not been left and the same
-  version is still chosen, and a version that cannot be read is a failed start. With another version of a movie chosen (or listed first, as a part-way one
+  version is still chosen, and a version that cannot be read is a failed start. Watched and Favourite act on the file shown from the moment it is
+  chosen, whether its own item has been read or not. Play on a series' or a season's page whose episodes are still being read waits for the
+  episode the page starts on (`useRowPlay`), an OK pressed before it was drawn too; Next Up is never played in its place. With another version of a movie chosen (or listed first, as a part-way one
   is), the head is that file's: Play or Resume with its time, Play from Start, Watched and Favourite show and change its own state,
   once it is read. Favourite and Watched show their new state when the server answers (a series' Watched after its confirmation, which may be given
 after the page has taken over); the page shows it, and the first frame only if it is drawn again before the page takes over. More
@@ -456,7 +462,8 @@ waits for the right one"); built, not accepted, gate 1 (TV 1920 × 1080, dark). 
   that read again, whole, in one request (`GET JellyfinMod/Home/FirstScreen`, `utils/firstScreen.ts`; ip.23), and its answer is in the
   query cache before Home mounts (`utils/homeReads.ts`). The TV's hero chooses only from a settled read (`HomeHero.tsx`), so Home
   draws at mount the last hero when nothing changed and the new one when something was watched elsewhere; when there is no answer by
-  then, the hero room waits for its own read and the hero is drawn once. The hero gets its frame before the rows are composed
+  then, the hero room waits for its own read and the hero is drawn once. It is asked only of the server the page came from: an app whose saved
+  address is another name of its server starts without it. The hero gets its frame before the rows are composed
   (`homeTab.ts`, four frames at most). The newest-title fallback is asked only while nothing in progress is known. Not sped up: an
   episode that needs its series read.
 

@@ -64,9 +64,13 @@ const FRESH_MS = 10_000;
 
 type SavedServer = Parameters<typeof getServerAddress>[0] & { UserId?: string | null; AccessToken?: string | null };
 
-/** The token this browser keeps for that user and server; none when signed out, or when the app is set not to sign in by itself. */
+/**
+ * The token this browser keeps for that user and server; none when signed out, or when the app is set not to sign in by itself. Only for
+ * the server this page came from: another may no longer be the one that gave the token, which the app's sign-in finds out first. An app
+ * whose saved address is not the page's own (another name of the same server, too) starts as before.
+ */
 const savedToken = ({ basePath, userId }: HomeRead) => {
-    if (localStorage.getItem('enableAutoLogin') === 'false') return undefined;
+    if (localStorage.getItem('enableAutoLogin') === 'false' || new URL(basePath).origin !== window.location.origin) return undefined;
     const servers = (JSON.parse(localStorage.getItem('jellyfin_credentials') ?? '{}') as { Servers?: SavedServer[] }).Servers ?? [];
     return servers.find(server => server.UserId === userId && getServerAddress(server) === basePath)?.AccessToken ?? undefined;
 };
@@ -104,9 +108,10 @@ const read = (home: HomeRead, token: string) => {
 /**
  * Gives the start-up's own reads their part of the answer in place of a request, each of the signed-in ones once: they are made by
  * upstream's sign-in (`connectionManager.js`) and its API client, which have no cache to fill. Only until the user, the last of
- * them, is taken or the answer is no longer fresh, and only these three addresses; every other request goes straight through.
+ * them, is taken or the answer is no longer fresh, and only these three addresses; every other request goes straight through, as does one
+ * signed with another token than the answer was given to (another tab signed in or out since).
  */
-const takeParts = (home: HomeRead, answer: Answer) => {
+const takeParts = (home: HomeRead, token: string, answer: Answer) => {
     const parts = new Map<string, 'publicInfo' | 'systemInfo' | 'user'>([
         [`${home.basePath}/System/Info/Public`, 'publicInfo'],
         [`${home.basePath}/System/Info`, 'systemInfo'],
@@ -121,7 +126,8 @@ const takeParts = (home: HomeRead, answer: Answer) => {
     };
     const taking: typeof fetch = async (input, init) => {
         const part = typeof input === 'string' && (init?.method ?? 'GET') === 'GET' ? parts.get(input) : undefined;
-        if (!part) return direct.call(window, input, init);
+        const signed = () => Object.values(init?.headers ?? {}).some(value => String(value).includes(`"${token}"`));
+        if (!part || part !== 'publicInfo' && !signed()) return direct.call(window, input, init);
         if (part !== 'publicInfo') parts.delete(input as string);
         if (part === 'user') stop();
         const body = (await Promise.race([answer, late]))?.[part];
@@ -141,7 +147,7 @@ const ask = () => {
         if (!token) return null;
         const askedAt = Date.now();
         const { signIn, answers } = read(home, token);
-        takeParts(home, signIn);
+        takeParts(home, token, signIn);
         return { home, answers, askedAt };
     } catch {
         // No storage, or it holds something else: the app starts as it did before.

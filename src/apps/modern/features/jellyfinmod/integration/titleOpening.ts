@@ -77,9 +77,11 @@ document.addEventListener('click', event => {
     // A click with a modifier opens another tab: this page stays.
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
     const target = event.target as Element;
+    // What was pressed may have gone while the press was held (a poster's picture that failed gives way to its icon): its control stands in.
+    const control = target.closest('[data-action], a, button, [role="button"]') ?? card;
     const held = readOpened(target, card, () => {
-        going = target;
-        target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+        going = [target, control, card].find(node => document.contains(node));
+        going?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
         going = undefined;
     });
     if (!held) return;

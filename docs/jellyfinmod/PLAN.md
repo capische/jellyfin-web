@@ -3611,7 +3611,57 @@ LG TV, the Codex review. What follows is the record of the earlier forms.
 **ip.23 One request, and a page built ahead, 2026-12-23: approved by the user, in five steps** ("Yes, build all steps and deploy to staging"; Codex Astra's
 answer in the workspace's `reviews/tv-one-request/ANSWER.md`). 1: the TV's opening report times each step that measures the page and tells the first
 two openings after a start whatever they took. 2: Home's hero asks for its picture at the screen's width, at the title page's own address. 3: one title
-tree, built while its card is selected. 4: one request for Home's first screen. 5: one request for a title. Steps 1 to 4 built (not accepted).
+tree, built while its card is selected. 4: one request for Home's first screen. 5: one request for a title. All five built (not accepted).
+
+**ip.23 step 5, a title pressed before it was read, 2026-12-23: built (not accepted), gate 1.** Web `perf/one-tree`, plugin `perf/one-request`. What such a
+title waited for, one after another: a series its item, episodes and entry together, then the entry's detail, which its Play needs, then, once
+drawn, the files of the episode it starts on, which the tracks need; a movie only its item for the title, picture, Play and tracks, then after the
+route the entry and then its detail, for the whole page; a season and an episode, by address, their item and (twice) their entry, then its detail, and
+the episodes only once the page had been built; a title without a file as an episode. The plugin now answers the entry with its detail in one
+request (`GET /JellyfinMod/Title/{id}`, [API.md](API.md)), used on every way in, a rested card's too, and everything else is asked beside it at the press or as
+the item comes, not after the page is built. Jellyfin's own parts (the item, the episodes, the files) stay their own requests: they cannot be answered
+from the plugin without a copy of its controllers. The answers are taken in once the words are painted. Guide:
+[title-pages.md](design/guides/title-pages.md) (One page, built ahead).
+
+Alpha's server, the build before (`255486d7bd`) and this one in turn, Playwright Chromium, medians in ms from the press, before → after (series 10 to 12
+presses each, movie 5 to 6):
+
+| Pressed at once | Words | Picture | Working Play | Tracks | Whole | Requests |
+|---|---|---|---|---|---|---|
+| TV 6×, series | 132 → 116 | 185 → 172 | 237 → **172** | 510 → 342 | 527 → 480 | 14 → 13 |
+| TV 6×, movie | 71 → 71 | 124 → 115 | 71 → 71 | 71 → 71 | 469 → **382** | 8 → 7 |
+| TV 6×, 80 ms delay, series | 158 → 158 | 240 → 233 | 557 → **204** | 764 → 474 | 764 → **532** | 14 → 13 |
+| TV 6×, 80 ms delay, movie | 144 → 150 | 228 → 228 | 144 → 150 | 144 → 150 | 613 → **474** | 8 → 7 |
+| TV 20×, series | 465 → 437 | 523 → 601 | 1430 → **601** | 1835 → 1532 | 1835 → 1650 | 14 → 13 |
+| TV 20×, movie | 254 → 249 | 321 → 315 | 254 → 249 | 254 → 249 | 1380 → 1354 | 8 → 7 |
+| TV 20×, 80 ms delay, series | 389 → 422 | 457 → 599 | 1581 → **592** | 1829 → 1449 | 1829 → 1445 | 14 → 13 |
+| TV 20×, 80 ms delay, movie | 265 → 253 | 342 → 311 | 265 → 253 | 265 → 253 | 1382 → 1280 | 8 → 7 |
+| Computer 6×, series | 148 → 142 | 161 → 191 | 193 → 184 | 486 → 468 | 589 → 513 | 16 → 15 |
+| Computer 6×, movie | 105 → 105 | 131 → 131 | 105 → 105 | 105 → 105 | 464 → 407 | 9 → 8 |
+| Computer 6×, 80 ms delay, series | 200 → 189 | 243 → 277 | 540 → **235** | 719 → 625 | 719 → 625 | 16 → 15 |
+| Computer 6×, 80 ms delay, movie | 204 → 186 | 331 → 314 | 204 → 186 | 204 → 186 | 714 → **592** | 9 → 8 |
+| By address, TV 6×, 80 ms delay, series | 324 → 331 | 388 → 419 | 585 → **443** | 736 → 629 | 736 → 629 | 13 → 12 |
+| By address, TV 6×, 80 ms delay, movie | 264 → 262 | 304 → 324 | 264 → 262 | 264 → 262 | 492 → 507 | 8 → 7 |
+
+At 20× a series' picture can come up to 0.14 s later, as Play is drawn before it (**open**). Everything in one fabricated answer, tried first, had the words
+44 to 92 ms later (they wait for the slowest part) and Play no sooner. Without the endpoint, the same reads only asked together, Play waited one more
+answer (461 against 209 ms, TV 6× with 80 ms). The endpoint's time on this Mac, warm, against its two requests: a series of 40 episodes 33 against 37 ms, a movie
+17 against 22; cold 26 to 404 ms (the first after a restart). 14 commands on the plugin's database, as the two together; one for a title without an entry.
+
+**ip.23, the Codex review's findings on steps 1 to 4 and what they touch, 2026-12-23: fixed (not accepted).** The workspace's
+`reviews/codex-1223/3-web-speed.findings.md`; all thirteen were real, and each was made to happen in a browser before its fix. 1: the early
+request's token goes only to the server the page came from, so an app whose saved address is another name of its server starts as before the early request.
+2, 6, 9, 13: an opening is one object: a late answer, an old view's end, the refresh and the picture's wait belong to it, not to its title's id, and an
+answer also to its user; so does step 5's wait for its words, which a title that did not answer had passed on to the next one. 3: the early answer stands in only for a request signed with its own token. 4: Watched and Favourite act on the file shown as
+soon as it is chosen; its id is known before its item is read, so they need not wait, and a failed read changes nothing; until it is read, what a press does is what the button said, the first file's state. 5: Play on a series' or a
+season's page whose episodes are still read waits for the episode it starts on. 7: sign-out ends the kept title pages. 8: a library change
+drops the titles read ahead and reads the selected one again. 10: a held click whose picture has gone goes to its control. 11: no Watched question once
+the page has been left. 12: 500 blurred pictures are kept, and one nobody waits for is not made. Of the plugin's, 9: the first screen's libraries
+are read in one call (19 → 14 database commands, warm). No upstream file is changed. Against staging's build, on a busy Mac: Home's
+start, rested openings and the keys along the rows are the same, and a pressed series' Play at TV 20× with 80 ms stays step 5's gain (1418 → 547 ms).
+Checked in Chromium and real Chrome with the lists of steps 3 to 5. Not run: the LG TV, a movie with two real files (the second was made up in the
+browser), the Codex re-review. **Open**, seen on both builds: Back pressed about 20 ms after OK can leave the title's page
+over Home (7 of 52 tries on staging's build, 2 of 52 on this one): the route loads its view though it has been left (`routes/DetailsPage.tsx`, `load`).
 
 **ip.23 step 4, one request for Home's first screen, 2026-12-23: built (not accepted), gate 1.** Web `perf/one-tree`, plugin `perf/one-request`. Home
 could not draw before six reads had been answered one after another: the server's public information, its information (which checks the token), the

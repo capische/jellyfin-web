@@ -13,7 +13,7 @@ import NativeEntryDetails, { mediaSourcesKey } from '../components/NativeEntryDe
 import { redesignedPage } from '../design/Root';
 import { TITLE_REFRESH } from '../design/titleModel';
 import { TITLE_FOLLOW } from './followEpisode';
-import { clearTitleFirst, firstFrame, openMore, titleFirst } from './titleFirst';
+import { clearTitleFirst, endOpening, firstFrame, openingOf, openMore, titleFirst } from './titleFirst';
 import { keepTitle, keptTitle, sameAsKept } from './titlePreload';
 import { nativeRatingTitle } from '../utils/ratingLinks';
 import NativeRatingsLine, { prefetchItemRatings } from '../components/NativeRatingsLine';
@@ -38,7 +38,7 @@ const PLACEHOLDER_ATTRIBUTE = 'data-jfmod-placeholder';
  * redirects nor touches the loading indicator (whole-review chunk 4c, P2 5).
  */
 async function handleMissingNativeItem(view, params, error, isCurrent) {
-    clearTitleFirst(params.id);
+    endOpening(openingOf(params.id));
     view.classList.add(TITLE_STOCK);
     if (error?.status !== 404 || !params.id) return;
     const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
@@ -234,6 +234,8 @@ export default function initializeNativeEntryDetails(view, params) {
     //
     // The control the remote was last on goes with it: the view cache keeps the one focused as the page goes, which by then is the
     // next title's first frame's, and Back from the show or the season went to the first link, not the one pressed (ds.t29).
+    /** This visit's opening: a view the cache drops later has no part in a newer one of the same title. */
+    let opened;
     let lastFocused;
     let leftOn;
     const noteFocus = event => {
@@ -242,7 +244,8 @@ export default function initializeNativeEntryDetails(view, params) {
     const leave = () => {
         leftOn = lastFocused;
         generation++;
-        clearTitleFirst(params.id);
+        endOpening(opened);
+        opened = undefined;
         unwatch?.();
         unwatch = undefined;
         clearBackdrop();
@@ -289,6 +292,7 @@ export default function initializeNativeEntryDetails(view, params) {
         // type comes from the page's facts or the card it was opened from, else with the item. The rest is built once it is painted.
         const opening = known?.Type ?? openedType(params.id);
         titleFirst(params.id, opening, client);
+        opened = openingOf(params.id);
         const fullItem = itemRead(client, userId, params.id).then(item => sameAsKept(client, item));
         // The plugin rates only movies and series (Ratings/Items answers a season, an episode or a person with none): a redesigned
         // season's and episode's page shows its series' ratings (ds.t29), the others read none (Codex Astra's performance review, A1).
@@ -296,15 +300,16 @@ export default function initializeNativeEntryDetails(view, params) {
         const partOf = facts => (redesignedPage(facts?.Type) && facts.Type !== 'Series' ? facts.SeriesId : undefined);
         const ratedOf = facts => (partOf(facts) ? { id: facts.SeriesId, type: 'Series' } : { id: params.id, type: facts?.Type ?? null });
         const isRated = facts => ['Movie', 'Series'].includes(ratedOf(facts).type);
-        const seriesTitle = async (seriesId, title) => {
-            const series = keptTitle(client, seriesId);
+        const seriesEntry = part => prefetchNativeEntry(api, userId, part.SeriesId, part.Type === 'Episode' ? params.id : undefined);
+        const seriesTitle = async part => {
+            const series = keptTitle(client, part.SeriesId);
             if (series) return nativeRatingTitle(series);
-            const entry = (await prefetchNativeEntry(api, userId, seriesId))?.entry;
-            return { title, movie: false, imdbId: entry?.imdbId, tmdbId: entry?.tmdbId };
+            const entry = (await seriesEntry(part))?.entry;
+            return { title: part.SeriesName, movie: false, imdbId: entry?.imdbId, tmdbId: entry?.tmdbId };
         };
         const ratingTitle = fullItem.then(fresh => {
             if (!isRated(fresh)) return undefined;
-            return partOf(fresh) ? seriesTitle(fresh.SeriesId, fresh.SeriesName) : nativeRatingTitle(fresh);
+            return partOf(fresh) ? seriesTitle(fresh) : nativeRatingTitle(fresh);
         });
         ratingTitle.catch(() => undefined);
         const paint = full => {
@@ -318,7 +323,11 @@ export default function initializeNativeEntryDetails(view, params) {
             titlePage(view, full.Type, getItemBackdropImageUrl(client, full, { maxWidth: window.innerWidth }) ?? '', full.MediaSources, full);
         };
         const read = fullItem.then(async fresh => {
-            if (currentGeneration === generation && fresh) await firstFrame(client, fresh);
+            if (currentGeneration === generation && fresh) {
+                const painted = firstFrame(client, fresh);
+                opened = openingOf(params.id);
+                await painted;
+            }
             arrived = true;
             if (currentGeneration === generation && fresh) paint(fresh);
             const facts = nativeItemFacts(fresh);
@@ -358,7 +367,7 @@ export default function initializeNativeEntryDetails(view, params) {
         if (redesignedPage(item?.Type)) watchUserData();
         if (ratedOf(item).id !== ratedOf(early).id) askRatings(item);
         watchRatingsRow(ratedOf(item), api, userId, ratingTitle);
-        if (item?.SeriesId && (item.Type === 'Season' || partOf(item))) prefetchNativeEntry(api, userId, item.SeriesId);
+        if (item?.SeriesId && (item.Type === 'Season' || partOf(item))) seriesEntry(item);
         if (!partOf(item)) prefetchNativeChildren(api, userId, params.id, item ?? {});
         // Shuffle stays in the header only for shows watched in any order; elsewhere it moves into More (P1.FU12).
         undoShuffle = moveShuffle(view, item, client);
