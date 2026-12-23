@@ -89,12 +89,18 @@ const play = (item: BaseItemDto, version: BaseItemDto | undefined, fromStart: bo
     });
 };
 
+/**
+ * What an episode's page does its own way (ds.t29): its row can have moved on before upstream's hidden selects, so the file shown and
+ * the start are the row's (`version` when that file is an item of the episode's own), and More waits until the page's menu items are the shown episode's.
+ */
+export interface RowCommands { source?: string; version?: string; fromStart: () => void; ready: () => Promise<void>; another?: (opener: HTMLElement) => void }
+
 /** Upstream's `onMoreCommandsClick` and `getContextMenuOptions`: the shown version read again, its menu, and what follows. */
-const showMore = (item: BaseItemDto, opener: HTMLElement, view?: HTMLElement) => {
+const showMore = (item: BaseItemDto, opener: HTMLElement, view?: HTMLElement, source?: string) => {
     const client = ServerConnections.getApiClient(item.ServerId!);
     if (!client) return;
-    const shown = choiceIn(item, view).mediaSourceId || item.Id!;
-    const stands = pressedOn(item, view);
+    const shown = source || choiceIn(item, view).mediaSourceId || item.Id!;
+    const stands = source ? titleVisit(item.Id, item.ServerId) : pressedOn(item, view);
     Promise.all([client.getItem(client.getCurrentUserId(), shown), client.getCurrentUser()]).then(([selected, user]) => {
         if (!stands()) return;
         return itemContextMenu.show({
@@ -112,13 +118,13 @@ const showMore = (item: BaseItemDto, opener: HTMLElement, view?: HTMLElement) =>
     }).catch(() => undefined);
 };
 
-const playCommands = (item: BaseItemDto, view?: HTMLElement, version?: BaseItemDto) => {
+const playCommands = (item: BaseItemDto, view?: HTMLElement, version?: BaseItemDto, row?: RowCommands) => {
     // A title the plugin holds a place for has no file to play (the page's placeholder state).
     if (!playbackManager.canPlay(item) || item.IsPlaceHolder) return [];
     const resumable = ((version ?? item).UserData?.PlaybackPositionTicks || 0) > 0;
     return [
         make('btnPlay', globalize.translate(resumable ? 'ButtonResume' : 'Play'), () => play(item, version, false, view)),
-        ...(resumable ? [make('btnReplay', globalize.translate('Play'), () => play(item, version, true, view))] : [])
+        ...(resumable ? [make('btnReplay', globalize.translate('Play'), () => (row ? row.fromStart() : play(item, version, true, view)))] : [])
     ];
 };
 
@@ -141,12 +147,14 @@ const userDataCommands = (item: BaseItemDto) => {
 };
 
 /**
- * The head's commands for a movie or a series, in upstream's order: Play, Play from Start (resumable), Trailer, Shuffle (a series
+ * The head's commands for a movie or a page with an episode row, in upstream's order: Play, Play from Start (resumable), Trailer, Shuffle (a series
  * watched in any order), Watched, Favourite, More. `view` is the page whose choices Play sends; a first frame has none. `version` is
- * the chosen version's own item, whose resume point, watched and favourite state the commands show and change (`useVersion`).
+ * the chosen version's own item, whose resume point, watched and favourite state the commands show and change (`useVersion`). An
+ * episode Jellyfin has no item for has none.
  */
-export const itemCommands = (item: BaseItemDto, view?: HTMLElement, version?: BaseItemDto): TitleCommand[] => {
-    const commands = playCommands(item, view, version);
+export const itemCommands = (item: BaseItemDto, view?: HTMLElement, version?: BaseItemDto, row?: RowCommands): TitleCommand[] => {
+    if (!item.Id) return [];
+    const commands = playCommands(item, view, version, row);
     if ((item.LocalTrailerCount || item.RemoteTrailers?.length) && playbackManager.getSupportedCommands().includes('PlayTrailers')) {
         commands.push(make('btnPlayTrailer', globalize.translate('ButtonTrailer'), () => {
             playbackManager.playTrailers(item).catch(() => undefined);
@@ -159,6 +167,10 @@ export const itemCommands = (item: BaseItemDto, view?: HTMLElement, version?: Ba
         }));
     }
     commands.push(...userDataCommands(version ?? item));
-    commands.push(make('btnMoreCommands', globalize.translate('ButtonMore'), opener => showMore(item, opener, view)));
+    commands.push(make('btnMoreCommands', globalize.translate('ButtonMore'), opener => {
+        if (row) row.ready().then(() => showMore(item, opener, view, row.source || item.Id), () => undefined);
+        else showMore(item, opener, view);
+    }));
+    if (row?.another) commands.push(make('jfmod-getRelease', 'Download', row.another));
     return commands;
 };

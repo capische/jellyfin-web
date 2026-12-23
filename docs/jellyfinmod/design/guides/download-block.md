@@ -13,6 +13,8 @@ Queued/downloading/stalled/importing/failed retain their existing data, copy and
 State 1em/600 at pitch 1.618; release 0.854em mono at 61.8%, marks and pack 0.854em/0.236em apart (φ⁻³).
 Bar remains 0.28em (approved exception), 0.618em below marks; actions 1em below, 0.618em apart (TV 1em).
 View Queue precedes the state's action in reading/focus order. Ring/marks/bar are never TV stops; existing computer client links remain.
+An episode's page on a computer and the TV (ds.t29): the main button's place is the row's (**Download S1:E3**, or on the TV the state's
+word as a label while a file is on its way) and the slot under the tracks holds the shown episode's download with its actions.
 Reading starts 1.618em later. Full-width playable track pickers are unchanged.
 
 Code: `components/DownloadBlock.tsx` publishes `data-jfmod-download-state` to its page so `design/TitlePage.tsx` can promote

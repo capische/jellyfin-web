@@ -37,6 +37,7 @@ title's page content.
 
 ## Anatomy
 
+- **Where (ds.t29):** on an episode's page with its own episode row (computer, TV) under that row's track controls, in the download's place.
 - **Where:** under the [track strip](track-dropdown.md), left-aligned with it (`padding-left .2em`); while the Video list is
   open it is that list's row instead, after the files, its ring where the rows' text starts.
 - **Ring:** the [download state mark](download-state-mark.md) at the row size (2.5em), `.45em` before the text; downloading

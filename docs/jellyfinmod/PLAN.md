@@ -3742,3 +3742,21 @@ fallback (Health answering 503) stays on skeletons, before and after alike; its 
 - **Settled by the user 2026-12-22:** the first look passed; files removed on this page are deleted at once (ds.t28).
 
 **ds.t28 Deleted at once, 2026-12-22: built (not accepted, not reviewed, not on staging).** The user, asked whether files removed from Free Up Space should be deleted at once although a mistake cannot be undone: "yes, remove them, but keep the folder and nfo images and so on (for now)". `POST …/Versions/{bindingId}/Remove?deleteNow=true` runs the whole guarded removal, move into the quarantine included, then deletes only the entry that removal recorded, with the weekly purge's own checks; if that fails the file waits for the weekly purge and the page says so. Remove elsewhere, Replace, upgrades and retention still hold a file for 7 days. The page's figures follow the disk, read again after each removal. No migration. Before a release: one Codex review, because this deletes real files.
+
+## ds.t29 — the season and episode pages on the title page's hero (2026-12-22)
+
+**Built (not accepted), gate 1: computer and TV, dark.** The user: "Yes, build the Season and Episode pages" (design approved on the
+workspace `reviews/season-episode/mockup`, with its three recommendations: the two pages stay separate; the pill shows the show's
+ratings and the episode's own star is a fact; moving along the row on an episode's page changes the page to that episode). Owner: this
+slice takes the season's and the episode's heads over from ds.t20. Guide: [title pages](design/guides/title-pages.md) (Season and
+episode pages). Web only: no plugin change, no migration.
+
+- **Same parts as the series page**, so nothing new to learn or to load: hero, facts line, ratings, action pill, tracks, episode row,
+  Cast, Guest Stars, About. One rule says where (`redesignedPage`): a computer and the TV; the phone, the touch tablet and a TMDB
+  season's and episode's page keep theirs.
+- **The page follows the row in place** (`integration/followEpisode.ts`): one item read for the episode chosen, its entry lookup and
+  its collections, all after the press; upstream's hidden controller and the plugin's mounts take the item over, and the kept view and
+  the address are renamed. Upstream patch: `itemDetails/index.js` (two more seams) and `viewContainer.js` (`renameView`), PHASE7.md §3.2.
+- **Reads on opening** (cold, TV): a season 8 (was 11), an episode 11 (was 9: the row's list of the show's episodes, the show's entry and
+  ratings are new; More from Season's heavy read is gone). Moving along the row reads nothing on the press.
+- **Gate 2:** phone, touch tablet, the light theme, real Chrome, the full matrix. Then the user's check and the one Codex review.

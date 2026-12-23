@@ -80,7 +80,7 @@ it. Escape, outside tap and TV Back retain their dismissal behavior. TV has exac
 All supplied URLs must use HTTPS and the exact source host (optionally `www.`); Trakt also allows
 `app.trakt.tv`. Credentials, non-default ports, query strings, fragments and other paths are rejected.
 Only the validated host and path are rebuilt. Trusted fallbacks below encode the title with `encodeURIComponent`,
-without a year. A season/episode uses its series title and identifiers.
+without a year. A season/episode uses its series title and identifiers (from the series' item when the page holds it, else its entry; ds.t29).
 
 | Source | Title page | Fallback |
 | --- | --- | --- |
@@ -131,6 +131,9 @@ TV rows are **1.382em**, marks **1em**, numbers and counts **.764em**, counts ri
 The source name and “votes” are in title/accessible text only. D276/D277 above replaces the original non-interactive rows and pointer highlight.
 Entrance .382s, exit .236s; TV .146s entrance/instant exit; reduced motion .146s fade. Existing hover/tap/OK,
 Back/Escape/outside dismissal and focus reservation remain. The old fixed group-width/11em minimum below is superseded.
+**A season's and an episode's page on a computer and the TV shows the show's ratings** (the user, 2026-12-22, ds.t29): the plugin rates
+neither, and the episode's own star stands in its facts line ([title-pages.md](title-pages.md)). The pill stays as the episode row moves.
+
 File-less movie ratings now share the **first** metadata row with year/runtime. Native season/episode heads may
 show returned sources too. Missing values are never fabricated: Discover/Title currently supplies only TMDB metadata,
 and file-less season/episode responses have no per-source ratings; those retain available stock scores pending backend support.

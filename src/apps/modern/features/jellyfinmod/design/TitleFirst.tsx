@@ -9,9 +9,9 @@ import { backdropBlur } from './imageReveal';
 import { DesignContext, Root } from './Root';
 import { LoadingRow, useSeriesEpisodes, type SeriesModel } from './SeriesEpisodes';
 import { FactsLine } from './TitleAbout';
-import { EpisodeTrackFields, headPill, MovieTracks, rootClass, TitlePill, TitleReading, useHeadCommands, useOwnUserData, useVersion } from './TitlePage';
+import { EpisodeTrackFields, headPill, MovieTracks, rootClass, TitlePill, TitleReading, useCutName, useHeadCommands, useOwnUserData, useVersion } from './TitlePage';
 import { shownSource } from './titleCommands';
-import { itemText } from './titleModel';
+import { hasEpisodeRow, itemText } from './titleModel';
 import { ActionsPlaceholder, CastPlaceholder, RatingsPlaceholder, TextPlaceholder, TrackPlaceholder } from './TitlePlaceholder';
 
 /** The track line once the controls are drawn, a series' its episode to watch's; its shapes until then. */
@@ -37,15 +37,19 @@ interface FirstProps {
     pressMore: () => void;
 }
 
+/** The file a movie's Play starts; an episode's page starts on its row's own. */
+const movieFile = (item: BaseItemDto | undefined) => (item?.Type === 'Movie' ? shownSource(item)?.Id : undefined);
+
 const FirstContent: FC<FirstProps> = ({ type, path, item: read, art, tracks, host, takePress, pressMore }) => {
     const device = useContext(DesignContext);
-    const series = type === 'Series';
+    const series = hasEpisodeRow(type);
     const ref = useRef<HTMLDivElement>(null);
     const item = useOwnUserData(ref, read);
     const text = useMemo(() => item && itemText(item), [item]);
     const episodes = useSeriesEpisodes(series ? item : undefined, undefined, path);
-    const version = useVersion(ref, item, item && shownSource(item)?.Id);
-    const commands = useHeadCommands(undefined, item, type, undefined, version);
+    const version = useVersion(ref, item, movieFile(item));
+    const commands = useHeadCommands(undefined, item, type, true, undefined, version);
+    const cutName = useCutName(ref, text?.title ?? '', !!text && type !== 'Movie' && type !== 'Series');
     // The controls once what they show is known: a series' episodes (its main button is the episode to watch), a movie's file.
     const ready = !!item && (series ? !episodes.pending : tracks);
     const pill = ready ? headPill(commands, episodes, undefined).commands.map(command => (command.key === 'btnMoreCommands' ? { ...command, run: pressMore } : command)) : [];
@@ -57,14 +61,14 @@ const FirstContent: FC<FirstProps> = ({ type, path, item: read, art, tracks, hos
         // OK pressed while the frame had nothing to press: what it would have pressed now has the focus.
         if (takePress() && main.matches('button.play:not(.mainb)')) main.click();
     }, [ready, device, takePress]);
-    return <div ref={ref} className={rootClass(true, true, series)}>
+    return <div ref={ref} className={rootClass(true, true, series, type)}>
         <div className={'jfmod-screen1' + (series ? ' jfmod-screenRow' : '')}>
             <Head titleTop hero fade art={art} blur={backdropBlur(item)} title={text ? text.title : <TextPlaceholder lines={1} />}
                 lines={item ? <FactsLine item={item}><RatingsPlaceholder /></FactsLine> :
                     <div className='meta jfmod-factsLine'><TextPlaceholder lines={1} /><RatingsPlaceholder /></div>}
                 pill={item && pill.length > 0 ? <TitlePill view={host} item={version ?? item} commands={pill} series={episodes} split='stack' redesign download={false} /> :
                     <ActionsPlaceholder />}
-                reading={item && text ? <TitleReading type={type} model={text} item={item} redesign /> :
+                reading={item && text ? <TitleReading type={type} model={text} item={item} redesign name={cutName} /> :
                     <div className='jfmod-titleReading'><TextPlaceholder lines={2} /></div>}>
                 {tracks && <FirstTracks item={ready ? item : undefined} series={series ? episodes : undefined} />}
             </Head>

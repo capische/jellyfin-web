@@ -6,6 +6,7 @@ import viewManager from 'components/viewManager/viewManager';
 import globalize from 'lib/globalize';
 import type { RestoreViewFailResponse } from 'types/viewManager';
 
+import { takeFollowed } from '../integration/followEpisode';
 import { holdTitleTemplate } from '../integration/titleOpening';
 
 /**
@@ -69,6 +70,8 @@ const DetailsPage: FC = () => {
     const navigationType = useNavigationType();
 
     useEffect(() => {
+        // An episode's page that moved along its row is already the page of this address (ds.t29).
+        if (takeFollowed(location.pathname + location.search)) return;
         const viewOptions = {
             url: location.pathname + location.search,
             state: location.state,

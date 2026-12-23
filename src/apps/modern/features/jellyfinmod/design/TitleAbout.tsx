@@ -5,6 +5,8 @@ import datetime from 'scripts/datetime';
 import ResizeObserver from 'resize-observer-polyfill';
 import { linesOfSize, sameItemId, spatialAudio } from '../constants/versions';
 import { formatBytes } from '../constants/queue';
+import { watchedDate, watchedLabel } from '../utils/watched';
+import { Icon } from './Icon';
 import { isDolbyVision, mainVideoStream } from '../constants/videoRange';
 
 /**
@@ -87,12 +89,44 @@ const lengthOf = (item: BaseItemDto) => {
 };
 const shortGenre = (genre: string) => (genre === 'Science Fiction' ? 'Sci-Fi' : genre);
 
+/** A link of the facts line to the show or the season; as a card, it opens that page's first frame at the press (`titleOpening.ts`). */
+const PathLink: FC<{ id: string; type: string; serverId?: string | null; children: ReactNode }> = ({ id, type, serverId, children }) =>
+    <a className='focusable jfmod-pathLink' data-id={id} data-type={type} data-serverid={serverId ?? undefined}
+        href={`#/details?id=${encodeURIComponent(id)}&serverId=${encodeURIComponent(serverId ?? '')}`}>{children}</a>;
+
+/** The day an episode aired, as upstream reads it (a date with no time zone of its own), in words. */
+const airedOn = (item: BaseItemDto) => (item.PremiereDate ? datetime.toLocaleString(datetime.parseISO8601Date(item.PremiereDate, false),
+    { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
 /**
- * The facts line: year • Genres (three at most) • seasons or runtime • age rating • Ended or Continuing (a series). If it would
- * wrap, Science Fiction becomes Sci-Fi, then genres drop from the end, keeping one (About lists them all). `children` is the
- * ratings slot, drawn on its own line under the facts.
+ * A season's and an episode's facts line (ds.t29), one line whatever they hold: the way back (the show, and an episode's season), then
+ * a season's year and episodes, or an episode's date, runtime, star, age rating and when it was watched. A long show's name is cut.
  */
-export const FactsLine: FC<{ item: BaseItemDto; children: ReactNode }> = ({ item, children }) => {
+const PathFacts: FC<{ item: BaseItemDto; children: ReactNode }> = ({ item, children }) => {
+    const episode = item.Type === 'Episode';
+    const facts: [string, ReactNode][] = episode ? [['aired', airedOn(item)], ['length', lengthOf(item)],
+        ['star', item.CommunityRating && <span className='star'><Icon name='star' />{item.CommunityRating.toFixed(1)}</span>], ['age', item.OfficialRating],
+        ['watched', item.UserData?.Played && watchedDate(item.UserData) && <span className='jfmod-watchedMeta'><Icon name='check' />{watchedLabel(item.UserData)}</span>]] :
+        [['year', item.ProductionYear], ['count', !!item.ChildCount && `${item.ChildCount} ${item.ChildCount === 1 ? 'episode' : 'episodes'}`]];
+    return <div className='meta jfmod-factsLine'>
+        <div className='jfmod-pathFacts focuscontainer-x'>
+            {item.SeriesId && <PathLink id={item.SeriesId} type='Series' serverId={item.ServerId}>{item.SeriesName}</PathLink>}
+            {episode && item.SeasonId && <><span className='jfmod-pathStep' aria-hidden='true'>›</span><PathLink id={item.SeasonId} type='Season' serverId={item.ServerId}>{item.SeasonName}</PathLink></>}
+            {facts.filter(([, fact]) => fact).map(([key, fact]) => <span key={key} className='jfmod-pathFact'>{fact}</span>)}
+        </div>
+        {children}
+    </div>;
+};
+
+/** The facts line under the title. `children` is the ratings slot, drawn on its own line under the facts. */
+export const FactsLine: FC<{ item: BaseItemDto; children: ReactNode }> = props =>
+    (props.item.Type === 'Season' || props.item.Type === 'Episode' ? <PathFacts {...props} /> : <TitleFactsLine {...props} />);
+
+/**
+ * A movie's and a series' facts line: year • Genres (three at most) • seasons or runtime • age rating • Ended or Continuing (a series). If it would
+ * wrap, Science Fiction becomes Sci-Fi, then genres drop from the end, keeping one (About lists them all).
+ */
+const TitleFactsLine: FC<{ item: BaseItemDto; children: ReactNode }> = ({ item, children }) => {
     const genres = (item.Genres ?? []).slice(0, 3);
     const total = genres.length;
     const sciFi = genres.includes('Science Fiction');

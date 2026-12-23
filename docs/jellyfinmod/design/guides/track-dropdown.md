@@ -134,7 +134,7 @@ the Dolby lockup 10 px (a named exception, its words at their own 12 units so th
   control. Opening and walking rows reveal them inside `.clist` only, without scrolling the page or
   the clipped title artwork; list scrolling leaves the navigation bar's page-scroll state alone. Each field keeps its own rows,
   data and selection logic (`FileChooser`, `TrackDropdown`).
-- **The series page** (computer, phone and tablet; the TV draws its strip) shows the selected episode's three controls the same way, read from the episode's media
+- **The series page** (computer, phone and tablet; the TV draws its strip), and a season's and an episode's on a computer and the TV (ds.t29), shows the selected episode's three controls the same way, read from the episode's media
   sources (`EpisodeTrackFields` in `TitlePage.tsx`), its file by default the one Play would start (`deviceMediaSource`), and an
   Audio or Subtitles choice names that file too; a choice there is passed to Play (`mediaSourceId`, `audioStreamIndex`,
   `subtitleStreamIndex`, `useSeriesEpisodes`) and forgotten when another episode is selected. While another episode's media
