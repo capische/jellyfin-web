@@ -207,11 +207,20 @@
     }
 
     .jfmod-goal {
-        display: flex;
-        align-items: flex-end;
-        max-width: var(--jfmod-s8);
         margin-top: var(--jfmod-s1);
         font-variant-numeric: tabular-nums;
+    }
+
+    .jfmod-goal .top {
+        display: flex;
+        align-items: flex-end;
+    }
+
+    /* New Releases' view icons on their paper pill (newReleases.scss, newReleasesPage.scss), over the bar's end. */
+    .jfmod-nrIcons {
+        padding: var(--jfmod-s-3);
+        border-radius: var(--jfmod-s2);
+        background: var(--paper);
     }
 
     .jfmod-goal .g {
@@ -439,9 +448,16 @@
 
 &.dev-phone .jfmod-space {
     .jfmod-gtitle .cols { display: none; }
-    .jfmod-goal { flex-wrap: wrap; }
+    .jfmod-goal .top { flex-wrap: wrap; }
+    .jfmod-goal .g { flex-basis: 0; }
+
+    .jfmod-nrIcons .dbtn {
+        width: 40px;
+        height: 40px;
+    }
 
     .jfmod-spaceBack {
+        order: 1;
         width: 100%;
         margin: var(--jfmod-s-1) 0 0;
     }

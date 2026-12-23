@@ -15,12 +15,14 @@ import { doesNotFit, filesWord, formatDisk, freesOf, listWords, seasonName, size
 import { refusedWords } from '../constants/versions';
 import { Button } from '../design/Controls';
 import { DiskBar } from '../design/DiskLine';
-import { Icon } from '../design/Icon';
+import { Icon, type IconName } from '../design/Icon';
 import { Poster } from '../design/Poster';
 import { DesignContext, Root } from '../design/Root';
 import { openReleasePickerForEntry } from '../integration/openPicker';
 import type { DiskSpace, DiskSpaceFile, DiskSpaceTitle, DiskSpaceTitles } from '../types/diskSpace';
 import { watchedDate } from '../utils/watched';
+// The order's icons are New Releases' view icons.
+import '../design/newReleases.scss';
 
 const keyOf = (title: DiskSpaceTitle) => title.entryId + ':' + (title.seasonNumber ?? '');
 const removable = (title: DiskSpaceTitle) => title.files.filter(file => !file.kept);
@@ -193,16 +195,32 @@ const SpaceRow: FC<RowProps> = ({ api, title, outcome, holdDays, onRemove }) => 
     </div>;
 };
 
+/** The list's two orders (the user, 2026-12-23), as the server lists it and turned round; `first` starts the line under the bar. */
+const ORDERS: { recent: boolean; icon: IconName; label: string; first: string }[] = [
+    { recent: false, icon: 'hourglass', label: 'Longest Ago', first: 'Watched longest ago first' },
+    { recent: true, icon: 'history', label: 'Recently Watched', first: 'Recently watched first' }
+];
+
+const OrderIcons: FC<{ recent: boolean; onPick: (recent: boolean) => void }> = ({ recent, onPick }) => (
+    <span className='jfmod-nrIcons' role='group' aria-label='Order'>
+        {ORDERS.map(order => <button key={order.icon} type='button' className='dbtn focusable jfmod-nrIcon' aria-label={order.label} data-tip={order.label}
+            aria-pressed={order.recent === recent} onClick={() => onPick(order.recent)}><Icon name={order.icon} /></button>)}
+    </span>
+);
+
 /** What the visit is for: the disk's own figures, or how much a release that does not fit still needs. Both follow the free space as read
- * after each removal; `start` is the disk when the page opened, `freed` what was deleted here. */
-const Goal: FC<{ disk: DiskSpace; start: DiskSpace; goal: SpaceGoal | null; freed: number; back: () => void }> = ({ disk, start, goal, freed, back }) => {
+ * after each removal; `start` is the disk when the page opened, `freed` what was deleted here. `order` stands at the line's end, over the bar. */
+const Goal: FC<{ disk: DiskSpace; start: DiskSpace; goal: SpaceGoal | null; freed: number; back: () => void; order: ReactNode }> = (
+    { disk, start, goal, freed, back, order }) => {
     if (!goal) {
-        return <div className='jfmod-goal'><div className='g'>
-            <div className='big' role='status'>{formatDisk(disk.freeBytes)} free</div>
-            <div className='line2'><b>{formatDisk(disk.totalBytes - disk.freeBytes)}</b> used of {formatDisk(disk.totalBytes)}
-                {freed > 0 && <> · freed <b>{formatDisk(freed)}</b> here</>}</div>
+        return <div className='jfmod-goal'>
+            <div className='top'><div className='g'>
+                <div className='big' role='status'>{formatDisk(disk.freeBytes)} free</div>
+                <div className='line2'><b>{formatDisk(disk.totalBytes - disk.freeBytes)}</b> used of {formatDisk(disk.totalBytes)}
+                    {freed > 0 && <> · freed <b>{formatDisk(freed)}</b> here</>}</div>
+            </div>{order}</div>
             <DiskBar disk={disk} className='jfmod-gbar' />
-        </div></div>;
+        </div>;
     }
     const needed = spaceShort(goal.size, start);
     const short = spaceShort(goal.size, disk);
@@ -211,12 +229,14 @@ const Goal: FC<{ disk: DiskSpace; start: DiskSpace; goal: SpaceGoal | null; free
     if (freed > 0 && needed > 0) line = <>Freed <b>{formatDisk(freed)}</b> of the {formatDisk(needed)} needed</>;
     else if (fits) line = <><b>{formatDisk(spaceLeft(disk))}</b> free, {formatDisk(goal.size)} needed</>;
     const share = fits ? 100 : Math.max(0, (needed - short) / needed * 100);
-    return <div className='jfmod-goal'><div className='g'>
-        <div className={'big' + (fits ? ' ok' : '')} role='status'>{fits ? <><Icon name='check' />Enough space for {goal.quality}</> : `${formatDisk(short)} still needed`}</div>
-        <div className='line2'>{line}</div>
+    return <div className='jfmod-goal'>
+        <div className='top'><div className='g'>
+            <div className={'big' + (fits ? ' ok' : '')} role='status'>{fits ? <><Icon name='check' />Enough space for {goal.quality}</> : `${formatDisk(short)} still needed`}</div>
+            <div className='line2'>{line}</div>
+        </div>{fits && <Button kind='main' className='jfmod-spaceBack' onClick={back}>Back to Get a Release</Button>}{order}</div>
         <div className='jfmod-gbar' role='progressbar' aria-label='Space freed' aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share)}>
             <i style={{ width: share + '%' }} /></div>
-    </div>{fits && <Button kind='main' className='jfmod-spaceBack' onClick={back}>Back to Get a Release</Button>}</div>;
+    </div>;
 };
 
 /** The TV's first row keeps the page at its top, with the title and the figures, as long as the row itself is on the screen there. */
@@ -231,7 +251,7 @@ const Group: FC<{ name: string; column: string; note?: string; titles: DiskSpace
     {titles.map(row)}
 </> : null);
 
-/** `/catalog/space`: what is on the disk downloads land on, watched longest ago first, with Remove beside each (disk space). */
+/** `/catalog/space`: what is on the disk downloads land on, watched longest ago or recently watched first, with Remove beside each (disk space). */
 const FreeUpSpacePage: FC = () => {
     const { api, user } = useApi();
     const isAdmin = !!user?.Policy?.IsAdministrator;
@@ -244,6 +264,7 @@ const FreeUpSpacePage: FC = () => {
     // The disk as read after the last removal; the list's own until then.
     const [diskNow, setDiskNow] = useState<DiskSpace | null>(null);
     const [failed, setFailed] = useState(false);
+    const [recent, setRecent] = useState(false);
     const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
     // One removal at a time, from the first press: a second one while a confirmation is open or a request runs does nothing.
     const pending = useRef(false);
@@ -306,17 +327,21 @@ const FreeUpSpacePage: FC = () => {
     } else {
         const freed = Object.values(outcomes).reduce((sum, outcome) => sum + freedBy(outcome.gone), 0);
         const holds = 'the disk that holds ' + listWords(list.disk.libraries);
+        const ordered = recent ? list.items.slice().reverse() : list.items;
+        const watched = ordered.filter(title => title.watchedAt);
+        const unwatched = ordered.filter(title => !title.watchedAt);
+        const top = watched[0] ?? unwatched[0];
         const row = (title: DiskSpaceTitle) => {
             const line = <SpaceRow key={keyOf(title)} api={api} title={title} outcome={outcomes[keyOf(title)] ?? NOTHING} holdDays={list.holdDays} onRemove={onRemove} />;
-            return tv && title === list.items[0] ? <div key={keyOf(title)} data-scroll-mode-y='custom' onFocusCapture={holdTop}>{line}</div> : line;
+            return tv && title === top ? <div key={keyOf(title)} data-scroll-mode-y='custom' onFocusCapture={holdTop}>{line}</div> : line;
         };
         content = <>
             <div className='jfmod-for'>{goal ? <>To get <b>{[goal.title, goal.quality].filter(Boolean).join(' · ')}</b> ({formatDisk(goal.size)}) on {holds}</> :
                 holds.charAt(0).toUpperCase() + holds.slice(1)}</div>
-            <Goal disk={diskNow ?? list.disk} start={list.disk} goal={goal} freed={freed} back={back} />
-            <div className='jfmod-order'>Watched longest ago first. Remove deletes the files and keeps the title in your library as not downloaded.</div>
-            <Group name='Watched' column='Last Watched' titles={list.items.filter(title => title.watchedAt)} row={row} />
-            <Group name='Not Watched Yet' column='Added' note=' · added longest ago first' titles={list.items.filter(title => !title.watchedAt)} row={row} />
+            <Goal disk={diskNow ?? list.disk} start={list.disk} goal={goal} freed={freed} back={back} order={<OrderIcons recent={recent} onPick={setRecent} />} />
+            <div className='jfmod-order' role='status'>{ORDERS.find(order => order.recent === recent)?.first}. Remove deletes the files and keeps the title in your library as not downloaded.</div>
+            <Group name='Watched' column='Last Watched' titles={watched} row={row} />
+            <Group name='Not Watched Yet' column='Added' note={` · added ${recent ? 'most recently' : 'longest ago'} first`} titles={unwatched} row={row} />
         </>;
     }
     return <Page id='jfmodFreeUpSpacePage' title='Free Up Space' className='mainAnimatedPage jfmod-spacePage'>

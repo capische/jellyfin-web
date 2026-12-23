@@ -1,7 +1,7 @@
 # Disk space
 
 **Status:** design approved by the user 2026-12-22 (workspace `reviews/disk-space/mockup`); ds.t27, first look passed the same day
-(computer and TV); ds.t28 (deleted at once) and gate 2 (phone, touch tablet, light theme on every layout), built, not accepted. Code: `design/DiskLine.tsx`, `integration/notEnoughSpace.tsx`,
+(computer and TV); ds.t28 (deleted at once) and gate 2 (phone, touch tablet, light theme on every layout), built, not accepted; the order's icons and the full-width bar (ds.t30) approved by the user 2026-12-23 (workspace `reviews/disk-space/order/icons`), built, not accepted. Code: `design/DiskLine.tsx`, `integration/notEnoughSpace.tsx`,
 `routes/FreeUpSpacePage.tsx`, `constants/diskSpace.ts`, `design/_diskSpace.scss`; the picker's part in
 `components/ReleasePickerDialog.tsx`. Every length is a step of the golden scale (`--jfmod-s<n>`, B 18 px / TV 24.2 px); Bφ^-0.5
 is 0.786 B. Exceptions: 2:3 posters, the 40 px target.
@@ -36,15 +36,19 @@ download anyway.
 
 ## The Free Up Space page
 
-`/catalog/space`, administrators. Title Bφ¹ / 600; what the visit is for; a headline Bφ¹ / 600 over one line and a bar, Bφ⁸ wide.
+`/catalog/space`, administrators. Title Bφ¹ / 600; what the visit is for; a headline Bφ¹ / 600 over one line and a bar as wide as the page.
+
+- **Order** (the user, 2026-12-23): two icons at the end of the headline's line, over the bar: New Releases' view icons on their paper pill
+  ([buttons-and-row-actions.md](buttons-and-row-actions.md)), the hourglass for *Longest Ago* (how the page opens) and the clock with an arrow for
+  *Recently Watched*, the current one pressed. The line under the bar says it in words. Both groups turn round; nothing is hidden and
+  nothing is read again. Back to Get a Release stands before them.
 
 - **From the Queue:** the free space, used of total and *freed 4.1 GB here*, the used bar.
 - **From the picker:** *44.5 GB still needed*, *Freed 12.5 GB of the 57.0 GB needed* and a bar; a green check, *Enough space for 4K
   Remux* and **Back to Get a Release** when the disk has the room.
 - The headline, its bar and Back to Get a Release follow the disk as read again after each removal, never a sum of file sizes; only
   *freed* adds up what the plugin says it deleted here.
-- **Rows:** one per movie and per season, *Watched* (longest ago first, by any user's newest play) then *Not Watched Yet* (added
-  longest ago first). Padding Bφ⁻¹ by B, corners Bφ⁻¹, poster Bφ² wide; name B / 600; second line, date and *frees 0* Bφ^-0.5; date
+- **Rows:** one per movie and per season, *Watched* (by any user's newest play) then *Not Watched Yet* (by the date added). Padding Bφ⁻¹ by B, corners Bφ⁻¹, poster Bφ² wide; name B / 600; second line, date and *frees 0* Bφ^-0.5; date
   and size columns Bφ⁴; the bin Bφ² round with a Bφ¹ glyph. TV: the row is the one stop (Bφ⁻³ ring), OK is Remove; the first row
   keeps the page at its top.
   Phone: names wrap, no date column, no hover ground; Back to Get a Release as wide as the page.
