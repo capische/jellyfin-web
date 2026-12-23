@@ -929,6 +929,22 @@ Entry list, browse and detail projections report `acquisition.state` values `gra
 unchanged until Phase 2 binds the imported file. `DELETE /JellyfinMod/Entries/{id}` answers 409
 `import_active` while an import is open.
 
+### Disk space (ds.t27)
+
+Capability `diskSpace`. `GET /Queue` (without `entryId`) and a release search's `grab` carry `disk`, null when no library folder can be
+read: the disk that holds the selected download client's folder, or the fullest library disk.
+
+```json
+{"totalBytes":3936818806784,"freeBytes":222163042304,"toDownloadBytes":17168000000,"libraries":["Shows","Movies"]}
+```
+
+`GET /JellyfinMod/DiskSpace/Titles` — administrators only (it names other users' plays). `disk`, `holdDays` (how long a removed file
+that was not deleted at once waits) and `items`: one per movie and per season with files on that disk, by the newest play of any user
+(`watchedAt`, longest ago first), then the never-watched ones by `addedAt`. Each has `entryId`, `mediaType`, `title`, `year`,
+`seasonNumber`, `imageItemId`, `quality`, `resolution`, `notFinishedBy` (users who started it and have some left), `seeding` and
+`files[]`: `bindingId`, `episode`, `sizeBytes`, `linked` (another hardlink: removing it frees nothing) and `kept`. Read-only; files are
+removed with `POST …/Versions/{bindingId}/Remove`.
+
 ## Automation and versions (Phase 6)
 
 Health `Capabilities` adds `automation` and `versions`. Every automation route is administrator-only.
@@ -1041,8 +1057,14 @@ with file deletion off; the folder, sidecars and other versions stay. Removing t
 episode) `none` and unmonitored.
 
 ```json
-{"bindingId":"…","logicalBytesUnlinked":64000000,"physicalBytesReleased":0,"state":"onDisk","monitored":true}
+{"bindingId":"…","logicalBytesUnlinked":64000000,"physicalBytesReleased":0,"state":"onDisk","monitored":true,"deleted":false}
 ```
+
+The file is moved into the quarantine folder of its library location and deleted by the daily retention run once it has been there
+for more than 7 days (`deleted: false`). With `?deleteNow=true` (ds.t28, the Free Up Space page; default false) the same removal, with
+every check, then deletes the entry it just made there, and no other: `deleted: true` and `physicalBytesReleased` the file's size, or 0
+when another link holds it. When that delete fails the answer is still 200 with `deleted: false`, and the file waits as usual. With
+`deleteNow` the answer also has `disk` (see Disk space), read after the removal; it is left out when it cannot be read.
 
 `physicalBytesReleased` is 0 while another link (a seeding copy) holds the file and null when unknown. A refusal is 409
 with a ProblemDetails body whose `reason` is one of `version_kept`, `active_session`, `active_session_unknown`,

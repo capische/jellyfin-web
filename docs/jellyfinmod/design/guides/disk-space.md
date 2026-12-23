@@ -1,7 +1,7 @@
 # Disk space
 
-**Status:** design approved by the user 2026-12-22 (workspace `reviews/disk-space/mockup`); ds.t27, built, not accepted, gate 1
-(computer and TV; the phone's rules are written, not looked at). Code: `design/DiskLine.tsx`, `integration/notEnoughSpace.tsx`,
+**Status:** design approved by the user 2026-12-22 (workspace `reviews/disk-space/mockup`); ds.t27, first look passed the same day
+(computer and TV; the phone's rules are written, not looked at); ds.t28 (deleted at once), built, not accepted. Code: `design/DiskLine.tsx`, `integration/notEnoughSpace.tsx`,
 `routes/FreeUpSpacePage.tsx`, `constants/diskSpace.ts`, `design/_diskSpace.scss`; the picker's part in
 `components/ReleasePickerDialog.tsx`. Every length is a step of the golden scale (`--jfmod-s<n>`, B 18 px / TV 24.2 px); Bφ^-0.5
 is 0.786 B. Exceptions: 2:3 posters, the 40 px target.
@@ -31,24 +31,29 @@ download anyway.
 
 `/catalog/space`, administrators. Title Bφ¹ / 600; what the visit is for; a headline Bφ¹ / 600 over one line and a bar, Bφ⁸ wide.
 
-- **From the Queue:** the free space, used of total, the used bar.
-- **From the picker:** *46.4 GB still needed*, a bar of what was removed; *Enough removed for 4K Remux* once that covers it; a green
-  check, *Enough space for 4K Remux* and **Back to Get a Release** only when the disk itself has the room.
+- **From the Queue:** the free space, used of total and *freed 4.1 GB here*, the used bar.
+- **From the picker:** *44.5 GB still needed*, *Freed 12.5 GB of the 57.0 GB needed* and a bar; a green check, *Enough space for 4K
+  Remux* and **Back to Get a Release** when the disk has the room.
+- The headline, its bar and Back to Get a Release follow the disk as read again after each removal, never a sum of file sizes; only
+  *freed* adds up what the plugin says it deleted here.
 - **Rows:** one per movie and per season, *Watched* (longest ago first, by any user's newest play) then *Not Watched Yet* (added
   longest ago first). Padding Bφ⁻¹ by B, corners Bφ⁻¹, poster Bφ² wide; name B / 600; second line, date and *frees 0* Bφ^-0.5; date
   and size columns Bφ⁴; the bin Bφ² round with a Bφ¹ glyph. TV: the row is the one stop (Bφ⁻³ ring), OK is Remove.
 - **Second line:** the pin and *Kept* (the bin at 45 %, refused), *6 episodes · 576p DVD*, *not finished by Anna* (started, some of
   it left), and for a file with another hardlink *Its copy in the download folder stays: removing it here frees nothing*.
-- **Removed:** the row at 61.8 %, a green check, *Removed · frees 4.4 GB after 7 days*.
+- **Removed:** the row at 61.8 %, a green check, *Removed · 4.4 GB freed*, or *Removed · nothing freed: the copy in the download folder
+  stays*.
 
-**When the space comes back.** Remove takes a file out of the library into the plugin's quarantine on the same disk. The daily
-retention run (03:00 unless its trigger was changed) deletes what has been there for more than 7 days, with retention on or off, so
-the space returns up to a day after the 7. The page says *after 7 days* (`holdDays`), never *in* or *within*, with the one line
-*Removed files leave the disk at the first daily clean-up after 7 days*, and never calls that space free until the disk says so.
+**Deleted at once** (the user, 2026-12-22: "yes, remove them, but keep the folder and nfo images and so on (for now)"). Only here:
+Remove on a title's file row, Replace, upgrades and retention still hold a file for a week. The page asks the same guarded removal to
+delete the file it just took out (`deleteNow`). The folder, artwork, subtitles and NFO stay. Freed is said only when the plugin says
+the file is deleted; when it could not delete it, the row says *700 MB could not be deleted yet and leaves the disk after 7 days*
+(`holdDays`): the plugin's daily clean-up takes it then, up to a day later.
 
-**Remove** is Remove This Version, file by file ([buttons-and-row-actions.md](buttons-and-row-actions.md)). A movie with one file asks
-the file row's own question. A season asks once, then its files go one after another through the same guarded removal; a kept file is
-left out from the start. On the TV both questions, here and on a title's file row, are the Not Enough Disk Space card (`card` in
+**Remove** is Remove This Version, file by file ([buttons-and-row-actions.md](buttons-and-row-actions.md)). Both
+questions say the files are *deleted permanently and cannot be recovered*, and that the folder, artwork, subtitles and NFO stay. A
+movie with one file is asked as on its file row (*Remove the Last Copy*). A season asks once, then its files go one after another
+through the same guarded removal; a kept file is left out from the start. On the TV both questions, here and on a title's file row, are the Not Enough Disk Space card (`card` in
 `design/Dialogs.tsx`), not the full screen: the red action above, **Cancel** under it with the first focus (approved mockup, asked
 again by the user 2026-12-22). The first refusal stops it: *2 of 6 removed. Stopped at S01E03: This file is playing. …* in error ink, the
 row keeping the files it still has. An answer that never came is never called a removal.
