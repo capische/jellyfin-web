@@ -64,7 +64,7 @@ export const keepTitle = (client: ApiClient, item: BaseItemDto) => {
     // The head's words and the backdrop's blurred copy, so the press does neither work.
     itemText(item);
     backdropBlur(item);
-    watchUserData(client);
+    watchChanges(client);
 };
 
 /** An episode's item just read for its page is its row's too (the tracks, the cast): it is not read again (ds.t29). */
@@ -144,12 +144,19 @@ const withUserData = (item: BaseItemDto, changed: Changed) => {
     const userData = changed.get(compactId(item.Id));
     return userData ? { ...item, UserData: userData } : item;
 };
-function watchUserData(client: ApiClient) {
+function watchChanges(client: ApiClient) {
     if (watching === owner) return;
     unwatch?.();
     watching = owner;
     const api = ServerConnections.getApi(client.serverId());
-    unwatch = api?.subscribe([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
+    // A title's files, words or picture may be others now, and an added version names only itself: what was read goes, and the card that is selected is read again.
+    const unwatchLibrary = api?.subscribe([OutboundWebSocketMessageType.LibraryChanged], ({ Data }) => {
+        if (!Data?.ItemsAdded?.length && !Data?.ItemsUpdated?.length && !Data?.ItemsRemoved?.length) return;
+        kept.clear();
+        page?.drop();
+        if (selected) void preload(client, selected, selectedPath).catch(() => undefined);
+    });
+    const unwatchUserData = api?.subscribe([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
         if (compactId(Data?.UserId) !== compactId(client.getCurrentUserId())) return;
         const changed: Changed = new Map((Data?.UserDataList ?? []).map(userData => [compactId(userData.ItemId), userData]));
         for (const [id, entry] of kept) if (changed.has(id)) entry.item = withUserData(entry.item, changed);
@@ -166,9 +173,14 @@ function watchUserData(client: ApiClient) {
             if (episode) queryClient.setQueryData(query.queryKey, withUserData(episode, changed));
         }
     });
+    unwatch = () => {
+        unwatchLibrary?.();
+        unwatchUserData?.();
+    };
 }
 
 let selected: string | null = null;
+let selectedPath = '';
 let selectedAt = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** Nothing is selected any more, or the press has come: the page reads for itself. */
@@ -189,7 +201,7 @@ const select = (target: EventTarget | null) => {
     if (!id || !client?.getCurrentUserId()) return;
     selected = id;
     selectedAt = performance.now();
-    const path = opensPath(target as Element, card!);
+    const path = selectedPath = opensPath(target as Element, card!);
     timer = setTimeout(() => {
         preload(client, id, path).catch(() => undefined);
     }, SELECTED_MS);
