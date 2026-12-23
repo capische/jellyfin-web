@@ -3597,7 +3597,20 @@ Playwright Chromium, CPU 6×, every Home card that opens a series (11): the firs
 and on none after, on the TV with the card rested 1 s, the TV pressed at once and the computer. Not run: an OK pressed during the
 first frame, a season card whose season is not the one last watched, the LG TV, real Chrome, the light theme, the Codex review.
 
-**ip.21 How pictures arrive, 2026-12-22: built (not accepted), gate 1.** The user approved the mockup (workspace `reviews/image-reveal`):
+**ip.21 How pictures arrive: built, full matrix passed 2026-12-23, not yet reviewed (not accepted).** The user approved the first look
+on staging ("Yes, images load fine, start the remaining BlurHash tests and finish with it"). Added at gate 2: the phone's title pages,
+and the season and episode heads on every device, have the BlurHash under their blurred ground too. Matrix on local charlie, web
+`3f6e27f9b4`, 12 combinations (phone 390 × 844, computer 1440 × 900, TV 1920 × 1080; dark and light): Playwright Chromium 153 273 of 274,
+real Chrome 159 272 of 274. The 3 failures are the check's: with requests intercepted the browser has no disk cache, so stills shown
+before were fetched again on the TV's second visit (no effect was drawn on them); with the browser's own cache the same visits pass
+20 of 20, every picture in the first frame. Phone order with rows scrolled into view: 24 of 24. Speed, TV, medians, staging before ip.21
+(`56333d21e1`) → this build with the review fixes of `3600ba74d9`: CPU 20×: Home's first cards 5543 → 5449 ms, a key along the episodes
+111 → 123 (80 presses each), longest frame 133 → 133, along a Home row 33 → 31, between rows 38 → 30, a series' page 1607 → 1602, a
+movie's 1488 → 1575, first frame 398 → 400 and 242 → 267; CPU 6×: 1388 → 1522, 32 → 35, 25 → 27, 26 → 26, a series' page 398 → 404. All
+within their ranges. No blur, as before: TMDB pictures, the season page's own list, Search, New Releases' List and Calendar; Home's hero
+too. Not run: the LG TV on this build, tablet, the Codex review.
+
+**First look, 2026-12-22.** The user approved the mockup (workspace `reviews/image-reveal`):
 a title page's backdrop and the cards have their BlurHash in their place until they come (the cards since the user's "BlurHash on the
 cards too", 2026-12-22), and pictures show in the page's order. Web `feat/image-reveal`, on `preview/staging-20261214`; put on staging
 at the user's word to test it with the rest. With the cards' blurs, against staging's build before

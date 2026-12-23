@@ -1,7 +1,7 @@
 # Poster card
 
-**How a picture arrives (ip.21, approved by the user 2026-12-22 on the mockup workspace `reviews/image-reveal`; built, not accepted,
-gate 1).** Four rules, for every card drawn by `Cell` or `Poster`: its room is held before it comes; it is decoded before it shows;
+**How a picture arrives (ip.21, approved by the user 2026-12-22 on the mockup workspace `reviews/image-reveal`, first look
+approved 2026-12-23; full matrix passed, not yet reviewed).** Four rules, for every card drawn by `Cell` or `Poster`: its room is held before it comes; it is decoded before it shows;
 one loaded or shown before shows at once with no effect; and the pictures on the screen show in the page's order, the backdrop, then
 each row from the left (the user: "images arrive in the order of they appear on the page"). A late one fades in over 0.236 s (φ⁻³,
 `cubic-bezier(0.236, 0, 0, 1)`) over its BlurHash (the user, 2026-12-22: "BlurHash on the cards too"), which fills the picture's box
