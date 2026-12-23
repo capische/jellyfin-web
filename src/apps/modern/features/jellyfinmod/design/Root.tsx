@@ -102,8 +102,14 @@ export const DesignEnvironment: FC<PropsWithChildren> = ({ children }) => {
 // eslint-disable-next-line compat/compat -- capability detection: an engine without it is no touch tablet.
 const asComputer = (device: Device) => (device === 'tablet' && navigator.maxTouchPoints > 0 ? 'computer' : device);
 
-/** The layout the title page takes now, outside React. */
-export const pageDevice = () => asComputer(readEnvironment().device);
+/** Whether a title of this type has the redesigned page on this window: a computer and the TV; on a touch tablet a movie and a series
+ * only, whose seasons and episodes keep the older page, as on the phone (ds.t29). */
+export const redesignedPage = (type: string | null | undefined) => {
+    const { device } = readEnvironment();
+    const parts = type === 'Season' || type === 'Episode';
+    if (!parts && type !== 'Movie' && type !== 'Series') return false;
+    return ['computer', 'tv'].includes(parts ? device : asComputer(device));
+};
 
 /**
  * The server, user and api the app's own root already knows. A root drawn into a page (`renderComponent`) starts with none: its

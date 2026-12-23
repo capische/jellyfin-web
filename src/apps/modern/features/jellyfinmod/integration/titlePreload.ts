@@ -9,7 +9,8 @@ import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
 import { queryClient } from 'utils/query/queryClient';
 
 import { prefetchNativeEntry } from '../hooks/useEntries';
-import { prefetchSeries } from '../design/SeriesEpisodes';
+import { redesignedPage } from '../design/Root';
+import { episodeItemQuery, prefetchSeries, rowSeriesId } from '../design/SeriesEpisodes';
 import { languageNamesQuery } from '../design/TitlePage';
 import { backdropBlur } from '../design/imageReveal';
 import { itemText } from '../design/titleModel';
@@ -63,20 +64,27 @@ export const keepTitle = (client: ApiClient, item: BaseItemDto) => {
     watchUserData(client);
 };
 
+/** An episode's item just read for its page is its row's too (the tracks, the cast): it is not read again (ds.t29). */
+export const shareRead = (client: ApiClient, item: BaseItemDto) => {
+    if (item.Type !== 'Episode' || !item.Id || !redesignedPage(item.Type)) return;
+    queryClient.setQueryData(episodeItemQuery(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), item.Id).queryKey, item);
+};
+
 export const keptTitle = (client: ApiClient, id: string) => {
     own(client);
     return kept.get(compactId(id))?.item;
 };
 
-/** What a series' main button and a title's track line read besides the item, read ahead once per title (their own caches keep them). */
+/** What the main button of a page with an episode row and a title's track line read besides the item, read ahead once per title (their own caches keep them). */
 const readAround = (client: ApiClient, item: BaseItemDto, path: string) => {
     const api = ServerConnections.getApi(client.serverId());
     if (!api) return;
     queryClient.query(languageNamesQuery(api)).catch(() => undefined);
-    if (item.Type !== 'Series' || !item.Id) return;
+    const seriesId = item.Type === 'Series' || redesignedPage(item.Type) ? rowSeriesId(item) : '';
+    if (!seriesId) return;
     const userId = client.getCurrentUserId();
-    prefetchSeries(api, userId, item.Id, path);
-    prefetchNativeEntry(api, userId, item.Id);
+    prefetchSeries(api, userId, item, path);
+    void prefetchNativeEntry(api, userId, seriesId);
 };
 
 const preload = async (client: ApiClient, id: string, path: string) => {
@@ -90,6 +98,7 @@ const preload = async (client: ApiClient, id: string, path: string) => {
     const asked = ownerOf(client);
     const item = await client.getItem(client.getCurrentUserId(), id);
     if (ownerOf(client) !== asked) return;
+    shareRead(client, item);
     keepTitle(client, item);
     if (selected === id) readAround(client, item, path);
 };

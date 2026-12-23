@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
 import globalize from 'lib/globalize';
+import itemHelper from 'components/itemHelper';
 import type { BaseItemDto, MediaSourceInfo, MediaStream, NameGuidPair } from '@jellyfin/sdk/lib/generated-client';
 import markdownIt from 'markdown-it';
 import { appRouter } from 'components/router/appRouter';
@@ -8,6 +9,7 @@ import { describeDownload, type DownloadProgress } from '../constants/queue';
 import { findSource, linesOfSize } from '../constants/versions';
 import { mainVideoStream } from '../constants/videoRange';
 import { rememberCommandOpener } from '../integration/commandOpener';
+import { PLACEHOLDER_NOTE } from '../integration/placeholderNote';
 
 /** A title page's event asking its visit to read the item again in place (`nativeEntryDetails.js`), after its More changed it. */
 export const TITLE_REFRESH = 'ds-title-refresh';
@@ -199,8 +201,8 @@ const inlineOf = (node: Element | null | undefined): InlinePart[] => {
     return parts;
 };
 
-/** The pages whose details lines come from the item: upstream's hidden copy of them leaves the page (`nativeEntryDetails.js`, ip.7). */
-export const hasItemDetails = (type: string | null | undefined) => type === 'Movie' || type === 'Series';
+/** The title pages with an episode row: a series', and its seasons' and episodes' own (ds.t29). */
+export const hasEpisodeRow = (type: string | null | undefined) => type === 'Series' || type === 'Season' || type === 'Episode';
 
 /** Upstream's details lines (`ItemDetailsMetadataList`: Writers, Studios, Genres …) from the item, in its order, words and links. */
 const itemDetails = (item: BaseItemDto): InlinePart[][] => {
@@ -214,6 +216,14 @@ const itemDetails = (item: BaseItemDto): InlinePart[][] => {
         ...['Author', 'Creator', 'Director', 'Writer'].map(kind => line(kind, 'Person', (item.People ?? []).filter(person => person.Type === kind))),
         line('Studio', 'Studio', item.Studios ?? []), line('Genre', 'Genre', item.GenreItems ?? [])
     ].filter(parts => parts.length);
+};
+
+/** An episode's own links and details for About, from the item: the page's row can move on before upstream's hidden page does. */
+export const itemFacts = (item: BaseItemDto) => {
+    const details = itemDetails(item);
+    const { line, by, byWords } = byLine(details, item);
+    return { by, byWords, details: details.filter(parts => parts !== line),
+        links: (item.ExternalUrls ?? []).map(link => ({ label: link.Name ?? '', href: link.Url ?? '', command: undefined })) };
 };
 
 const labelOf = (parts: InlinePart[] | undefined) => parts?.[0]?.text.replace(/: $/, '') ?? '';
@@ -252,15 +262,15 @@ const texts = new Map<string, TitleText>();
 /** As many as the kept titles (`titlePreload.ts`). */
 const TEXTS = 50;
 /** What the text is made of: a fresh read of the same title with the same words finds the text worked out before. */
-const textKey = (item: BaseItemDto) => JSON.stringify([item.Id, item.ServerId, item.Name, item.OriginalTitle, item.Taglines?.[0], item.Overview,
+const textKey = (item: BaseItemDto) => JSON.stringify([item.Id, item.ServerId, item.Name, item.ParentIndexNumber, item.IndexNumber, item.OriginalTitle, item.Taglines?.[0], item.Overview,
     item.People?.filter(person => person.Type === 'Creator' || person.Type === 'Director').map(person => [person.Type, person.Name, person.Id])]);
 const readText = (item: BaseItemDto) => {
     const { by, byWords } = byLine(itemDetails(item), item);
     // One renderer for every overview: making one per call built its rules each time (ip.17, 13 ms of a 141 ms first frame at 20×).
     // eslint-disable-next-line sonarjs/disabled-auto-escaping -- upstream's own sanitized path, in a document that runs and loads nothing
     markdown ??= markdownIt({ html: true });
-    const overview = new DOMParser().parseFromString(DOMPurify.sanitize(markdown.render(item.Overview ?? '')), 'text/html').body;
-    return { title: item.Name ?? '', originalTitle: item.OriginalTitle && item.OriginalTitle !== item.Name ? item.OriginalTitle : '',
+    const overview = new DOMParser().parseFromString(DOMPurify.sanitize(markdown.render((item.Overview ?? '').replace(PLACEHOLDER_NOTE, ''))), 'text/html').body;
+    return { title: itemHelper.getDisplayName(item, { includeParentInfo: false }), originalTitle: item.OriginalTitle && item.OriginalTitle !== item.Name ? item.OriginalTitle : '',
         tagline: item.Taglines?.[0] ?? '', overview: inlineOf(overview), by, byWords };
 };
 export type TitleText = ReturnType<typeof readText>;
@@ -304,7 +314,8 @@ export const readTitle = (view: HTMLElement, item?: BaseItemDto, withSections = 
         const node = host?.querySelector(selector);
         return node && shown(node) && text(node) ? [{ text: text(node), href: node.querySelector('a')?.getAttribute('href') }] : [];
     });
-    const details = item && hasItemDetails(item.Type) ? itemDetails(item) : Array.from(host?.querySelectorAll('.detailsGroupItem') ?? []).map(inlineOf);
+    // Where upstream's hidden copy of the details left the page (`nativeEntryDetails.js`, ip.7) they come from the item.
+    const details = item && !host?.querySelector('.itemDetailsGroup') ? itemDetails(item) : Array.from(host?.querySelectorAll('.detailsGroupItem') ?? []).map(inlineOf);
     const { line, by, byWords } = byLine(details, item);
     return { downloadKind: view.dataset.jfmodDownloadState, noDownload: view.hasAttribute('data-jfmod-no-download'), title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by, byWords, tracks: readTracks(view, host ?? null), image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
         blur: blurOf(host?.querySelector('.detailImageContainer') ?? null),

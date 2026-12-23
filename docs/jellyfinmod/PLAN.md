@@ -3748,3 +3748,23 @@ fallback (Health answering 503) stays on skeletons, before and after alike; its 
 **ds.t30 Free Up Space's order, 2026-12-23: built (not accepted), gate 1.** The user: "I'd like to have a filter Recently Watched and opposite to that", then, of a two-name rail, "Nah, ugly. Can it be as icons and above progress line, so line stays through the whole page"; the icons approved the same day. The page turns round the list it has; no request, no plugin change.
 
 **ds.t27/ds.t28 review, 2026-12-22: twelve findings fixed, built (not accepted; the fixes are not reviewed, not on staging).** Codex Astra asked for changes; an earlier review had approved ds.t28. A confirmed file is named by its path and fingerprint and refused once another took its place (1); playback is read again right before the move and right before the unlink (2); nothing is deleted at once in a quarantine folder that is not the server's own or that others may write to (3); a file whose item Jellyfin keeps waits in the quarantine and ends the batch (4); no fit decision and no list while the download disk is unknown (5); each download counts once with its known size, in one statement (6); hidden episodes and versions are not listed and refuse a batch before it starts (7); a user who is no administrator sees only their own part of the figures (8); the shortfall counts what the queue lacks (9); the picker reads the disk again when a grab starts or ends (10); a season is one request that reads the library once (11: 22 files of a season in a library of 860 episodes, on the Mac: 13.6–14.3 s before, 2.4–3.2 s after); the plugin says whether it is the last copy (12). Proven in Phase 6's disk space scenario, where each fix was taken out once to see it fail. No migration.
+
+**ds.t28 Deleted at once, 2026-12-22: built (not accepted, not reviewed, not on staging).** The user, asked whether files removed from Free Up Space should be deleted at once although a mistake cannot be undone: "yes, remove them, but keep the folder and nfo images and so on (for now)". `POST …/Versions/{bindingId}/Remove?deleteNow=true` runs the whole guarded removal, move into the quarantine included, then deletes only the entry that removal recorded, with the weekly purge's own checks; if that fails the file waits for the weekly purge and the page says so. Remove elsewhere, Replace, upgrades and retention still hold a file for 7 days. The page's figures follow the disk, read again after each removal. No migration. Before a release: one Codex review, because this deletes real files.
+
+## ds.t29 — the season and episode pages on the title page's hero (2026-12-22)
+
+**Built (not accepted), gate 1: computer and TV, dark.** The user: "Yes, build the Season and Episode pages" (design approved on the
+workspace `reviews/season-episode/mockup`, with its three recommendations: the two pages stay separate; the pill shows the show's
+ratings and the episode's own star is a fact; moving along the row on an episode's page changes the page to that episode). Owner: this
+slice takes the season's and the episode's heads over from ds.t20. Guide: [title pages](design/guides/title-pages.md) (Season and
+episode pages). Web only: no plugin change, no migration.
+
+- **Same parts as the series page**, so nothing new to learn or to load: hero, facts line, ratings, action pill, tracks, episode row,
+  Cast, Guest Stars, About. One rule says where (`redesignedPage`): a computer and the TV; the phone, the touch tablet and a TMDB
+  season's and episode's page keep theirs.
+- **The page follows the row in place** (`integration/followEpisode.ts`): one item read for the episode chosen, its entry lookup and
+  its collections, all after the press; upstream's hidden controller and the plugin's mounts take the item over, and the kept view and
+  the address are renamed. Upstream patch: `itemDetails/index.js` (two more seams) and `viewContainer.js` (`renameView`), PHASE7.md §3.2.
+- **Reads on opening** (cold, TV): a season 8 (was 11), an episode 11 (was 9: the row's list of the show's episodes, the show's entry and
+  ratings are new; More from Season's heavy read is gone). Moving along the row reads nothing on the press.
+- **Gate 2:** phone, touch tablet, the light theme, real Chrome, the full matrix. Then the user's check and the one Codex review.
