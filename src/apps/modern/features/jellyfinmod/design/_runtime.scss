@@ -79,6 +79,17 @@
         border-radius: inherit;
     }
 
+    /* A late picture fades in over its card's room, or its blur there, once it is decoded (`imageReveal.ts`). */
+    .post > .jfmod-late,
+    .stillimage > .jfmod-late { opacity: 0; }
+
+    .post > .jfmod-lateIn,
+    .stillimage > .jfmod-lateIn {
+        opacity: 1;
+
+        transition: opacity 0.236s cubic-bezier(0.236, 0, 0, 1);
+    }
+
     .post > .fallback {
         position: absolute;
 

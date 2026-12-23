@@ -168,7 +168,7 @@ focused card takes the 0.236em one; the pill takes an s-3 primary ring on focus 
 the TV instead: the wash and the blue ring, as above).
 A card selected while partly off the strip slides to its left edge, whole (the user, 2026-11-10).
 **Description and Tags on phone and tablet (the user, 2026-11-10, built, not accepted, gate 1 on beta):** a description longer than
-3 lines is cut at 3 and Tags at 1, with an ellipsis and a lowercase **more** (white 700, the text's own size, s-2 after it) at
+3 lines is cut at 3 and Tags at 1, with an ellipsis and a lowercase **more** (the full ink `--text`, 700, the text's own size, s-2 after it) at
 the end of the last line; opened, the full text ends in **less**. A text that fits gets neither; the TV shows it whole, a computer
 cuts Tags and a series' description since ds.t20 (below) (`Clamp` in TitlePage.tsx, `.jfmod-clamp` in titleTop.scss).
 **Quieter facts on Season and Episode pages (ds.t20, the user, 2026-11-11, `reviews/fable-design-review` P2, built, not accepted):** on a
@@ -264,7 +264,8 @@ movie's and a series' page on a computer and the TV; the phone, the tablet and t
 - **The shapes:** paper at 65 % (`.post.sk`'s look), no shimmer, blur or animation, round ends, in the page's own layout, so their
   places need no table of boxes. Ratings Bφ⁴ × Bφ²; the buttons one pill Bφ⁷ wide and as high as Play's glass; tracks Bφ⁴, Bφ⁵
   and Bφ⁴; the season pill at least Bφ⁴; text bars Bφ⁻¹ high, Bφ⁸ wide, the last line's 61.8 %. A title without a file has no track
-  shapes. The finished page keeps the ratings' and the tracks' shapes until those two know what they show.
+  shapes. The finished page keeps the ratings' shapes until they are known, and a movie's still track line (its
+  shapes while the language names are not known) until its own line is final (ip.19).
 - **Differs from the mockup:** the season pill has no "Season 1" text (the season is not known yet), and a series has track shapes too.
 - **The head's controls in the first frame (ip.17, the user 2026-12-21: "draw all buttons and episodes info"; built, not accepted,
   gate 1).** A movie with a file and every series draw their real head in the first frame, from the item: Play or Resume with its
@@ -274,15 +275,31 @@ movie's and a series' page on a computer and the TV; the phone, the tablet and t
   until then. A series draws them once its episodes are known (kept from the card's selection, else its read), the shapes until
   then; a movie without a file keeps the shapes until its page knows its download. The ratings, the episode row and the cast stay
   shapes.
+- **The backdrop's blurred copy (ip.21, approved by the user 2026-12-22, "bluehash approve", on the mockup workspace
+  `reviews/image-reveal`; built, not accepted, gate 1).** While the backdrop is on its way, the server's BlurHash of it stands in its
+  box from the first frame, over a ground at the usual φ⁻³ (0.236) brightness. The picture fades in over it once decoded (0.236 s,
+  the design's ease), then the copy fades out under it. A backdrop the browser holds already shows at once, with no copy and no fade;
+  a title without a BlurHash keeps the plain ground. The copy is 16 × 16 pixels, made when the card is selected (`backdropBlur`).
+  The cards' pictures follow [poster-card.md](poster-card.md), How a picture arrives; a still on its way has its blur, or an
+  empty room where it has no BlurHash. A TMDB title's backdrop fades in with no blur.
+- **The same episode from the first frame (ip.20).** The first frame draws before the address changes, so a card on Home carries the
+  address it opens (`data-jfmod-opens`; a name's link has its own `href`), and the first frame and the read ahead pick the episode
+  or the season from that, by the page's own rule (`startIndex` in `SeriesEpisodes.tsx`).
 - **They work from the first moment.** Play, Trailer, Shuffle, Watched and Favourite run what the finished page's do, with the same
-  file and tracks; Favourite and Watched show their new state when the server answers (a series' Watched after its confirmation, which may be given
+  file and tracks. A press that waits for a read (a version's, a combined episode's) runs only if its page has not been left and the same
+  version is still chosen, and a version that cannot be read is a failed start. With another version of a movie chosen (or listed first, as a part-way one
+  is), the head is that file's: Play or Resume with its time, Play from Start, Watched and Favourite show and change its own state,
+  once it is read. Favourite and Watched show their new state when the server answers (a series' Watched after its confirmation, which may be given
 after the page has taken over); the page shows it, and the first frame only if it is drawn again before the page takes over. More
   pressed on the first frame opens the page's own More as the page takes over, because only the page adds some of its items (Play
   from Start, Another Quality, the versions, Refresh Ratings, Keep Series).
 - **Keys meanwhile (TV).** The focus is on the main button as soon as it is drawn; OK presses it (held OK presses once), Left and
   Right move along the head's controls, Up and Down do nothing until the page is there. An OK pressed before the controls are drawn
-  is remembered and presses Play or Resume when they are, never Download. When the page takes over, its same button takes the focus,
-  so the ring never leaves the screen. Back returns to the card. On a computer the head's controls take clicks; the shapes do not.
+  is remembered and presses Play or Resume when they are, never Download. A series with combined episodes waits for their own watched
+  state too, which can move the episode it starts on (read ahead with the card); a page drawn before that answers, a second at most,
+  keeps an OK on its Play the same way and then plays the episode it settles on. When the page takes over, its same button takes the focus,
+  so the ring never leaves the screen. A dialog one of them opened (Watched's question) keeps the keys and the focus, also when the page
+  takes over under it. Back returns to the card. On a computer the head's controls take clicks; the shapes do not.
 - **The episode row's loading shapes** are shared: the phone's and the tablet's are flat too, with no "Season 1" text, at the same height.
 - **Preload.** A card focused on the TV, or under the mouse on a computer, for φ⁻² s (0.382 s) reads the title it would open and that
   page's backdrop at the page's own address; moving past cards reads nothing. An episode's or a season's card on Home reads its
@@ -390,6 +407,45 @@ waits for the right one"); built, not accepted, gate 1 (TV 1920 × 1080, dark). 
   watched elsewhere; when the check has not answered by then, the hero room waits for it and the hero is drawn once. Not sped up:
   an empty Continue Watching (the newest-title fallback is not asked early) and an episode that needs its series read.
 
+## The Add to Library page (ds.t26)
+
+**Status: approved by the user (through the coordinating session: "Approved"; workspace `reviews/add-to-library/mockup`), built, not accepted; gate 1
+passed on staging (computer and TV, dark; the user, 2026-12-22); gate 2 (phone, tablet, light) built.** The page of a TMDB movie
+or series that is not in the library (`#/details?tmdbType=movie|series&tmdbId=N`, `BrowsePage.tsx` `TitleHero`) is drawn as that
+title's library page will be, from TMDB's answer, on every layout, by the library's own rule (`Root tabletAsComputer`): the
+hero on a computer, a touch tablet and the TV; the poster head (D288–D295) elsewhere (a phone, a window under 900 px without
+touch). After Add the library page opens with the main button in the same place (the user: "keep buttons on the same position
+everywhere"); only its label changes. A TMDB season's or episode's page keeps the old poster head. Every value is the hero's or
+the phone head's; nothing new is drawn.
+
+- **Root:** `jfmod-titleTop jfmod-titleE` (`jfmod-titleMovie` without an episode row), `jfmod-screen1`, `Head hero`.
+- **Facts line** (`FactsLine`): year, three genres at most, the runtime or the regular seasons, the US age rating (else the
+  first); no Ended / Continuing (Jellyfin's, after Add).
+- **Ratings pill:** TMDb alone, as a percent ([ratings.md](ratings.md)).
+- **Actions:** **Add to Library**, blue, alone in Play's glass ([buttons-and-row-actions.md](buttons-and-row-actions.md)); the
+  TV's first focus.
+- **Reading:** the description, cut as on the library page (`fitOf`, `useFitLines`, `Clamp`; on the TV its "more" is
+  a remote stop that opens the whole text, TVR34), and the credits line, *Directed
+  by* or *Created by* and *Starring*, names not linked.
+- **A series:** the season pill and the episode row (`EpisodeStrip`, `useSeriesEpisodes(undefined, browse)`) on the first season
+  TMDB has episodes for (regular seasons first, Specials last). The pill lists every season with episodes; choosing one reads
+  that season (one `Discover/Title?season=N` per season shown, the last kept on screen while the next is read; its
+  cards take no focus and no press meanwhile, and Down on the TV stays on the season pill until the new ones are in). While the first
+  is read the loading row holds the room and the hero is already drawn. Cards carry no file mark; on a computer a card's title
+  opens the episode's TMDB page; OK on the TV selects only.
+- **Below:** **Cast** (TMDB's billed actors, the character under the name) and **About ⟨title⟩** (Directed or Created by,
+  Writers, Producers, Genres, Age rating; no file column).
+- **Keys:** the title page's path (`useDpad`): Add → season pill → the row → Cast, Up retracing it. Opened from the search grid
+  with OK, Add has the focus (focus ownership: a page opened while the top bar holds the focus leaves it there).
+- **Poster head (a phone):** the library's poster head: the poster, the title, *Directed by* or *Created by* underlined, then the
+  year, the runtime, the age rating as a badge and the TMDb rating stacked, and a series' *N episodes · M seasons* line (TMDB's
+  regular seasons, as the library's line holds it, so Add stands where the library's main button will); **Add to Library**
+  alone, across the split row's glass on a phone (`jfmod-split jfmod-inside`); the description at 3 lines with "more"; then the library phone's fact lines (*Starring*,
+  *Writers*, *Producers*, *Genres*); a series' season pill and slider (`EpisodeSlider`, its pill reading the chosen season as
+  above), then Cast. No About (the library phone has none).
+- **Without TMDB data:** no backdrop draws the poster in the hero's place, as a library title does; no score, no ratings line; no
+  description, no reading text. A season TMDB does not answer for leaves the row out.
+
 ## Drawing the page (smoothness, 2026-11-25)
 
 **Status: built, not accepted; first look on the production copy (computer, dark). The user, 2026-11-25: "the background blinks
@@ -398,7 +454,10 @@ waits for the right one"); built, not accepted, gate 1 (TV 1920 × 1080, dark). 
 - **One paint.** A title page is laid out and measured hidden (`opacity: 0` on the page's root inside `.jfds`, so the ground still
   covers the window) and shown once its name, a series' episodes and entry, and the head's picture are in, two frames later so
   the first screen's fit has run; after 1 s it is shown with what it has (`TitlePage.tsx` `useDrawn`, `SeriesEpisodes.tsx`
-  `pending`). Nothing new is drawn while it waits: the ground and the app's own spinner. A series' page also waits for the episode
+  `pending`). **Shown the moment it is ready (ip.19, 2026-12-22; built, not accepted, nothing looks different):** the two frames
+  count from the page's own commit and the second one draws it, the description is fitted again in that commit, a computer's and
+  the TV's series page with a Backdrop takes its words from its item until upstream's hidden page is filled, and a movie's track
+  line stays (still, `inert`) until its own has its final labels, where it used to turn into shapes for a moment. Nothing new is drawn while it waits: the ground and the app's own spinner. A series' page also waits for the episode
   stills in the window (`useStillsLoaded`, the user 2026-11-26: a reload of Lupin showed grey stills for a moment), within the
   same second; those stills load at once instead of lazily, a discovered series' list on its way keeps the page hidden too, and
   a picture still on its way when the second is up leaves its card's room empty instead of grey (`.jfmod-postWait`; a card with

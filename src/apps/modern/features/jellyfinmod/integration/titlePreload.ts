@@ -11,8 +11,9 @@ import { queryClient } from 'utils/query/queryClient';
 import { prefetchNativeEntry } from '../hooks/useEntries';
 import { prefetchSeries } from '../design/SeriesEpisodes';
 import { languageNamesQuery } from '../design/TitlePage';
+import { backdropBlur } from '../design/imageReveal';
 import { itemText } from '../design/titleModel';
-import { compactId, opensTitle } from './titleOpening';
+import { compactId, opensPath, opensTitle } from './titleOpening';
 
 /**
  * A title page's item as its own read has it, kept for the 50 titles most recently selected or opened (ip.13; the user, 2026-12-20:
@@ -56,8 +57,9 @@ export const keepTitle = (client: ApiClient, item: BaseItemDto) => {
     kept.delete(id);
     kept.set(id, { item, picture: art ? picture : undefined });
     if (kept.size > LIMIT) kept.delete(kept.keys().next().value!);
-    // The head's words, so the press does no Markdown work.
+    // The head's words and the backdrop's blurred copy, so the press does neither work.
     itemText(item);
+    backdropBlur(item);
     watchUserData(client);
 };
 
@@ -67,17 +69,17 @@ export const keptTitle = (client: ApiClient, id: string) => {
 };
 
 /** What a series' main button and a title's track line read besides the item, read ahead once per title (their own caches keep them). */
-const readAround = (client: ApiClient, item: BaseItemDto) => {
+const readAround = (client: ApiClient, item: BaseItemDto, path: string) => {
     const api = ServerConnections.getApi(client.serverId());
     if (!api) return;
     queryClient.query(languageNamesQuery(api)).catch(() => undefined);
     if (item.Type !== 'Series' || !item.Id) return;
     const userId = client.getCurrentUserId();
-    prefetchSeries(api, userId, item.Id);
+    prefetchSeries(api, userId, item.Id, path);
     prefetchNativeEntry(api, userId, item.Id);
 };
 
-const preload = async (client: ApiClient, id: string) => {
+const preload = async (client: ApiClient, id: string, path: string) => {
     const known = keptTitle(client, id);
     // Kept already, with what it reads around it: the user data events keep both current.
     if (known) {
@@ -88,7 +90,7 @@ const preload = async (client: ApiClient, id: string) => {
     const item = await client.getItem(client.getCurrentUserId(), id);
     if (ownerOf(client) !== asked) return;
     keepTitle(client, item);
-    if (selected === id) readAround(client, item);
+    if (selected === id) readAround(client, item, path);
 };
 
 /**
@@ -106,16 +108,20 @@ function watchUserData(client: ApiClient) {
     if (watching === owner) return;
     unwatch?.();
     watching = owner;
-    unwatch = ServerConnections.getApi(client.serverId())?.subscribe([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
+    const api = ServerConnections.getApi(client.serverId());
+    unwatch = api?.subscribe([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
         if (compactId(Data?.UserId) !== compactId(client.getCurrentUserId())) return;
         const changed: Changed = new Map((Data?.UserDataList ?? []).map(userData => [compactId(userData.ItemId), userData]));
         for (const [id, entry] of kept) if (changed.has(id)) entry.item = withUserData(entry.item, changed);
-        for (const query of queryClient.getQueryCache().findAll({ predicate: candidate => candidate.queryKey[0] === 'JellyfinMod' && candidate.queryKey[3] === 'SeriesEpisodes' })) {
+        // This server's and this user's only: another's answers stay their own.
+        const mine = ['JellyfinMod', api.basePath, client.getCurrentUserId()];
+        const lists = ['SeriesEpisodes', 'CoveredEpisodeFiles'].flatMap(surface => queryClient.getQueryCache().findAll({ queryKey: [...mine, surface] }));
+        for (const query of lists) {
             const episodes = query.state.data as BaseItemDto[] | undefined;
             if (episodes?.some(episode => changed.has(compactId(episode.Id)))) queryClient.setQueryData(query.queryKey, episodes.map(episode => withUserData(episode, changed)));
         }
-        for (const query of queryClient.getQueryCache().findAll({ predicate: candidate => candidate.queryKey[0] === 'JellyfinMod' && candidate.queryKey[3] === 'EpisodeItem'
-            && changed.has(compactId(String(candidate.queryKey[4]))) })) {
+        for (const query of queryClient.getQueryCache().findAll({ queryKey: [...mine, 'EpisodeItem'],
+            predicate: candidate => changed.has(compactId(String(candidate.queryKey[4]))) })) {
             const episode = query.state.data as BaseItemDto | undefined;
             if (episode) queryClient.setQueryData(query.queryKey, withUserData(episode, changed));
         }
@@ -140,8 +146,9 @@ const select = (target: EventTarget | null) => {
     const client = serverId ? ServerConnections.getApiClient(serverId) : ServerConnections.currentApiClient();
     if (!id || !client?.getCurrentUserId()) return;
     selected = id;
+    const path = opensPath(target as Element, card!);
     timer = setTimeout(() => {
-        preload(client, id).catch(() => undefined);
+        preload(client, id, path).catch(() => undefined);
     }, SELECTED_MS);
 };
 

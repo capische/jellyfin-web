@@ -3,7 +3,7 @@ import type { BaseItemDto, BaseItemPerson } from '@jellyfin/sdk/lib/generated-cl
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
 import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { queryClient } from 'utils/query/queryClient';
 import React, { type FC, type MutableRefObject, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import ResizeObserver from 'resize-observer-polyfill';
@@ -15,6 +15,7 @@ import { entryDetailQuery, entryIdQuery } from '../hooks/useEntries';
 import { RELEASES_CAPABILITY, usePluginCapabilities } from '../hooks/useAcquisition';
 import { loadEpisodeList, openReleasePicker } from '../integration/releasePicker';
 import { restoreFocusTo } from '../integration/stockHeaderButton';
+import { titleVisit } from '../integration/titleVisit';
 import { PLAYBACK_FAILED, reportPlaybackFailure, type PlaybackFailure } from '../integration/playbackStart';
 import { sameItemId } from '../constants/versions';
 import { getTmdbImage, selectedEpisodeParam, selectedSeasonParam } from '../utils/entryLinks';
@@ -23,6 +24,7 @@ import { BrowseCell } from './BrowsePage';
 import { Icon, Cloud } from './Icon';
 import { Menu } from './Menu';
 import { episodeCode, partWay, PlayFill, PlaySmall, PlayTime, playPercent } from './playParts';
+import { prepareBlurs } from './imageReveal';
 import { Poster } from './Poster';
 import { DownloadMark } from './StateMark';
 import { ProgressDisc, discState } from './ProgressDisc';
@@ -42,6 +44,8 @@ export interface SeriesEpisode {
     ticks?: number | null;
     rating?: number | null;
     image?: string;
+    /** Its BlurHash, for Jellyfin's own pictures. */
+    blur?: string;
     item?: BaseItemDto;
     /** A covered episode must play this combined source, rather than its owner's single-episode default. */
     sourceId?: string;
@@ -57,6 +61,8 @@ export interface SeriesEpisode {
     hasFile: boolean;
     /** The air date words of an episode not aired yet ("14 Nov", with the year when it is not this one). */
     airs?: string;
+    /** A TMDB title not in the library (ds.t26): the episode's TMDB page, which its title opens; it has no file state to mark. */
+    tmdbPage?: string;
 }
 
 /** An episode's chosen file and stream indexes (Jellyfin's `MediaStream.Index`; -1 is subtitles off); unset is the file's default. */
@@ -91,6 +97,15 @@ const stillWidth = () => (layoutManager.tv ? Math.min(640, 448 * Math.ceil(windo
 const nativeImage = (basePath: string, item: BaseItemDto) => (item.Id && item.ImageTags?.Primary ?
     `${basePath}/Items/${encodeURIComponent(item.Id)}/Images/Primary?fillWidth=${stillWidth()}&quality=90&tag=${encodeURIComponent(item.ImageTags.Primary)}` : undefined);
 
+type Still = Pick<SeriesEpisode, 'image' | 'blur'>;
+/** An episode's picture: Jellyfin's, else TMDB's, else the series' Backdrop. */
+const stillOf = (basePath: string, item: BaseItemDto | undefined, stillPath: string | null | undefined, fallback: Still | undefined): Still => {
+    const native = item && nativeImage(basePath, item);
+    if (native) return { image: native, blur: item.ImageBlurHashes?.Primary?.[item.ImageTags!.Primary!] || undefined };
+    const image = getTmdbImage(stillPath, 'w500');
+    return image ? { image } : fallback ?? {};
+};
+
 const identityKey = (id: string) => 'id:' + id.replace(/-/g, '').toLowerCase();
 const positionKey = (season: number | null | undefined, episode: number | null | undefined) => `position:${season}:${episode}`;
 
@@ -102,7 +117,7 @@ const withEpisodeFile = (episode: SeriesEpisode | undefined, file: BaseItemDto |
 };
 
 /** Jellyfin's episodes, joined to the plugin's list where the series has an entry: its file state, air dates and missing episodes. */
-const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: EntryEpisode[] | undefined, fallback?: string): SeriesEpisode[] => {
+const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: EntryEpisode[] | undefined, fallback?: Still): SeriesEpisode[] => {
     const left = new Set(entryEpisodes ?? []);
     const indexed = new Map<string, EntryEpisode[]>();
     const ranks = new Map((entryEpisodes ?? []).map((episode, index) => [episode, index]));
@@ -140,7 +155,7 @@ const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: En
         const sourceId = owner ? covered?.mediaSourceId : undefined;
         return withEpisodeFile({ key: item.Id ?? String(item.IndexNumber), season: item.ParentIndexNumber ?? 0, number: item.IndexNumber ?? null,
             title: item.Name ?? '', ticks: sourceId ? undefined : item.RunTimeTicks, rating: item.CommunityRating,
-            image: nativeImage(basePath, item) ?? getTmdbImage(entryEpisode?.stillPath, 'w500') ?? fallback,
+            ...stillOf(basePath, item, entryEpisode?.stillPath, fallback),
             item: owner ?? item, sourceId, borrowedItem: !!owner, entryEpisode,
             lastPlayedDate: (covered ?? versionsBySource.get(identityKey(item.Id ?? '')))?.lastPlayedDate,
             played: false, hasFile, airs: hasFile ? undefined : airsLabel(entryEpisode?.airDate ?? item.PremiereDate) }, sourceId ? undefined : item)!;
@@ -156,7 +171,7 @@ const mergeEpisodes = (basePath: string, items: BaseItemDto[], entryEpisodes: En
         const position = data?.PlaybackPositionTicks ?? 0;
         const hasFile = episode.availability === 'onDisk';
         merged.push({ key: 'entry:' + episode.id, season: episode.seasonNumber, number: episode.episodeNumber, title: episode.title,
-            ticks: item?.RunTimeTicks ?? (episode.runtimeMinutes ? episode.runtimeMinutes * 600000000 : null), image: getTmdbImage(episode.stillPath, 'w500') ?? fallback,
+            ticks: item?.RunTimeTicks ?? (episode.runtimeMinutes ? episode.runtimeMinutes * 600000000 : null), ...stillOf(basePath, undefined, episode.stillPath, fallback),
             item, sourceId: owner?.Id && version?.mediaSourceId, borrowedItem: !!item, entryEpisode: episode, played: !!data?.Played,
             progress: !data?.Played && position && item?.RunTimeTicks ? 100 * position / item.RunTimeTicks : undefined,
             hasFile, airs: hasFile ? undefined : airsLabel(episode.airDate) });
@@ -196,6 +211,13 @@ const lastOpened = (episodes: SeriesEpisode[]) => {
 const firstToWatchIn = (episodes: SeriesEpisode[], season: number) => {
     const unwatched = episodes.findIndex(episode => episode.season === season && !episode.played);
     return unwatched >= 0 ? unwatched : episodes.findIndex(episode => episode.season === season);
+};
+
+/** Where a series page starts: on the episode it was opened on, else in the season it was opened on, else the last opened. */
+const startIndex = (episodes: SeriesEpisode[], chosen: string | undefined, inSeason: number | undefined) => {
+    let index = episodes.findIndex(episode => episode.key === chosen);
+    if (index < 0 && inSeason !== undefined) index = firstToWatchIn(episodes, inSeason);
+    return index < 0 ? lastOpened(episodes) : index;
 };
 
 /** The remote is at rest this long after a single press (φ⁻³ s; the user, 2026-12-12): the page's details follow then. */
@@ -302,23 +324,60 @@ export const seriesEpisodesQuery = (api: Api | undefined, userId: string, series
     staleTime: EVENTED_MS, retry: false
 });
 
+/** The hidden combined versions the page's own list plays, by its entry (read beside this, `prefetchNativeEntry`); most series have none. */
+const prefetchCovered = async (api: Api, userId: string, seriesId: string, items: BaseItemDto[]) => {
+    const entryId = await queryClient.query({ ...entryIdQuery(api, userId, seriesId), staleTime: EVENTED_MS });
+    const detail = entryId ? await queryClient.query({ ...entryDetailQuery(api, userId, entryId), staleTime: EVENTED_MS }) : undefined;
+    if (!detail?.episodes.some(episode => episode.versions?.some(version => !sameItemId(version.mediaSourceId, version.jellyfinItemId)))) return;
+    const ids = coveredIds(mergeEpisodes(api.basePath, items, detail.episodes));
+    if (ids.length) await queryClient.query(coveredEpisodeItemsQuery(api, userId, seriesId, ids));
+};
+
 /**
  * A series' card selected (`titlePreload.ts`, ip.17): its episodes, and the files of the episode its page will start on (by the
- * page's own choice over Jellyfin's episodes), so its first frame draws the main button and the track line at once.
+ * page's own choice over Jellyfin's episodes, at the address `path` the card opens), so its first frame draws the main button and the track line at once.
+ * A series with combined episodes reads their own watched state too, which that choice waits for.
  */
-export const prefetchSeries = (api: Api, userId: string, seriesId: string) => {
+export const prefetchSeries = (api: Api, userId: string, seriesId: string, path: string) => {
     const episodes = seriesEpisodesQuery(api, userId, seriesId);
     // Read once: the user data events keep what is held current (`titlePreload.ts`), and the page reads it again as it opens.
     if (queryClient.getQueryData(episodes.queryKey)) return;
     queryClient.query(episodes).then(items => {
         const merged = mergeEpisodes(api.basePath, items, undefined);
-        const episode = merged[lastOpened(merged)];
-        return episode?.hasFile && episode.item?.Id ? queryClient.query(episodeItemQuery(api, userId, episode.item.Id)) : undefined;
+        const episode = merged[startIndex(merged, selectedEpisodeParam(path), selectedSeasonParam(path))];
+        return Promise.all([prefetchCovered(api, userId, seriesId, items),
+            episode?.hasFile && episode.item?.Id ? queryClient.query(episodeItemQuery(api, userId, episode.item.Id)) : undefined]);
     }).catch(() => undefined);
 };
 
-/** The series page's episodes, the selected one, and what its main button does (title-pages.md, ds.t14). */
-export const useSeriesEpisodes = (series?: BaseItemDto) => {
+/**
+ * A TMDB title's season on its page before it is added (ds.t26): its episodes, every season for the pill's list, and the season
+ * the list opens (a read of that season's episodes).
+ */
+export interface BrowseSeason {
+    /** Undefined until the first season is read. */
+    episodes?: SeriesEpisode[];
+    seasons: { number: number; count: number }[];
+    open: (season: number) => void;
+    /** Another season is being read: the row still shows the one before it, which takes no focus and no press. */
+    waiting: boolean;
+}
+
+/** The row of a season on its way out (`BrowseSeason.waiting`): not in TypeScript's or React's own attributes yet. */
+const heldRow = (series: { browse?: BrowseSeason }) => (series.browse?.waiting ? { inert: '' } : undefined);
+
+/** TMDB's episodes of one season as the row's cards (ds.t26), with each one's TMDB page. */
+export const tmdbSeasonEpisodes = (episodes: EntryEpisode[], ratings: Record<string, number> | null | undefined, page: (season: number, number: number) => string, fallback?: string): SeriesEpisode[] =>
+    episodes.map(episode => ({ key: 'tmdb:' + episode.tmdbId, season: episode.seasonNumber, number: episode.episodeNumber, title: episode.title,
+        ticks: episode.runtimeMinutes ? episode.runtimeMinutes * 600000000 : null, rating: ratings?.[episode.tmdbId],
+        image: getTmdbImage(episode.stillPath, 'w500') ?? fallback, played: false, hasFile: false, airs: airsLabel(episode.airDate),
+        tmdbPage: page(episode.seasonNumber, episode.episodeNumber) })).sort(order);
+
+/**
+ * The series page's episodes, the selected one, and what its main button does (title-pages.md, ds.t14). `browse` stands in for a
+ * TMDB title's. `path` is the address the page opens at while the window's is still the one before (its first frame).
+ */
+export const useSeriesEpisodes = (series?: BaseItemDto, browse?: BrowseSeason, path?: string) => {
     const { api, user } = useApi();
     const userId = user?.Id ?? '';
     const seriesId = series?.Type === 'Series' ? series.Id ?? '' : '';
@@ -334,18 +393,21 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     // An episode with no still of its own (one not aired yet, a season TMDB has no pictures for) shows the series' Backdrop, not a
     // grey box (the user, 2026-11-26).
     const backdropTag = series?.BackdropImageTags?.[0];
-    const fallback = api && seriesId && backdropTag ?
-        `${api.basePath}/Items/${encodeURIComponent(seriesId)}/Images/Backdrop/0?fillWidth=${stillWidth()}&quality=90&tag=${encodeURIComponent(backdropTag)}` : undefined;
+    const backdropHash = backdropTag && series?.ImageBlurHashes?.Backdrop?.[backdropTag] || undefined;
+    const fallback = useMemo(() => (api && seriesId && backdropTag ? { blur: backdropHash, image:
+        `${api.basePath}/Items/${encodeURIComponent(seriesId)}/Images/Backdrop/0?fillWidth=${stillWidth()}&quality=90&tag=${encodeURIComponent(backdropTag)}` } : undefined), [api, seriesId, backdropTag, backdropHash]);
     const merged = useMemo(() => (natives.data && api ? mergeEpisodes(api.basePath, natives.data, detail.data?.episodes, fallback) : []),
         [api, natives.data, detail.data?.episodes, fallback]);
     // Hidden combined versions are omitted from episode lists. Their own watch state is needed before choosing the
     // recent episode; fetch each distinct covered source once for this visit, rather than on every focus move.
-    const sourceIds = useMemo(() => [...new Set(merged.map(episode => episode.sourceId).filter((id): id is string => !!id))], [merged]);
-    const sourceItems = useQuery(coveredEpisodeItemsQuery(api, userId, seriesId, sourceIds));
+    const sourceIds = useMemo(() => coveredIds(merged), [merged]);
+    const sourceItems = useQuery({ ...coveredEpisodeItemsQuery(api, userId, seriesId, sourceIds), placeholderData: keepPreviousData });
+    const browseEpisodes = browse?.episodes;
     const episodes = useMemo(() => {
+        if (browseEpisodes) return browseEpisodes;
         const files = new Map(sourceItems.data?.map(item => [item.Id, item]));
         return merged.map(episode => withEpisodeFile(episode, files.get(episode.sourceId))!);
-    }, [merged, sourceItems.data]);
+    }, [browseEpisodes, merged, sourceItems.data]);
     // A series with no episode yet whose full list the plugin is still reading (`episodeListLoaded` false; the page's own load,
     // shared here): the row holds its place with loading cards instead of the page showing none (the user, 2026-11-26).
     const listEntry = episodes.length === 0 && detail.data?.episodeListLoaded === false ? entryId : '';
@@ -363,9 +425,9 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
         };
     }, [api, listEntry, refetchDetail]);
     // Opened from an episode on Home, that episode starts selected (`seriesEpisodePath`).
-    const [chosen, setChosen] = useState<string | undefined>(selectedEpisodeParam);
+    const [chosen, setChosen] = useState<string | undefined>(() => selectedEpisodeParam(path));
     // Opened from a season's card on Home, that season's episode to watch starts selected (`seriesSeasonPath`).
-    const [inSeason, setInSeason] = useState<number | undefined>(selectedSeasonParam);
+    const [inSeason, setInSeason] = useState<number | undefined>(() => selectedSeasonParam(path));
     const liveRef = useRef<LiveSelection>();
     liveRef.current ??= createLiveSelection();
     const live = liveRef.current;
@@ -376,13 +438,14 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     }, [live]);
     useEffect(() => {
         live.set(undefined);
-        setChosen(selectedEpisodeParam());
-        setInSeason(selectedSeasonParam());
+        setChosen(selectedEpisodeParam(path));
+        setInSeason(selectedSeasonParam(path));
         return () => live.set(undefined);
-    }, [seriesId, live]);
-    let selectedIndex = episodes.findIndex(episode => episode.key === chosen);
-    if (selectedIndex < 0 && inSeason !== undefined) selectedIndex = firstToWatchIn(episodes, inSeason);
-    if (selectedIndex < 0) selectedIndex = lastOpened(episodes);
+    }, [seriesId, path, live]);
+    const selectedIndex = startIndex(episodes, chosen, inSeason);
+    // The covered episodes' own watched state can still move the episode the page starts on, unless the address or the viewer chose it.
+    const given = episodes.some(episode => episode.key === chosen);
+    const settling = sourceIds.length > 0 && sourceItems.isPending && !given;
     // The file, audio and subtitles chosen for an episode on the computer's controls (ds.t19); Play sends them as a title page does.
     const [tracks, setTracks] = useState<EpisodeTracks>();
     const baseSelected = episodes[selectedIndex] as SeriesEpisode | undefined;
@@ -391,8 +454,15 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
     const pickedItem = useQuery(episodeItemQuery(api, userId, pickedSource ?? ''));
     const file = sourceItems.data?.find(item => sameItemId(item.Id, effectiveSource)) ?? pickedItem.data;
     const selected = useMemo(() => withEpisodeFile(baseSelected, file), [baseSelected, file]);
+    // Play pressed on that episode while it may still move: whether the viewer is still here, asked when it plays.
+    const early = useRef<() => boolean>();
+    const startKey = baseSelected?.key;
     const play = useCallback((episode: SeriesEpisode) => {
         if (!episode.item?.Id) return;
+        if (settling && episode.key === startKey) {
+            early.current = titleVisit(seriesId, series?.ServerId);
+            return;
+        }
         const itemId = episode.item.Id;
         const picked = tracks?.key === episode.key ? tracks : undefined;
         const sourceId = episode.sourceId ?? picked?.source;
@@ -402,13 +472,20 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
                 getLibraryApi(api).getItem({ itemId: sourceId, userId }).then(response => response.data);
         }
         // The file's own read failing is a failed start too (the start itself reports its own, `withPlaybackStart`).
-        void source.then(playing => playbackManager.play({ ids: [itemId], serverId: series?.ServerId,
+        const here = titleVisit(seriesId, series?.ServerId);
+        void source.then(playing => here() && playbackManager.play({ ids: [itemId], serverId: series?.ServerId,
             startPositionTicks: partWay(playPercent(playing)) ? playing.UserData?.PlaybackPositionTicks ?? 0 : undefined,
             mediaSourceId: sourceId, audioStreamIndex: picked?.audio, subtitleStreamIndex: picked?.subtitle }), error => {
-            reportPlaybackFailure(error);
+            if (here()) reportPlaybackFailure(error);
             throw error;
         }).catch(console.error);
-    }, [api, userId, series?.ServerId, tracks, file]);
+    }, [api, userId, seriesId, series?.ServerId, tracks, file, settling, startKey]);
+    useEffect(() => {
+        const here = early.current;
+        if (settling || !here) return;
+        early.current = undefined;
+        if (here() && !given && selected?.hasFile) play(selected);
+    }, [settling, given, selected, play]);
     const refetch = detail.refetch;
     const download = useCallback((episode: SeriesEpisode, opener: HTMLElement) => {
         const data = detail.data;
@@ -419,13 +496,13 @@ export const useSeriesEpisodes = (series?: BaseItemDto) => {
             .then(() => restoreFocusTo(opener), () => restoreFocusTo(opener));
     }, [api, detail.data, refetch]);
     // The series page's main button follows the selection; Get Another Quality only beside Play (the user, 2026-11-07).
-    // Whether the row, the main button and the cards' marks are still on their way: the page is drawn once they are known.
-    const pending = !!seriesId && (!enabled || natives.isPending || entry.isPending || (!!entryId && detail.isPending));
+    // Whether the row, the main button (its episode included) and the cards' marks are still on their way: the page is drawn once they are known.
+    const pending = !!seriesId && (!enabled || natives.isPending || entry.isPending || (!!entryId && detail.isPending) || settling);
     // The episodes are still on their way (the page is shown after a second at most): the row keeps its room with loading cards,
     // and the page is laid out as a series' (the user, 2026-11-26: Peaky Blinders showed no episodes for a couple of seconds).
     const loading = episodes.length === 0 && (pending || (!!listEntry && listDone !== listEntry));
     return { episodes, selected, selectedIndex, select, live, play, download, canAcquire, active: episodes.length > 0, loading,
-        showsPlay: !!selected?.hasFile, tracks, setTracks, pending };
+        showsPlay: !!selected?.hasFile, tracks, setTracks, pending, browse };
 };
 export type SeriesModel = ReturnType<typeof useSeriesEpisodes>;
 
@@ -523,17 +600,17 @@ const EpisodeCard: FC<{ episode: SeriesEpisode; selected: boolean; boundary: boo
     const device = useContext(DesignContext);
     const tv = device === 'tv';
     const link = device === 'computer' && !episode.borrowedItem && episode.item?.Id ?
-        `#/details?id=${encodeURIComponent(episode.item.Id)}&serverId=${encodeURIComponent(episode.item.ServerId ?? '')}` : undefined;
+        `#/details?id=${encodeURIComponent(episode.item.Id)}&serverId=${encodeURIComponent(episode.item.ServerId ?? '')}` : device === 'computer' && episode.tmdbPage || undefined;
     return <div role='button' tabIndex={0} aria-pressed={selected} data-season={episode.season} data-key={episode.key}
         aria-label={`S${episode.season}:E${episode.number ?? ''} ${episode.title}`}
         className={'cell w focusable ecard' + (onDownload ? ' act' : '') + (selected ? ' sel' : '') + (boundary ? ' sfirst' : '') + (download ? ' jfmod-pdOn' : '')}
         onClick={onSelect} onKeyDown={event => { if (event.key === 'Enter') onSelect(); }}>
-        <div className='tile'><Poster src={episode.image} icon='tv' decoding='async'>
+        <div className='tile'><Poster src={episode.image} blur={episode.blur} icon='tv' decoding='async'>
             <span className='corner'>
                 {episode.played && <span className='pill2 tick'><Icon name='check' /></span>}
                 {episode.airs && <span className='cmark glassy air'>Airs {episode.airs}</span>}
                 {moving && <span className='cmark glassy' data-ds-download=''><DownloadMark progress={download} size='card' /></span>}
-                {!episode.airs && !episode.hasFile && !moving && <span className='cmark glassy' data-ds-state-kind='not-downloaded' title='Not Downloaded'><DownloadMark kind='not-downloaded' size='card' /></span>}
+                {!episode.airs && !episode.hasFile && !moving && !episode.tmdbPage && <span className='cmark glassy' data-ds-state-kind='not-downloaded' title='Not Downloaded'><DownloadMark kind='not-downloaded' size='card' /></span>}
             </span>
             <ProgressDisc state={download ? discState(download) : null} />
             {!!episode.progress && <span className='prog'><i style={{ width: episode.progress + '%' }} /></span>}
@@ -1204,8 +1281,8 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
     useEffect(() => setStart(undefined), [seriesKey]);
     // It opens with the selected episode in the first slot, as the keys keep it (the user, 2026-11-23).
     const first = Math.max(0, Math.min(start ?? opened.current.index, total - 1));
-    const seasons = useMemo(() => [...new Set(episodes.map(episode => episode.season))]
-        .map(number => ({ number, count: episodes.filter(episode => episode.season === number).length })), [episodes]);
+    const seasons = useMemo(() => series.browse?.seasons ?? [...new Set(episodes.map(episode => episode.season))]
+        .map(number => ({ number, count: episodes.filter(episode => episode.season === number).length })), [series.browse?.seasons, episodes]);
     const close = useCallback(() => setOpen(false), []);
     // The season list opens on the current season, not the first (the user, 2026-11-21); after Menu's own autofocus.
     useLayoutEffect(() => {
@@ -1223,6 +1300,8 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         if (card && document.activeElement !== card) focusManager.focus(card);
         moving.current = false;
     }, [focusKey, first]);
+    // The blurs of a row's width on both sides are ready before their cards come in.
+    useEffect(() => prepareBlurs(episodes.slice(Math.max(0, first - count), first + 2 * count + 1).map(episode => episode.blur)), [episodes, first, count]);
     if (!total) return null;
     // One card more than fit whole, cut off at the window's edge, so the row shows more follow (Group B, the user 2026-11-26).
     const shown = episodes.slice(first, first + count + 1);
@@ -1250,10 +1329,11 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         {open && pill.current && <Menu close={close} label='Seasons' anchor={pill.current} anchored>
             {seasons.map(item => <button type='button' key={item.number} className={'mi focusable' + (item.number === season ? ' sel' : '')} onClick={() => {
                 close();
-                setStart(episodes.findIndex(episode => episode.season === item.number));
+                if (series.browse) series.browse.open(item.number);
+                else setStart(episodes.findIndex(episode => episode.season === item.number));
             }}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
         </Menu>}
-        <div ref={row} className='erail' data-first={first} onTouchStart={event => { swipeFrom.current = event.touches[0].clientX; }} onTouchEnd={swipe}>
+        <div ref={row} className='erail' data-first={first} {...heldRow(series)} onTouchStart={event => { swipeFrom.current = event.touches[0].clientX; }} onTouchEnd={swipe}>
             {shown.map((episode, offset) => {
                 const index = first + offset;
                 return <EpisodeCard key={episode.key} episode={index === selectedIndex ? selected ?? episode : episode} selected={index === selectedIndex} boundary={false}
@@ -1320,8 +1400,8 @@ const EpisodeStripRow: FC<{ series: SeriesModel }> = ({ series }) => {
     const { episodes, selectedIndex } = series;
     const downloads = useEpisodeDownloads(episodes);
     const total = episodes.length;
-    const seasons = useMemo(() => [...new Set(episodes.map(episode => episode.season))]
-        .map(number => ({ number, count: episodes.filter(episode => episode.season === number).length })), [episodes]);
+    const seasons = useMemo(() => series.browse?.seasons ?? [...new Set(episodes.map(episode => episode.season))]
+        .map(number => ({ number, count: episodes.filter(episode => episode.season === number).length })), [series.browse?.seasons, episodes]);
     // Where each card lands once the selection has grown (Bφ⁵ stills Bφ⁻¹ apart, the selected one Bφ⁶), from the design's values,
     // since the cards are still resizing when the strip has to know; `shown` is the room between the two lines.
     const geometry = (selected = selectedIndex) => {
@@ -1481,11 +1561,12 @@ const EpisodeStripRow: FC<{ series: SeriesModel }> = ({ series }) => {
         {open && pill.current && <Menu close={close} label='Seasons' anchor={pill.current} anchored>
             {seasons.map(item => <button type='button' key={item.number} className={'mi focusable' + (item.number === season ? ' sel' : '')} onClick={() => {
                 close();
-                slide(geometry().left(episodes.findIndex(episode => episode.season === item.number)));
+                if (series.browse) series.browse.open(item.number);
+                else slide(geometry().left(episodes.findIndex(episode => episode.season === item.number)));
             }}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
         </Menu>}
         <div ref={frame} className='jfmod-epFrame'>
-            <div ref={rail} className='erail focuscontainer-x'>
+            <div ref={rail} className='erail focuscontainer-x' {...heldRow(series)}>
                 {episodes.map((episode, index) => <EpisodeCard key={episode.key} episode={index === selectedIndex ? series.selected ?? episode : episode} selected={index === selectedIndex} boundary={false}
                     onSelect={() => choose(index)}
                     onDownload={series.canAcquire && !episode.hasFile && !episode.airs && episode.entryEpisode && !inFlight(episode) ?
@@ -1504,8 +1585,10 @@ const EpisodeSlider: FC<{ series: SeriesModel }> = ({ series }) => {
     const [ends, setEnds] = useState({ start: true, end: true });
     const { episodes, selectedIndex } = series;
     const downloads = useEpisodeDownloads(episodes);
-    const seasons = useMemo(() => [...new Set(episodes.map(episode => episode.season))]
+    const derived = useMemo(() => [...new Set(episodes.map(episode => episode.season))]
         .map(number => ({ number, count: episodes.filter(episode => episode.season === number).length })), [episodes]);
+    // A TMDB title not in the library (ds.t26) holds one season at a time: the pill lists TMDB's seasons and reads the one chosen.
+    const seasons = series.browse?.seasons ?? derived;
     const sync = useCallback(() => {
         const node = strip.current;
         if (!node) return;
@@ -1563,7 +1646,7 @@ const EpisodeSlider: FC<{ series: SeriesModel }> = ({ series }) => {
     };
     const close = useCallback(() => setOpen(false), []);
     if (!episodes.length) return null;
-    const shown = season ?? episodes[0].season;
+    const shown = series.browse ? episodes[0].season : season ?? episodes[0].season;
     return <div className='sect plain estrip' data-ds-section='episodes'>
         <div className='etop'>
             <button ref={pill} type='button' className='spill glassy focusable' aria-haspopup='menu' aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -1576,10 +1659,11 @@ const EpisodeSlider: FC<{ series: SeriesModel }> = ({ series }) => {
         {open && pill.current && <Menu close={close} label='Seasons' anchor={pill.current} anchored>
             {seasons.map(item => <button type='button' key={item.number} className={'mi focusable' + (item.number === shown ? ' sel' : '')} onClick={() => {
                 close();
-                jump(item.number);
+                if (series.browse) series.browse.open(item.number);
+                else jump(item.number);
             }}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
         </Menu>}
-        <div ref={strip} className='erail' onScroll={sync}>
+        <div ref={strip} className='erail' onScroll={sync} {...heldRow(series)}>
             {episodes.map((episode, index) => <EpisodeCard key={episode.key} episode={index === selectedIndex ? series.selected ?? episode : episode} selected={index === selectedIndex}
                 boundary={index > 0 && episodes[index - 1].season !== episode.season} onSelect={() => choose(index)}
                 onDownload={series.canAcquire && !episode.hasFile && !episode.airs && episode.entryEpisode && !inFlight(episode) ?
@@ -1590,6 +1674,8 @@ const EpisodeSlider: FC<{ series: SeriesModel }> = ({ series }) => {
 
 const personImage = (basePath: string, person: BaseItemPerson) => (person.Id && person.PrimaryImageTag ?
     `${basePath}/Items/${encodeURIComponent(person.Id)}/Images/Primary?fillWidth=240&quality=90&tag=${encodeURIComponent(person.PrimaryImageTag)}` : undefined);
+
+const coveredIds = (episodes: SeriesEpisode[]) => [...new Set(episodes.map(episode => episode.sourceId).filter((id): id is string => !!id))];
 
 /** Watch state for the hidden combined files needed to choose this series' most recent episode. */
 const coveredEpisodeItemsQuery = (api: Api | undefined, userId: string, seriesId: string, ids: string[]) => queryOptions({
@@ -1617,13 +1703,13 @@ export const GuestStars: FC<{ series: SeriesModel; serverId?: string | null }> =
     });
     if (!episode || !api) return null;
     const native = (people.data ?? []).filter(person => person.Type === 'GuestStar').map(person => ({ key: person.Id ?? person.Name ?? '',
-        name: person.Name ?? '', role: person.Role ?? '', image: personImage(api.basePath, person),
+        name: person.Name ?? '', role: person.Role ?? '', image: personImage(api.basePath, person), blur: person.ImageBlurHashes?.Primary?.[person.PrimaryImageTag ?? ''] || undefined,
         href: person.Id ? `#/details?id=${encodeURIComponent(person.Id)}&serverId=${encodeURIComponent(serverId ?? '')}` : undefined }));
     const guests = native.length || itemId ? native : (episode.entryEpisode?.credits?.guestStars ?? []).map(person => ({ key: String(person.id),
-        name: person.name, role: person.character ?? '', image: getTmdbImage(person.profilePath, 'w185'), href: undefined }));
+        name: person.name, role: person.character ?? '', image: getTmdbImage(person.profilePath, 'w185'), blur: undefined, href: undefined }));
     if (!guests.length) return null;
     const code = `S${episode.season}:E${episode.number ?? ''}`;
     return <TitleRow name='guests' title={<>Guest Stars<small className='rowsub'>{code} · {episode.title}</small></>}>
-        {guests.map(person => <BrowseCell key={person.key} person image={person.image} title={person.name} second={person.role} href={person.href} />)}
+        {guests.map(person => <BrowseCell key={person.key} person image={person.image} blur={person.blur} title={person.name} second={person.role} href={person.href} />)}
     </TitleRow>;
 };

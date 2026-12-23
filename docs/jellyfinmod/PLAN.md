@@ -563,6 +563,10 @@ republished* and *Top bar on every page with a fade, republished*.
 **Decision (user, 2026-10-08), same owner:** Next Up is ordered by when the user last watched the show (the newest play
 of any of its episodes, else when the episode was added), in the row and therefore in the hero; recorded in UX §7.3,
 evidence in [`PHASE7.md`](PHASE7.md) §S6. Released with the hero.
+**Decision (user, 2026-12-10), same owner:** the row is the 24 most recent of the user's watch activity: finish episode 5 and
+episode 6 is the first card. Resume is read 24 deep (was 12, which cut in-progress titles as a group) and Next Up 48, and the 24
+count only cards the row draws, so a placeholder New Releases shows takes no card's place (UX §7.3). **Built (not accepted)** on
+web and plugin `fix/continue-watching-recency`.
 **Decision (user, 2026-10-09), same owner:** the scrolled Home top bar is see-through frosted glass on computer and phone
 (values in `homeChrome.scss`, design notes in `design/topbar-glass-readability.md`), transparent on TV. **Released** with the hero.
 
@@ -3097,6 +3101,42 @@ user's own iPhone.
 
 **Built (not accepted).** The user: "when home page opens first the top bar has one style and then changes and you can see it". Cause, measured frame by frame at CPU 6× on the production copy: on the computer the bar was drawn before the signed-in user and the libraries were known, so Shows and Movies arrived about 350 ms later and pushed the field, and the bell arrived about 1 s later still (once Home stood, ip.11) and moved SyncPlay and Cast 51 px left. On the TV the legacy header's paper band faded in under the page and its own buttons showed for about 50 ms before the bar, overlapping it for a frame, because `html.jfmod-chrome` waited for the signed-in user; then Shows and Movies arrived and shrank the field, then the bell came. Now the bar is held hidden until the user and the libraries are known and shows complete in one frame, the bell stands from that frame and only its count comes later, and on the TV the page's marker follows the route from its first frame and CSS keeps the legacy header's buttons hidden on mod pages. No look changes. Playwright Chromium, CPU 6×, cold start of Home, medians of 7 (before → after): the bar's first frame computer 206 → 584 ms and TV 520 → 635 ms (it now waits for what it draws), the bar complete 1365 → 584 ms and 1373 → 635 ms, the hero's words 825 → 800 ms and 833 → 719 ms, the first card 938 → 855 ms and 963 → 883 ms. With every API answer slowed by 250 ms (medians of 3): the bar's first frame computer 220 → 1822 ms and TV 1528 → 1854 ms, the bar complete 2719 → 1822 ms and 2720 → 1854 ms, the hero's words 2081 → 1968 ms and 2053 → 1947 ms; the bar now shows with the page instead of before it. These runs start with no saved query cache (a returning browser has the libraries saved and waits only for the user). The phone (it waits only for the user) and the tablet draw one bar layout in every visible frame. Not run: real Chrome, the LG TV, TV 1280 × 720, the light theme, the Codex review. Guides: [top bar](design/guides/top-bar.md), [notifications panel](design/guides/notifications-panel.md).
 
+## ds.t26 — the Add to Library page on the title page's hero (2026-12-22)
+
+The page of a TMDB movie or series that is not in the library (TM2, `#/details?tmdbType=…&tmdbId=…`) still drew the old poster
+head (D288–D295) while the library's title pages had moved to the ds.t20 hero. Approved design (the user, through the
+coordinating session: "Approved"): workspace `reviews/add-to-library/mockup`. On a computer and the TV the page draws the library title page's hero
+from TMDB's answer: the facts line, the ratings pill with TMDb only, **Add to Library** alone in Play's glass (no Add and
+Download), the description and credits; a series the season pill and the episode row on its first season; Cast (actors only)
+and About below. After Add the library page opens as before, in the same layout. The phone, a tablet and a TMDB season's or
+episode's page keep the poster head. Cost: a series reads its shown season once more (`Discover/Title?season=N`; the plugin
+returns episodes only for a season asked for), after the hero is drawn; a movie reads nothing new. Guides:
+[title pages](design/guides/title-pages.md) (The Add to Library page), [ratings](design/guides/ratings.md),
+[buttons](design/guides/buttons-and-row-actions.md). Owner: this slice.
+
+**Gate 2 (2026-12-22, the user passed gate 1: "yes"; the TV description keeps up to 4 lines, "keep buttons on the same position
+everywhere"):** the page follows the library title page's layout rule everywhere: the hero on a computer, a touch tablet
+(`tabletAsComputer`) and the TV; the poster head on a phone and a window under 900 px without touch (title, *Directed by* /
+*Created by*, year, runtime, age badge, TMDb, a series' episodes and seasons; Add, across the split row on a phone; the
+description at 3 lines; the library's fact lines; the season pill and slider; Cast; no About); the light theme on every layout. The TMDB page's
+old poster head now serves only a TMDB season's and episode's page (its series Seasons row is gone). The TV focus fault seen at
+gate 1 is not one: opened from the search grid with OK, Add has the focus; it stays in the top bar only when the page was opened
+while the bar held it (focus ownership).
+
+**Status 2026-12-22: built (not accepted), gate 2 matrix run** on the local environment echo (12096), built from a merge with
+`preview/staging-20261214` (plugin `preview/staging-20261218`), in Playwright Chromium and then headless real Google Chrome:
+computer 1920, touch tablet 820, phone 390, a window 820 wide without touch, TV 1920 and TV 1280, dark and light; not in the
+library (a movie, a series, a title with no backdrop, score or description, a two-line name, a series whose only season is
+Specials, a series whose Specials TMDB will not answer), Add pressed (OK on the TV), the added and downloading states (stand-in
+Torznab and Transmission at 42 %), season switching, the TV's search → OK path and a TMDB season's and episode's page. All pass
+but one: under the poster head (phone, narrow window) the library page opened by Add has no *Directed by* / *Created by* line
+until Jellyfin reads the new item's people (not within 150 s on echo; there after a later refresh), so its main button starts a
+line (25 px) above where Add stood; with the people read, the places match. Not run: the LG G2, the Codex review.
+
+**Status 2026-12-22: built (not accepted), gate 1** on staging 28096 in Playwright Chromium (computer 1920×1080, TV layout,
+dark; a movie and a series not in the library): season switching (one read per new season, none on going back), the TV path
+Add → season pill → card → Cast and back, OK on a card selects, a card's title opens the TMDB episode page. Not run: the phone, the light theme, real Chrome, the LG G2, the Codex review.
+
 ## nr — New Releases on Home (2026-11-28)
 
 A Home row under Start Watching: the aired seasons and episodes not on disk of shows the user has watched, a season out in full as
@@ -3532,6 +3572,69 @@ with several versions, a series with a Download button on screen, a series page 
 (its episodes are now kept a minute when no event says otherwise), real Chrome, the LG TV, the Codex review.
 
 **ip.18 Home kept while Search is open, 2026-12-22: built (not accepted).** The user: "The home background refreshes and you can see it blink when you go search media and then use back back back". Cause: on the TV Home was kept (ip.3) only while a title page or the player was open; Search dropped it, so Back from Search built Home again: its rows went blank, then loading cards, then cards, and after a minute in Search (the reads' 60 s freshness) its hero also waited for Continue Watching to be read again (with the API slowed by 250 ms, the hero's room was empty for about 380 ms after Back). Search is now one of the routes that keep Home (`KEPT_ROUTES` in `integration/homeTab.ts`), so Back from Search, also through a title page (Search → title → Back → Back), shows the same hero, rows and card in its first frame. TV, Playwright Chromium, CPU 6×, Back from Search to Home, medians of 5: first frame with the hero 98 → 112 ms (the kept page is shown in one frame), first card 259 → 112 ms; after 65 s in Search with the API slowed by 250 ms, the hero 433 ms → in the first frame (79 ms). The focus after Back is unchanged (the bar's field, as before). The computer does not keep Home (ip.3 is the TV's), so there Back from Search still builds Home again and still blinks: one empty frame, then the hero (from cache, about 20 ms after the page, no fade), then Continue Watching as an empty row, loading cards and cards over about 230 ms (6×). Keeping Home on the computer too is a decision for the user (it holds Home's page in memory while other pages are open). Not run: real Chrome, the LG TV, TV 1280 × 720, the light theme, the Codex review. Guide: [poster card](design/guides/poster-card.md).
+
+**ip.19 The title page shown the moment it is ready, 2026-12-22: built (not accepted), gate 1.** The user: "Title page is still
+weirdly slow", then "start with the TV log change, then the title reveal". Two commits on web `perf/title-reveal`. (1) The TV's
+opening log names the three longest scripts under each stall, with their forced layout (long animation frames, Chromium 123 and
+later), what opened the page, and whether its item was read ahead. (2) The page was ready in its first render and then stood hidden:
+it waited for its name in upstream's hidden page, then its reveal queued behind the reads and scripts still arriving. It is now shown
+in the second frame after its commit. The name alone gained nothing measurable; the reveal's own frame is the gain. The description's
+fit counts from the lines it measured and runs once more in the reveal's commit (without that, 2 of 8 runs showed it uncut and the
+episode row moved 35 px). Movies, and titles without a Backdrop, still wait for the hidden page: their first screen draws its cast or poster.
+
+Page shown, Playwright Chromium, TV 1920 × 1080, CPU 20×, card rested 1 s, both builds in turn against staging's data (read only):
+series 1396 (1317–1454) → 1214 ms (1175–1231), 8 runs each; movie 1378 (1288–1429) → 1204 ms (1162–1233), 7 runs each, and its track
+line no longer blinks. Local charlie: series pressed at once 1446 → 1331 ms with overlapping ranges; computer at 6× 519 → 486 ms, within
+its noise. Checked on charlie: nothing moves after the page is shown on the series, season, episode, movie and person pages at TV
+1920 and 1280, computer 1440 and phone 390, and the remote's keys on the TV's movie and series. Not run: the LG TV, real Chrome, the
+light theme, the Codex review.
+
+**ip.20 The card's own episode in the first frame, 2026-12-22: built (not accepted), gate 1.** A Home episode card could open on
+another episode's button for a moment ("Resume S1:E1", then "Download S1:E3"), and an early OK would have pressed that one. The first
+frame is drawn before the address changes and read the episode from Home's address, so it fell back to the series' last opened
+episode. The card now carries the address it opens (`data-jfmod-opens`), and the first frame and the read ahead use it. Local charlie,
+Playwright Chromium, CPU 6×, every Home card that opens a series (11): the first frame named another episode than the page on 5 before
+and on none after, on the TV with the card rested 1 s, the TV pressed at once and the computer. Not run: an OK pressed during the
+first frame, a season card whose season is not the one last watched, the LG TV, real Chrome, the light theme, the Codex review.
+
+**ip.21 How pictures arrive, 2026-12-22: built (not accepted), gate 1.** The user approved the mockup (workspace `reviews/image-reveal`):
+a title page's backdrop and the cards have their BlurHash in their place until they come (the cards since the user's "BlurHash on the
+cards too", 2026-12-22), and pictures show in the page's order. Web `feat/image-reveal`, on `preview/staging-20261214`; put on staging
+at the user's word to test it with the rest. With the cards' blurs, against staging's build before
+(`56333d21e1`), TV, medians at CPU 20× and 6×: Home's first cards 5330 → 5238 and 1471 → 1542 ms, a key along a Home row 30 → 28 and
+26 → 23, between rows 31 → 30 and 22 → 24, along the episodes 118 → 121 and 33 → 32, a series' page shown 1341 → 1339 and 367 → 383.
+The other figures below are from before the cards had blurs. Guides: [title pages](design/guides/title-pages.md), [poster card](design/guides/poster-card.md).
+Local charlie, Playwright Chromium, TV 1920 × 1080 and computer 1440 × 900, pictures delayed at random by 40 to 220 ms: in order in
+all but one case, where a card had waited its 0.236 s; delayed by 150 to 1100 ms, several come out of order, as the limit means. Going
+back and opening again draws no effect; a missing picture leaves none hidden. Page shown, TV, CPU 20×, 6 runs each, before and after in
+turn: series 1416 → 1377 ms, movie 1465 → 1417 ms, first frame 343 → 361 and 217 → 229 ms, all within their ranges. Home's hero keeps
+its own fade on the TV and none on the computer. Not run: the LG TV, real Chrome, the light theme, the phone's fades, the Codex review.
+
+**Codex Astra review of the staging preview, 2026-12-22, findings 13 to 23: built (not accepted).** Nothing looks different but 15's
+words and 21. Web and plugin `fix/astra-review-1222`; findings 1 to 12 (disk space) are fixed apart.
+
+- **13, ds.t26:** choosing a season on the Add to Library page holds the old season's cards (no focus, no press) until the new ones
+  are in. Before, Down on the TV entered a card that then went, which left the remote with no focus or in Cast.
+- **14, ip.17:** the first frame's Play waits for the combined episodes' own watched state, and an early OK plays the episode that
+  settles on. Before, a season opened from its card could start an episode already watched.
+- **16, ip.17:** Play and More on another version wait for a read; when it answers after Back, or after another choice, nothing
+  starts over the next page, and a failed read says Couldn't play.
+- **15, ip.17:** with another version of a movie chosen, the head shows and changes that file's resume point, watched and favourite
+  state (one read of it, shared). Before, it said Play over a part-way file, and Watched and Favourite changed the other one.
+- **17, ip.17:** the first frame leaves the keys and the focus to a dialog over it. Before, OK in Watched's question was swallowed
+  and then played the title.
+- **22, ip.12:** the TV's opening log takes a first frame's marks only from the title that is opening, while its frame stands.
+- **18, ip.13:** a watched change is written only into the reads of its own user and server.
+- **21, ds.t26 (looks different):** a cut description on the Add to Library page opens in full from "more" on the TV, as a library
+  title's.
+- **19, sr.1:** when a library read fails, upstream's search is the whole answer. Before, its result could stand beside the grid's
+  own copy, or over "No results".
+- **23, ds.t25:** the bell takes no press, and the remote passes it, until its list is read; it stands in its place, unchanged.
+- **20, cw:** Continue Watching reads Next Up on, once, when placeholders left fewer than 24 shows with a file in the first 48 and
+  the feed has more; the plugin and the web's fallback alike. The usual case stays one read. The Phase 1 suite covers it.
+- **14's cost:** the combined episodes' state is read ahead with the card, so Play comes as early as before. CPU 6x, answers 60 ms
+  late, medians of 5, press to Play, before and after: TV 51 and 74 ms, computer 65 and 74 ms with the card selected first, computer 501
+  and 458 ms pressed at once; a plain series 62 and 77, 64 and 59, 467 and 497 ms (the runs' own spread).
 
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 

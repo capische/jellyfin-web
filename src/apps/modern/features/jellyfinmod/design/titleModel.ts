@@ -34,6 +34,7 @@ export interface TitleCard {
     facts: { text: string; star: boolean; figure?: { className: string; title?: string } }[];
     overview: string;
     image?: string;
+    blur?: string;
     href?: string;
     shape: 'p' | 'w' | 'c';
     row: boolean;
@@ -85,6 +86,8 @@ const imageOf = (node: Element | null): string | undefined => {
     const image = node?.querySelector<HTMLElement>('[data-src], [data-imageurl], [style*="background-image"]');
     return image?.getAttribute('data-src') || image?.getAttribute('data-imageurl') || /url\(["']?(.*?)["']?\)/.exec(image?.style.backgroundImage ?? '')?.[1];
 };
+/** The BlurHash upstream's card has for its picture. */
+const blurOf = (node: Element | null) => node?.querySelector('[data-blurhash]')?.getAttribute('data-blurhash') ?? undefined;
 const markOf = (node: HTMLElement): TitleCard['mark'] => {
     // A row with no file whose download failed: the hidden row keeps its Not Downloaded mark, the state is on the row itself.
     if (node.classList.contains('jfmod-dlRow--failed') && !node.querySelector('[data-jfmod-kind="failed"]')) {
@@ -136,7 +139,7 @@ export const cardOf = (node: HTMLElement, index: number): TitleCard => {
     if (type === 'Person' || node.classList.contains('personCard')) shape = 'c';
     return { node, attributes: Object.fromEntries(Array.from(node.attributes).filter(attribute => attribute.name.startsWith('data-')).map(attribute => [attribute.name, attribute.value])), key: id || node.getAttribute('data-jfmod-episode-id') || node.getAttribute('data-jfmod-season') || String(index), title: text(lines[0]) || node.getAttribute('aria-label') || '',
         second: facts.length ? facts.map(fact => fact.text).join(' · ') : text(lines[1]), facts, overview: text(node.querySelector('.listItem-overview, .jfmod-episodeSynopsis, .jfmod-missingSynopsis, .jfmod-episodeSummary')),
-        image: imageOf(node), captionCount: !!node.querySelector('[data-jfmod-count]'), mark: markOf(node), href: link?.getAttribute('href') || (id ? `#/details?id=${encodeURIComponent(id)}&serverId=${encodeURIComponent(server ?? '')}` : undefined),
+        image: imageOf(node), blur: blurOf(node), captionCount: !!node.querySelector('[data-jfmod-count]'), mark: markOf(node), href: link?.getAttribute('href') || (id ? `#/details?id=${encodeURIComponent(id)}&serverId=${encodeURIComponent(server ?? '')}` : undefined),
         shape, row,
         // The mockup's row and pill have no Info: the row or card itself opens the title.
         commands: Array.from(node.querySelectorAll<HTMLElement>('button, .cardOverlayButton')).filter(item => shown(item) && !item.matches('[data-action="link"]')).map(commandOf),
@@ -304,6 +307,7 @@ export const readTitle = (view: HTMLElement, item?: BaseItemDto, withSections = 
     const details = item && hasItemDetails(item.Type) ? itemDetails(item) : Array.from(host?.querySelectorAll('.detailsGroupItem') ?? []).map(inlineOf);
     const { line, by, byWords } = byLine(details, item);
     return { downloadKind: view.dataset.jfmodDownloadState, noDownload: view.hasAttribute('data-jfmod-no-download'), title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by, byWords, tracks: readTracks(view, host ?? null), image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
+        blur: blurOf(host?.querySelector('.detailImageContainer') ?? null),
         overview: inlineOf(host?.querySelector('.overview')), genres: inlineOf(host?.querySelector('.itemGenres')),
         tagline: text(host?.querySelector('.tagline')),
         tags: inlineOf(host?.querySelector('.itemTags')),

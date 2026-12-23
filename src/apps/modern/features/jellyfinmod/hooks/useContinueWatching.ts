@@ -1,3 +1,4 @@
+import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client/models/base-item-dto';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
@@ -27,6 +28,26 @@ const IMAGE_TYPES = [ImageType.Primary, ImageType.Backdrop, ImageType.Thumb];
  * last play is not among them is read on its own, which only happens when the batch is full of dated plays.
  */
 const RECENT_EPISODES = 100;
+
+/**
+ * Continue Watching's cards: the 24 most recent of the user's watch activity (the user, 2026-12-10). Each feed is read this deep (Next
+ * Up on until it holds this many with a file, `readNextUp`), so the cap drops the oldest activity rather than a whole feed's tail.
+ * Placeholders are not counted: the row leaves out the ones New Releases shows, so they take no card's place.
+ */
+const CONTINUE_CARDS = 24;
+
+/**
+ * Next Up as the plugin's builder reads it (`HomeRowsBuilder.NextUp`): twice the row's cards, which leaves room for the placeholders
+ * the row may leave out. Only when those took too many places and the feed has more, the rest is read once, for its shows with a file.
+ */
+const readNextUp = async (read: (page: { startIndex: number; limit?: number }) => Promise<BaseItemDto[]>) => {
+    const depth = CONTINUE_CARDS * 2;
+    const first = await read({ startIndex: 0, limit: depth });
+    const left = CONTINUE_CARDS - first.filter(item => !item.IsPlaceHolder).length;
+    if (first.length < depth || left <= 0) return first;
+    const rest = await read({ startIndex: depth });
+    return [...first, ...rest.filter(item => !item.IsPlaceHolder).slice(0, left)];
+};
 
 /**
  * A date's instant, for ordering; a missing or unreadable date sorts last. Compared as instants, not strings: the
@@ -76,22 +97,22 @@ export const useContinueWatching = ({ includeResume = true, includeNextUp = true
     });
     const local = server.isError;
     const nextUpParams = {
-        userId: user?.Id, limit: 24, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.Overview],
+        userId: user?.Id, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.Overview],
         imageTypeLimit: 1, enableImageTypes: IMAGE_TYPES, enableTotalRecordCount: false,
         nextUpDateCutoff: nextUpCutoff(maxDays), enableResumable: false, enableRewatching: userSettings.enableRewatchingInNextUp()
     };
     const queries = useQueries({ queries: [
         { ...getResumeItemsQuery(api, {
             // DateCreated is the sort's fallback for a resume point with no play date (one set by an import or the API).
-            userId: user?.Id, limit: 12, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.Overview], imageTypeLimit: 1,
+            userId: user?.Id, limit: CONTINUE_CARDS, fields: [ItemFields.PrimaryImageAspectRatio, ItemFields.DateCreated, ItemFields.Overview], imageTypeLimit: 1,
             enableImageTypes: IMAGE_TYPES, enableTotalRecordCount: false, mediaTypes: ['Video']
         }), enabled: !!api && !!user?.Id && includeResume && local },
         queryOptions({
             queryKey: ['User', user?.Id, 'NextUp', { ...nextUpParams, jfmodPlaceholders: true }],
             // The plugin's opt-in is not in the SDK's generated request type. Keep it in the key and pass it through Axios.
-            queryFn: async ({ signal }) => (await getShowApi(api!).getNextUp(nextUpParams, {
+            queryFn: async ({ signal }) => ({ Items: await readNextUp(async page => (await getShowApi(api!).getNextUp({ ...nextUpParams, ...page }, {
                 signal, params: { jfmodPlaceholders: true }
-            })).data,
+            })).data.Items ?? []) }),
             enabled: !!api && !!user?.Id && includeNextUp && local
         })
     ] });
@@ -154,7 +175,14 @@ export const useContinueWatching = ({ includeResume = true, includeNextUp = true
             const show = item.SeriesId ? played.get(item.SeriesId) : undefined;
             return latest(show, item.UserData?.LastPlayedDate) ?? item.DateCreated;
         };
-        return [...byId.values()].sort((left, right) => instant(sortKey(right)) - instant(sortKey(left)) || 0).slice(0, 24);
+        const kept: ItemDto[] = [];
+        let cards = 0;
+        for (const item of [...byId.values()].sort((left, right) => instant(sortKey(right)) - instant(sortKey(left)) || 0)) {
+            if (cards === CONTINUE_CARDS) break;
+            kept.push(item);
+            if (!item.IsPlaceHolder) cards++;
+        }
+        return kept;
     // unread and perShowDates are rebuilt on every render; what they hold is the dependency.
     }, [resume, next, showPlayed, unreadKey, datesKey]);
     // Settled once every enabled feed has answered or failed (a feed left out counts as settled and empty) and the show

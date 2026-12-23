@@ -13,7 +13,7 @@ import { pageDevice } from '../design/Root';
 import { TitleFirst } from '../design/TitleFirst';
 import { hasTitleFirst } from '../design/TitlePlaceholder';
 import { knownWithoutFile } from './cardGetRelease';
-import { FIRST_PICTURE, FIRST_TEXT, openingMark } from './openingLog';
+import { FIRST_PICTURE, FIRST_TEXT, openingKept, openingMark } from './openingLog';
 import { holdStockRead } from './sharedItemRead';
 import { compactId, onTitlePressed } from './titleOpening';
 import { endSelection, keptTitle, titleArt } from './titlePreload';
@@ -28,6 +28,8 @@ interface First {
     id: string;
     type: string;
     client: ApiClient;
+    /** The address the page opens at: at the press it is not the window's yet. */
+    path: string;
     item?: BaseItemDto;
     host: HTMLElement;
     root: Root;
@@ -56,7 +58,7 @@ const nextPaint = () => new Promise<void>(resolve => {
     else requestAnimationFrame(() => setTimeout(resolve));
 });
 
-/** The hero has its picture (`Head.tsx` `useLoaded`) and has been painted with it. */
+/** The hero has its picture (`Head.tsx` `useLoaded`) and has been painted with it, or the frame has gone. */
 const pictureShown = async (host: HTMLElement) => {
     while (host.isConnected && !host.querySelector('.jfmod-heroIn')) await nextPaint();
     await nextPaint();
@@ -67,17 +69,21 @@ const opensHere = (id: string) => window.location.hash.startsWith('#/details') &
 const draw = (item?: BaseItemDto) => {
     if (item && first!.item === item) return;
     first!.item = item;
-    const { host, root, type, client, id } = first!;
+    const { host, root, type, client, id, path } = first!;
     const art = item && titleArt(client, item);
     const noFile = item?.IsPlaceHolder || knownWithoutFile(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), id);
-    flushSync(() => root.render(<TitleFirst type={type} item={item} art={art} tracks={!noFile} host={host} takePress={takePress} pressMore={pressMore} />));
+    flushSync(() => root.render(<TitleFirst type={type} path={path} item={item} art={art} tracks={!noFile} host={host} takePress={takePress} pressMore={pressMore} />));
     if (!item || first!.painted) return;
-    const text = nextPaint().then(() => openingMark(FIRST_TEXT));
+    // A frame that has gone painted nothing, and another title may be opening.
+    const painted = (part: string) => {
+        if (host.isConnected) openingMark(part, id);
+    };
+    const text = nextPaint().then(() => painted(FIRST_TEXT));
     if (!art) {
         first!.painted = text;
         return;
     }
-    const picture = pictureShown(host).then(() => openingMark(FIRST_PICTURE));
+    const picture = pictureShown(host).then(() => painted(FIRST_PICTURE));
     // Building the page keeps the browser from drawing: a picture about to come is let in first.
     const enough = new Promise<void>(resolve => {
         setTimeout(resolve, PICTURE_MS);
@@ -101,18 +107,21 @@ const pressMore = () => {
     if (first) first.more = true;
 };
 
+/** A dialog one of the first frame's controls opened (Watched's confirmation): the keys and the focus are its own. */
+const dialogOpen = () => !!document.querySelector('.dialogContainer > .opened');
+
 /**
  * The remote over the first frame: on its controls OK presses the focused one (once, not while held) and Left and Right move along
  * them (ip.17); anything else, or before there are controls, would move on the page left behind or open its card again.
  */
 const key = (event: KeyboardEvent) => {
     const name = getKeyName(event);
-    if (!first || !layoutManager.tv || !['Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(name)) return;
+    if (!first || !layoutManager.tv || dialogOpen() || !['Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(name)) return;
     const onControls = !!document.activeElement && first.host.contains(document.activeElement) && !!document.activeElement.closest('.actbar');
     if (onControls && (name === 'ArrowLeft' || name === 'ArrowRight' || (name === 'Enter' && !event.repeat))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (name === 'Enter' && !event.repeat) first.pressed = true;
+    if (name === 'Enter' && !event.repeat && !first.host.querySelector('.actbar button')) first.pressed = true;
 };
 
 /** Takes the first frame away: that title's only, when one is named. */
@@ -129,7 +138,7 @@ export function clearTitleFirst(title?: string | null) {
     // The page's same button takes the focus the first frame's had, before the frame goes, so the ring never leaves the screen.
     const page = document.querySelector('.page:not(.hide) .jfmod-dsTitleHost .actbar');
     const same = focused && page ? Array.from(page.querySelectorAll<HTMLElement>('button')).find(button => button.dataset.dsCommand === focused || (focused === MAIN && button.matches('button.play'))) : undefined;
-    if (same && opensHere(id)) focusManager.focus(same);
+    if (same && opensHere(id) && !dialogOpen()) focusManager.focus(same);
     host.remove();
     // Not while the page's React, which calls this as it commits, is rendering.
     setTimeout(() => root.unmount());
@@ -139,7 +148,7 @@ export function clearTitleFirst(title?: string | null) {
     if (more && opensHere(id)) page?.querySelector<HTMLElement>('button[data-ds-command="btnMoreCommands"]')?.click();
 }
 
-const open = (id: string, type: string | null | undefined, client: ApiClient) => {
+const open = (id: string, type: string | null | undefined, client: ApiClient, path = window.location.hash) => {
     endSelection();
     if (first?.id === compactId(id)) return;
     clearTitleFirst();
@@ -157,16 +166,18 @@ const open = (id: string, type: string | null | undefined, client: ApiClient) =>
     host.appendChild(page);
     document.body.appendChild(host);
     document.body.classList.add(ON);
-    first = { id: compactId(id), type: type!, client, host, root: createRoot(page), timer: setTimeout(leave, OPENS_MS) };
+    first = { id: compactId(id), type: type!, client, path, host, root: createRoot(page), timer: setTimeout(leave, OPENS_MS) };
     window.addEventListener('keydown', key, true);
     window.addEventListener('popstate', leave);
     window.addEventListener('hashchange', leave);
     document.addEventListener('viewbeforeshow', leave);
-    draw(keptTitle(client, id));
+    const kept = keptTitle(client, id);
+    openingKept(!!kept);
+    draw(kept);
 };
 // At the press: the item's read is under way, and may answer before the page comes.
-onTitlePressed((id, type, client, read) => {
-    open(id, type, client);
+onTitlePressed((id, type, client, read, path) => {
+    open(id, type, client, path);
     read.then(item => {
         if (first?.id === compactId(id)) draw(item);
     }, () => undefined);

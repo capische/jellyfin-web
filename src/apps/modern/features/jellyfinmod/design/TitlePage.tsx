@@ -1,4 +1,4 @@
-import type { BaseItemDto, MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client';
+import type { BaseItemDto, BaseItemPerson, MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client';
 import type { Api } from '@jellyfin/sdk/lib/api';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useApi } from 'hooks/useApi';
@@ -20,14 +20,15 @@ import { watchedLabel, watchedDate } from '../utils/watched';
 import RatingIcon from '../components/RatingIcon';
 import { Root, DesignContext, quietLook } from './Root';
 import { Icon, Cloud, Clock, type IconName } from './Icon';
+import { backdropBlur } from './imageReveal';
 import { Poster } from './Poster';
 import { Dialog } from './Dialog';
 import { Button } from './Controls';
 import { DownloadMark } from './StateMark';
 import { TitleRow as Section } from './TitleRow';
 import { TrackField, ChooseRow } from './TrackField';
-import { readSections, readTitle, runTitleCommand, type TitleCard, type TitleCommand, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
-import { itemCommands, shareUserData, TITLE_OWN_USERDATA, type OwnUserData } from './titleCommands';
+import { itemText, readSections, readTitle, runTitleCommand, type TitleCard, type TitleCommand, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
+import { itemCommands, shareUserData, shownSource, TITLE_OWN_USERDATA, type OwnUserData } from './titleCommands';
 import { DesignMediaMarks, QuietTrack, videoQuiet } from './MediaMarks';
 import { fileSources, findSource, linesOfSize, sameItemId, streamMarks } from '../constants/versions';
 import { mainVideoStream } from '../constants/videoRange';
@@ -89,7 +90,7 @@ const Labelled: FC<{ parts: InlinePart[]; label?: string }> = ({ parts, label })
  * a narrow computer at 2, others at 3; round 7d's fit cuts a series page further; a movie on a computer shows it whole, with no
  * "more" (the user, 2026-11-25: the hero grows with it); a window narrower than 4:3 flows.
  */
-const fitOf = (redesign: boolean, type: string | undefined, view: { tv: boolean; narrow: boolean; flow: boolean }) => {
+export const fitOf = (redesign: boolean, type: string | undefined, view: { tv: boolean; narrow: boolean; flow: boolean }) => {
     const movie = redesign && !view.flow && !view.tv && !view.narrow && type === 'Movie';
     if (movie) return { base: 99, fits: false };
     let base = 3;
@@ -108,7 +109,7 @@ interface ClampFull { title: string; tagline?: string; text: React.ReactNode }
  * the whole text in a dialog (TVR34, the user 2026-12-13: "if more text is too big - let's do 4b"); Back, or OK on Close, returns
  * the ring to "more".
  */
-const Clamp: FC<{ lines: number; className?: string; computer?: boolean; full?: ClampFull; children: React.ReactElement }> = ({ lines, className, computer, full, children }) => {
+export const Clamp: FC<{ lines: number; className?: string; computer?: boolean; full?: ClampFull; children: React.ReactElement }> = ({ lines, className, computer, full, children }) => {
     const device = useContext(DesignContext);
     const clamps = device === 'phone' || device === 'tablet' || (!!computer && (device === 'computer' || device === 'tv'));
     const text = useRef<HTMLDivElement>(null);
@@ -667,6 +668,17 @@ export const EpisodeTrackFields: FC<{ series: SeriesModel; placeholder?: React.R
         busy={!!isPlaceholderData} inert={!!inert || (!!isPlaceholderData && device !== 'tv')} set={set} />;
 };
 
+/** A movie's track line from its own item, as its page will draw it, once the language names are known; still (`inert`): the first
+ * frame's, and the page's until its own line has its final labels (ip.19). */
+export const MovieTracks: FC<{ item: BaseItemDto }> = ({ item }) => {
+    const { api } = useApi();
+    const names = useQuery(languageNamesQuery(api)).data;
+    const sources = useMemo(() => fileSources(item.MediaSources ?? []), [item.MediaSources]);
+    const source = shownSource(item);
+    if (!names || !source) return <TrackPlaceholder />;
+    return <SourceTracks id={item.Id ?? ''} sources={sources} source={source} names={names} inert set={() => undefined} />;
+};
+
 /** The source cell's disc and foot pill, forwarding the original card commands. */
 const PosterActions: FC<{ card: TitleCard; view: HTMLElement }> = ({ card, view }) => {
     const device = useContext(DesignContext);
@@ -706,7 +718,13 @@ const cardState = (card: TitleCard) => {
     return <DownloadMark kind={mark.kind} progress={mark.progress} size={card.row ? 'row' : 'card'} link={mark.link} />;
 };
 
-const CardStill: FC<{ card: TitleCard }> = ({ card }) => <Poster src={card.image} icon='tv' className='stillimage' frame='still'>
+/** A person's BlurHash: upstream's cast cards have none, the page's item does. */
+const personBlur = (people: BaseItemPerson[] | null | undefined, card: TitleCard) => {
+    const person = card.shape === 'c' ? people?.find(({ Id }) => Id === card.attributes['data-id']) : undefined;
+    return person?.PrimaryImageTag ? person.ImageBlurHashes?.Primary?.[person.PrimaryImageTag] : undefined;
+};
+
+const CardStill: FC<{ card: TitleCard }> = ({ card }) => <Poster src={card.image} blur={card.blur} icon='tv' className='stillimage' frame='still'>
     {card.played && <span className='pill2 tick'><Icon name='check' /></span>}
     {card.downloadProgress && <span className='prog' data-ds-progress=''><i className='dl' style={{ width: card.downloadProgress }} /></span>}
     {card.progress && <span className='prog'><i style={{ width: card.progress }} /></span>}</Poster>;
@@ -723,7 +741,7 @@ const phoneRowCommands = (card: TitleCard, marked: boolean) => {
     return card.commands.filter(command => command.icon !== 'check' && (command.icon !== 'heart' || !hasState));
 };
 
-const Card: FC<{ card: TitleCard; view: HTMLElement }> = ({ card, view }) => {
+const Card: FC<{ card: TitleCard; view: HTMLElement; blur?: string | null }> = ({ card, view, blur = card.blur }) => {
     const device = useContext(DesignContext);
     const [focus, setFocus] = useState(false);
     const host = useRef<HTMLDivElement>(null);
@@ -775,7 +793,7 @@ const Card: FC<{ card: TitleCard; view: HTMLElement }> = ({ card, view }) => {
         </div>;
     }
     return <div className={'cell jfmod-posterCell focusable ' + card.shape + (card.shape !== 'c' ? ' act' : '') + (card.downloadProgress ? ' ds-downloading' : '') + (focus && device !== 'phone' ? ' focus' : '')} data-ds-source-classes={card.node.className} data-ds-href={card.href} {...card.attributes} {...attributes}>
-        <div className='tile'><Poster src={card.image} icon={({ c: 'person', p: 'movie', w: 'tv' } as const)[card.shape]}>
+        <div className='tile'><Poster src={card.image} blur={blur} icon={({ c: 'person', p: 'movie', w: 'tv' } as const)[card.shape]}>
             <CardCorner card={card} state={state} />
             {card.downloadProgress && <span className='prog' data-ds-progress=''><i className='dl' style={{ width: card.downloadProgress }} /></span>}
             {card.progress && <span className='prog'><i style={{ width: card.progress }} /></span>}
@@ -825,7 +843,7 @@ type TitleModel = ReturnType<typeof readTitle>;
  * The reading text. On a computer's series and movie pages (ds.t20) the description is cut at 3 lines with "more" (below 1440 px
  * wide at 2, with no tagline) and the credits follow it; the facts move to About at the foot.
  */
-export const TitleReading: FC<{ type: string; model: TitleText; item?: BaseItemDto; redesign: boolean; facts?: React.ReactNode }> = ({ type, model, item, redesign, facts }) => {
+export const TitleReading: FC<{ type: string; model: TitleText; item?: BaseItemDto; redesign: boolean; drawn?: boolean; facts?: React.ReactNode }> = ({ type, model, item, redesign, drawn, facts }) => {
     const tv = useContext(DesignContext) === 'tv';
     const narrow = useNarrowComputer() && !tv;
     const flow = useFlowWindow() && !tv;
@@ -834,7 +852,7 @@ export const TitleReading: FC<{ type: string; model: TitleText; item?: BaseItemD
     // The TV cuts the description at 2 lines (round 6c) and keeps its tagline; round 7d's fit cuts further on a series page,
     // except in a window narrower than 4:3, where the page flows.
     const fit = fitOf(redesign, type, { tv, narrow, flow });
-    const lines = useFitLines(fit.base, overview, fit.fits && model.overview.length > 0);
+    const lines = useFitLines(fit.base, overview, fit.fits && model.overview.length > 0, drawn);
     return <div className='jfmod-titleReading'>
         {model.originalTitle && <div className='tags'>{model.originalTitle}</div>}
         <div className='jfmod-titleText'>{tagline && <p className='jfmod-tagline'>{model.tagline}</p>}{model.overview.length > 0 && <div ref={overview} className='overview'>
@@ -900,13 +918,13 @@ const AboutFoot: FC<{ view: HTMLElement; model: TitleModel; item: BaseItemDto; s
     <SeriesAbout view={view} model={model} item={item} series={series} /> : <MovieAbout view={view} model={model} item={item} />);
 
 /** The rows under the head: the series' episodes first, then Cast, Guest Stars (a series' selected episode's), the rest, More Like This. */
-const FootRows: FC<{ view: HTMLElement; sections: Sections; series: SeriesModel; serverId?: string | null; strip: boolean }> = ({ view, sections, series, serverId, strip }) => {
+const FootRows: FC<{ view: HTMLElement; sections: Sections; series: SeriesModel; item?: BaseItemDto; strip: boolean }> = ({ view, sections, series, item, strip }) => {
     const guestsAfter = sections.filter(section => sectionRank(section.key) < 2).pop();
-    const guests = series.active && <GuestStars series={series} serverId={serverId} />;
+    const guests = series.active && <GuestStars series={series} serverId={item?.ServerId} />;
     return <>{strip && (series.active || series.loading) && <EpisodeStrip series={series} />}{!guestsAfter && guests}
         {sections.map(section => <React.Fragment key={section.key}>{section.cards.some(card => card.row) ?
             <div className='eps plain' data-ds-section={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} />)}</div> :
-            <Section title={sectionRank(section.key) === 0 ? 'Cast' : section.title} name={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} />)}</Section>}
+            <Section title={sectionRank(section.key) === 0 ? 'Cast' : section.title} name={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} blur={personBlur(item?.People, card)} />)}</Section>}
         {section === guestsAfter && guests}</React.Fragment>)}</>;
 };
 
@@ -942,7 +960,7 @@ const TitleLines: FC<{ view: HTMLElement; model: TitleModel; type: string; item?
  * other arrows move the focus here as the TV's does; the mouse is untouched. On the TV a cut description's "more" is a stop between
  * the track controls and the season pill (TVR34, the user 2026-12-13); Left and Right keep it.
  */
-const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: boolean) => {
+export const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: boolean) => {
     useEffect(() => {
         const node = root.current;
         if (!on || !node) return;
@@ -961,7 +979,8 @@ const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: boolean
                 }
                 if (element.closest('.actbar')) return tracks() ?? more() ?? first('.jfmod-epRow .spill') ?? selected();
                 if (element.closest('.gpk')) return more() ?? first('.jfmod-epRow .spill') ?? selected();
-                if (element.closest('.jfmod-epRow .spill')) return selected();
+                // Another season on its way: the ring waits on the season pill for its episodes (`BrowseSeason.waiting`).
+                if (element.closest('.jfmod-epRow .spill')) return first('.jfmod-epRow .erail[inert]') ? element : selected();
                 // A movie has no season pill: Down from "more" goes on as the D-pad finds it (Cast).
                 if (element === more()) return first('.jfmod-epRow .spill') ?? selected();
                 return null;
@@ -988,7 +1007,7 @@ const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: boolean
         const along = (element: HTMLElement, step: number) => {
             const row = element.closest<HTMLElement>('.actbar, .gpk');
             const items = Array.from(row?.querySelectorAll<HTMLElement>(row.matches('.actbar') ? 'button.focusable' : '.seg.focusable') ?? [])
-                .filter(item => item.offsetParent !== null && !item.matches(':disabled, .off'))
+                .filter(item => item.offsetParent !== null && !item.matches(':disabled, .off, [inert] *'))
                 .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
             const at = items.findIndex(item => item === element || item.contains(element));
             return at < 0 ? null : items[Math.max(0, Math.min(items.length - 1, at + step))];
@@ -1039,10 +1058,13 @@ const useDrawn = (known: boolean, art?: string) => {
         return () => clearTimeout(cap);
     }, []);
     const ready = known && (!art || loaded === art);
-    useEffect(() => {
+    // Counted from the page's own commit, and shown in the second frame itself: an ordinary effect and update each wait their turn
+    // behind the reads and scripts still arriving (ip.19).
+    useLayoutEffect(() => {
         if (!ready) return;
+        const show = () => flushSync(() => setDrawn(true));
         let frame = requestAnimationFrame(() => {
-            frame = requestAnimationFrame(() => setDrawn(true));
+            frame = requestAnimationFrame(show);
         });
         return () => cancelAnimationFrame(frame);
     }, [ready]);
@@ -1083,7 +1105,7 @@ const useTracksFinal = (view: HTMLElement, on: boolean) => {
 /**
  * The TV's and the computer's movie and series pages stand behind their first frame (`TitleFirst.tsx`, ip.12; on the TV since
  * ip.5): the page is shown when its controls are in, without waiting for the backdrop (it fades in), the stills or the ratings,
- * whose boxes are fixed. Until the item is read and the controller has filled its controls the page is not shown at all, the
+ * whose boxes are fixed. Until the item is read and the head's words are known (`words`) the page is not shown at all, the
  * one-second cap included: the first frame stands. On the TV a playable movie's track line keeps its room and is drawn once, final.
  */
 const placeheldPage = (device: string | false, type: string) => (device === 'tv' || device === 'computer') && hasTitleFirst(type);
@@ -1096,7 +1118,7 @@ const usePlaceheld = (view: HTMLElement, placeheld: boolean, known: boolean, art
     return {
         drawn,
         waitClass: trackWait ? ' jfmod-trackWait' : '',
-        trackHold: trackWait && <TrackPlaceholder />
+        trackHold: trackWait && <MovieTracks item={item} />
     };
 };
 
@@ -1254,11 +1276,22 @@ export const useOwnUserData = (root: React.RefObject<HTMLElement>, item: BaseIte
 };
 
 /**
+ * The chosen version's own item: another file of a movie is an item of its own, with its own resume point, watched and favourite
+ * state, which the head shows and changes. None when that is the page's item, or until it is read.
+ */
+export const useVersion = (root: React.RefObject<HTMLElement>, item: BaseItemDto | undefined, sourceId: string | null | undefined) => {
+    const { api, user } = useApi();
+    const other = item?.Type === 'Movie' && sourceId && !sameItemId(sourceId, item.Id) ? sourceId : '';
+    return useOwnUserData(root, useQuery(episodeItemQuery(api, user?.Id ?? '', other)).data);
+};
+
+/**
  * A movie's and a series' head commands are the page's own, from the item (ip.17); the mod's own buttons in upstream's row
  * (Download) and the retention countdown on Watched still come from it. Every other page keeps upstream's buttons.
  */
-export const useHeadCommands = (view: HTMLElement | undefined, item: BaseItemDto | undefined, type: string, model?: Pick<TitleModel, 'commands' | 'modCommands' | 'playedBadge'>) => {
-    const own = useMemo(() => (item && (type === 'Movie' || type === 'Series') ? itemCommands(item, view) : undefined), [item, type, view]);
+export const useHeadCommands = (view: HTMLElement | undefined, item: BaseItemDto | undefined, type: string, model?: Pick<TitleModel, 'commands' | 'modCommands' | 'playedBadge'>,
+    version?: BaseItemDto) => {
+    const own = useMemo(() => (item && (type === 'Movie' || type === 'Series') ? itemCommands(item, view, version) : undefined), [item, type, view, version]);
     const badge = model?.playedBadge;
     const mod = model?.modCommands;
     return useMemo(() => (own ? [...own.map(command => (badge && command.icon === 'check' ? { ...command, badge } : command)), ...(mod ?? [])] :
@@ -1331,7 +1364,10 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
         };
     }, [view]);
     const item = useOwnUserData(ref, environment.item);
-    const headCommands = useHeadCommands(view, item, environment.type, model);
+    // The file chosen in the head's Video list, which draws the page again (`change` above).
+    const version = useVersion(ref, item, view.querySelector<HTMLSelectElement>('.selectSource')?.value);
+    const headItem = version ?? item;
+    const headCommands = useHeadCommands(view, item, environment.type, model, version);
     const series = useSeriesEpisodes(environment.type === 'Series' ? item : undefined);
     const seriesMain = series.active;
     // Upstream's plain track line stands only until the page's own takes its place: a list opened on it would close by itself (ip.7).
@@ -1354,8 +1390,12 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
     // The redesigned head's facts line holds its ratings' room; the older head (season, episode, person) gives it back.
     const stillsLoaded = useStillsLoaded(ref, series.active, shown, placeheld);
     // A discovered series' list on its way keeps the page hidden too (its loading row is for the one-second cap only).
-    const known = !!model.title && !series.pending && !series.loading && stillsLoaded && (redesign || ratingsSettled);
-    const { drawn, waitClass, trackHold } = usePlaceheld(view, placeheld, known, headArt, item, !!model.title);
+    // A series' head has its words from its item until upstream's hidden page is filled (ip.19), as its first frame has. A page whose
+    // first screen shows more of the hidden one waits for it: a movie's cast, and the poster of a title with no Backdrop.
+    const words: TitleText = useMemo(() => (!model.title && redesign && item && heroArt && environment.type === 'Series' ? itemText(item) : model),
+        [model, redesign, item, heroArt, environment.type]);
+    const known = !!words.title && !series.pending && !series.loading && stillsLoaded && (redesign || ratingsSettled);
+    const { drawn, waitClass, trackHold } = usePlaceheld(view, placeheld, known, headArt, item, !!words.title);
     useEffect(() => setShown(drawn), [drawn]);
     const footReady = useFootRows({ root: ref, view, state: foot.current, placeheld, type: environment.type, drawn, built, set: setBuilt }) || built !== null;
     useEffect(() => {
@@ -1426,17 +1466,17 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
     const lines = redesign && item ? <FactsLine item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings' /></FactsLine> :
         <TitleLines view={view} model={model} type={environment.type} item={item} />;
     const { commands, anotherQuality, download } = headPill(headCommands, series, model.downloadKind);
-    usePillMenuItem(view, anotherQuality, item, ANOTHER_QUALITY);
-    const pill = commands.length > 0 && <TitlePill view={view} item={item} commands={commands} series={series} split={splitKind(device, environment.type)}
+    usePillMenuItem(view, anotherQuality, headItem, ANOTHER_QUALITY);
+    const pill = commands.length > 0 && <TitlePill view={view} item={headItem} commands={commands} series={series} split={splitKind(device, environment.type)}
         redesign={redesign} download={download} state={model} />;
     // A series' seasons are the slider's now: no season row (ds.t14).
     const sections = footSections(built ?? [], seriesPage, environment.type);
-    const reading = <TitleReading type={environment.type} model={model} item={item} redesign={redesign}
+    const reading = <TitleReading type={environment.type} model={words} item={item} redesign={redesign} drawn={drawn}
         facts={<TitleFacts view={view} type={environment.type} model={model} />} />;
     // A person's page takes the golden title head and rows on a computer (ds.t15); phone, tablet and TV keep its old head.
     const titleTop = environment.type !== 'Person' || device === 'computer';
     return <div ref={ref} className={rootClass(titleTop, redesign, seriesPage) + waitClass} style={drawn ? undefined : { opacity: 0, pointerEvents: 'none' }}>
-        <Screen1 redesign={redesign} series={series}><Head titleTop={titleTop} title={model.title} poster={model.image} art={headArt} lines={lines} pill={pill} wide={environment.type === 'Episode'} icon={environment.type === 'Person' ? 'person' : undefined}
+        <Screen1 redesign={redesign} series={series}><Head titleTop={titleTop} title={words.title} poster={model.image} posterBlur={model.blur} art={headArt} blur={placeheld ? backdropBlur(item) : undefined} lines={lines} pill={pill} wide={environment.type === 'Episode'} icon={environment.type === 'Person' ? 'person' : undefined}
             hero={redesign} reading={redesign && reading} fade={placeheld}>
             <Slot view={view} name='notice' />{trackHold}<Slot view={view} name='tracks' />
             {seriesMain && <EpisodeTrackFields series={series} />}
@@ -1455,7 +1495,7 @@ const Content: FC<TitlePageProps> = ({ view, type: initialType, art: initialArt,
             <Slot view={view} name='augment' />
         </Head></Screen1>
         <div className={'plain titlefoot' + (footReady ? '' : ' jfmod-footWait')}><Slot view={view} name='sections' />
-            {footReady && <FootRows view={view} sections={sections} series={series} serverId={item?.ServerId} strip={!redesign} />}
+            {footReady && <FootRows view={view} sections={sections} series={series} item={item} strip={!redesign} />}
             {footReady && redesign && item && <AboutFoot view={view} model={model} item={item} series={series} />}</div>
     </div>;
 };

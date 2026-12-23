@@ -15,8 +15,8 @@ export const seriesEpisodePath = (episode: { Id?: string | null; SeriesId?: stri
     '#/details?id=' + encodeURIComponent(episode.SeriesId ?? '') + '&episodeId=' + encodeURIComponent(episode.Id ?? '')
     + (serverId ? '&serverId=' + encodeURIComponent(serverId) : '');
 
-/** The episode a series page was opened on (`seriesEpisodePath`), if any. */
-export const selectedEpisodeParam = () => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('episodeId') ?? undefined;
+/** The episode a series page is opened on (`seriesEpisodePath`), if any: by the address now, or by the one a card opens. */
+export const selectedEpisodeParam = (path = window.location.hash) => new URLSearchParams(path.split('?')[1] ?? '').get('episodeId') ?? undefined;
 
 /** TMDB provides image paths, never arbitrary remote image URLs. */
 export const getTmdbImage = (path?: string | null, size: 'w154' | 'w185' | 'w300' | 'w342' | 'w500' | 'w1280' = 'w500') =>
@@ -45,8 +45,8 @@ export const seriesSeasonPath = (season: { SeriesId?: string | null; IndexNumber
     '#/details?id=' + encodeURIComponent(season.SeriesId ?? '') + '&inSeason=' + (season.IndexNumber ?? 0)
     + (serverId ? '&serverId=' + encodeURIComponent(serverId) : '');
 
-/** The season a series page was opened on (`seriesSeasonPath`), if any. */
-export const selectedSeasonParam = () => {
-    const value = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('inSeason');
+/** The season a series page is opened on (`seriesSeasonPath`), if any, as `selectedEpisodeParam`. */
+export const selectedSeasonParam = (path = window.location.hash) => {
+    const value = new URLSearchParams(path.split('?')[1] ?? '').get('inSeason');
     return value !== null && /^\d+$/.test(value) ? Number(value) : undefined;
 };

@@ -8,7 +8,9 @@ import { ServerConnections } from 'lib/jellyfin-apiclient';
 
 import { fileSources } from '../constants/versions';
 import { deviceMediaSource } from '../integration/deviceSource';
+import { reportPlaybackFailure } from '../integration/playbackStart';
 import { shufflesInHeader } from '../integration/shuffleMenu';
+import { titleVisit } from '../integration/titleVisit';
 import { commandOf, TITLE_REFRESH, type TitleCommand } from './titleModel';
 
 /**
@@ -54,8 +56,18 @@ const make = (name: string, label: string, run: (opener: HTMLElement) => void, p
     return { ...commandOf(node), key: name, run };
 };
 
-/** Upstream's `getPlayOptions` and `playItem`: the shown item (the chosen version's when one is), with the page's choices. */
-const play = (item: BaseItemDto, fromStart: boolean, view?: HTMLElement) => {
+/** Whether what was pressed still stands once its read has answered: the page not left, the same version chosen. */
+const pressedOn = (item: BaseItemDto, view?: HTMLElement) => {
+    const here = titleVisit(item.Id, item.ServerId);
+    const { mediaSourceId } = choiceIn(item, view);
+    return () => here() && choiceIn(item, view).mediaSourceId === mediaSourceId;
+};
+
+/**
+ * Upstream's `getPlayOptions` and `playItem`: the shown item (the chosen version's when one is), with the page's choices. `version` is
+ * the chosen version's own item once the head shows it; pressed before that, it is waited for.
+ */
+const play = (item: BaseItemDto, version: BaseItemDto | undefined, fromStart: boolean, view?: HTMLElement) => {
     const chosen = choiceIn(item, view);
     const start = (target: BaseItemDto) => {
         playbackManager.play({ items: [target], startPositionTicks: fromStart ? 0 : target.UserData?.PlaybackPositionTicks || 0, ...chosen })
@@ -63,11 +75,18 @@ const play = (item: BaseItemDto, fromStart: boolean, view?: HTMLElement) => {
     };
     // Upstream holds the chosen version's own item, with its own resume point.
     const client = ServerConnections.getApiClient(item.ServerId!);
-    if (!client || !chosen.mediaSourceId || chosen.mediaSourceId === item.Id) {
-        start(item);
+    const known = version ?? item;
+    if (!client || !chosen.mediaSourceId || chosen.mediaSourceId === known.Id) {
+        start(known);
         return;
     }
-    client.getItem(client.getCurrentUserId(), chosen.mediaSourceId).then(start, () => start(item));
+    const stands = pressedOn(item, view);
+    client.getItem(client.getCurrentUserId(), chosen.mediaSourceId).then(read => {
+        if (stands()) start(read);
+    }, error => {
+        // With no resume point of its own to start at, the version's failed read is a failed start.
+        if (stands()) reportPlaybackFailure(error);
+    });
 };
 
 /** Upstream's `onMoreCommandsClick` and `getContextMenuOptions`: the shown version read again, its menu, and what follows. */
@@ -75,27 +94,31 @@ const showMore = (item: BaseItemDto, opener: HTMLElement, view?: HTMLElement) =>
     const client = ServerConnections.getApiClient(item.ServerId!);
     if (!client) return;
     const shown = choiceIn(item, view).mediaSourceId || item.Id!;
-    Promise.all([client.getItem(client.getCurrentUserId(), shown), client.getCurrentUser()]).then(([selected, user]) => itemContextMenu.show({
-        item: selected, open: false, play: false, playAllFromHere: false, queueAllFromHere: false, positionTo: opener, cancelTimer: false,
-        record: false, deleteItem: selected.CanDelete === true, shuffle: false, instantMix: false, user, share: true
-    }).then((result: { deleted?: boolean; updated?: boolean }) => {
-        if (result?.deleted) {
-            const parentId = selected.SeasonId || selected.SeriesId || selected.ParentId;
-            const gone = parentId ? appRouter.showItem(parentId, selected.ServerId) : appRouter.goHome();
-            Promise.resolve(gone).catch(() => undefined);
-        } else if (result?.updated) {
-            view?.dispatchEvent(new Event(TITLE_REFRESH));
-        }
-    })).catch(() => undefined);
+    const stands = pressedOn(item, view);
+    Promise.all([client.getItem(client.getCurrentUserId(), shown), client.getCurrentUser()]).then(([selected, user]) => {
+        if (!stands()) return;
+        return itemContextMenu.show({
+            item: selected, open: false, play: false, playAllFromHere: false, queueAllFromHere: false, positionTo: opener, cancelTimer: false,
+            record: false, deleteItem: selected.CanDelete === true, shuffle: false, instantMix: false, user, share: true
+        }).then((result: { deleted?: boolean; updated?: boolean }) => {
+            if (result?.deleted) {
+                const parentId = selected.SeasonId || selected.SeriesId || selected.ParentId;
+                const gone = parentId ? appRouter.showItem(parentId, selected.ServerId) : appRouter.goHome();
+                Promise.resolve(gone).catch(() => undefined);
+            } else if (result?.updated) {
+                view?.dispatchEvent(new Event(TITLE_REFRESH));
+            }
+        });
+    }).catch(() => undefined);
 };
 
-const playCommands = (item: BaseItemDto, view?: HTMLElement) => {
+const playCommands = (item: BaseItemDto, view?: HTMLElement, version?: BaseItemDto) => {
     // A title the plugin holds a place for has no file to play (the page's placeholder state).
     if (!playbackManager.canPlay(item) || item.IsPlaceHolder) return [];
-    const resumable = (item.UserData?.PlaybackPositionTicks || 0) > 0;
+    const resumable = ((version ?? item).UserData?.PlaybackPositionTicks || 0) > 0;
     return [
-        make('btnPlay', globalize.translate(resumable ? 'ButtonResume' : 'Play'), () => play(item, false, view)),
-        ...(resumable ? [make('btnReplay', globalize.translate('Play'), () => play(item, true, view))] : [])
+        make('btnPlay', globalize.translate(resumable ? 'ButtonResume' : 'Play'), () => play(item, version, false, view)),
+        ...(resumable ? [make('btnReplay', globalize.translate('Play'), () => play(item, version, true, view))] : [])
     ];
 };
 
@@ -119,10 +142,11 @@ const userDataCommands = (item: BaseItemDto) => {
 
 /**
  * The head's commands for a movie or a series, in upstream's order: Play, Play from Start (resumable), Trailer, Shuffle (a series
- * watched in any order), Watched, Favourite, More. `view` is the page whose choices Play sends; a first frame has none.
+ * watched in any order), Watched, Favourite, More. `view` is the page whose choices Play sends; a first frame has none. `version` is
+ * the chosen version's own item, whose resume point, watched and favourite state the commands show and change (`useVersion`).
  */
-export const itemCommands = (item: BaseItemDto, view?: HTMLElement): TitleCommand[] => {
-    const commands = playCommands(item, view);
+export const itemCommands = (item: BaseItemDto, view?: HTMLElement, version?: BaseItemDto): TitleCommand[] => {
+    const commands = playCommands(item, view, version);
     if ((item.LocalTrailerCount || item.RemoteTrailers?.length) && playbackManager.getSupportedCommands().includes('PlayTrailers')) {
         commands.push(make('btnPlayTrailer', globalize.translate('ButtonTrailer'), () => {
             playbackManager.playTrailers(item).catch(() => undefined);
@@ -134,7 +158,7 @@ export const itemCommands = (item: BaseItemDto, view?: HTMLElement): TitleComman
             Promise.resolve(playbackManager.shuffle(item)).catch(() => undefined);
         }));
     }
-    commands.push(...userDataCommands(item));
+    commands.push(...userDataCommands(version ?? item));
     commands.push(make('btnMoreCommands', globalize.translate('ButtonMore'), opener => showMore(item, opener, view)));
     return commands;
 };
