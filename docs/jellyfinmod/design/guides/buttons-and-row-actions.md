@@ -336,7 +336,7 @@ Remove from Queue and Remove the Torrent. Code: `integration/queueActions.ts` (`
   Seeding has no blocklist; its notes say when JellyfinMod stops it by itself (or "Automatic stop is off, so it seeds until
   you stop it."), that leaving earlier "can count as a hit-and-run" on a private tracker, and that there is nothing to delete
   (the seeding file is the library file's hardlink). Once the library has none of its files, its facts start *Not in your library any more*
-  and the download may be deleted; when the plugin refuses that, *Keep the Files* and *Keep Seeding* stay, with its sentence (built, not accepted). A row that cannot delete says why: "Its files cannot be deleted from here,
+  and the download may be deleted; when the plugin refuses that, *Keep the Files* and *Keep Seeding* stay, with its sentence, and nothing is said of the library beside it (built, not accepted). A row that cannot delete says why: "Its files cannot be deleted from here,
   because part of it is already in your library." (a pack adds what stays in the download folder). A pack's "2 of 4 episodes
   are in your library and stay there" counts only linked, scanned or bound episodes (and those blocked after their link, `binding_not_observed`), and shows
   only where nothing is deleted. A Replace adds "Your 1080p

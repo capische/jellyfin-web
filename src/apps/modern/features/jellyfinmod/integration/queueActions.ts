@@ -104,11 +104,12 @@ const deleteChoices = (row: QueueRow, underWay: boolean): RemovalChoice[] => {
 const seedingPlan = (row: QueueRow, refused: string | null): RemovalPlan => {
     const figures = row.seeding ? seedingFacts(row.seeding).figures : null;
     if (canDeleteFiles(row)) {
-        // Refused all the same (its copy is linked elsewhere): the library still has none of it, so only the delete goes.
+        // Refused all the same: its copy is linked elsewhere, or a library item reaches it. Only the plugin's sentence speaks of the library then.
+        const known = [refused ? null : 'Not in your library any more', figures].filter(Boolean);
         const choices = deleteChoices(row, false).filter(choice => !refused || choice.id !== 'delete');
         return {
             title: 'Stop Seeding', question: 'Stop seeding ' + queueRowTitle(row) + ' now?',
-            facts: [{ html: escapeHtml(['Not in your library any more', figures].filter(Boolean).join(' · ')) }], notes: [seedingNote(row.seeding), ...(refused ? [refused] : [])],
+            facts: known.length ? [{ html: escapeHtml(known.join(' · ')) }] : [], notes: [seedingNote(row.seeding), ...(refused ? [refused] : [])],
             choices: [...choices, { id: 'cancel', name: 'Keep Seeding' }], blocklist: false
         };
     }
