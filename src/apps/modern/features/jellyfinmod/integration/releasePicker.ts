@@ -15,7 +15,7 @@ import { isTopDialog, returnFocus } from '../design/dialogHost';
 import { getKeyName } from 'scripts/keyboardNavigation';
 import { isBackKey } from '../shell/dpadModals';
 import type { ReleaseIntent } from '../types/acquisition';
-import type { EntryEpisode } from '../types/entry';
+import { type EntryEpisode, FileState } from '../types/entry';
 
 interface OpenOptions {
     api: Api;
@@ -174,6 +174,8 @@ export const openReleasePickerForEntry = async (api: Api, entryId: string, { nat
     // An episode page names its episode, since the More menu's item may be another version of it.
     const pageEpisodeId = nativeItemId ? detail.episodes.find(episode => sameId(episode.jellyfinItemId) || sameId(episode.placeholderItemId)
         || (episode.versions ?? []).some(version => sameId(version.jellyfinItemId)))?.id : episodeId;
+    // Another quality is only for what has a file, as the search checks it: its last copy may have gone since (the Free Up Space page).
+    const target = pageEpisodeId ? detail.episodes.find(episode => episode.id === pageEpisodeId) : detail.entry;
     await openReleasePicker({
         api,
         entryId,
@@ -183,7 +185,7 @@ export const openReleasePickerForEntry = async (api: Api, entryId: string, { nat
         episodeId: pageEpisodeId,
         episodePage: !!pageEpisodeId,
         seasonNumber,
-        intent,
+        intent: target?.state === FileState.OnDisk ? intent : undefined,
         episodeListLoaded: detail.episodeListLoaded
     });
 };
