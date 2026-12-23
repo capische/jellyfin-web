@@ -3652,16 +3652,16 @@ answer (461 against 209 ms, TV 6× with 80 ms). The endpoint's time on this Mac,
 `reviews/codex-1223/3-web-speed.findings.md`; all thirteen were real, and each was made to happen in a browser before its fix. 1: the early
 request's token goes only to the server the page came from, so an app whose saved address is another name of its server starts as before the early request.
 2, 6, 9, 13: an opening is one object: a late answer, an old view's end, the refresh and the picture's wait belong to it, not to its title's id, and an
-answer also to its user. 3: the early answer stands in only for a request signed with its own token. 4: Watched and Favourite act on the file shown as
-soon as it is chosen; its id is known before its item is read, so they need not wait, and a failed read changes nothing. 5: Play on a series' or a
+answer also to its user; so does step 5's wait for its words, which a title that did not answer had passed on to the next one. 3: the early answer stands in only for a request signed with its own token. 4: Watched and Favourite act on the file shown as
+soon as it is chosen; its id is known before its item is read, so they need not wait, and a failed read changes nothing; until it is read, what a press does is what the button said, the first file's state. 5: Play on a series' or a
 season's page whose episodes are still read waits for the episode it starts on. 7: sign-out ends the kept title pages. 8: a library change
 drops the titles read ahead and reads the selected one again. 10: a held click whose picture has gone goes to its control. 11: no Watched question once
 the page has been left. 12: 500 blurred pictures are kept, and one nobody waits for is not made. Of the plugin's, 9: the first screen's libraries
 are read in one call (19 → 14 database commands, warm). No upstream file is changed. Against staging's build, on a busy Mac: Home's
 start, rested openings and the keys along the rows are the same, and a pressed series' Play at TV 20× with 80 ms stays step 5's gain (1418 → 547 ms).
 Checked in Chromium and real Chrome with the lists of steps 3 to 5. Not run: the LG TV, a movie with two real files (the second was made up in the
-browser), the Codex re-review. **Open**, not these steps' own: Back pressed about 20 ms after OK can leave the title's page
-over Home (1 of 28 tries on staging's build, 2 of 28 on this one): the route loads its view though it has been left (`routes/DetailsPage.tsx`, `load`).
+browser), the Codex re-review. **Open**, seen on both builds: Back pressed about 20 ms after OK can leave the title's page
+over Home (7 of 52 tries on staging's build, 2 of 52 on this one): the route loads its view though it has been left (`routes/DetailsPage.tsx`, `load`).
 
 **ip.23 step 4, one request for Home's first screen, 2026-12-23: built (not accepted), gate 1.** Web `perf/one-tree`, plugin `perf/one-request`. Home
 could not draw before six reads had been answered one after another: the server's public information, its information (which checks the token), the

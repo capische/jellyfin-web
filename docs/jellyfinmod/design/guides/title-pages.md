@@ -462,7 +462,8 @@ waits for the right one"); built, not accepted, gate 1 (TV 1920 × 1080, dark). 
   that read again, whole, in one request (`GET JellyfinMod/Home/FirstScreen`, `utils/firstScreen.ts`; ip.23), and its answer is in the
   query cache before Home mounts (`utils/homeReads.ts`). The TV's hero chooses only from a settled read (`HomeHero.tsx`), so Home
   draws at mount the last hero when nothing changed and the new one when something was watched elsewhere; when there is no answer by
-  then, the hero room waits for its own read and the hero is drawn once. The hero gets its frame before the rows are composed
+  then, the hero room waits for its own read and the hero is drawn once. It is asked only of the server the page came from: an app whose saved
+  address is another name of its server starts without it. The hero gets its frame before the rows are composed
   (`homeTab.ts`, four frames at most). The newest-title fallback is asked only while nothing in progress is known. Not sped up: an
   episode that needs its series read.
 

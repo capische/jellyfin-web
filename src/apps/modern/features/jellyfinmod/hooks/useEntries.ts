@@ -169,9 +169,9 @@ export const nativeEpisodesQuery = (api: Api, userId: string, seriesId: string, 
     retry: false
 });
 
-/** What a title being opened draws first: its other answers are taken in once it has been painted (`titleFirst.tsx`, ip.23). */
+/** What a title being opened draws first: its other answers are taken in once it has been painted, or its opening is over (`titleFirst.tsx`, ip.23). */
 let opening: Promise<unknown> | undefined;
-export const takeAfter = (painted: Promise<unknown>) => {
+export const takeAfter = (painted?: Promise<unknown>) => {
     opening = painted;
 };
 

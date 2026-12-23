@@ -57,6 +57,8 @@ interface First extends Tree {
     go?: () => void;
     /** Settled once the frame with the text has been painted. */
     words?: Promise<void>;
+    /** Lets its other answers in, which wait for that frame. */
+    letIn?: () => void;
     /** Settled once the frame with the text has been painted, and with the picture if that comes soon. */
     painted?: Promise<void>;
     /** Its view has taken it in; the keys wait until it is whole. */
@@ -246,6 +248,8 @@ export function clearTitleFirst() {
     const ended = first;
     first = undefined;
     clearTimeout(ended.timer);
+    ended.letIn?.();
+    takeAfter();
     window.removeEventListener('keydown', key, true);
     window.removeEventListener('pointerdown', letGo, true);
     window.removeEventListener('popstate', leave);
@@ -369,7 +373,10 @@ onTitlePressed((id, type, client, read, path, go) => {
     clearTimeout(opened.timer);
     if (!opened.item) {
         readPressed(client, id, type, path);
-        takeAfter(read.then(() => opened.words, () => undefined));
+        takeAfter(new Promise<void>(resolve => {
+            opened.letIn = resolve;
+            read.then(() => opened.words).then(resolve, resolve);
+        }));
     }
     const on = () => {
         if (first === opened) letGo();
