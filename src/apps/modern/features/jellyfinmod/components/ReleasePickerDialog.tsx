@@ -381,9 +381,8 @@ const noPackText = (search: ReleaseSearch) => {
 };
 
 /** What a download may take, after the status line's words: `36.2 GB free after the queue`. */
-const FreeSpace: FC<{ search: ReleaseSearch | undefined }> = ({ search }) => {
-    const disk = search?.grab.disk;
-    if (!disk || !search.candidates.length) return null;
+const FreeSpace: FC<{ disk: DiskSpace | null | undefined }> = ({ disk }) => {
+    if (!disk?.downloads) return null;
     return <span>{' · '}<b>{formatDisk(spaceLeft(disk))}</b> free{disk.toDownloadBytes > 0 && ' after the queue'}</span>;
 };
 
@@ -1172,6 +1171,28 @@ const useQueueRead = (api: Api, entryId: string, grabId: string | null): QueueRe
     return current;
 };
 
+/**
+ * The disk downloads land on: as the search read it, then read again whenever a grab made here starts or ends (it holds the rows
+ * meanwhile), so the next one is judged by the space there is then.
+ */
+const useDiskNow = (api: Api, search: ReleaseSearch | undefined, holding: boolean) => {
+    const [read, setRead] = useState<{ searchId?: string; disk?: DiskSpace | null }>({});
+    const held = useRef(holding);
+    const searchId = search?.searchId;
+    useEffect(() => {
+        if (held.current === holding) return;
+        held.current = holding;
+        let live = true;
+        getQueue(api, {}).then(({ disk }) => {
+            if (live) setRead({ searchId, disk });
+        }, () => undefined);
+        return () => {
+            live = false;
+        };
+    }, [api, holding, searchId]);
+    return (read.searchId === searchId && read.disk) || search?.grab.disk;
+};
+
 type Grab = ReturnType<typeof useGrab>;
 
 /**
@@ -1771,13 +1792,14 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     const { waitingForRows, soFar, held } = listState({ refreshing, fetching: search.isFetching, extras, data, addedId, grab });
     const arrived = useArrivals(data);
     useKeepPlace(container, data?.searchId ?? '', data?.candidates.length ?? 0);
+    const disk = useDiskNow(api, data, holding);
     const onGrab = useCallback((candidate: ReleaseCandidate, mode: GrabMode | undefined, plan: RowPlan) => {
         const refused = candidate.inLibrary || (mode === 'replace' && candidate.heldQuality);
         if (!data?.grab.available || busy || holding || waitingForRows || refused) return;
-        if (doesNotFit(candidate.size, data.grab.disk)) {
+        if (doesNotFit(candidate.size, disk)) {
             if (confirming.current) return;
             confirming.current = true;
-            void offerSpace(candidate, data, data.grab.disk, onFreeSpace).finally(() => {
+            void offerSpace(candidate, data, disk, onFreeSpace).finally(() => {
                 confirming.current = false;
             });
             return;
@@ -1807,7 +1829,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
                 });
         };
         askReplace(plan);
-    }, [busy, data, extras, holding, mediaType, onFreeSpace, waitingForRows, start]);
+    }, [busy, data, disk, extras, holding, mediaType, onFreeSpace, waitingForRows, start]);
     const toggleRejected = useCallback(() => setRejectedOpen(value => !value), []);
     // The TV's action sheet may offer the disabled loading line too; choosing it changes nothing.
     const chooseScope = useCallback((value: string) => {
@@ -1841,7 +1863,6 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     const grabDisabled = !data?.grab.available || busy || grab.starting || grab.flash || holding || waitingForRows;
     const unavailable = unavailableText(data, search.dataUpdatedAt);
     const notes = [grab.error, removeError].filter(Boolean).join(' · ');
-    const disk = data?.grab.disk;
     const status: ReactNode = soFar ? <EarlyStatus count={eligible.length} progress={progress} notes={notes} hidden={hidden} /> :
         [statusText(shownSearch, waiting, search.isFetching && !data?.candidates.length, searchError, unavailable), notes]
             .filter(Boolean).join(' · ');
@@ -1895,7 +1916,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
         {notice && !bare && <p className='pnotice'>{notice}</p>}
         <p className={'pstatus'} role='status' tabIndex={-1}>
             {spoken && <span className='sr-only'>{spoken}</span>}
-            {shown && <span aria-hidden={searching}>{shown}<FreeSpace search={data} /></span>}
+            {shown && <span aria-hidden={searching}>{shown}{!!data?.candidates.length && <FreeSpace disk={disk} />}</span>}
         </p>
         {/* The grab's status stays in view for its whole hold, also when a changed search no longer lists the release it grabbed
             (whole-review chunk 4a, P2 4). */}

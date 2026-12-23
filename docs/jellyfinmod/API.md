@@ -932,19 +932,38 @@ unchanged until Phase 2 binds the imported file. `DELETE /JellyfinMod/Entries/{i
 ### Disk space (ds.t27)
 
 Capability `diskSpace`. `GET /Queue` (without `entryId`) and a release search's `grab` carry `disk`, null when no library folder can be
-read: the disk that holds the selected download client's folder, or the fullest library disk.
+read: the disk that holds the selected download client's folder and its libraries, `downloads: true`. When that folder, or a library on
+its disk, cannot be found (no client, a mount that is gone) it is the fullest library disk with `downloads: false`: figures to show, never
+to decide what fits. `toDownloadBytes` counts each grab once: what its torrent still lacks, or the grab's size until the client says. A
+user who is no administrator gets only the names of their own libraries and only the downloads they see in the queue.
 
 ```json
-{"totalBytes":3936818806784,"freeBytes":222163042304,"toDownloadBytes":17168000000,"libraries":["Shows","Movies"]}
+{"totalBytes":3936818806784,"freeBytes":222163042304,"toDownloadBytes":17168000000,"libraries":["Shows","Movies"],"downloads":true}
 ```
 
 `GET /JellyfinMod/DiskSpace/Titles` — administrators only (it names other users' plays). `disk`, `holdDays` (how long a removed file
 that was not deleted at once waits) and `items`: one per movie and per season with files on that disk, by the newest play of any user
 (`watchedAt`, longest ago first), then the never-watched ones by `addedAt`. Each has `entryId`, `mediaType`, `title`, `year`,
 `seasonNumber`, `imageItemId`, `quality`, `resolution`, `notFinishedBy` (users who started it and have some left), `seeding`,
-`elsewhere` (it also has files on another disk, which are not listed) and
-`files[]`: `bindingId`, `episode`, `sizeBytes`, `linked` (another hardlink: removing it frees nothing) and `kept`. Read-only; files are
-removed with `POST …/Versions/{bindingId}/Remove`.
+`lastCopy` (removing its files that are not kept leaves the movie or the season without any, on any disk) and
+`files[]`: `bindingId`, `confirm` (names this very file), `episode`, `sizeBytes`, `linked` (another hardlink: removing it frees nothing) and `kept`. Files hidden from the
+user by their own tags or rating are not listed, and `items` is empty while `disk.downloads` is false. Read-only.
+
+`POST /JellyfinMod/Entries/{id}/Versions/Delete` — administrators only (ds.t28, the Free Up Space page). Deletes files of one title for
+good, in the order given: `{"files":[{"bindingId":"…","confirm":"…"}]}`, 400 without a `confirm`, 404 before anything goes when one is
+hidden from the user. Each file goes through the whole of Remove (Versions v1) with its own checks, locks and record, and is then
+deleted from the quarantine, no other entry with it.
+
+```json
+{"files":[{"bindingId":"…","logicalBytesUnlinked":64000000,"physicalBytesReleased":64000000,"state":"none","monitored":false,"deleted":true}],
+ "reason":null,"disk":{"totalBytes":3936818806784,"freeBytes":222227042304,"toDownloadBytes":0,"libraries":["Movies"],"downloads":true}}
+```
+
+It stops at the first file that is not removed: 409 with the same body, `files` the ones removed before it and `reason` one of Remove's;
+`media_identity_changed` also when another file took the listed one's place, whatever its binding says. `deleted: false` is a file that was
+removed but waits in the quarantine as after Remove: something plays it, or that cannot be told; the quarantine folder is not this
+server's own or others may write to it; the delete failed; or Jellyfin kept its item, which also ends the batch
+(`reclaimed_native_cleanup_failed`, that file the last of `files`; the daily run removes the item).
 
 ## Automation and versions (Phase 6)
 
@@ -1062,10 +1081,7 @@ episode) `none` and unmonitored.
 ```
 
 The file is moved into the quarantine folder of its library location and deleted by the daily retention run once it has been there
-for more than 7 days (`deleted: false`). With `?deleteNow=true` (ds.t28, the Free Up Space page; default false) the same removal, with
-every check, then deletes the entry it just made there, and no other: `deleted: true` and `physicalBytesReleased` the file's size, or 0
-when another link holds it. When that delete fails the answer is still 200 with `deleted: false`, and the file waits as usual. With
-`deleteNow` the answer also has `disk` (see Disk space), read after the removal; it is left out when it cannot be read.
+for more than 7 days (`deleted: false`). To delete files at once see `POST …/Versions/Delete` (Disk space).
 
 `physicalBytesReleased` is 0 while another link (a seeding copy) holds the file and null when unknown. A refusal is 409
 with a ProblemDetails body whose `reason` is one of `version_kept`, `active_session`, `active_session_unknown`,

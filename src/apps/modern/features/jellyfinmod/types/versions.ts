@@ -59,7 +59,15 @@ export interface VersionRemoveResult {
     monitored: boolean;
     /** The file was deleted for good; otherwise the plugin still holds it. */
     deleted?: boolean;
-    /** With `deleteNow`: the disk after the removal; absent when it could not be read. */
+}
+
+/** What deleting a title's files did. */
+export interface VersionsDeleteResult {
+    /** The files removed, in order. */
+    files: VersionRemoveResult[];
+    /** Why it stopped before the rest. */
+    reason: string | null;
+    /** The disk after it; absent when it could not be read. */
     disk?: DiskSpace | null;
 }
 

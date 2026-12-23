@@ -3,7 +3,7 @@ import React from 'react';
 import dialogHelper from 'components/dialogHelper/dialogHelper';
 import layoutManager from 'components/layoutManager';
 
-import { formatDisk, spaceLeft } from '../constants/diskSpace';
+import { formatDisk, spaceLeft, spaceShort } from '../constants/diskSpace';
 import { Button, DialogContent } from '../design/Controls';
 import { mountDialog } from '../design/dialogHost';
 import type { DiskSpace } from '../types/diskSpace';
@@ -35,7 +35,7 @@ export const askForSpace = ({ quality, release, size, disk }: Shortage): Promise
         close();
     };
     const left = spaceLeft(disk);
-    const short = size - left;
+    const short = spaceShort(size, disk);
     mountDialog(host, <DialogContent title='Not Enough Disk Space' narrow close={close} className='jfmod-spaceDialog'>
         <p className='jfmod-spaceAsk'>{quality} needs {formatDisk(size)}; {formatDisk(left)} is free.</p>
         <p className='jfmod-spaceFact'>The media disk has {formatDisk(disk.freeBytes)} free{disk.toDownloadBytes > 0

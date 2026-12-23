@@ -13,7 +13,8 @@ disks only that one is shown. Figures: TB with two decimals, GB with none from 1
 
 On the page title's line, right, at Bφ^-0.5: a bar in ink (width Bφ⁵, the rows' Progress column; height Bφ⁻³; track
 `--ring-track`), then **752 GB** used · **243 GB** free · 17.2 GB to download (the last only while something is), then **Free Up
-Space** in the primary, administrators only. Bφ⁻¹ between them. No warning colour: the automation banner says the disk is under its
+Space** in the primary, administrators only. A user who is no administrator is told only of the downloads and the libraries they see;
+when the download folder cannot be found the figures are the fullest library disk's and the link is gone. Bφ⁻¹ between them. No warning colour: the automation banner says the disk is under its
 floor. TV: Up from the first row reaches the link; its ring is Bφ⁻³, Bφ⁻³ outside. The first focus stays on the first row; Back from
 Free Up Space lands on the link again. Phone: under the title, the bar as wide as the page, then the figures, then the link where
 the line has no room for it. On the phone and the tablet the link takes a finger's 40 px (Bφ⁻¹ above and below) without moving anything.
@@ -53,15 +54,16 @@ download anyway.
 
 **Deleted at once** (the user, 2026-12-22: "yes, remove them, but keep the folder and nfo images and so on (for now)"). Only here:
 Remove on a title's file row, Replace, upgrades and retention still hold a file for a week. The page asks the same guarded removal to
-delete the file it just took out (`deleteNow`). The folder, artwork, subtitles and NFO stay. Freed is said only when the plugin says
+delete the files it takes out (`POST …/Versions/Delete`), naming each as it listed it: one replaced since is refused, and its row is
+read again. The folder, artwork, subtitles and NFO stay. Freed is said only when the plugin says
 the file is deleted; when it could not delete it, the row says *700 MB could not be deleted yet and leaves the disk after 7 days*
 (`holdDays`): the plugin's daily clean-up takes it then, up to a day later.
 
 **Remove** is Remove This Version, file by file ([buttons-and-row-actions.md](buttons-and-row-actions.md)). Both
 questions say the files are *deleted permanently and cannot be recovered*, and that the folder, artwork, subtitles and NFO stay. A
-movie with one file is asked as on its file row (*Remove the Last Copy*). With a copy on another disk (`elsewhere`) it is not
-the last one: *Remove 1 File*, *Its files on another disk stay*. A season asks once, then its files go one after another
-through the same guarded removal; a kept file is left out from the start. On the TV and the phone both questions, here and on a title's file row, are the Not Enough Disk Space card (`card` in
+movie with one file is asked as on its file row (*Remove the Last Copy*). While a copy stays anywhere, on another disk too
+(`lastCopy`, the plugin's word), it is not the last one: *Remove 1 File*, *Its other copies stay*. A season asks once, then its files go
+in one request, one after another through the same guarded removal (*Removing 6 files…*); a kept file is left out from the start. On the TV and the phone both questions, here and on a title's file row, are the Not Enough Disk Space card (`card` in
 `design/Dialogs.tsx`), not the full screen: the red action above, **Cancel** under it with the first focus (approved mockup, asked
 again by the user 2026-12-22). The first refusal stops it: *2 of 6 removed. Stopped at S01E03: This file is playing. …* in error ink, the
 row keeping the files it still has. An answer that never came is never called a removal.

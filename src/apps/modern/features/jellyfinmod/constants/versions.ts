@@ -385,8 +385,13 @@ export const REMOVE_VERSION_REFUSED = new Map([
     ['multi_part_unsupported', 'This version is split into several parts and cannot be removed here.'],
     ['media_not_writable', 'The library folder cannot be written.'],
     ['shared_path_not_all_eligible', 'Another title uses this same file.'],
-    ['operation_open', 'A removal of this file is still in progress.']
+    ['operation_open', 'A removal of this file is still in progress.'],
+    ['media_identity_changed', 'Another file took its place since it was listed. The row shows it now.'],
+    ['reclaimed_native_cleanup_failed', 'Its file left the library but is not deleted yet, because Jellyfin still lists it. The plugin tries again later.']
 ]);
+
+/** Why a version was not removed, in words. */
+export const refusedWords = (reason: string) => REMOVE_VERSION_REFUSED.get(reason) ?? `This version was not removed (${reason}).`;
 
 /**
  * The line added to stock Delete media's confirmation when a title has more than one file (V1 decision 3, analysis C8).
