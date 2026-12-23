@@ -8,7 +8,9 @@ import { ServerConnections } from 'lib/jellyfin-apiclient';
 
 import { fileSources } from '../constants/versions';
 import { deviceMediaSource } from '../integration/deviceSource';
+import { reportPlaybackFailure } from '../integration/playbackStart';
 import { shufflesInHeader } from '../integration/shuffleMenu';
+import { titleVisit } from '../integration/titleVisit';
 import { commandOf, TITLE_REFRESH, type TitleCommand } from './titleModel';
 
 /**
@@ -54,6 +56,13 @@ const make = (name: string, label: string, run: (opener: HTMLElement) => void, p
     return { ...commandOf(node), key: name, run };
 };
 
+/** Whether what was pressed still stands once its read has answered: the page not left, the same version chosen. */
+const pressedOn = (item: BaseItemDto, view?: HTMLElement) => {
+    const here = titleVisit(item.Id, item.ServerId);
+    const { mediaSourceId } = choiceIn(item, view);
+    return () => here() && choiceIn(item, view).mediaSourceId === mediaSourceId;
+};
+
 /** Upstream's `getPlayOptions` and `playItem`: the shown item (the chosen version's when one is), with the page's choices. */
 const play = (item: BaseItemDto, fromStart: boolean, view?: HTMLElement) => {
     const chosen = choiceIn(item, view);
@@ -67,7 +76,13 @@ const play = (item: BaseItemDto, fromStart: boolean, view?: HTMLElement) => {
         start(item);
         return;
     }
-    client.getItem(client.getCurrentUserId(), chosen.mediaSourceId).then(start, () => start(item));
+    const stands = pressedOn(item, view);
+    client.getItem(client.getCurrentUserId(), chosen.mediaSourceId).then(version => {
+        if (stands()) start(version);
+    }, error => {
+        // With no resume point of its own to start at, the version's failed read is a failed start.
+        if (stands()) reportPlaybackFailure(error);
+    });
 };
 
 /** Upstream's `onMoreCommandsClick` and `getContextMenuOptions`: the shown version read again, its menu, and what follows. */
@@ -75,18 +90,22 @@ const showMore = (item: BaseItemDto, opener: HTMLElement, view?: HTMLElement) =>
     const client = ServerConnections.getApiClient(item.ServerId!);
     if (!client) return;
     const shown = choiceIn(item, view).mediaSourceId || item.Id!;
-    Promise.all([client.getItem(client.getCurrentUserId(), shown), client.getCurrentUser()]).then(([selected, user]) => itemContextMenu.show({
-        item: selected, open: false, play: false, playAllFromHere: false, queueAllFromHere: false, positionTo: opener, cancelTimer: false,
-        record: false, deleteItem: selected.CanDelete === true, shuffle: false, instantMix: false, user, share: true
-    }).then((result: { deleted?: boolean; updated?: boolean }) => {
-        if (result?.deleted) {
-            const parentId = selected.SeasonId || selected.SeriesId || selected.ParentId;
-            const gone = parentId ? appRouter.showItem(parentId, selected.ServerId) : appRouter.goHome();
-            Promise.resolve(gone).catch(() => undefined);
-        } else if (result?.updated) {
-            view?.dispatchEvent(new Event(TITLE_REFRESH));
-        }
-    })).catch(() => undefined);
+    const stands = pressedOn(item, view);
+    Promise.all([client.getItem(client.getCurrentUserId(), shown), client.getCurrentUser()]).then(([selected, user]) => {
+        if (!stands()) return;
+        return itemContextMenu.show({
+            item: selected, open: false, play: false, playAllFromHere: false, queueAllFromHere: false, positionTo: opener, cancelTimer: false,
+            record: false, deleteItem: selected.CanDelete === true, shuffle: false, instantMix: false, user, share: true
+        }).then((result: { deleted?: boolean; updated?: boolean }) => {
+            if (result?.deleted) {
+                const parentId = selected.SeasonId || selected.SeriesId || selected.ParentId;
+                const gone = parentId ? appRouter.showItem(parentId, selected.ServerId) : appRouter.goHome();
+                Promise.resolve(gone).catch(() => undefined);
+            } else if (result?.updated) {
+                view?.dispatchEvent(new Event(TITLE_REFRESH));
+            }
+        });
+    }).catch(() => undefined);
 };
 
 const playCommands = (item: BaseItemDto, view?: HTMLElement) => {

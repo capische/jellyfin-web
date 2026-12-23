@@ -9,24 +9,26 @@ import { compactId } from './titleOpening';
 export const titleVisit = (id: string | null | undefined, serverId: string | null | undefined) => {
     const user = () => (serverId ? ServerConnections.getApiClient(serverId)?.getCurrentUserId() : undefined);
     const userId = user();
-    let here = true;
+    const open = () => compactId(new URLSearchParams(window.location.hash.split('?')[1]).get('id')) === compactId(id);
+    // The first frame takes a press before the address is the title's (`titleFirst.tsx`).
+    let arrived = open();
+    let left = false;
     const stop = () => {
         window.removeEventListener('popstate', look);
         window.removeEventListener('hashchange', look);
         document.removeEventListener('viewbeforeshow', look);
     };
     const look = () => {
-        if (compactId(new URLSearchParams(window.location.hash.split('?')[1]).get('id')) === compactId(id)) return;
-        here = false;
-        stop();
+        arrived = open();
+        left = !arrived;
+        if (left) stop();
     };
     // A page opened by the app's router changes the address with no event of the window's; its view says so.
     window.addEventListener('popstate', look);
     window.addEventListener('hashchange', look);
     document.addEventListener('viewbeforeshow', look);
     return () => {
-        look();
         stop();
-        return here && user() === userId;
+        return !left && (open() || !arrived) && user() === userId;
     };
 };

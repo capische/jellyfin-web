@@ -461,10 +461,11 @@ export const useSeriesEpisodes = (series?: BaseItemDto, browse?: BrowseSeason, p
                 getLibraryApi(api).getItem({ itemId: sourceId, userId }).then(response => response.data);
         }
         // The file's own read failing is a failed start too (the start itself reports its own, `withPlaybackStart`).
-        void source.then(playing => playbackManager.play({ ids: [itemId], serverId: series?.ServerId,
+        const here = titleVisit(seriesId, series?.ServerId);
+        void source.then(playing => here() && playbackManager.play({ ids: [itemId], serverId: series?.ServerId,
             startPositionTicks: partWay(playPercent(playing)) ? playing.UserData?.PlaybackPositionTicks ?? 0 : undefined,
             mediaSourceId: sourceId, audioStreamIndex: picked?.audio, subtitleStreamIndex: picked?.subtitle }), error => {
-            reportPlaybackFailure(error);
+            if (here()) reportPlaybackFailure(error);
             throw error;
         }).catch(console.error);
     }, [api, userId, seriesId, series?.ServerId, tracks, file, settling, startKey]);

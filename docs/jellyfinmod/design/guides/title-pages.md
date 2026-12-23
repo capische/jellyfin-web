@@ -286,7 +286,8 @@ movie's and a series' page on a computer and the TV; the phone, the tablet and t
   address it opens (`data-jfmod-opens`; a name's link has its own `href`), and the first frame and the read ahead pick the episode
   or the season from that, by the page's own rule (`startIndex` in `SeriesEpisodes.tsx`).
 - **They work from the first moment.** Play, Trailer, Shuffle, Watched and Favourite run what the finished page's do, with the same
-  file and tracks; Favourite and Watched show their new state when the server answers (a series' Watched after its confirmation, which may be given
+  file and tracks. A press that waits for a read (a version's, a combined episode's) runs only if its page has not been left and the same
+  version is still chosen, and a version that cannot be read is a failed start. Favourite and Watched show their new state when the server answers (a series' Watched after its confirmation, which may be given
 after the page has taken over); the page shows it, and the first frame only if it is drawn again before the page takes over. More
   pressed on the first frame opens the page's own More as the page takes over, because only the page adds some of its items (Play
   from Start, Another Quality, the versions, Refresh Ratings, Keep Series).
