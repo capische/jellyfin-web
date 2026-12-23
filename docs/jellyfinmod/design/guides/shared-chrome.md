@@ -34,6 +34,7 @@ Approved source: workspace `reviews/design-system/ds5.js`, Home states `played-s
 **dsF sweep (2026-11-04), built, not accepted:** dialogs are top-aligned as in the mockup (`dscrim`), not centred, so a picker does not jump when results arrive. Focus rings are for keys and the TV, not clicks. The player and Preferences own their markup: see [dsF.md](../dsF.md).
 Confirms and alerts sit vertically centred on computers and tablets; growing dialogs stay top-aligned, and phone/TV keep their layouts (user, 2026-11-06).
 Not Enough Disk Space and the Remove questions are a centred card on the TV and the phone too, over what they are about ([disk-space.md](disk-space.md), ds.t27, built, not accepted); `mountDialog` takes the layer's class for it.
+The TV bar's page name keeps to one line; where the bar is crowded (a 1280 TV) the search field gives way (ds.t27).
 
 **dsD (2026-11-04), built, not accepted:** title/picker restyling and obsolete file-history/picker exclusions are
 removed; source markup owns those surfaces. Shared chrome still serves unported custom screens. Dashboard, mod admin settings
