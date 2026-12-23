@@ -3627,6 +3627,8 @@ words and 21. Web and plugin `fix/astra-review-1222`; findings 1 to 12 (disk spa
 - **18, ip.13:** a watched change is written only into the reads of its own user and server.
 - **21, ds.t26 (looks different):** a cut description on the Add to Library page opens in full from "more" on the TV, as a library
   title's.
+- **19, sr.1:** when a library read fails, upstream's search is the whole answer. Before, its result could stand beside the grid's
+  own copy, or over "No results".
 
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 

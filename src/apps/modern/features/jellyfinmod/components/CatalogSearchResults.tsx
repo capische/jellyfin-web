@@ -430,6 +430,8 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query, rested = tr
             if (result.hasNextPage && !result.isFetching && !result.isError && !isDiscoveryExhausted(result.data?.pages)) result.fetchNextPage().catch(console.error);
         }
     };
+    // Upstream's search stands in for the whole page then: its results, its loading cards and its "No results".
+    const browseFailed = browse.some(result => result.isError);
     // More results load by themselves when the grid's end comes within a screen of the bottom.
     useEffect(() => {
         const end = endRef.current;
@@ -439,14 +441,12 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query, rested = tr
         }, { rootMargin: '0px 0px 100% 0px' });
         observer.observe(end);
         return () => observer.disconnect();
-    }, [hasMore, fetching]);
+    }, [hasMore, fetching, browseFailed]);
 
     // A plugin outage keeps the exact upstream page working.
     if (health.isError || (health.isSuccess && !health.data.ok)) {
         return <StockSearch parentId={parentId} collectionType={collectionType} query={query} empty />;
     }
-
-    const browseFailed = browse.some(result => result.isError);
 
     const tmdbCard = (metadata: TmdbMetadata): SearchCardItem => {
         const identity = identityOf(metadata.mediaType, metadata.tmdbId);
@@ -465,7 +465,7 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query, rested = tr
     const imageOf = (item: ItemDto) => (item.Id && item.ImageTags?.Primary ? apiClient?.getScaledImageUrl(item.Id,
         { type: 'Primary', maxWidth: 400, tag: item.ImageTags.Primary }) : undefined);
     const library = libraryRows.map(row => libraryCard(row, { serverId, nativeLeads, imageOf })).filter((item): item is SearchCardItem => !!item);
-    const candidates = rankCandidates(library, browseFailed ? [] : tmdbResults.map(tmdbCard), added, queryInput);
+    const candidates = rankCandidates(library, tmdbResults.map(tmdbCard), added, queryInput);
     // Until the library's first answers are in, the grid shows only skeletons, so nothing moves once shown.
     const ready = isAnswered(browse);
     const cards = shownCards(shownOrder, candidates, ready);
@@ -478,20 +478,20 @@ const SearchSession: FC<Props> = ({ parentId, collectionType, query, rested = tr
     const ended = queryInput.length >= 2 && !fetching && !hasMore && cards.length > 0;
 
     return <div ref={resultsRef} className='searchbody'>
-        {browseFailed && <StockSearch parentId={parentId} collectionType={collectionType} query={query} titles={['Movies', 'Shows']} />}
+        {browseFailed && <StockSearch parentId={parentId} collectionType={collectionType} query={query} titles={['Movies', 'Shows']} empty />}
         {undoEntry && <div className='noticex' data-ds-notice='undo' role='status'>
             <span className='tx'>Added <b>{undoEntry.title}</b> to the catalog</span>
             <button ref={undoButton} type='button' className='btn focusable' onClick={undo}>Undo</button>
         </div>}
-        {!browseFailed && !fetching && <DiscoveryNotice failedTypes={failedTypes} />}
-        {/* Upstream's command container, so a library card's Play, Watched, Favourite and More run as on Home (ds.t16). */}
-        <ItemsContainer isPlain className='libgrid searchresults' queryKey={cardOptions.queryKey}><div className='grid searchgrid itemsContainer' aria-busy={loading}>
-            {cards.map(item => <SearchCell key={item.key} item={item} options={cardOptions} />)}
-            {loading && !browseFailed && Array.from({ length: 10 }, (_, index) => <CellSkeleton key={index} library />)}
-        </div></ItemsContainer>
-        <div ref={endRef} />
-        {ended && <div className='empty searchend'>No more results for “{queryInput}”</div>}
-        {allEmpty && !discoveryFailed && <div className='plain empty'><h3>No results for “{query}”</h3><p>Check the spelling, or try fewer words.</p></div>}
+        {!browseFailed && <>{!fetching && <DiscoveryNotice failedTypes={failedTypes} />}
+            {/* Upstream's command container, so a library card's Play, Watched, Favourite and More run as on Home (ds.t16). */}
+            <ItemsContainer isPlain className='libgrid searchresults' queryKey={cardOptions.queryKey}><div className='grid searchgrid itemsContainer' aria-busy={loading}>
+                {cards.map(item => <SearchCell key={item.key} item={item} options={cardOptions} />)}
+                {loading && Array.from({ length: 10 }, (_, index) => <CellSkeleton key={index} library />)}
+            </div></ItemsContainer>
+            <div ref={endRef} />
+            {ended && <div className='empty searchend'>No more results for “{queryInput}”</div>}
+            {allEmpty && !discoveryFailed && <div className='plain empty'><h3>No results for “{query}”</h3><p>Check the spelling, or try fewer words.</p></div>}</>}
     </div>;
 };
 
