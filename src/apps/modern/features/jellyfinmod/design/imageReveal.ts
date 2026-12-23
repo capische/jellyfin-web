@@ -5,9 +5,13 @@ import { enableBlurhash } from 'scripts/settings/userSettings';
 
 /*
  * How pictures arrive (the user, 2026-12-22, mockup `reviews/image-reveal`): one that is late has its BlurHash in its place, where
- * the server has one, and fades in over it once it is decoded; the pictures on the screen show in the page's order, the backdrop, then
- * each row from the left. One already loaded shows at once, with neither.
+ * the server has one, and fades in over it once it is decoded; the late ones on the screen show in the page's order, the backdrop, then
+ * each row from the left. One already loaded, or here before `GRACE_MS`, shows at once, with neither (the user, 2026-12-23: "if it's
+ * not loading - no need for the effect").
  */
+
+/** A picture is late when it is not here after φ⁻³ s: one from the browser's own cache or a near server comes well before. */
+const GRACE_MS = 236;
 
 /** The longest a decoded picture waits for one before it on the page, φ⁻³ s: a slow or missing picture holds nothing up. */
 const TURN_MS = 236;
@@ -142,28 +146,41 @@ export const useImageReveal = (src: string | undefined, hash?: string | null) =>
             shownBefore.add(src);
             return;
         }
-        const clear = standIn(image.parentElement, hash ?? undefined);
+        let clear: () => void = () => undefined;
         const decoded = () => ready(image);
         const load = () => {
+            // In time: the browser has drawn it already.
+            if (!image.classList.contains('jfmod-late')) {
+                clearTimeout(grace);
+                shownBefore.add(src);
+                return;
+            }
             image.decode().then(decoded, decoded);
         };
+        const grace = setTimeout(() => {
+            // Here with its event still to come, or failed.
+            if (image.complete) return;
+            clear = standIn(image.parentElement, hash ?? undefined);
+            image.classList.add('jfmod-late');
+            enter(image, () => {
+                shownBefore.add(src);
+                image.classList.add('jfmod-lateIn');
+            });
+        }, GRACE_MS);
         const gone = () => {
+            clearTimeout(grace);
             clear();
             leave(image);
             settle();
         };
-        image.classList.add('jfmod-late');
-        enter(image, () => {
-            shownBefore.add(src);
-            image.classList.add('jfmod-lateIn');
-        });
+        const faded = () => clear();
         image.addEventListener('load', load);
         image.addEventListener('error', gone);
-        image.addEventListener('transitionend', clear);
+        image.addEventListener('transitionend', faded);
         return () => {
             image.removeEventListener('load', load);
             image.removeEventListener('error', gone);
-            image.removeEventListener('transitionend', clear);
+            image.removeEventListener('transitionend', faded);
             image.classList.remove('jfmod-late', 'jfmod-lateIn');
             gone();
         };
