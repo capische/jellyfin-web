@@ -451,14 +451,14 @@ waits for the right one"); built, not accepted, gate 1 (TV 1920 × 1080, dark). 
   (`.jfmod-rspin`, [ratings.md](ratings.md)) where the first mark goes, and the values replace it (`.jfmod-rwait`). The pill's width
   before the values is the stand-in's (the user's ticked sources at their widest values), so a title with fewer values narrows the
   pill once; nothing else moves. Departure from the mockup, which drew the settled width from a remembered hero.
-- **The app's start: never one hero and then another.** What is remembered is how the hero was last read (the user, the server
-  and Continue Watching's parameters, `jfmod-heroRead` in local storage, written on every layout), not the hero itself. As soon as
-  the app has restored its cache and signed its server in, it asks that same read again unless the cache holds it from the last
-  minute (a new build or a day off leaves none; a TV that was off holds an old one), with the ratings defaults, and then the
-  ratings of a movie at the head of the row (`utils/heroCheck.ts`, started from `ModApp.tsx`). The TV's hero chooses only from a
-  settled read (`HomeHero.tsx`), so Home draws at mount the last hero when nothing changed and the new one when something was
-  watched elsewhere; when the check has not answered by then, the hero room waits for it and the hero is drawn once. Not sped up:
-  an empty Continue Watching (the newest-title fallback is not asked early) and an episode that needs its series read.
+- **The app's start: never one hero and then another.** What is remembered is how Home was last read (the user, the server and
+  its rows' parameters, `jfmod-homeRead` in local storage, written on every layout), not the hero itself. The app's first script asks
+  that read again, whole, in one request (`GET JellyfinMod/Home/FirstScreen`, `utils/firstScreen.ts`; ip.23), and its answer is in the
+  query cache before Home mounts (`utils/homeReads.ts`). The TV's hero chooses only from a settled read (`HomeHero.tsx`), so Home
+  draws at mount the last hero when nothing changed and the new one when something was watched elsewhere; when there is no answer by
+  then, the hero room waits for its own read and the hero is drawn once. The hero gets its frame before the rows are composed
+  (`homeTab.ts`, four frames at most). The newest-title fallback is asked only while nothing in progress is known. Not sped up: an
+  episode that needs its series read.
 
 ## The Add to Library page (ds.t26)
 

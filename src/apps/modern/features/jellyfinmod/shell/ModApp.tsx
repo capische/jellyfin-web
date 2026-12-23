@@ -19,7 +19,7 @@ import JellyfinModQueryClientEventHandler from '../integration/queryClientEventH
 import WatchedHint from '../integration/watchedHint';
 import { watchOpenings } from '../integration/openingLog';
 import { watchRowScrolling } from '../integration/scrollLog';
-import { checkHero } from '../utils/heroCheck';
+import { fillHome } from '../utils/homeReads';
 import { watchHomeStands } from '../utils/homeStands';
 
 /**
@@ -42,6 +42,8 @@ installDpadModals();
 watchOpenings();
 watchRowScrolling();
 watchHomeStands();
+// The first screen's answer, asked by the app's first script (ip.23), goes where Home's readers look.
+fillHome();
 
 /**
  * The stored query cache, written when the remote is quiet (TVR14).
@@ -162,10 +164,6 @@ const ModApp = () => (
         persistOptions={{
             buster: __JF_BUILD_VERSION__,
             persister: quietPersister
-        }}
-        // A cold start (nothing restored) asks the hero's first read before Home mounts (ip.6); not awaited, so nothing waits on it.
-        onSuccess={() => {
-            checkHero();
         }}
     >
         <ApiProvider>

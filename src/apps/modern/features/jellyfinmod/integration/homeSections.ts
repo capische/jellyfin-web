@@ -12,6 +12,7 @@ import { loadResume } from 'components/homesections/sections/resume';
 import { renderComponent } from 'utils/reactUtils';
 
 import HomeMergedRow from '../components/HomeMergedRow';
+import { rememberHomeRead } from '../utils/firstScreen';
 
 /**
  * Composes the JellyfinMod Home page's sections (P7.S6).
@@ -75,6 +76,17 @@ export const composeHomeSections = async (
     // Both halves of a merged row are drawn in whichever of the two slots the user put first; the other is left
     // empty rather than removed, so the section count and ordering still match what they configured.
     const firstContinueSlot = selected.findIndex(isContinueSection);
+    const includeResume = selected.includes(HomeSectionType.Resume);
+    const includeNextUp = selected.includes(HomeSectionType.NextUp);
+    const libraryIds = (type: CollectionType) => visibleViews.filter(view => view.CollectionType === type && view.Id).map(view => view.Id!);
+    const movieLibraryIds = libraryIds(CollectionType.Movies);
+    const seriesLibraryIds = libraryIds(CollectionType.Tvshows);
+    // What the next start asks in one request (ip.23).
+    rememberHomeRead({
+        basePath: apiClient.serverAddress(), userId: apiClient.getCurrentUserId(), resume: includeResume, nextUp: includeNextUp,
+        maxDays: userSettings.maxDaysForNextUp(), rewatching: userSettings.enableRewatchingInNextUp(),
+        latest: selected.includes(HomeSectionType.LatestMedia), libraryIds: [...movieLibraryIds, ...seriesLibraryIds]
+    });
 
     await Promise.all(selected.map(async (section, index) => {
         const elem = container.querySelector<HTMLElement>(`.section${index}`);
@@ -86,8 +98,8 @@ export const composeHomeSections = async (
                 if (index === firstContinueSlot) {
                     mountRow(elem, {
                         mode: 'continue',
-                        includeResume: selected.includes(HomeSectionType.Resume),
-                        includeNextUp: selected.includes(HomeSectionType.NextUp),
+                        includeResume,
+                        includeNextUp,
                         newReleases: selected.includes(HomeSectionType.LatestMedia)
                     });
                 }
@@ -98,20 +110,8 @@ export const composeHomeSections = async (
                 const recent = document.createElement('div');
                 const releases = document.createElement('div');
                 elem.append(recent, releases);
-                mountRow(recent, {
-                    mode: 'recent',
-                    movieLibraryIds: visibleViews
-                        .filter(view => view.CollectionType === CollectionType.Movies && view.Id)
-                        .map(view => view.Id!),
-                    seriesLibraryIds: visibleViews
-                        .filter(view => view.CollectionType === CollectionType.Tvshows && view.Id)
-                        .map(view => view.Id!)
-                });
-                mountRow(releases, {
-                    mode: 'new',
-                    includeResume: selected.includes(HomeSectionType.Resume),
-                    includeNextUp: selected.includes(HomeSectionType.NextUp)
-                });
+                mountRow(recent, { mode: 'recent', movieLibraryIds, seriesLibraryIds });
+                mountRow(releases, { mode: 'new', includeResume, includeNextUp });
                 // Every other library keeps its own Latest row, unmerged, underneath.
                 const otherViews = visibleViews.filter(view =>
                     view.CollectionType !== CollectionType.Movies && view.CollectionType !== CollectionType.Tvshows);

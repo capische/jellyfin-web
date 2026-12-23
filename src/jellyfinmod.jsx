@@ -21,6 +21,8 @@ import 'apps/modern/features/jellyfinmod/integration/bundleMarker';
 import '@/lib/legacy';
 // The LG TV app's server list: restore the app's shell after a switch, before anything reads it.
 import 'apps/modern/features/jellyfinmod/shell/tvServerHandoff';
+// Home's first screen, asked while the rest of the scripts run (ip.23).
+import 'apps/modern/features/jellyfinmod/utils/firstScreen';
 
 import React from 'react';
 import { createRoot } from 'react-dom/client';

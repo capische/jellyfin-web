@@ -3,20 +3,25 @@ import * as homeSections from 'components/homesections/homesections';
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
 import { selectedTabIndex } from 'components/maintabsmanager';
+import { getUserViewsQuery } from 'hooks/api/useUserViews';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { history } from 'RootAppRouter';
 import * as userSettings from 'scripts/settings/userSettings';
+import { queryClient } from 'utils/query/queryClient';
 import { renderComponent } from 'utils/reactUtils';
 
 import HomeHero from '../components/HomeHero';
 import { heroHeight } from '../design/Hero';
 import { composeHomeSections, unmountHomeRows } from './homeSections';
 import { holdHome, homeHeld } from '../utils/homeHold';
+import { readingHero } from '../utils/homeReads';
 import { createFocusOwnership, takeNavigationFocus, topBarFocus, type FocusOwnership } from '../utils/focusOwnership';
 
 /** How long the TV's first focus waits for the hero before falling back to the first row. It looks again every frame. */
 const HERO_FOCUS_WAIT_MS = 3000;
 const HOME_FOCUS_LIMIT_MS = 10000;
+/** The frames the rows leave to a hero whose answer is in: mounted, chosen, shown (`drawTogether`), and one to spare. */
+const HERO_FRAMES = 4;
 /** Sent by the bar's logo and Home while Home is on screen (design/Bar.tsx). */
 const HOME_TOP_EVENT = 'jfmod-home-top';
 
@@ -335,7 +340,14 @@ export default class ModHomeTab {
 
         void apiClient.getCurrentUser()
             .then(async (user: { Id?: string }) => {
-                const views = await apiClient.getUserViews({}, apiClient.getCurrentUserId());
+                // The bar's own read of the libraries (`ModAppLayout`), not a second request for them.
+                const views = await queryClient.query(getUserViewsQuery(ServerConnections.getApi(apiClient.serverId()),
+                    { userId: apiClient.getCurrentUserId() }));
+                // The hero first when it can be drawn at once: its answer is here with the rows' (ip.23), and they are the longer work.
+                const reading = () => readingHero(apiClient.serverAddress(), apiClient.getCurrentUserId());
+                for (let frame = 0; this.stopHold && !reading() && frame < HERO_FRAMES; frame++) {
+                    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
+                }
                 // A resume that was superseded while the user was being fetched must not draw over the newer one.
                 if (current !== this.generation) return;
                 await composeHomeSections(sections, {

@@ -124,10 +124,32 @@ const HomeHero: FC = () => {
         enabled: !!api && !!user?.Id && lookUp.length > 0,
         staleTime: 5 * 60 * 1000
     });
+    const lookUpPending = lookUp.length > 0 && series.isPending;
+    // While the next choice is being worked out the hero keeps what it shows, so a focused Play is not unmounted. What
+    // it keeps belongs to the server and user it was chosen for: another account never sees it, even for a moment.
+    const owner = api && user?.Id ? `${api.basePath}|${user.Id}` : null;
+    const [shown, setShown] = useState<{ owner: string; choice: HeroChoice | null } | null>(null);
+    const hasShown = !!shown && shown.owner === owner;
+    // The first choice is made from what is cached, refetching or not; later ones wait for the refetches to finish. On the TV the
+    // first waits too, so an old row is never drawn and then replaced: the app's start asks the read early (`utils/firstScreen.ts`).
+    const ready = hasShown || layoutManager.tv ? continueWatching.settled : continueWatching.answered;
+    // What the user is in the middle of; `choice` null when that is nothing.
+    const watching = useMemo<Decision>(() => {
+        if (!ready) return PENDING;
+        for (const item of continueWatching.items) {
+            if (!isMovieOrEpisode(item)) continue;
+            const backdrop = backdropOf(item, series.data);
+            if (backdrop) return { pending: false, choice: { item, backdrop, inProgress: true } };
+            // An episode whose series is still being read may yet have a backdrop: wait rather than pass it over.
+            if (item.Type === BaseItemKind.Episode && !item.ParentBackdropImageTags?.length && lookUpPending) return PENDING;
+        }
+        return { pending: false, choice: null };
+    }, [continueWatching.items, ready, lookUpPending, series.data]);
     // Only when nothing is in progress does the hero fall back to the newest title, so a finished series or a movie
-    // watched to the end gives way to the freshest thing in the library. It is fetched alongside the feeds rather than
-    // after them, so a cold Home with nothing in progress still has its hero, and its Play, inside the TV first-focus
-    // window, and finishing the last in-progress title swaps the hero instead of blanking it.
+    // watched to the end gives way to the freshest thing in the library. It is a heavy read, so it is left out once there is
+    // something in progress (ip.23); until that is known it is asked beside the feeds, so a Home with nothing in progress has its
+    // hero, and its Play, inside the TV first-focus window. The hero keeps what it shows meanwhile (`shown`), so finishing the
+    // last in-progress title swaps it instead of blanking it.
     const newest = useQuery({
         queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'HomeHero'],
         queryFn: async ({ signal }) => {
@@ -159,32 +181,16 @@ const HomeHero: FC = () => {
             }
             return null;
         },
-        enabled: !!api && !!user?.Id,
+        enabled: !!api && !!user?.Id && !watching.choice,
         staleTime: 5 * 60 * 1000
     });
-    const lookUpPending = lookUp.length > 0 && series.isPending;
-    // While the next choice is being worked out the hero keeps what it shows, so a focused Play is not unmounted. What
-    // it keeps belongs to the server and user it was chosen for: another account never sees it, even for a moment.
-    const owner = api && user?.Id ? `${api.basePath}|${user.Id}` : null;
-    const [shown, setShown] = useState<{ owner: string; choice: HeroChoice | null } | null>(null);
-    const hasShown = !!shown && shown.owner === owner;
-    // The first choice is made from what is cached, refetching or not; later ones wait for the refetches to finish. On the TV the
-    // first waits too, so an old row is never drawn and then replaced: the app's start asks the read early (`checkHero`, ip.6).
-    const ready = hasShown || layoutManager.tv ? continueWatching.settled : continueWatching.answered;
     const decision = useMemo<Decision>(() => {
-        if (!ready) return PENDING;
-        for (const item of continueWatching.items) {
-            if (!isMovieOrEpisode(item)) continue;
-            const backdrop = backdropOf(item, series.data);
-            if (backdrop) return { pending: false, choice: { item, backdrop, inProgress: true } };
-            // An episode whose series is still being read may yet have a backdrop: wait rather than pass it over.
-            if (item.Type === BaseItemKind.Episode && !item.ParentBackdropImageTags?.length && lookUpPending) return PENDING;
-        }
+        if (watching.pending || watching.choice) return watching;
         if (newest.isPending) return PENDING;
         const fallback = newest.data;
         const backdrop = fallback && backdropOf(fallback);
         return { pending: false, choice: fallback && backdrop ? { item: fallback, backdrop, inProgress: false } : null };
-    }, [continueWatching.items, ready, lookUpPending, newest.data, newest.isPending, series.data]);
+    }, [watching, newest.data, newest.isPending]);
     useEffect(() => {
         if (!owner) setShown(null);
         else if (!decision.pending) setShown({ owner, choice: decision.choice });

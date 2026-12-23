@@ -14,7 +14,8 @@ import { useApi } from 'hooks/useApi';
 import * as userSettings from 'scripts/settings/userSettings';
 import type { ItemDto } from 'types/base/models/item-dto';
 
-import { continueWatchingKey, nextUpCutoff, readContinueWatching, rememberHeroRead } from '../utils/heroCheck';
+import { nextUpCutoff } from '../utils/firstScreen';
+import { continueWatchingKey, readContinueWatching } from '../utils/homeReads';
 
 interface ContinueWatchingOptions {
     includeResume?: boolean;
@@ -86,12 +87,7 @@ export const useContinueWatching = ({ includeResume = true, includeNextUp = true
     const serverEnabled = !!api && !!user?.Id && (includeResume || includeNextUp);
     const server = useQuery({
         queryKey: continueWatchingKey(api?.basePath, user?.Id, serverParams),
-        queryFn: async ({ signal }) => {
-            const items = await readContinueWatching(api!, serverParams, signal);
-            // How it was asked, so the next cold start can ask it again before Home mounts (`checkHero`, ip.6).
-            rememberHeroRead({ basePath: api!.basePath, userId: user!.Id!, params: serverParams, maxDays });
-            return items;
-        },
+        queryFn: ({ signal }) => readContinueWatching(api!, serverParams, signal),
         enabled: serverEnabled,
         retry: false
     });

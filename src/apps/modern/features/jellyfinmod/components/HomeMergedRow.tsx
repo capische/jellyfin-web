@@ -17,6 +17,7 @@ import type { BrowseRow } from '../types/browse';
 import { Cell, CellSkeleton } from '../design/Cell';
 import { Root } from '../design/Root';
 import { Section } from '../design/Section';
+import { startWatchingKey } from '../utils/homeReads';
 import LibraryCast from './LibraryCast';
 
 interface ContinueProps {
@@ -112,7 +113,7 @@ const RecentRow: FC<RecentProps> = ({ movieLibraryIds, seriesLibraryIds }) => {
     // The plugin builds the row and keeps it per user (nr.t5), with the same reads, filters and order as below; any failure (an
     // older plugin's 404 included) builds it here, as before.
     const server = useQuery({
-        queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'HomeRecent', 'Server', libraryIds],
+        queryKey: startWatchingKey(api?.basePath, user?.Id, libraryIds),
         queryFn: async ({ signal }) => (await api!.axiosInstance.get<{ Items?: ItemDto[] }>(api!.basePath + '/JellyfinMod/Home/StartWatching', {
             signal, params: { libraryIds: libraryIds.join(',') },
             headers: api!.authorizationHeader ? { Authorization: api!.authorizationHeader } : undefined

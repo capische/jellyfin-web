@@ -305,6 +305,13 @@ them first and builds the row itself, as before, only when the read fails (an ol
   are read. Each one's Latest (16, grouped as `/Items/Latest` groups, played left out when the user hides them, placeholders left
   out), only what has a file (a series or season with no episode file but placeholders is left out), newest added first, one card
   per title (its TMDB, TVDB or IMDb id) and per series, the first 24. A bad id is 400.
+- `GET /JellyfinMod/Home/FirstScreen` with the parameters of the two rows and `latest=true|false` (whether Home shows its Latest Media
+  section): what Home's first screen needs in one answer (ip.23), asked by the app's first script. `publicInfo`, `systemInfo`, `user` and
+  `views` are `/System/Info/Public`, `/System/Info`, `/Users/{id}` and `/UserViews` of the caller; `continueWatching`, `startWatching` and
+  `newReleases` (`limit=0&upcoming=true`) are the rows as their own requests answer them, from the same kept answers; `ratingsDefaults` is
+  `Ratings/Defaults`; `ratings` is `{itemId, answer}`, the first title of Continue Watching that plays with its `Ratings/Items/{id}`. The
+  rows are read side by side; one not ready within 0.4 s is left out, still finishes and is kept for its own request. The user's display
+  preferences are not in it: only Jellyfin's own controller answers them. `Server-Timing` names each row's hit or miss.
 
 Continue Watching is dropped on every user-data save of that user, a progress report included, so a new resume position shows on
 the next load (a progress report builds nothing ahead, as playback reports every few seconds). A movie's change drops these two

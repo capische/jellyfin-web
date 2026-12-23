@@ -3611,7 +3611,63 @@ LG TV, the Codex review. What follows is the record of the earlier forms.
 **ip.23 One request, and a page built ahead, 2026-12-23: approved by the user, in five steps** ("Yes, build all steps and deploy to staging"; Codex Astra's
 answer in the workspace's `reviews/tv-one-request/ANSWER.md`). 1: the TV's opening report times each step that measures the page and tells the first
 two openings after a start whatever they took. 2: Home's hero asks for its picture at the screen's width, at the title page's own address. 3: one title
-tree, built while its card is selected. 4: one request for Home's first screen. 5: one request for a title. Steps 1 to 3 built (not accepted).
+tree, built while its card is selected. 4: one request for Home's first screen. 5: one request for a title. Steps 1 to 4 built (not accepted).
+
+**ip.23 step 4, one request for Home's first screen, 2026-12-23: built (not accepted), gate 1.** Web `perf/one-tree`, plugin `perf/one-request`. Home
+could not draw before six reads had been answered one after another: the server's public information, its information (which checks the token), the
+user, their display preferences, their libraries, the rows. The app's first script now asks `GET JellyfinMod/Home/FirstScreen` ([API.md](API.md)) with
+the sign-in this browser keeps and how Home was last read, and the display preferences beside it, while the other scripts still run
+(`utils/firstScreen.ts`); the sign-in's three reads take their part of the answer in place of a request, and the rest is in the query cache
+before Home mounts (`utils/homeReads.ts`, in place of ip.6's `heroCheck.ts`). A part that is missing, or one later than a second, is asked as before;
+with no answer at all (an older plugin, one still starting) Continue Watching and the ratings' defaults are asked by themselves at once, as ip.6 did.
+A hero whose answer is in gets its frame before the rows are composed. No upstream file is changed; no answer is kept in the browser beyond
+the query cache it already had.
+
+What Home asked at a start on the TV (32, six of them `config.json`, of which one leaves the browser): needed for the first screen and now in the
+one answer: public and private information, the user, the libraries, Continue Watching, New Releases (Continue Watching's placeholders wait for it),
+the ratings' defaults, the hero's ratings, and Start Watching, the next row. Asked twice, now once: the public information, the libraries. Needless with
+something in progress, no longer asked once Continue Watching is in at mount (from the second start on): the newest 200 titles for the hero, and the
+episode check of the first. Left as they were: the capabilities,
+Health, Branding, Active Recordings and, once Home stands (ip.11), the queue, the notifications, Quick Connect, SyncPlay, the titles without a file
+and the cast.
+
+Local alpha's server, the build before (`2b052144f5`) and this one in turn, a kept browser profile ten minutes older at every start, Playwright
+Chromium, 4 to 10 starts each, medians in ms from the start of the page, before → after. The delay is added to every answer by the local port, for a TV's
+network and a Pi's time.
+
+| | Bar | Hero, Play | First row | Last picture | API requests |
+|---|---|---|---|---|---|
+| TV 6× | 884 → 823 | 999 → **966** | 1127 → **1035** | 1148 → 1054 | 32 → 20 |
+| TV 20× | 2838 → 2739 | 3448 → **3290** | 3779 → **3577** | 3834 → 3629 | 33 → 21 |
+| TV 6×, 80 ms delay | 1238 → 818 | 1333 → **960** | 1501 → **1027** | 1519 → 1043 | 33 → 20 |
+| TV 20×, 80 ms delay | 3133 → 2722 | 3579 → **3312** | 4104 → **3610** | 4160 → 3659 | 33 → 21 |
+| Computer 6× | 894 → 831 | 1001 → 984 | 1171 → 1062 | 1198 → 1078 | 32 → 20 |
+| Computer 20× | 2993 → 2895 | 3612 → 3427 | 4027 → 3752 | 4063 → 3841 | 32 → 20 |
+| Computer 6×, 80 ms delay | 1272 → 842 | 1382 → 990 | 1597 → 1069 | 1614 → 1099 | 32 → 20 |
+| Phone 6×, 80 ms delay | 1349 → 902 | 1442 → 1056 | 1605 → 1115 | 1631 → 1131 | 33 → 21 |
+| TV 6×, 80 ms delay, no kept query cache | 1410 → 825 | 1321 → 969 | 1476 → 1014 | 1483 → 1041 | 33 → 20 |
+| The same, nothing in progress, one library (3 starts) | 1405 → 797 | 1475 → 1065 | 1626 → 945 | 1630 → 955 | 34 → 24 |
+| TV 6×, the endpoint answering 404 | 885 → 855 | 1030 → 1013 | 1128 → 1091 | 1147 → 1113 | 32 → 30 |
+| TV 20×, the endpoint answering 404 | 2813 → 2774 | 3409 → 3348 | 3739 → 3658 | 3851 → 3718 | 33 → 31 |
+| TV 6×, 80 ms delay, the endpoint answering 404 | 1234 → 1135 | 1329 → 1224 | 1512 → 1393 | 1539 → 1410 | 33 → 30 |
+
+Tried on the way: the duplicates dropped with nothing asked early, hero 1021 → 1148 and row 1126 → 1081 at TV 6×; the same reads asked early side
+by side instead of in one answer, within 25 ms of it with 28 requests, so most of the gain is the early asking. The server's time on this Mac: 115 to
+142 ms with every row built anew after a restart (68 database commands), 5 to 20 ms from the kept rows (19; the same reads apart 47, with the hero's
+newest titles 12 more). Not measured on the Pi.
+
+A title opened from Home has its first frame as before (rested, TV 20×: series 72 → 72 ms, movie 68 → 72; TV 6× 26 → 23, 27 → 26). The keys along the
+rows at 20×, every 640 to 800 ms, 144 presses each, to their paint: median 27 → 27, p90 55 → 55, longest 80 → 91. Back to Home on the TV 45 → 43 ms; on
+the computer at 6× the hero is shown 26 ms later (91 → 117) and the row as before (**open**). An answer slower than a second holds the sign-in for that
+second (**open**). The first start after the update has nothing remembered to ask with and starts as before. Now the scripts are what a start waits for:
+the answer is there at 0.2 s, the bar at 0.8 (TV 6×).
+
+Checked on alpha in Chromium and real Chrome: TV, computer and phone; the endpoint failing (500, 404, 401), slow and with parts missing; an ended
+session; automatic sign-in off; sign-out and another user, who may see one library and has nothing in progress; an episode watched and a Home section
+changed elsewhere; the last title in progress finished while Home is open. Each part equals its own request's answer for an administrator and for that
+user. Home's pixels are the same as before (TV and computer dark and light, phone dark). Real Chrome asks the user a second time, before and after: its
+cast player does, upstream's own. Suites on the Mac: Phase 0 and 1 smoke (a first-screen scenario is new), Phase 9 ratings. Not run: the LG TV, the Pi,
+the tablet, an episode whose series must be read for its picture, the Codex review.
 
 **ip.23 step 3, one title page built ahead, 2026-12-23: built (not accepted), gate 1.** Web `perf/one-tree`. The first frame's own React root is gone:
 `TitlePage` draws the press and the finished page, and upstream's view comes to it late. A card at rest has its page built in idle time (0.618 s after

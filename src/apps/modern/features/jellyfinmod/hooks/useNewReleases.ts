@@ -5,6 +5,7 @@ import globalize from 'lib/globalize';
 import { useApi } from 'hooks/useApi';
 import type { ItemDto } from 'types/base/models/item-dto';
 
+import { newReleasesKey } from '../utils/homeReads';
 import { seriesEpisodePath, seriesSeasonPath } from '../utils/entryLinks';
 
 /** One New Releases card (NEW-RELEASES.md §3): a season out in full, or the latest aired episode not on disk. */
@@ -103,7 +104,7 @@ export const seriesIdsOf = (card: NewReleaseCard) => (card.seriesIds?.length ? c
 export const useNewReleases = (enabled = true) => {
     const { api, user } = useApi();
     return useQuery({
-        queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'NewReleases'],
+        queryKey: newReleasesKey(api?.basePath, user?.Id),
         queryFn: async ({ signal }) => (await api!.axiosInstance.get<NewReleases>(api!.basePath + '/JellyfinMod/Home/NewReleases', {
             signal, params: { limit: 0, upcoming: true },
             headers: api!.authorizationHeader ? { Authorization: api!.authorizationHeader } : undefined
