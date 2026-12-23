@@ -347,7 +347,12 @@ export interface BrowseSeason {
     episodes?: SeriesEpisode[];
     seasons: { number: number; count: number }[];
     open: (season: number) => void;
+    /** Another season is being read: the row still shows the one before it, which takes no focus and no press. */
+    waiting: boolean;
 }
+
+/** The row of a season on its way out (`BrowseSeason.waiting`): not in TypeScript's or React's own attributes yet. */
+const heldRow = (series: { browse?: BrowseSeason }) => (series.browse?.waiting ? { inert: '' } : undefined);
 
 /** TMDB's episodes of one season as the row's cards (ds.t26), with each one's TMDB page. */
 export const tmdbSeasonEpisodes = (episodes: EntryEpisode[], ratings: Record<string, number> | null | undefined, page: (season: number, number: number) => string, fallback?: string): SeriesEpisode[] =>
@@ -1299,7 +1304,7 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
                 else setStart(episodes.findIndex(episode => episode.season === item.number));
             }}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
         </Menu>}
-        <div ref={row} className='erail' data-first={first} onTouchStart={event => { swipeFrom.current = event.touches[0].clientX; }} onTouchEnd={swipe}>
+        <div ref={row} className='erail' data-first={first} {...heldRow(series)} onTouchStart={event => { swipeFrom.current = event.touches[0].clientX; }} onTouchEnd={swipe}>
             {shown.map((episode, offset) => {
                 const index = first + offset;
                 return <EpisodeCard key={episode.key} episode={index === selectedIndex ? selected ?? episode : episode} selected={index === selectedIndex} boundary={false}
@@ -1532,7 +1537,7 @@ const EpisodeStripRow: FC<{ series: SeriesModel }> = ({ series }) => {
             }}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
         </Menu>}
         <div ref={frame} className='jfmod-epFrame'>
-            <div ref={rail} className='erail focuscontainer-x'>
+            <div ref={rail} className='erail focuscontainer-x' {...heldRow(series)}>
                 {episodes.map((episode, index) => <EpisodeCard key={episode.key} episode={index === selectedIndex ? series.selected ?? episode : episode} selected={index === selectedIndex} boundary={false}
                     onSelect={() => choose(index)}
                     onDownload={series.canAcquire && !episode.hasFile && !episode.airs && episode.entryEpisode && !inFlight(episode) ?
@@ -1629,7 +1634,7 @@ const EpisodeSlider: FC<{ series: SeriesModel }> = ({ series }) => {
                 else jump(item.number);
             }}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
         </Menu>}
-        <div ref={strip} className='erail' onScroll={sync}>
+        <div ref={strip} className='erail' onScroll={sync} {...heldRow(series)}>
             {episodes.map((episode, index) => <EpisodeCard key={episode.key} episode={index === selectedIndex ? series.selected ?? episode : episode} selected={index === selectedIndex}
                 boundary={index > 0 && episodes[index - 1].season !== episode.season} onSelect={() => choose(index)}
                 onDownload={series.canAcquire && !episode.hasFile && !episode.airs && episode.entryEpisode && !inFlight(episode) ?

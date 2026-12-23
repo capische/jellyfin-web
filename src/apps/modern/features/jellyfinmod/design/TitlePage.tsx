@@ -979,7 +979,8 @@ export const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: 
                 }
                 if (element.closest('.actbar')) return tracks() ?? more() ?? first('.jfmod-epRow .spill') ?? selected();
                 if (element.closest('.gpk')) return more() ?? first('.jfmod-epRow .spill') ?? selected();
-                if (element.closest('.jfmod-epRow .spill')) return selected();
+                // Another season on its way: the ring waits on the season pill for its episodes (`BrowseSeason.waiting`).
+                if (element.closest('.jfmod-epRow .spill')) return first('.jfmod-epRow .erail[inert]') ? element : selected();
                 // A movie has no season pill: Down from "more" goes on as the D-pad finds it (Cast).
                 if (element === more()) return first('.jfmod-epRow .spill') ?? selected();
                 return null;

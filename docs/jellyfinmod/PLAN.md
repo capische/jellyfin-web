@@ -3610,6 +3610,12 @@ back and opening again draws no effect; a missing picture leaves none hidden. Pa
 turn: series 1416 → 1377 ms, movie 1465 → 1417 ms, first frame 343 → 361 and 217 → 229 ms, all within their ranges. Home's hero keeps
 its own fade on the TV and none on the computer. Not run: the LG TV, real Chrome, the light theme, the phone's fades, the Codex review.
 
+**Codex Astra review of the staging preview, 2026-12-22, findings 13 to 23: built (not accepted).** Nothing looks different but 15's
+words and 21. Web and plugin `fix/astra-review-1222`; findings 1 to 12 (disk space) are fixed apart.
+
+- **13, ds.t26:** choosing a season on the Add to Library page holds the old season's cards (no focus, no press) until the new ones
+  are in. Before, Down on the TV entered a card that then went, which left the remote with no focus or in Cast.
+
 ## ss — the player's subtitles menu and appearance (2026-12-15)
 
 The player's Subtitles list, the Size and Color of a subtitle in it, the second subtitle (Dual Subtitles) and the Subtitle

@@ -422,7 +422,8 @@ the phone head's; nothing new is drawn.
   by* or *Created by* and *Starring*, names not linked.
 - **A series:** the season pill and the episode row (`EpisodeStrip`, `useSeriesEpisodes(undefined, browse)`) on the first season
   TMDB has episodes for (regular seasons first, Specials last). The pill lists every season with episodes; choosing one reads
-  that season (one `Discover/Title?season=N` per season shown, the last kept on screen while the next is read). While the first
+  that season (one `Discover/Title?season=N` per season shown, the last kept on screen while the next is read; its
+  cards take no focus and no press meanwhile, and Down on the TV stays on the season pill until the new ones are in). While the first
   is read the loading row holds the room and the hero is already drawn. Cards carry no file mark; on a computer a card's title
   opens the episode's TMDB page; OK on the TV selects only.
 - **Below:** **Cast** (TMDB's billed actors, the character under the name) and **About ⟨title⟩** (Directed or Created by,

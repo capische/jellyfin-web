@@ -87,7 +87,8 @@ const useBrowseSeason = (api: Api, metadata: TmdbMetadata, serverId: string): { 
     const episodes = useMemo(() => answer && tmdbSeasonEpisodes(answer.episodes ?? [], answer.metadata.episodeRatings,
         (number, episode) => '#' + getTmdbPath('series', metadata.tmdbId, serverId, number, episode), getTmdbImage(metadata.backdropPath, 'w300')),
     [answer, metadata.tmdbId, metadata.backdropPath, serverId]);
-    const browse = useMemo(() => (series ? { episodes, seasons, open: setChosen } : undefined), [series, episodes, seasons]);
+    const waiting = read.isPlaceholderData;
+    const browse = useMemo(() => (series ? { episodes, seasons, open: setChosen, waiting } : undefined), [series, episodes, seasons, waiting]);
     return { browse, loading: series && read.isPending };
 };
 
