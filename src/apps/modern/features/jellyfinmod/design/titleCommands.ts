@@ -91,19 +91,17 @@ const play = (item: BaseItemDto, version: BaseItemDto | undefined, fromStart: bo
 
 /**
  * What an episode's page does its own way (ds.t29): its row can have moved on before upstream's hidden selects, so the file shown and
- * the start are the row's (`version` when that file is an item of the episode's own), and More waits until the page's menu items are the
+ * the start are the row's (`version` when that file is an item of the episode's own, `unsure` while which file it is waits for a read), and More waits until the page's menu items are the
  * shown episode's, then says which file that is and whether the page still shows it.
  */
-export interface RowCommands { version?: string; fromStart: () => void; ready: () => Promise<{ source?: string; stands: () => boolean }>; another?: (opener: HTMLElement) => void }
+export interface RowCommands { version?: string; unsure: boolean; fromStart: () => void; ready: () => Promise<{ source?: string; stands: () => boolean }>; another?: (opener: HTMLElement) => void }
 
 /** Upstream's `onMoreCommandsClick` and `getContextMenuOptions`: the shown version read again, its menu, and what follows. */
 const showMore = (item: BaseItemDto, opener: HTMLElement, view?: HTMLElement, row?: Awaited<ReturnType<RowCommands['ready']>>) => {
     const client = ServerConnections.getApiClient(item.ServerId!);
     if (!client) return;
     const shown = (row ? row.source : choiceIn(item, view).mediaSourceId) || item.Id!;
-    const here = row ? titleVisit(item.Id, item.ServerId) : pressedOn(item, view);
-    // A page's visit goes on as its row moves; the menu is of the episode and the file it was pressed for.
-    const stands = () => here() && row?.stands() !== false;
+    const stands = row?.stands ?? pressedOn(item, view);
     Promise.all([client.getItem(client.getCurrentUserId(), shown), client.getCurrentUser()]).then(([selected, user]) => {
         if (!stands()) return;
         return itemContextMenu.show({

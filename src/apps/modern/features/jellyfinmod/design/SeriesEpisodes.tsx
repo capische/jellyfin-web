@@ -569,6 +569,17 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
         // The episodes could not be read: this press asks for them again.
         if (failed) refetchNatives().catch(() => undefined);
     }, [pageId, serverId, live, failed, refetchNatives]);
+    // The episode the remote is on, ahead of the page, and the file chosen for it, as they are when asked.
+    const now = useRef({ key: baseSelected?.key, tracksOf });
+    now.current = { key: baseSelected?.key, tracksOf };
+    /** What is pressed on an episode and waits for a read runs only if the viewer is then still here, on the same episode and file. */
+    const pressedOn = useCallback((episode: SeriesEpisode) => {
+        const here = titleVisit(pageId, serverId);
+        const at = () => live.get() ?? now.current.key;
+        const source = () => now.current.tracksOf(episode)?.source;
+        const [key, from] = [at(), source()];
+        return () => here() && at() === key && source() === from;
+    }, [pageId, serverId, live]);
     const startKey = baseSelected?.key;
     const play = useCallback((episode: SeriesEpisode, fromStart = false) => {
         if (!episode.item?.Id) return;
@@ -582,17 +593,17 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
         let source = Promise.resolve(episode.item);
         if (sourceId && api) {
             source = sameItemId(file?.Id, sourceId) ? Promise.resolve(file!) :
-                getLibraryApi(api).getItem({ itemId: sourceId, userId }).then(response => response.data);
+                queryClient.query(episodeItemQuery(api, userId, sourceId));
         }
         // The file's own read failing is a failed start too (the start itself reports its own, `withPlaybackStart`).
-        const here = titleVisit(pageId, serverId);
-        void source.then(playing => here() && playbackManager.play({ ids: [itemId], serverId,
+        const stands = pressedOn(episode);
+        void source.then(playing => stands() && playbackManager.play({ ids: [itemId], serverId,
             startPositionTicks: !fromStart && partWay(playPercent(playing)) ? playing.UserData?.PlaybackPositionTicks ?? 0 : undefined,
             mediaSourceId: sourceId, audioStreamIndex: own?.audio, subtitleStreamIndex: own?.subtitle }), error => {
-            if (here()) reportPlaybackFailure(error);
+            if (stands()) reportPlaybackFailure(error);
             throw error;
         }).catch(console.error);
-    }, [api, userId, pageId, serverId, tracksOf, file, settling, startKey, playWhenKnown]);
+    }, [api, userId, serverId, tracksOf, file, settling, startKey, playWhenKnown, pressedOn]);
     useEarlyPlay(early, pending, natives.error, { episodes, live, play, openingKey: episodes[startIndex(episodes, start.chosen, start.inSeason)]?.key });
     const refetch = detail.refetch;
     const download = useCallback((episode: SeriesEpisode, opener: HTMLElement) => {
@@ -612,7 +623,7 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
         window.location.hash = seasonPath(opened, all, season);
     } } : undefined), [opened, all]);
     return { episodes, selected, selectedIndex, select, live, play, download, canAcquire, active: episodes.length > 0, loading,
-        showsPlay: !!selected?.hasFile, tracks, setTracks, pending, failed, playWhenKnown, browse: browse ?? seasonList,
+        showsPlay: !!selected?.hasFile, tracks, setTracks, pending, failed, playWhenKnown, pressedOn, browse: browse ?? seasonList,
         /** The selected episode's own item, which its page is: the version the page was opened by, where it was. */
         itemId: versionOpened(baseSelected, start.chosen) ?? baseSelected?.native?.Id ?? '',
         /** An episode's page is the selected episode's: its card's name is no link of its own. */

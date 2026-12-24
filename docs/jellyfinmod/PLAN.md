@@ -3676,6 +3676,8 @@ follow; 9, a seek into a gap between two seekable ranges; 10, the two lists abov
 own library, where its item has moved to another.
 *The player's seek*: frame by frame on a paused video, two quick presses go two frames on.
 *A row's follow* changes only the address of its own page: a cast member opened just after a move opens, where the follow had taken the address back.
+*One check for a press that waits* (`pressedOn` in `SeriesEpisodes.tsx`): Play and More run only while the viewer is on the same page, episode (the ring's, ahead of the page) and file. Watched and Favourite
+are the file's Play would start, the row's own start included, and off until it is read and while two files leave that open.
 
 **ip.23, the Codex review's findings on steps 1 to 4 and what they touch, 2026-12-23: fixed (not accepted).** The workspace's
 `reviews/codex-1223/3-web-speed.findings.md`; all thirteen were real, and each was made to happen in a browser before its fix. 1: the early

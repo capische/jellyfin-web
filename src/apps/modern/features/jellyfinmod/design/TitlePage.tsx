@@ -1325,13 +1325,14 @@ const useOwnUserData = (root: React.RefObject<HTMLElement>, item: BaseItemDto | 
 
 /**
  * The chosen version's own item: another file of a movie or an episode is an item of its own, with its own resume point, watched and favourite
- * state, which the head shows and changes. None when that is the page's item; `unread` until it is read, and when that failed.
+ * state, which the head shows and changes. None when that is the page's item; `unread` until it is read, and when that failed, and
+ * while it is `unsure` which file it is.
  */
-const useVersion = (root: React.RefObject<HTMLElement>, item: BaseItemDto | undefined, sourceId: string | null | undefined) => {
+const useVersion = (root: React.RefObject<HTMLElement>, item: BaseItemDto | undefined, sourceId: string | null | undefined, unsure = false) => {
     const { api, user } = useApi();
     const other = item && sourceId && !sameItemId(sourceId, item.Id) ? sourceId : '';
     const version = useOwnUserData(root, useQuery(episodeItemQuery(api, user?.Id ?? '', other)).data);
-    return { version, unread: !!other && !version };
+    return { version, unread: unsure || (!!other && !version) };
 };
 
 /**
@@ -1404,19 +1405,25 @@ const useRowEpisode = (view: HTMLElement, root: React.RefObject<HTMLElement>, se
         }, moving ? FOLLOW_MS : 0);
         return () => clearTimeout(timer);
     }, [view, root, drawn, onScreen, address, id, settled, read]);
-    const { play, download, canAcquire } = series;
+    const { play, download, canAcquire, pressedOn, tracks } = series;
     // The file its Video control shows, once it is this episode's.
     const { source: file, isPlaceholderData } = useEpisodeSource(series, !!episode);
     const source = isPlaceholderData ? undefined : file?.Id ?? undefined;
+    // A combined file's watched state is not this episode's. Of its own files the one Play would start: chosen, or the row's own start,
+    // before the files are read; this device's of several only then.
+    const own = !episode?.sourceId && !episode?.borrowedItem;
+    const version = own ? source ?? tracks?.source : undefined;
+    const unsure = own && !version && (episode?.entryEpisode?.versions?.length ?? 0) > 1;
     const latest = useRef({ address, source });
     latest.current = { address, source };
     const row = useMemo<RowCommands | undefined>(() => (episode ? {
-        // A combined file's watched state is not this episode's.
-        version: episode.sourceId || episode.borrowedItem ? undefined : source,
+        version,
+        unsure,
         fromStart: () => play(episode, true),
         another: canAcquire && episode.hasFile && episode.entryEpisode ? opener => download(episode, opener) : undefined,
         // Its More holds the page's own items (the versions, Keep, Remove After Watching), which come as the page follows.
         ready: async () => {
+            const same = pressedOn(episode);
             const here = () => latest.current.address === address && !view.classList.contains('hide');
             if (!settled && address) {
                 const next = await queryClient.query(episodeItemQuery(api, userId, id));
@@ -1424,10 +1431,9 @@ const useRowEpisode = (view: HTMLElement, root: React.RefObject<HTMLElement>, se
                 if (!here() || !followEpisode(view, address, next)) throw new Error('The page shows another episode.');
                 await frames();
             }
-            const shown = latest.current.source;
-            return { source: shown, stands: () => here() && latest.current.source === shown };
+            return { source: latest.current.source, stands: same };
         }
-    } : undefined), [view, api, userId, id, episode, address, settled, source, play, download, canAcquire]);
+    } : undefined), [view, api, userId, id, episode, address, settled, version, unsure, play, download, canAcquire, pressedOn]);
     // The last episode's download, notices and retention keep their room, unseen, until the page has followed the row.
     return { episode, item, settled, row, late: settled ? undefined : 'jfmod-behind' };
 };
@@ -1629,7 +1635,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     // Such a page stands from the press (ip.23): its shapes until each part is known, and nothing of it is ever hidden.
     const redesign = (part || redesignedPage(type)) && (!here || !!environment.item);
     // The file chosen in the head's Video list, which draws the page again (`change` above); an episode row's page knows its own.
-    const version = useVersion(ref, item, chosenFile(view, type, item, shown, row));
+    const version = useVersion(ref, item, chosenFile(view, type, item, shown, row), row?.unsure);
     const headItem = version.version ?? item;
     // Upstream's plain track line stands only until the page's own takes its place: a list opened on it would close by itself (ip.7).
     const tracksFinal = useTracksFinal(view, model.tracks.length > 0);

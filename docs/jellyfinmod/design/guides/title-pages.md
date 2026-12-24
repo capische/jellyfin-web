@@ -230,7 +230,8 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
 **An episode with several files.** Its page, or a series' page, opened by another version's own id (Continue Watching lists the version being
 watched) keeps that version for Play, the progress, the tracks, Watched, Favourite and More, and its address; opened by the episode's own id it
 starts on the version the viewer is part-way through, else on the device's copy (`startsWith` in `SeriesEpisodes.tsx`). A file chosen in the
-Video list goes before both. More opens for the episode and the file it was pressed on, or not at all once the page shows another.
+Video list goes before both. ✓ and ♥ are off until the file Play would start is known and read. Play and More that wait for a read run for
+the episode and the file they were pressed on, or not at all once the ring or the Video list is on another (`pressedOn`).
 
 **Status: approved by the user 2026-12-22 ("Yes, build the Season and Episode pages", mockup workspace
 `reviews/season-episode/mockup`); built, not accepted, gate 1 (computer and TV, dark). The phone and the touch tablet keep the older
