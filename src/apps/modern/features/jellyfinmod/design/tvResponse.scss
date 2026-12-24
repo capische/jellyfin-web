@@ -69,7 +69,7 @@
 // Left or Right on the TV's episode row moves it on transforms and opacity only (TVR29 and TVR30, the user 2026-12-13;
 // title-pages.md): the cards take their sizes at once (`data-jfmod-glide` for a single press, set by `useRowSlide`;
 // `data-jfmod-held` for a held run), with no `width` transition to lay out and paint on every frame, and a single press's
-// 0.486 s glide is drawn from script (`glideCards` in SeriesEpisodes.tsx): the cards move, a still scales from its top left
+// 0.3 s glide is drawn from script (`glideCards` in SeriesEpisodes.tsx): the cards move, a still scales from its top left
 // corner with its corner marks scaled back, the caption rides the still's foot, and the selected band takes the still's width
 // with its lines scaled back, clipped at its own edge. The ring's fade is an overlay's opacity (`fadeRing`), the still's own
 // ring off while it runs. A pointer's click, which moves no row, keeps the cards' own transition (titleTop.scss).
@@ -95,8 +95,17 @@
     &[data-jfmod-glide] .cell,
     &[data-jfmod-held] .cell { transition: none; }
 
+    // A single press: the band's tint and its words are there in φ⁻⁴ s, before the row has come to rest, so a name can be read on
+    // every press (the user, 2026-12-24). The card sliding out keeps its caption as it was.
+    .cell .capt {
+        animation-duration: 0.146s;
+        animation-timing-function: ease-out;
+    }
+
+    .cell.jfmod-ghost .capt { animation: none; }
+
     // Left or Right held (fix round 2, TVR18; `useTvKeys` sets the attribute for the run and one glide's length after it): the
-    // ring moves at once, so a caption takes its place with no 0.486 s fade on every repeat. A single press keeps the glide.
+    // ring moves at once, so a caption takes its place with no fade on every repeat. A single press keeps the glide.
     // The fade keeps its name and loses only its length, so nothing fades again when the attribute goes. The row itself slides
     // one card in φ⁻⁴ s (0.146 s) on its transform, from script (`useRowSlide`; TVR19, the user 2026-12-12), so nothing here
     // is laid out for it.
