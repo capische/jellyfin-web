@@ -357,6 +357,8 @@ const SECONDARY_TEXT_TRACK_INDEX = 1;
 const SEEK_SETTLE_MS = 3000;
 /** Closer than this, in seconds, two positions are one place (right and left again), but for the rounding to ticks; a frame is more. */
 const SAME_PLACE = 0.001;
+/** Two reports of a playing video closer than this, in seconds, are playback going on, not a late report of another seek. */
+const PLAYS_ON = 1;
 
 /**
  * Where a seek to `time` can end: inside what the element can seek in, else inside its length.
@@ -552,8 +554,8 @@ export class HtmlVideoPlayer {
     /**
      * A seek the element has not caught up with: a TV goes on reporting the position before it for a moment, above all when a
      * paused video is played on. `left` are that position and those of the seeks this one took over from, which it may report too;
-     * `since` is when it first did, since a paused video reports nothing.
-     * @type {{ left: number[], to: number, since?: number } | null}
+     * `since` is when it first did, since a paused video reports nothing; `there` once the last report was the target's.
+     * @type {{ left: number[], to: number, since?: number, there?: boolean } | null}
      */
     #seek = null;
 
@@ -1279,12 +1281,15 @@ export class HtmlVideoPlayer {
      * @param time {number}
      */
     #settledTime(time) {
+        const last = this.#reportedTime;
         this.#reportedTime = time;
         const seek = this.#seek;
         if (!seek) return time;
         seek.since ??= performance.now();
         const others = seek.left.filter(old => Math.abs(old - seek.to) >= SAME_PLACE);
-        const reached = others.every(old => Math.abs(time - seek.to) < Math.abs(time - old));
+        const playsOn = seek.there && !this.#mediaElement?.paused && Math.abs(time - last) < PLAYS_ON;
+        const reached = playsOn || others.every(old => Math.abs(time - seek.to) < Math.abs(time - old));
+        seek.there = reached;
         const waiting = performance.now() - seek.since < SEEK_SETTLE_MS;
         if (!waiting || (reached && others.length === seek.left.length)) this.#seek = null;
         return waiting && !reached ? seek.to : time;

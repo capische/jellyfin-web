@@ -340,8 +340,10 @@ type LiveSelection = ReturnType<typeof createLiveSelection>;
  */
 const EVENTED_MS = 60_000;
 
+/** `MediaSourceCount` comes with an episode of several files only (`useRowEpisode` in `TitlePage.tsx`). */
+const LIST_FIELDS = [ItemFields.PrimaryImageAspectRatio, ItemFields.MediaSourceCount];
 const readEpisodes = async (api: Api, userId: string, seriesId: string, signal: AbortSignal) =>
-    (await getShowApi(api).getEpisodes({ seriesId, userId, fields: [ItemFields.PrimaryImageAspectRatio] }, { signal })).data.Items ?? [];
+    (await getShowApi(api).getEpisodes({ seriesId, userId, fields: LIST_FIELDS }, { signal })).data.Items ?? [];
 
 /** A series' episodes as Jellyfin has them; a series' card selected reads them ahead (`titlePreload.ts`, ip.17). */
 export const seriesEpisodesQuery = (api: Api | undefined, userId: string, seriesId: string) => queryOptions({
@@ -386,7 +388,7 @@ export const prefetchSeries = (api: Api, userId: string, page: BaseItemDto, path
     const own = openingNow();
     // At once, before the page they are for is built (`getNow`).
     const list = queryClient.query({ ...episodes, queryFn: ({ signal }) => getNow<{ Items?: BaseItemDto[] }>(api,
-        `/Shows/${encodeURIComponent(seriesId)}/Episodes?userId=${encodeURIComponent(userId)}&fields=${ItemFields.PrimaryImageAspectRatio}`, signal,
+        `/Shows/${encodeURIComponent(seriesId)}/Episodes?userId=${encodeURIComponent(userId)}&fields=${LIST_FIELDS.join()}`, signal,
         async () => ({ Items: await readEpisodes(api, userId, seriesId, signal) })).then(answer => answer.Items ?? []) });
     return list.then(items => {
         const merged = mergeEpisodes(api.basePath, items, undefined);

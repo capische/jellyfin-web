@@ -1410,10 +1410,10 @@ const useRowEpisode = (view: HTMLElement, root: React.RefObject<HTMLElement>, se
     const { source: file, isPlaceholderData } = useEpisodeSource(series, !!episode);
     const source = isPlaceholderData ? undefined : file?.Id ?? undefined;
     // A combined file's watched state is not this episode's. Of its own files the one Play would start: chosen, or the row's own start,
-    // before the files are read; this device's of several only then.
+    // before the files are read; this device's of several only then. Jellyfin's list says which episodes have several.
     const own = !episode?.sourceId && !episode?.borrowedItem;
     const version = own ? source ?? tracks?.source : undefined;
-    const unsure = own && !version && (episode?.entryEpisode?.versions?.length ?? 0) > 1;
+    const unsure = own && !version && (episode?.native?.MediaSourceCount ?? 1) > 1;
     const latest = useRef({ address, source });
     latest.current = { address, source };
     const row = useMemo<RowCommands | undefined>(() => (episode ? {
@@ -1431,7 +1431,8 @@ const useRowEpisode = (view: HTMLElement, root: React.RefObject<HTMLElement>, se
                 if (!here() || !followEpisode(view, address, next)) throw new Error('The page shows another episode.');
                 await frames();
             }
-            return { source: latest.current.source, stands: same };
+            const shown = latest.current.source ?? id;
+            return { source: shown, stands: () => same() && (latest.current.source ?? id) === shown };
         }
     } : undefined), [view, api, userId, id, episode, address, settled, version, unsure, play, download, canAcquire, pressedOn]);
     // The last episode's download, notices and retention keep their room, unseen, until the page has followed the row.
