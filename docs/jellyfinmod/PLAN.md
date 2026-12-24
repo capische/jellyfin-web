@@ -3682,6 +3682,8 @@ are the file's Play would start, the row's own start included, and off until it 
 *Review 12's three*, fixed the same day. A frame on, a frame back and Play: the position goes on with the video, where it had stood for up to 3 s.
 Which episodes have several files is Jellyfin's own list's to say (`MediaSourceCount`, 0.3 ms more for 40 episodes), so Watched and Favourite wait there without the plugin's answer too, and never on an episode of one file.
 More does not open either when the page itself has moved to another file while its menu was read.
+*Review 13* closed the first and left two for later, each needing several rare things at once. More pressed on an episode of several files in the moment before the page follows the row opens for the file the page
+shows by then. A frame on, a frame back, Play and Pause again within 3 s puts the position back by what was played: ending that seek earlier would let a TV's late report of the place between move the dot again (hc.21).
 
 **ip.23, the Codex review's findings on steps 1 to 4 and what they touch, 2026-12-23: fixed (not accepted).** The workspace's
 `reviews/codex-1223/3-web-speed.findings.md`; all thirteen were real, and each was made to happen in a browser before its fix. 1: the early
