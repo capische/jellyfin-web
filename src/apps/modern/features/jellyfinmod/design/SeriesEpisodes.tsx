@@ -923,9 +923,12 @@ const focusRing = (card?: HTMLElement) => {
 /**
  * A held key's slide (the user, 2026-12-12, on the approved TV mockup: "looks okay"): the row moves one card in φ⁻⁴ s on its
  * transform only, easing out, while the cards take their sizes, the ring its card and the captions their places on the same
- * frame (tvResponse.scss). A single press keeps the 0.486 s glide.
+ * frame (tvResponse.scss). A single press glides (`glideMs`).
  */
 const HELD_SLIDE_MS = 146;
+/** A single press's glide: φ^-2.5 s on the TV (the user, 2026-12-24: "so it's faster"), φ^-1.5 s on the computer. */
+const TV_GLIDE_MS = 300;
+export const glideMs = (tv: boolean) => (tv ? TV_GLIDE_MS : 486);
 const HELD_EASE = [0.2, 0.6, 0.3, 1] as const;
 /** How far along its way a cubic-bezier(x1, y1, x2, y2) movement is at `time` (0 to 1) of its length. */
 const easedAt = ([x1, y1, x2, y2]: readonly number[], time: number) => {
@@ -1181,10 +1184,10 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number, tv: bo
             rail?.removeAttribute(GLIDE);
             return;
         }
-        // An even ease in and out (φ⁻², φ⁻¹), not --ease's quick pull at the start (the user, 2026-11-24).
-        // A press during a slide carries on at speed (ease out only), so a held key glides instead of stopping at every card.
+        // The TV starts at speed (ease out only), so a press answers at once (the user, 2026-12-24). The computer keeps the even ease
+        // in and out (φ⁻², φ⁻¹; 2026-11-24), and there too a press during a slide carries on at speed.
         const moving = running.current.slide?.playState === 'running';
-        const timing = { duration: 486, easing: moving ? 'cubic-bezier(0, 0, 0.618, 1)' : 'cubic-bezier(0.382, 0, 0.618, 1)' };
+        const timing = { duration: glideMs(tv), easing: tv || moving ? 'cubic-bezier(0, 0, 0.618, 1)' : 'cubic-bezier(0.382, 0, 0.618, 1)' };
         const cards = Array.from(rail.querySelectorAll<HTMLElement>('.cell[data-key]'));
         fadeArrivals(cards, prev, running.current, timing);
         const moved = first - prev.start;
@@ -1273,7 +1276,7 @@ interface RowWindow {
  */
 const HELD = 'data-jfmod-held';
 const FAILED = 'data-jfmod-failed';
-const HELD_COOL_MS = 500;
+const HELD_COOL_MS = TV_GLIDE_MS;
 const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: RowWindow) => {
     const latest = useRef(state);
     latest.current = state;

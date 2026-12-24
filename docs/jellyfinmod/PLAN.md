@@ -3648,6 +3648,10 @@ At 20× a series' picture can come up to 0.14 s later, as Play is drawn before i
 answer (461 against 209 ms, TV 6× with 80 ms). The endpoint's time on this Mac, warm, against its two requests: a series of 40 episodes 33 against 37 ms, a movie
 17 against 22; cold 26 to 404 ms (the first after a restart). 14 commands on the plugin's database, as the two together; one for a title without an entry.
 
+**ip.24, a faster episode row on the TV, 2026-12-24: built (not accepted), gate 1.** Web `perf/one-tree`, asked for by the user, timings with Fable. One
+press glides in 0.300 s from full speed (was 0.486 s with a soft start), and the band's tint and words are there in 0.146 s; values and reasons in
+`design/guides/title-pages.md`. At 6× the old row dropped no frame either, so its length was the wait. The TV's own GPU is not measured.
+
 **ip.23, the second Codex round (`codex-1223`, reviews 4 and 6), 2026-12-24: fixed (not accepted).** Season and episode pages (ds.t29), the speed fixes
 and the player's seek (hc.21), on web `perf/one-tree` and plugin `perf/one-request`. Every finding of P1 and P2 was made to happen on a local server first.
 *A press belongs to what it was made for.* A page opened by a version's own id keeps that version (it had turned into the episode's first file: Play from

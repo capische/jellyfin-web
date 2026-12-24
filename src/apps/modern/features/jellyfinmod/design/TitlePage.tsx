@@ -48,7 +48,7 @@ import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
 import { titleVisit } from '../integration/titleVisit';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { createFocusOwnership, type FocusOwnership } from '../utils/focusOwnership';
-import { useSeriesEpisodes, useLiveEpisode, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, LoadingRow, episodePath, inFlight, GuestStars, episodeWords, episodeLabel, episodeItemQuery, type SeriesEpisode, type SeriesModel } from './SeriesEpisodes';
+import { useSeriesEpisodes, useLiveEpisode, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, LoadingRow, episodePath, inFlight, GuestStars, episodeWords, episodeLabel, episodeItemQuery, glideMs, type SeriesEpisode, type SeriesModel } from './SeriesEpisodes';
 import { useInsideFit, PlayFill, PlaySmall, PlayTime, PillLines, usePlayTime, runtimeText, partWay, playPercent, playWord, resumeTicks } from './playParts';
 import { About, Credits, FactsLine, useFlowWindow, useNarrowComputer, useFitLines, type AboutFile } from './TitleAbout';
 
@@ -1367,8 +1367,7 @@ const entryItem = (episode: SeriesEpisode, page: BaseItemDto): BaseItemDto => ({
     ParentIndexNumber: episode.season, SeriesId: page.SeriesId, SeriesName: page.SeriesName, ServerId: page.ServerId, RunTimeTicks: episode.ticks,
     PremiereDate: episode.entryEpisode?.airDate, Overview: episode.entryEpisode?.overview });
 
-/** The rest of the page follows a card once its glide is over (the row's 0.486 s), so the glide and the next press are not held up. */
-const FOLLOW_MS = 486;
+/** The rest of the page follows a card once its glide is over (`glideMs`), so the glide and the next press are not held up. */
 const frames = () => new Promise<void>(resolve => {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
 });
@@ -1402,7 +1401,7 @@ const useRowEpisode = (view: HTMLElement, root: React.RefObject<HTMLElement>, se
         const moving = !!root.current?.querySelector('.jfmod-epRow .erail')?.contains(document.activeElement);
         const timer = setTimeout(() => {
             if (followEpisode(view, address, settled ? undefined : read)) stands.current = address;
-        }, moving ? FOLLOW_MS : 0);
+        }, moving ? glideMs(layoutManager.tv) : 0);
         return () => clearTimeout(timer);
     }, [view, root, drawn, onScreen, address, id, settled, read]);
     const { play, download, canAcquire, pressedOn, tracks } = series;
