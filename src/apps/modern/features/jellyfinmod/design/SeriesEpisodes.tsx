@@ -789,22 +789,39 @@ export const LoadingRow: FC<{ row: boolean }> = ({ row }) => <div className={'se
 </div>;
 
 const PHI = 1.6180339887;
-/** The cards that fit whole in the row, one of them the big selected one: k = 1 + floor((W − Bφ⁶) ÷ (Bφ⁵ + Bφ⁻¹)). */
-const useRowCount = (row: React.RefObject<HTMLDivElement>, ready: boolean) => {
-    const [count, setCount] = useState(1);
+/**
+ * `count`: the cards that fit whole in the row, one of them the big selected one: k = 1 + floor((W − Bφ⁶) ÷ (Bφ⁵ + Bφ⁻¹)).
+ * `pitch`: one card's step. `over`: how much of the first of k + 1 cards stands past the row's start when the last one's right
+ * edge meets its end.
+ */
+interface RowFit { count: number; pitch: number; over: number }
+const useRowFit = (row: React.RefObject<HTMLDivElement>, ready: boolean) => {
+    const [fit, setFit] = useState<RowFit>({ count: 1, pitch: 1, over: 0 });
     useLayoutEffect(() => {
         const node = row.current;
         if (!node) return;
         const measure = () => {
             const base = parseFloat(getComputedStyle(node).fontSize);
-            setCount(Math.max(1, 1 + Math.floor((node.clientWidth - base * PHI ** 6 + 0.5) / (base * PHI ** 5 + base / PHI))));
+            const pitch = base * PHI ** 5 + base / PHI;
+            const room = node.clientWidth - base * PHI ** 6;
+            const count = Math.max(1, 1 + Math.floor((room + 0.5) / pitch));
+            const over = count * pitch - room;
+            setFit(now => (now.count === count && now.pitch === pitch && now.over === over ? now : { count, pitch, over }));
         };
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(node);
         return () => observer.disconnect();
     }, [row, ready]);
-    return count;
+    return fit;
+};
+/**
+ * Where the row stands, in cards, with an episode chosen: that episode first, but never past the row's end, where the last card's
+ * right edge meets the right line (part of a card further than whole cards go, so its whole part is always the first card drawn).
+ */
+const rowPlace = (index: number, total: number, { count, pitch, over }: RowFit) => {
+    const last = Math.max(0, total - count - 1);
+    return index <= last || total <= count ? Math.min(index, last) : last + Math.min(over / pitch, 0.999);
 };
 
 const cardOf = (root: HTMLElement | null | undefined, key?: string) => Array.from(root?.querySelectorAll<HTMLElement>('.cell[data-key]') ?? [])
@@ -1086,7 +1103,7 @@ const endCards = (motion: RowMotion) => {
     motion.cards = [];
 };
 /** A held key's move, before React draws it: the motion under way ends, and the held slide's own remaining distance is kept. */
-const takeHeldMove = (rail: HTMLElement, moved: number, motion: RowMotion) => {
+const takeHeldMove = (rail: HTMLElement, moved: number, cards: number, motion: RowMotion) => {
     const last = motion.held;
     // Under way or about to start (an older engine calls the second "pending").
     const state = motion.slide?.playState;
@@ -1111,8 +1128,8 @@ const takeHeldMove = (rail: HTMLElement, moved: number, motion: RowMotion) => {
         });
     }
     if (!moved) return null;
-    const leaving = moved > 0 ? rail.querySelector<HTMLElement>('.cell[data-key]')?.cloneNode(true) as HTMLElement | undefined : undefined;
-    return { moved, rest, leaving };
+    const leaving = cards > 0 ? rail.querySelector<HTMLElement>('.cell[data-key]')?.cloneNode(true) as HTMLElement | undefined : undefined;
+    return { moved, cards, rest, leaving };
 };
 
 /**
@@ -1132,7 +1149,8 @@ const sendOut = (rail: HTMLElement, ghost: HTMLElement, left: string, width: num
     rail.appendChild(ghost);
 };
 
-interface HeldMove { moved: number; rest: number; leaving?: HTMLElement }
+/** `moved`: how far the row goes, in cards (part of one onto its end); `cards`: how many leave or join its start. */
+interface HeldMove { moved: number; cards: number; rest: number; leaving?: HTMLElement }
 /** A held key's slide of one card (`step` wide), φ⁻⁴ s on the row's transform (TVR19). */
 const slideHeld = (rail: HTMLElement, held: HeldMove, step: number, motion: RowMotion) => {
     // From where the row is: a repeat during a slide carries on from there instead of starting again. Never further than
@@ -1145,7 +1163,7 @@ const slideHeld = (rail: HTMLElement, held: HeldMove, step: number, motion: RowM
     motion.slide = rail.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], timing);
     // The cards that left earlier in this run move on with the row; the one leaving now goes out from the first slot, small.
     rail.querySelectorAll<HTMLElement>('.jfmod-ghost').forEach(ghost => {
-        ghost.style.left = (parseFloat(ghost.style.left) - held.moved * step) + 'px';
+        ghost.style.left = (parseFloat(ghost.style.left) - held.cards * step) + 'px';
     });
     const ghost = held.leaving;
     if (!ghost) return;
@@ -1161,7 +1179,7 @@ const slideHeld = (rail: HTMLElement, held: HeldMove, step: number, motion: RowM
 
 /** `tv`: the cards glide on transforms and the ring fades on an overlay (TVR29, TVR30); the computer keeps the cards' `width`
  * transition and the still's `box-shadow` fade, which its keyboard drives the same way. */
-const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number, tv: boolean) => {
+const useRowSlide = (row: React.RefObject<HTMLDivElement>, position: number, selected: number, tv: boolean) => {
     const before = useRef<RowBefore | null>(null);
     // The running slide, the cards' own motion and the ring fade, kept here: getAnimations() is newer than the TV's Chromium 79.
     const running = useRef<RowMotion>({ arrivals: [], cards: [] });
@@ -1190,9 +1208,9 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number, tv: bo
         const timing = { duration: glideMs(tv), easing: tv || moving ? 'cubic-bezier(0, 0, 0.618, 1)' : 'cubic-bezier(0.382, 0, 0.618, 1)' };
         const cards = Array.from(rail.querySelectorAll<HTMLElement>('.cell[data-key]'));
         fadeArrivals(cards, prev, running.current, timing);
-        const moved = first - prev.start;
+        const moved = Math.floor(position) - Math.floor(prev.start);
         const kept = cards.find(card => prev.lefts.has(card.dataset.key ?? ''));
-        if (!moved || !kept) {
+        if (!kept) {
             rail.removeAttribute(GLIDE);
             return;
         }
@@ -1221,7 +1239,8 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number, tv: bo
             ghost.animate(moved > 0 ? [{ opacity: 1 }, { opacity: 1, offset: 0.618 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 0 }], timing)
                 .onfinish = () => ghost.remove();
         });
-    }, [row, first, tv]);
+    // At the row's end only the selection moves: its cards still glide.
+    }, [row, position, selected, tv]);
     return useCallback((start: number, immediate = false) => {
         const rail = row.current;
         if (!rail) return;
@@ -1229,13 +1248,14 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number, tv: bo
             // A held remote advances faster than the approved single-press glide: that motion ends here, including incoming
             // opacity, and the held slide (the layout effect above) carries the row on from where its own last slide had got to.
             before.current = null;
-            heldMove.current = takeHeldMove(rail, start - Number(rail.dataset.first ?? 0), running.current);
+            const from = Number(rail.dataset.first ?? 0);
+            heldMove.current = takeHeldMove(rail, start - from, Math.floor(start) - Math.floor(from), running.current);
             return;
         }
         const cards = Array.from(rail.querySelectorAll<HTMLElement>('.cell[data-key]'));
         const focused = cards.find(card => card.contains(document.activeElement));
         const previousStart = Number(rail.dataset.first ?? 0);
-        const moved = start - previousStart;
+        const moved = Math.floor(start) - Math.floor(previousStart);
         const outgoing = moved > 0 ? cards.slice(0, moved) : cards.slice(cards.length + moved);
         // As drawn: a card part-way through a glide is read where its motion has it, and as large as its still is scaled.
         const drawn = placesOf(cards);
@@ -1261,7 +1281,9 @@ const useRowSlide = (row: React.RefObject<HTMLDivElement>, first: number, tv: bo
  */
 interface RowWindow {
     series: SeriesModel;
-    first: number;
+    position: number;
+    /** Where the row stands with an episode selected (`rowPlace`). */
+    positionOf: (index: number) => number;
     setStart: (start: number) => void;
     setFocusKey: (key: string) => void;
     snapshot: (start: number, immediate?: boolean) => void;
@@ -1309,15 +1331,15 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
             });
         };
         const move = (index: number, step: number, immediate: boolean) => {
-            const { series, first, setStart, setFocusKey, snapshot, moving } = latest.current;
+            const { series, position, positionOf, setStart, setFocusKey, snapshot, moving } = latest.current;
             const { episodes } = series;
             const next = Math.max(0, Math.min(episodes.length - 1, index + step));
-            // The selection rests in the first slot, under the title, the season pill and Play, and the row slides under it; at the
-            // series' end the row stays anchored with room to its right (the user, 2026-11-23, no arrow for earlier episodes).
-            const start = next;
-            if ((immediate || start !== first) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) snapshot(start, immediate);
+            // The selection rests in the first slot, under the title, the season pill and Play, and the row slides under it, until
+            // the last card meets the right line: there the row stays and the selection moves on along it (the user, 2026-12-24).
+            const start = positionOf(next);
+            if ((immediate || next !== index || start !== position) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) snapshot(start, immediate);
             moving.current = next !== index;
-            setStart(start);
+            setStart(next);
             // The row and the head's main button follow at once; the page's selection when the remote rests (`createLiveSelection`).
             series.live.move(episodes[next].key);
             setFocusKey(episodes[next].key);
@@ -1406,7 +1428,8 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
     const moving = useRef(false);
     const downloads = useEpisodeDownloads(episodes);
     const total = episodes.length;
-    const count = useRowCount(row, total > 0);
+    const fit = useRowFit(row, total > 0);
+    const { count } = fit;
     const [start, setStart] = useState<number>();
     const swipeFrom = useRef<number>();
     // Once per series the row opens on the episode selected then, again once the plugin's list has merged in (it can add cards; the
@@ -1416,7 +1439,12 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
     if (opened.current.key !== seriesKey) opened.current = { key: seriesKey, index: Math.max(0, selectedIndex) };
     useEffect(() => setStart(undefined), [seriesKey]);
     // It opens with the selected episode in the first slot, as the keys keep it (the user, 2026-11-23).
-    const first = Math.max(0, Math.min(start ?? opened.current.index, total - 1));
+    const at = Math.max(0, Math.min(start ?? opened.current.index, total - 1));
+    const positionOf = (index: number) => rowPlace(index, total, fit);
+    const position = positionOf(at);
+    const first = Math.floor(position);
+    // Past the last start on whole cards, the row stands with its last card's right edge on the right line.
+    const ended = position > first;
     const seasons = useMemo(() => series.browse?.seasons ?? seasonCounts(episodes), [series.browse?.seasons, episodes]);
     const close = useCallback(() => setOpen(false), []);
     // The season list opens on the current season, not the first (the user, 2026-11-21); after Menu's own autofocus.
@@ -1426,20 +1454,20 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         if (current) focusManager.focus(current);
     }, [open]);
     useTvScreen(row, total > 0, selected?.key, tv, series.select, moving);
-    const snapshot = useRowSlide(row, first, tv);
+    const snapshot = useRowSlide(row, position, selectedIndex, tv);
     // The keyboard is the remote on every layout (the user, 2026-11-17); the mouse keeps its clicks.
-    useTvKeys(row, total > 0, { series, first, setStart, setFocusKey, snapshot, moving });
+    useTvKeys(row, total > 0, { series, position, positionOf, setStart, setFocusKey, snapshot, moving });
     // Place focus before paint once the chosen card is rendered; held repeats must never paint an unfocused frame.
     useLayoutEffect(() => {
         const card = focusKey ? cardOf(row.current, focusKey) : null;
         if (card && document.activeElement !== card) focusManager.focus(card);
         moving.current = false;
-    }, [focusKey, first]);
+    }, [focusKey, position]);
     if (!total) return null;
     // One card more than fit whole, cut off at the window's edge, so the row shows more follow (Group B, the user 2026-11-26).
     const shown = episodes.slice(first, first + count + 1);
-    const season = shown[0]?.season ?? episodes[0].season;
-    const page = (step: number) => setStart(Math.max(0, Math.min(first + step * Math.max(1, count - 1), total - count)));
+    const season = episodes[at].season;
+    const page = (step: number) => setStart(Math.max(0, Math.min(at + step * Math.max(1, count - 1), total - count)));
     // A touch screen pages the row with a swipe, as the arrows do (a tablet, the user 2026-11-19); a tap still selects.
     const swipe = (event: React.TouchEvent) => {
         const from = swipeFrom.current;
@@ -1454,9 +1482,9 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
                 {seasonName(season)}<Icon name='down' /></button>
             {next && <span className='jfmod-nextEp'><span className='jfmod-creditLabel'>Next episode</span>{next.airs}</span>}
             {/* Shown while there is anything to page to: with the selection first, a short season can hide earlier episodes (Codex P2). */}
-            <div className={'actbar static glassy arrows' + (first <= 0 && first + count >= total ? ' jfmod-hidden' : '')}>
-                <button type='button' className={'dbtn focusable' + (first <= 0 ? ' off' : '')} disabled={first <= 0} aria-label='Previous' onClick={() => page(-1)}><Icon name='prev' /></button>
-                <button type='button' className={'dbtn focusable' + (first + count >= total ? ' off' : '')} disabled={first + count >= total} aria-label='Next' onClick={() => page(1)}><Icon name='nextp' /></button>
+            <div className={'actbar static glassy arrows' + (total <= count ? ' jfmod-hidden' : '')}>
+                <button type='button' className={'dbtn focusable' + (position <= 0 ? ' off' : '')} disabled={position <= 0} aria-label='Previous' onClick={() => page(-1)}><Icon name='prev' /></button>
+                <button type='button' className={'dbtn focusable' + (ended || total <= count ? ' off' : '')} disabled={ended || total <= count} aria-label='Next' onClick={() => page(1)}><Icon name='nextp' /></button>
             </div>
         </div>
         {open && pill.current && <Menu close={close} label='Seasons' anchor={pill.current} anchored>
@@ -1466,7 +1494,7 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
                 else setStart(episodes.findIndex(episode => episode.season === item.number));
             }}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
         </Menu>}
-        <div ref={row} className='erail' data-first={first} {...heldRow(series)} onTouchStart={event => { swipeFrom.current = event.touches[0].clientX; }} onTouchEnd={swipe}>
+        <div ref={row} className='erail' data-first={position} style={{ left: ended ? -fit.over : 0 }} {...heldRow(series)} onTouchStart={event => { swipeFrom.current = event.touches[0].clientX; }} onTouchEnd={swipe}>
             {shown.map((episode, offset) => {
                 const index = first + offset;
                 return <EpisodeCard key={episode.key} episode={index === selectedIndex ? selected ?? episode : episode} selected={index === selectedIndex} boundary={false}
