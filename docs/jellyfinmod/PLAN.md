@@ -3659,6 +3659,8 @@ element is nearer to it than to any place it left, or for 3 s; a target past the
 was left, before or while it loads, and `viewContainer.js` drops it. Back in the moment between the press going on and the router's new address was lost (and at Home on a
 TV would have closed the app); the page is left as it comes. OK and Back 0 to 300 ms apart on the TV's Home, title over Home / Back lost: 9 and 3 of 52 (CPU 6×), 9 and 3 of 26
 (20×) before; none of 65 and of 52 after.
+*Season and episode pages* (ds.t29): an episode with no Jellyfin item keeps its main button; a page opened redesigned stays so in a narrower window, which
+had taken its episodes away.
 
 **ip.23, the Codex review's findings on steps 1 to 4 and what they touch, 2026-12-23: fixed (not accepted).** The workspace's
 `reviews/codex-1223/3-web-speed.findings.md`; all thirteen were real, and each was made to happen in a browser before its fix. 1: the early

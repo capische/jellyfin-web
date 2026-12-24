@@ -338,8 +338,8 @@ const Command: FC<{ view: HTMLElement; command: TitleCommand; row?: boolean; ite
 };
 
 /** S · split row on a movie's page and a page with an episode row: the time beside Play on a computer, the TV and a tablet, inside it on a phone. */
-const splitKind = (device: unknown, type?: string | null) => {
-    if (type !== 'Movie' && type !== 'Series' && !redesignedPage(type)) return undefined;
+const splitKind = (device: unknown, type: string, part: boolean) => {
+    if (type !== 'Movie' && type !== 'Series' && !part) return undefined;
     return device === 'phone' ? 'inside' : 'stack';
 };
 
@@ -1458,8 +1458,8 @@ const chosenFile = (view: HTMLElement, type: string, item: BaseItemDto | undefin
 const isPart = (type: string) => type !== 'Movie' && type !== 'Series' && redesignedPage(type);
 
 /** The head's and About's words: a part's and, until upstream's hidden page is filled (ip.19, ip.23), a movie's and a series' are the item's. */
-const wordsOf = (model: TitleModel, type: string, item: BaseItemDto | undefined, stands: boolean): TitleText =>
-    (item && (isPart(type) || (!model.title && stands)) ? itemText(item) : model);
+const wordsOf = (model: TitleModel, part: boolean, item: BaseItemDto | undefined, stands: boolean): TitleText =>
+    (item && (part || (!model.title && stands)) ? itemText(item) : model);
 
 /** What About says of the row's episode, and its download's state: upstream's hidden page may still be the last episode's. */
 const useRowModel = (model: TitleModel, words: TitleText, episode: SeriesEpisode | undefined, item: BaseItemDto | undefined, settled: boolean): TitleModel => useMemo(() => {
@@ -1511,6 +1511,10 @@ const Foot: FC<{ view: HTMLElement; type: string; waiting: boolean; ready: boole
         {redesign && item && <AboutFoot view={view} model={model} item={item} series={series} />}</>;
 };
 
+/** An episode Jellyfin has no item for has no actions, but its main button, as any (Play of a combined file, Download, its air date). */
+const pillStands = (device: unknown, commands: TitleCommand[], series: SeriesModel, downloadKind?: string) => commands.length > 0
+    || (series.active && (device === 'tv' || (seriesHasMain(series, series.selected) && !underWayWord(series, series.selected, downloadKind))));
+
 /** What the head's controls show is known: a page with an episode row waits for its episodes (its main button is the episode to watch). */
 const headKnown = (type: string, item: BaseItemDto | undefined, series: SeriesModel, noFile?: boolean) => !!item && (hasEpisodeRow(type) ? !series.pending : !noFile);
 
@@ -1543,7 +1547,7 @@ const nameOf = (words: TitleText, awaited: boolean) => (awaited ? <TextPlacehold
 const withMore = (commands: TitleCommand[], waiting: boolean, onMore?: () => void) => (waiting && onMore ?
     commands.map(command => (command.key === 'btnMoreCommands' ? { ...command, run: onMore } : command)) : commands);
 
-const Content: FC<TitlePageProps> = ({ view: page, host, type: openedAs, art: openedArt = '', item: openedItem, path, noFile, rows: rowReady, onControls, onMore, onDrawn }) => {
+const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, view: page, host, type: openedAs, art: openedArt = '', item: openedItem, path, noFile, rows: rowReady, onControls, onMore, onDrawn }) => {
     const here = !!page;
     const view = page ?? host;
     // What the page was opened with, until its view tells of a change (`titlePage.ts`).
@@ -1615,7 +1619,8 @@ const Content: FC<TitlePageProps> = ({ view: page, host, type: openedAs, art: op
         };
     }, [view, here]);
     const { type } = environment;
-    const series = useSeriesEpisodes(type === 'Series' || redesignedPage(type) ? environment.item : undefined, undefined, path, here);
+    const part = openedPart || isPart(type);
+    const series = useSeriesEpisodes(type === 'Series' || part || redesignedPage(type) ? environment.item : undefined, undefined, path, here);
     const seriesMain = series.active;
     // Whether the page was shown at the last render: the checks below stop then (review P3-4), and start again for a new page.
     const [shown, setShown] = useState(false);
@@ -1624,7 +1629,7 @@ const Content: FC<TitlePageProps> = ({ view: page, host, type: openedAs, art: op
     // ds.t20: a computer's and the TV's movie pages and those with an episode row take the redesigned head, episode row and About
     // (REVIEW.md rounds 6 to 6c; the TV's row below the head with the glide, the user 2026-11-17; a season's and an episode's, ds.t29).
     // Such a page stands from the press (ip.23): its shapes until each part is known, and nothing of it is ever hidden.
-    const redesign = redesignedPage(type) && (!here || !!environment.item);
+    const redesign = (part || redesignedPage(type)) && (!here || !!environment.item);
     // The file chosen in the head's Video list, which draws the page again (`change` above); an episode row's page knows its own.
     const version = useVersion(ref, item, chosenFile(view, type, item, shown, row));
     const headItem = version.version ?? item;
@@ -1639,7 +1644,7 @@ const Content: FC<TitlePageProps> = ({ view: page, host, type: openedAs, art: op
     // The redesigned head's facts line holds its ratings' room; the older head (season, episode, person) gives it back.
     const ratingsSettled = useRatingsSettled(view, shown, redesign);
     const stillsLoaded = useStillsLoaded(ref, series.active, shown, redesign);
-    const words = useMemo(() => wordsOf(model, type, item, redesign), [model, type, item, redesign]);
+    const words = useMemo(() => wordsOf(model, part, item, redesign), [model, part, item, redesign]);
     const whole = firstScreenIn({ type, item, words, model, series, built, art: headArt, redesign }) && stillsLoaded && ratingsSettled;
     const drawn = useDrawn(whole, redesign ? undefined : headArt, here, redesign);
     const trackWait = useTrackWait(view, here, redesign, item);
@@ -1713,14 +1718,14 @@ const Content: FC<TitlePageProps> = ({ view: page, host, type: openedAs, art: op
     const known = headKnown(type, item, series, noFile);
     const shapes = waiting && !known;
     useControlsTold(here, known, onControls);
-    const cutName = useCutName(ref, words.title, isPart(type));
+    const cutName = useCutName(ref, words.title, part);
     const rowModel = useRowModel(model, words, episode, item, settled);
     const lines = redesign ? <HeadFacts item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings'><RatingsPlaceholder /></Slot></HeadFacts> :
         <TitleLines view={view} model={model} type={environment.type} item={item} />;
     const { commands: listed, anotherQuality, download } = headPill(headCommands, series, rowModel.downloadKind);
     usePillMenuItem(view, anotherQuality, headItem, ANOTHER_QUALITY);
     const commands = withRowPlay(series, type, withMore(listed, waiting, onMore));
-    const pill = shapes ? <ActionsPlaceholder /> : commands.length > 0 && <TitlePill view={view} item={headItem} commands={commands} series={series} split={splitKind(device, environment.type)}
+    const pill = shapes ? <ActionsPlaceholder /> : pillStands(device, commands, series, rowModel.downloadKind) && <TitlePill view={view} item={headItem} commands={commands} series={series} split={splitKind(device, type, part)}
         redesign={redesign} download={download} state={rowModel} />;
     // A series' seasons are the slider's now: no season row (ds.t14). The last episode's rows go when the row moves (they play it), its
     // cast stays until the new one's comes.
@@ -1744,7 +1749,11 @@ const Content: FC<TitlePageProps> = ({ view: page, host, type: openedAs, art: op
             <Foot view={view} type={type} waiting={waiting} ready={footReady} redesign={redesign} sections={sections} series={series} model={rowModel} page={environment.item} item={item} /></div>
     </div>;
 };
-export const TitlePage: FC<TitlePageProps> = props => <Root tabletAsComputer><Content {...props} /></Root>;
+/** A season's and an episode's page opened redesigned stays so in a window made narrower: the older one's lists went as it opened (`nativeEntryDetails.js`). */
+export const TitlePage: FC<TitlePageProps> = props => {
+    const [part] = useState(() => isPart(props.type));
+    return <Root tabletAsComputer keepDevice={part}><Content {...props} openedPart={part} /></Root>;
+};
 
 export const clearTitleSlots = (view: HTMLElement) => slots.delete(view);
 /** The page's slots are its view's once that is there. */

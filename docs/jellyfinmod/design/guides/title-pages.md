@@ -254,7 +254,10 @@ head until gate 2 (`redesignedPage` in `design/Root.tsx`, the one rule for every
   `integration/followEpisode.ts`). Until then the last episode's download and notices keep their room unseen (`.jfmod-behind`) and its
   playable rows are away; More waits for its own episode. An answer for an episode already left is dropped. With another file
   of the episode chosen, ✓, ♥, Play from Start and More are that file's (`useVersion`). Back from the player
-  shows the kept page; a reload opens the episode at the address. An episode Jellyfin has no item for shows no ✓, ♥ or More.
+  shows the kept page; a reload opens the episode at the address. An episode Jellyfin has no item for shows no ✓, ♥ or More, and its
+  main button and time as any other: Play of a combined file, Download, or its air date (`pillStands`).
+- **The layout it opened with.** Opened redesigned, the page stays so when the window is made narrower than 900 px, as a touch tablet's
+  movie page looks (`keepDevice` in `design/Root.tsx`): upstream's own lists, which the older page shows, went as it opened.
 - **A season's page** holds that season's episodes and starts on the one to watch. Its pill lists every season of the show and opens the
   chosen one's page. OK on a card opens the episode's page on the TV (as the season's list did); on a computer a click chooses it and its name links.
 - **Gone:** the poster head, More from Season and the season's own list (their two reads of the episodes with them); the row has both.

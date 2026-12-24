@@ -92,7 +92,11 @@ export default function initializeNativeEntryDetails(view, params) {
         mount?.remove();
         mount = undefined;
     };
+    // The type of a season's or an episode's page opened redesigned, which it stays in a window made narrower (`TitlePage.tsx`).
+    let laidOut;
+    const redesigned = type => type === laidOut || redesignedPage(type);
     const hide = () => {
+        laidOut = undefined;
         clearTitlePage(view);
         // Upstream sets the title's Backdrop on the whole window, under the painted page; left there it shows for the frames
         // between this page and the next (the user, 2026-11-25: "the background blinks" on a click in Cast).
@@ -164,7 +168,7 @@ export default function initializeNativeEntryDetails(view, params) {
         if (!stillSignedIn(client, userId)) return;
         // A redesigned page's text and picture for its next first frame (ip.13); its state is read fresh. The other pages draw
         // from the whole item as last read.
-        if (redesignedPage(item.Type)) keepTitle(client, item);
+        if (redesigned(item.Type)) keepTitle(client, item);
         else queryClient.setQueryData([...nativeItemKey(ServerConnections.getApi(client.serverId()), userId, params.id), 'Seen'], item);
     };
     const compactId = id => String(id ?? '').replace(/-/g, '').toLowerCase();
@@ -191,7 +195,7 @@ export default function initializeNativeEntryDetails(view, params) {
             // A series page's episodes hold each one's position and watched mark, which its Resume sends (Codex Astra review of the
             // web, P1 2): they are read again too, in place, keeping the selected episode.
             // So are those of a season's and an episode's page.
-            const seriesId = redesignedPage(fresh.Type) ? fresh.SeriesId : undefined;
+            const seriesId = redesigned(fresh.Type) ? fresh.SeriesId : undefined;
             if (fresh.Type === 'Series' || seriesId) {
                 const own = ['JellyfinMod', ServerConnections.getApi(client.serverId())?.basePath, userId];
                 for (const surface of [['SeriesEpisodes', seriesId ?? params.id], ['CoveredEpisodeFiles', seriesId ?? params.id], ['EpisodeItem']]) {
@@ -318,6 +322,7 @@ export default function initializeNativeEntryDetails(view, params) {
             // from Season and a season's list, each a read of the episodes the page's own row has (ds.t29).
             const own = redesignedPage(full.Type);
             if (own || full.Type === 'Movie' || full.Type === 'Series') view.querySelector('.itemDetailsGroup')?.remove();
+            if (own && partOf(full)) laidOut = full.Type;
             if (own) view.querySelector('.moreFromSeasonSection')?.remove();
             if (own && full.Type === 'Season') view.querySelector('#listChildrenCollapsible')?.remove();
             titlePage(view, full.Type, getItemBackdropImageUrl(client, full, { maxWidth: window.innerWidth }) ?? '', full.MediaSources, full);
@@ -406,7 +411,7 @@ export default function initializeNativeEntryDetails(view, params) {
             seriesId: item?.SeriesId,
             seasonNumber: item?.IndexNumber,
             isAdmin: !!user?.Policy?.IsAdministrator,
-            ownRow: redesignedPage(item?.Type) && !!item?.SeriesId,
+            ownRow: redesigned(item?.Type) && !!item?.SeriesId,
             view
         }, mount);
         openMore();
