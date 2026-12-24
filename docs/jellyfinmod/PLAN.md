@@ -3648,6 +3648,10 @@ At 20× a series' picture can come up to 0.14 s later, as Play is drawn before i
 answer (461 against 209 ms, TV 6× with 80 ms). The endpoint's time on this Mac, warm, against its two requests: a series of 40 episodes 33 against 37 ms, a movie
 17 against 22; cold 26 to 404 ms (the first after a restart). 14 commands on the plugin's database, as the two together; one for a title without an entry.
 
+**ip.25, the TV's episode row stops at its end, 2026-12-24: built (not accepted), gate 1.** Web `perf/one-tree`, asked for by the user. The last card stops on
+the right margin and the ring moves on along the row; `design/guides/title-pages.md`. Checked in Chromium at 1920 (1× and 6×) and 1280 on staging's data: single
+presses, quick presses and holds both ways, and a series of three episodes, which never slides. Not run: the light theme, real Chrome, the TV.
+
 **ip.24, a faster episode row on the TV, 2026-12-24: built (not accepted), gate 1.** Web `perf/one-tree`, asked for by the user, timings with Fable. One
 press glides in 0.300 s from full speed (was 0.486 s with a soft start), and the band's tint and words are there in 0.146 s; values and reasons in
 `design/guides/title-pages.md`. At 6× the old row dropped no frame either, so its length was the wait. The TV's own GPU is not measured.
