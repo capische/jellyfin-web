@@ -923,7 +923,9 @@ file at a destination an import recorded (the destination is recorded before the
 nothing there; any file there, or a path that cannot be read, counts; 2026-10-29). An import with a seed release is judged by its library
 file alone: once that is gone, or is another file, for every import of the torrent, a row that only seeds may be deleted (ds.t31, user,
 2026-12-23). Otherwise, and for a file linked elsewhere,
-data outside the mapped folder or a torrent JellyfinMod did not add, 409 `delete_not_allowed` with nothing changed.
+data outside the mapped folder, a torrent that no longer holds every file its open seed releases name, or one JellyfinMod did not add, 409
+`delete_not_allowed` with nothing changed. The queue is saved as soon as the client confirmed; the answer waits up to 10 s for the files to
+go, and only then does History say whether they went.
 Administrators' queue rows carry `canDeleteFiles` (2026-10-29, additive), the first of those tests, read for every row at once,
 so a page offers the delete only where it is accepted; null for a held grab and absent for other users.
 
@@ -978,7 +980,7 @@ deleted from the quarantine, no other entry with it.
 `"endsSeeding":true` on a file (what `seeding: "ends"` was confirmed as; ds.t31) also has the client delete the torrent that seeds it, with
 its data, once every library file of that torrent is gone, by the Queue's own removal (`DELETE …/Queue/{id}` with `deleteFiles`) and all its
 checks. The same checks run before the first file goes: 409 `client_unreachable` or `seeding_copy_stays` with `files` empty and nothing
-changed. What `confirm` said must still be so (Codex review 2026-12-23): the torrent's data and goal before the first file goes, its data again
+changed. What `confirm` said must still be so (Codex review 2026-12-23): the torrent's data and goal before the first file goes, its data and a goal shown as met again
 right before the client is asked, whether another copy stays right before each file goes; and an import of the torrent that opened meanwhile
 keeps it. A difference is `confirmation_changed`, as `reason` or as `seedingReason`. Without it the torrent is left alone. `seedingBytesReleased` is what that freed, counted once the client confirmed and the
 files are gone; `seedingReason` says why a copy is still there after its library files went, or null: `client_unreachable` or

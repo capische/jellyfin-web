@@ -45,7 +45,7 @@ interface Outcome {
     seedFreed?: number;
     /** Why a copy that was to go is still there. */
     copyLeft?: string;
-    /** The row may no longer be what is on the disk, and could not be read again: nothing is offered from it. */
+    /** The row is not on the disk any more: nothing is offered from it. */
     stale?: boolean;
 }
 
@@ -63,11 +63,12 @@ const staysWords = (title: DiskSpaceTitle, one: boolean) => {
 };
 
 /** The rows as they are now, in their places; one that is not there any more stays as it was shown. */
-const withRows = (list: DiskSpaceTitles, fresh: DiskSpaceTitle[]): DiskSpaceTitles =>
-    ({ ...list, items: list.items.map(item => fresh.find(row => keyOf(row) === keyOf(item)) ?? item) });
+const withRows = (list: DiskSpaceTitles, fresh: DiskSpaceTitle[]): DiskSpaceTitles => {
+    const now = new Map(fresh.map(row => [keyOf(row), row]));
+    return { ...list, items: list.items.map(item => now.get(keyOf(item)) ?? item) };
+};
 
 const GONE_NOW = 'It is not on this disk any more. The list was read before it went.';
-const NOT_READ = ' The list could not be read again. Open this page again to see what is left.';
 
 /** The row after its torrent turned out not to be deletable, which the list cannot always tell: the next press leaves it alone. */
 const withoutEnding = (title: DiskSpaceTitle): DiskSpaceTitle =>
@@ -188,6 +189,8 @@ interface RowProps {
     api: Api;
     title: DiskSpaceTitle;
     outcome: Outcome;
+    /** The list is older than the last removal and could not be read again. */
+    unread: boolean;
     holdDays: number;
     onRemove: (title: DiskSpaceTitle) => void;
 }
@@ -201,12 +204,13 @@ const RowAction: FC<{ name: string; tv: boolean; done: boolean; refused: boolean
         data-tip={refused && !stale ? 'This file is kept. Stop keeping it first.' : name} onClick={press}><Icon name='trash' /></button>;
 };
 
-const SpaceRow: FC<RowProps> = ({ api, title, outcome, holdDays, onRemove }) => {
+const SpaceRow: FC<RowProps> = ({ api, title, outcome, unread, holdDays, onRemove }) => {
     const tv = useContext(DesignContext) === 'tv';
     const { gone, running } = outcome;
     const left = title.files.filter(file => !gone.some(item => item.file.bindingId === file.bindingId));
     const done = left.length === 0;
-    const refused = !done && (!!outcome.stale || left.every(file => file.kept));
+    const stale = unread || outcome.stale;
+    const refused = !done && (stale || left.every(file => file.kept));
     const off = done || refused || !!running;
     const press = useCallback(() => {
         if (!off) onRemove(title);
@@ -226,7 +230,7 @@ const SpaceRow: FC<RowProps> = ({ api, title, outcome, holdDays, onRemove }) => 
         <div className='t'><div className='a'>{titleName(title)}</div><div className='s'>{facts}</div></div>
         <span className='w'>{watchedDate({ LastPlayedDate: title.watchedAt ?? title.addedAt })}</span>
         <RowSize files={done ? title.files : left} />
-        <RowAction name={name} tv={tv} done={done} refused={refused} stale={outcome.stale} off={off} press={press} />
+        <RowAction name={name} tv={tv} done={done} refused={refused} stale={stale} off={off} press={press} />
     </div>;
 };
 
@@ -247,11 +251,11 @@ const OrderIcons: FC<{ recent: boolean; onPick: (recent: boolean) => void }> = (
  * after each removal; `start` is the disk when the page opened, `freed` what was deleted here. `order` stands at the line's end, over the bar. */
 const Goal: FC<{ disk: DiskSpace | null; start: DiskSpace; goal: SpaceGoal | null; freed: number; back: () => void; order: ReactNode }> = (
     { disk, start, goal, freed, back, order }) => {
-    // The downloads' own disk was not found after a removal: nothing is said about what fits until it is read again.
+    // The disk or its list could not be read after a removal: nothing is said about what fits, and the rows offer nothing.
     if (!disk) {
         return <div className='jfmod-goal'><div className='top'><div className='g'>
             <div className='big' role='status'>Free space not known</div>
-            <div className='line2'>The disk downloads go to could not be read after the last removal. Open this page again.</div>
+            <div className='line2'>The disk downloads go to could not be read again after the last removal. Open this page again to see what is left.</div>
         </div>{order}</div></div>;
     }
     if (!goal) {
@@ -303,7 +307,7 @@ const FreeUpSpacePage: FC = () => {
     const page = useRef<HTMLDivElement>(null);
     // Read once per visit, never polled and out of the catalog's own reads: a removal here would otherwise read the whole list again.
     const [list, setList] = useState<DiskSpaceTitles | null>(null);
-    // The disk as read after the last removal, null when it could not be; the list's own until then.
+    // The disk as read after the last removal, null when it or the list could not be: every figure is old then. The list's own until then.
     const [diskNow, setDiskNow] = useState<DiskSpace | null>();
     const [failed, setFailed] = useState(false);
     const [recent, setRecent] = useState(false);
@@ -324,11 +328,19 @@ const FreeUpSpacePage: FC = () => {
         };
     }, [api, isAdmin]);
 
+    // The row a removal is about, which keeps the TV's focus: read again it can stand in the other group, which is another element.
+    const about = useRef('');
     const ready = !!list;
     useEffect(() => {
         const first = tv && ready ? page.current?.querySelector<HTMLElement>('.jfmod-spaceBack, .jfmod-crow:not([aria-disabled="true"])') : null;
         if (first) focusManager.focus(first);
     }, [goal, ready, tv]);
+
+    useEffect(() => {
+        if (!tv || !about.current || document.activeElement !== document.body) return;
+        const row = [...page.current?.querySelectorAll<HTMLElement>('.jfmod-crow') ?? []].find(element => element.dataset.jfmodSpace === about.current);
+        if (row) focusManager.focus(row);
+    }, [list, tv]);
 
     const onRemove = useCallback((title: DiskSpaceTitle) => {
         if (!api || pending.current) return;
@@ -337,6 +349,7 @@ const FreeUpSpacePage: FC = () => {
         const files = removable(title).filter(file => !before.gone.some(item => item.file.bindingId === file.bindingId));
         if (!files.length) return;
         pending.current = true;
+        about.current = key;
         const report = (outcome: Outcome) => setOutcomes(current => ({ ...current, [key]: outcome }));
         askRemoval(title, files).then(async () => {
             report({ ...before, running: files.length });
@@ -347,11 +360,8 @@ const FreeUpSpacePage: FC = () => {
             // not be so any more.
             if (!outcome.stopped && !files.some(file => file.seeding === 'used')) return;
             const now = await getDiskSpaceTitles(api).catch(() => null);
-            if (!now?.disk.downloads) {
-                if (outcome.stopped) report({ ...outcome, stopped: outcome.stopped + NOT_READ, stale: true });
-                return;
-            }
-            setDiskNow(now.disk);
+            setDiskNow(now?.disk.downloads ? now.disk : null);
+            if (!now?.disk.downloads) return;
             const fresh = outcome.stopped === refusedWords('seeding_copy_stays') ? now.items.map(item => (keyOf(item) === key ? withoutEnding(item) : item)) : now.items;
             setList(current => current && withRows(current, fresh));
             const whole = files.length === outcome.gone.length - before.gone.length;
@@ -385,7 +395,7 @@ const FreeUpSpacePage: FC = () => {
         const unwatched = ordered.filter(title => !title.watchedAt);
         const top = watched[0] ?? unwatched[0];
         const row = (title: DiskSpaceTitle) => {
-            const line = <SpaceRow key={keyOf(title)} api={api} title={title} outcome={outcomes[keyOf(title)] ?? NOTHING} holdDays={list.holdDays} onRemove={onRemove} />;
+            const line = <SpaceRow key={keyOf(title)} api={api} title={title} outcome={outcomes[keyOf(title)] ?? NOTHING} unread={diskNow === null} holdDays={list.holdDays} onRemove={onRemove} />;
             return tv && title === top ? <div key={keyOf(title)} data-scroll-mode-y='custom' onFocusCapture={holdTop}>{line}</div> : line;
         };
         content = <>
