@@ -101,6 +101,13 @@ export function loadView(options) {
         // Timeout for polyfilled CustomElements (webOS 1.2)
             .then(() => new Promise((resolve) => setTimeout(resolve, 0)))
             .then(() => {
+                // JellyfinMod: left while the view was on its way (`DetailsPage.tsx`), it is never shown nor found again.
+                if (options.cancel) {
+                    view.classList.add('hide');
+                    currentUrls[pageIndex] = null;
+                    return new Promise(() => { /* no view to change to */ });
+                }
+
                 if (onBeforeChange) {
                     onBeforeChange(view, false, options);
                 }

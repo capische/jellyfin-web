@@ -3655,6 +3655,10 @@ the start, Watched on the other file), and an episode opens on the version part-
 is read; Play pressed before the episodes are known starts that episode only, or says why not; More is of the episode and the file it was pressed on.
 *The player's seek* (hc.21): the start is a position too, so progress and the next jump go on from it; of several quick jumps the last target stands until the
 element is nearer to it than to any place it left, or for 3 s; a target past the end, or past what a live stream can seek to, is that edge.
+*Back at once after OK* (the open item below): `DetailsPage.tsx` still showed the page it had started loading once the route was left. It now tells the view it
+was left, before or while it loads, and `viewContainer.js` drops it. Back in the moment between the press going on and the router's new address was lost (and at Home on a
+TV would have closed the app); the page is left as it comes. OK and Back 0 to 300 ms apart on the TV's Home, title over Home / Back lost: 9 and 3 of 52 (CPU 6×), 9 and 3 of 26
+(20×) before; none of 65 and of 52 after.
 
 **ip.23, the Codex review's findings on steps 1 to 4 and what they touch, 2026-12-23: fixed (not accepted).** The workspace's
 `reviews/codex-1223/3-web-speed.findings.md`; all thirteen were real, and each was made to happen in a browser before its fix. 1: the early
@@ -3668,7 +3672,7 @@ the page has been left. 12: 500 blurred pictures are kept, and one nobody waits 
 are read in one call (19 → 14 database commands, warm). No upstream file is changed. Against staging's build, on a busy Mac: Home's
 start, rested openings and the keys along the rows are the same, and a pressed series' Play at TV 20× with 80 ms stays step 5's gain (1418 → 547 ms).
 Checked in Chromium and real Chrome with the lists of steps 3 to 5. Not run: the LG TV, a movie with two real files (the second was made up in the
-browser), the Codex re-review. **Open**, seen on both builds: Back pressed about 20 ms after OK can leave the title's page
+browser), the Codex re-review. **Open then, fixed 2026-12-24**: Back pressed about 20 ms after OK could leave the title's page
 over Home (7 of 52 tries on staging's build, 2 of 52 on this one): the route loads its view though it has been left (`routes/DetailsPage.tsx`, `load`).
 
 **ip.23 step 4, one request for Home's first screen, 2026-12-23: built (not accepted), gate 1.** Web `perf/one-tree`, plugin `perf/one-request`. Home

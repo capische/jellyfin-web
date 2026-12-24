@@ -7,8 +7,10 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
+import { appRouter } from 'components/router/appRouter';
 import { ApiProvider } from 'hooks/useApi';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
+import { history } from 'RootAppRouter';
 import { getKeyName } from 'scripts/keyboardNavigation';
 import { queryClient } from 'utils/query/queryClient';
 
@@ -187,12 +189,14 @@ const draw = (item?: BaseItemDto) => {
 };
 
 const leave = () => {
-    if (first && !opensHere(first.id)) clearTitleFirst();
+    // A press still held has asked for no address yet: this change is an earlier Back's.
+    if (first && !first.go && !opensHere(first.id)) clearTitleFirst();
 };
 
 /** Nothing opened: the page left behind is back, with its focus. */
 const giveBack = () => {
     const from = first?.from;
+    if (first) first.go = undefined;
     leave();
     if (!first && layoutManager.tv && from instanceof HTMLElement && from.isConnected && document.activeElement === document.body) focusManager.focus(from);
 };
@@ -209,6 +213,14 @@ const letGo = () => {
     if (focused instanceof HTMLElement && first?.host.contains(focused)) focusManager.focus(focused);
 };
 
+/** The router has taken the title's address, which it does a moment after the window has. */
+const routedHere = ({ id }: First) => compactId(new URLSearchParams(history.location.search).get('id')) === id;
+/** Back, pressed as the press had just gone on: the page is left as it comes, unless nothing opened. */
+const backOnceHere = async (tree: First) => {
+    while (first === tree && !routedHere(tree)) await nextPaint();
+    if (first === tree) await appRouter.back();
+};
+
 /** A dialog one of the head's controls opened (Watched's confirmation): the keys and the focus are its own. */
 const dialogOpen = () => !!document.querySelector('.dialogContainer > .opened');
 
@@ -219,11 +231,12 @@ const dialogOpen = () => !!document.querySelector('.dialogContainer > .opened');
 const key = (event: KeyboardEvent) => {
     const name = getKeyName(event);
     if (!first || !layoutManager.tv || dialogOpen()) return;
-    if (first.go && (name === 'Escape' || name === 'Back')) {
-        // Back before the route has moved: there is nowhere to go back from.
+    if ((name === 'Escape' || name === 'Back') && !routedHere(first)) {
+        // Back before the route has moved: there is nowhere to go back from, and Home would close the app.
         event.preventDefault();
         event.stopImmediatePropagation();
-        giveBack();
+        if (first.go) giveBack();
+        else void backOnceHere(first);
         return;
     }
     if (!['Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(name)) return;
