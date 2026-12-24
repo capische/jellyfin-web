@@ -355,8 +355,8 @@ const VOBSUB_DEBAND_RANGE = 15;
 const SECONDARY_TEXT_TRACK_INDEX = 1;
 /** The longest a TV's old position is taken for a seek it has not caught up with. */
 const SEEK_SETTLE_MS = 3000;
-/** Closer than this, in seconds, two positions are one place: right and left again. */
-const SAME_PLACE = 1;
+/** Closer than this, in seconds, two positions are one place (right and left again), but for the rounding to ticks; a frame is more. */
+const SAME_PLACE = 0.001;
 
 /**
  * Where a seek to `time` can end: inside what the element can seek in, else inside its length.
