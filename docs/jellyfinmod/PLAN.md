@@ -3661,6 +3661,15 @@ TV would have closed the app); the page is left as it comes. OK and Back 0 to 30
 (20×) before; none of 65 and of 52 after.
 *Season and episode pages* (ds.t29): an episode with no Jellyfin item keeps its main button; a page opened redesigned stays so in a narrower window, which
 had taken its episodes away.
+*One rule for what was read ahead*: an answer asked for before the library's last change is not kept (`integration/libraryChanges.ts`; one count, told by the one
+handler of LibraryChanged): not a title's item, not the page built from it, not the entry that came with `Title`, which also gives way to a detail read since. A change reads
+only a card that rests selected, once. A pressed title's answers wait for its own words only, and 1.5 s at most. A rested movie's entry is read with it (its page had asked at the
+press), and the item of the file it starts on; a series with no file is known by the item that holds its place, so its detail is asked once. Back reads the page's own item, not other
+shows' episodes. The plugin's `Title` finds the entry without working out its queue twice. (13 → 11 database commands for a movie, 42 → 40 for a series of 117 episodes).
+Checked in Chromium and real Chrome on local alpha with a generated episode of two files, removed since, and the lists of steps 3 to 5; rested and pressed openings and Home's
+start, builds in turn, are level with staging's (a pressed series at TV 20× with 80 ms: Play 527 → 532 ms, the row 1301 → 1260). Shown with the server's answer altered in the browser: an episode
+with no Jellyfin item, a movie of two files. Not run: the LG TV, a live stream, a tablet. **Open:** a Season or Episode page opened under 900 px and then widened shows its
+episodes twice, the row and the old list; one narrowed to 500 px can be scrolled sideways a little.
 
 **ip.23, the Codex review's findings on steps 1 to 4 and what they touch, 2026-12-23: fixed (not accepted).** The workspace's
 `reviews/codex-1223/3-web-speed.findings.md`; all thirteen were real, and each was made to happen in a browser before its fix. 1: the early

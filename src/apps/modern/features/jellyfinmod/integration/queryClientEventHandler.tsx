@@ -11,6 +11,7 @@ import { useApi } from 'hooks/useApi';
 import Events from 'utils/events';
 
 import { invalidateCatalog } from './invalidateCatalog';
+import { libraryChanged } from './libraryChanges';
 import { useEntryFallbackPoll } from '../hooks/useEntryFallbackPoll';
 import { useQueuePush } from '../hooks/useQueue';
 import type { QueueList } from '../types/queue';
@@ -89,6 +90,7 @@ const JellyfinModQueryClientEventHandler: FC = () => {
             return;
         }
 
+        libraryChanged();
         if (libraryRefreshTimer.current) return;
         libraryRefreshTimer.current = setTimeout(() => {
             libraryRefreshTimer.current = null;

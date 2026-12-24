@@ -11,6 +11,7 @@ import { queryClient } from 'utils/query/queryClient';
 
 import { type EntryDetail, type EntryQuery, getEntries, getEntry } from '../api/modApi';
 import { QUEUE_POLL_MS } from '../constants/queue';
+import { libraryChanges } from '../integration/libraryChanges';
 import { pluginHealthQuery } from './useAcquisition';
 
 /**
@@ -169,22 +170,24 @@ export const nativeEpisodesQuery = (api: Api, userId: string, seriesId: string, 
     retry: false
 });
 
-/** What a title being opened draws first: its other answers are taken in once it has been painted, or its opening is over (`titleFirst.tsx`, ip.23). */
+/** What a title being opened draws first: its own other answers are taken in once it has been painted, or its opening is over (`titleFirst.tsx`, ip.23). */
 let opening: Promise<unknown> | undefined;
 export const takeAfter = (painted?: Promise<unknown>) => {
     opening = painted;
 };
+/** The opening under way: a read that asks one thing after another takes it at its start, so no later title's holds it up. */
+export const openingNow = () => opening;
 
 /**
  * A GET that leaves at once. Axios sends its request a few promise turns after it is asked, and at an opening those turns queue
  * behind the page being built: the entry's read left 0.5 s after it was asked (CPU 20x), and a series' episodes row waits for it
- * (ip.15). Any failure goes the `usual` way, through axios.
+ * (ip.15). Any failure goes the `usual` way, through axios. Its answer waits for `own`, the opening it was asked for.
  */
-export const getNow = async <T>(api: Api, path: string, signal: AbortSignal, usual: () => Promise<T>): Promise<T> => {
+export const getNow = async <T>(api: Api, path: string, signal: AbortSignal, usual: () => Promise<T>, own = opening): Promise<T> => {
     try {
         const response = await fetch(api.basePath + path, { headers: api.authorizationHeader ? { Authorization: api.authorizationHeader } : {}, signal });
         if (response.ok) {
-            await opening;
+            await own;
             return await response.json() as T;
         }
     } catch {
@@ -193,28 +196,36 @@ export const getNow = async <T>(api: Api, path: string, signal: AbortSignal, usu
     return usual();
 };
 
-/** The entry with its detail in one answer (ip.23), kept for the detail's readers; an older plugin is asked for one and then the other. */
-const readTitleEntry = async (api: Api, userId: string, jellyfinItemId: string, signal: AbortSignal) => {
+/**
+ * The entry with its detail in one answer (ip.23), kept for the detail's readers unless the library has changed or they have had a newer
+ * one since it was asked for; an older plugin is asked for one and then the other.
+ */
+const readTitleEntry = async (api: Api, userId: string, jellyfinItemId: string, signal: AbortSignal, own?: Promise<unknown>) => {
+    const changes = libraryChanges();
+    const asked = Date.now();
     const { entry } = await getNow<{ entry?: EntryDetail | null }>(api, '/JellyfinMod/Title/' + encodeURIComponent(jellyfinItemId), signal,
-        () => Promise.resolve({}));
+        () => Promise.resolve({}), own);
     if (entry === undefined) return (await getEntries(api, { jellyfinItemId, limit: 1 }, { signal })).items[0]?.id ?? null;
-    if (entry) queryClient.setQueryData(entryDetailQuery(api, userId, entry.entry.id).queryKey, entry);
-    return entry?.entry.id ?? null;
+    if (!entry) return null;
+    const { queryKey } = entryDetailQuery(api, userId, entry.entry.id);
+    if (changes === libraryChanges() && (queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0) <= asked) queryClient.setQueryData(queryKey, entry);
+    return entry.entry.id;
 };
 
 /**
  * Starts reading the entry of a native page's item (for a season, its series'), unless it is fresh already. An `episode` of a series
  * finds the same entry, and its page asks by it before the series is known: that answer is the series' too, not asked again.
  */
-export const prefetchNativeEntry = (api: Api, userId: string, jellyfinItemId: string, episode?: string): Promise<EntryDetail | undefined> =>
+export const prefetchNativeEntry = (api: Api, userId: string, jellyfinItemId: string, episode?: string, own = opening): Promise<EntryDetail | undefined> =>
     queryClient.query({ ...entryIdQuery(api, userId, jellyfinItemId), queryFn: async ({ signal }) => {
-        const held = episode ? (await prefetchNativeEntry(api, userId, episode))?.entry : undefined;
-        if (held?.jellyfinItemId && normalId(held.jellyfinItemId) === normalId(jellyfinItemId)) return held.id;
-        return readTitleEntry(api, userId, jellyfinItemId, signal);
+        const held = episode ? (await prefetchNativeEntry(api, userId, episode, undefined, own))?.entry : undefined;
+        // A series with no file yet is found by the item that holds its place.
+        if (held && [held.jellyfinItemId, held.placeholderItemId].some(id => id && normalId(id) === normalId(jellyfinItemId))) return held.id;
+        return readTitleEntry(api, userId, jellyfinItemId, signal, own);
     } }).then(entryId => (entryId ?
         queryClient.query({
             ...entryDetailQuery(api, userId, entryId),
-            queryFn: ({ signal }) => getNow<EntryDetail>(api, '/JellyfinMod/Entries/' + encodeURIComponent(entryId), signal, () => getEntry(api, entryId, { signal }))
+            queryFn: ({ signal }) => getNow<EntryDetail>(api, '/JellyfinMod/Entries/' + encodeURIComponent(entryId), signal, () => getEntry(api, entryId, { signal }), own)
         }) : undefined)).catch(() => undefined);
 
 /** Starts the reads a native series or season page draws its missing seasons or episodes from (P1.FU11). */

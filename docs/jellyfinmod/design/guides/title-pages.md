@@ -375,11 +375,12 @@ after the page has taken over); the page shows it, and the first frame only if i
   page's backdrop at the page's own address; moving past cards reads nothing. An episode's or a season's card on Home reads its
   series; a card whose press plays reads nothing. The 50 titles last selected or opened are kept, the whole item as the page reads
   it (with its watched state, progress and files, ip.17) and the compressed picture, in memory only; the head's words are worked out
-  then, so the press does no Markdown work. A title's first selection also reads the server's language names (once) and, for a
-  series, its episodes, its entry and the files of the episode its page will start on; a title kept already reads nothing more.
+  then, so the press does no Markdown work. A title's first selection also reads the server's language names (once), its entry and, for a
+  series, its episodes and the files of the episode its page will start on, for a movie the item of the file it starts on when that is another version; a title kept already reads nothing more.
   Signing out, or another user or server, empties it. Only the selected title's backdrop is decoded before it is drawn (ip.23).
 - **Kept data stays current:** the server's user data events (watched, progress, favourite) are written into the kept titles, the
-  series' episodes and their files, and the visit's own read draws over what was kept.
+  series' episodes and their files, and the visit's own read draws over what was kept. After a library change nothing asked for before it is kept (`integration/libraryChanges.ts`),
+  and the card that rests selected is read again, once.
 - Code: `integration/titleFirst.tsx` (when it stands and goes, its keys), `design/TitlePage.tsx`, `design/TitlePlaceholder.tsx`,
   `design/titleCommands.ts` (the head's commands from the item, also the finished page's), `integration/titlePreload.ts`, the foot
   of `design/titleTop.scss`. Upstream's controller waits through `sharedItemRead.js`.

@@ -11,7 +11,7 @@ import { playbackManager } from 'components/playback/playbackmanager';
 import datetime from 'scripts/datetime';
 import globalize from 'lib/globalize';
 import { useApi } from 'hooks/useApi';
-import { entryDetailQuery, entryIdQuery, getNow } from '../hooks/useEntries';
+import { entryDetailQuery, entryIdQuery, getNow, openingNow } from '../hooks/useEntries';
 import { RELEASES_CAPABILITY, usePluginCapabilities } from '../hooks/useAcquisition';
 import { loadEpisodeList, openReleasePicker } from '../integration/releasePicker';
 import { restoreFocusTo } from '../integration/stockHeaderButton';
@@ -366,10 +366,10 @@ const inSeasonOf = (page: BaseItemDto) => (episode: SeriesEpisode) => (episode.n
 const openedOn = (page: BaseItemDto | undefined, path?: string) => ({ chosen: selectedEpisodeParam(path) ?? (page?.Type === 'Episode' ? page.Id ?? undefined : undefined),
     inSeason: selectedSeasonParam(path) ?? (page?.Type === 'Season' ? page.IndexNumber ?? undefined : undefined) });
 
-const readEpisodeItem = (api: Api, userId: string, itemId: string) => {
+const readEpisodeItem = (api: Api, userId: string, itemId: string, own?: Promise<unknown>) => {
     const usual = episodeItemQuery(api, userId, itemId);
     return queryClient.query({ ...usual, queryFn: ({ signal }) => getNow<BaseItemDto>(api, `/Items/${encodeURIComponent(itemId)}?userId=${encodeURIComponent(userId)}`, signal,
-        async () => (await getLibraryApi(api).getItem({ itemId, userId }, { signal })).data) });
+        async () => (await getLibraryApi(api).getItem({ itemId, userId }, { signal })).data, own) });
 };
 
 /**
@@ -383,6 +383,7 @@ export const prefetchSeries = (api: Api, userId: string, page: BaseItemDto, path
     const episodes = seriesEpisodesQuery(api, userId, seriesId);
     // Read once: the user data events keep what is held current (`titlePreload.ts`), and the page reads it again as it opens.
     if (queryClient.getQueryData(episodes.queryKey)) return Promise.resolve();
+    const own = openingNow();
     // At once, before the page they are for is built (`getNow`).
     const list = queryClient.query({ ...episodes, queryFn: ({ signal }) => getNow<{ Items?: BaseItemDto[] }>(api,
         `/Shows/${encodeURIComponent(seriesId)}/Episodes?userId=${encodeURIComponent(userId)}&fields=${ItemFields.PrimaryImageAspectRatio}`, signal,
@@ -391,7 +392,7 @@ export const prefetchSeries = (api: Api, userId: string, page: BaseItemDto, path
         const merged = mergeEpisodes(api.basePath, items, undefined);
         const episode = merged[startIndex(merged, chosen, inSeason)];
         return Promise.all([prefetchCovered(api, userId, seriesId, items),
-            episode?.hasFile && episode.item?.Id ? readEpisodeItem(api, userId, episode.item.Id) : undefined]);
+            episode?.hasFile && episode.item?.Id ? readEpisodeItem(api, userId, episode.item.Id, own) : undefined]);
     }).catch(() => undefined);
 };
 
