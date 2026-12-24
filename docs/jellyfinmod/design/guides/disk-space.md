@@ -87,9 +87,10 @@ still be on the disk.*
 it is the last copy, which download goes with it and whether that is before its goal. When one of them changed, nothing more goes and the
 row, read again, says *Removing it would not do what was asked any more, so it was not removed. The row shows it as it is now.* After a refusal,
 and after a file of a pack another row shares, the rows are read again before the next question. A row that is not there any more says *It is
-not on this disk any more. The list was read before it went.*; when the list cannot be read, *The list could not be read again. Open this page
-again to see what is left.*; both with the bin off. A reason to stop shows on a row whose files all went, too. When the downloads' disk cannot
-be read after a removal the headline is *Free space not known* and nothing is said to fit. A refusal keeps the focus on its row.
+not on this disk any more. The list was read before it went.*, with the bin off. A reason to stop shows on a row whose files all went, too. When the disk or the
+list cannot be read after a removal the headline is *Free space not known*, *The disk downloads go to could not be read again after the last
+removal. Open this page again to see what is left.*, nothing is said to fit and every bin is off. A refusal keeps the TV's focus on its row,
+also when the row moves to the other group.
 Back to Get a Release opens Get a Release, not Get Another Quality, when the title's last copy went.
 
 **Remove** is Remove This Version, file by file ([buttons-and-row-actions.md](buttons-and-row-actions.md)). Both
