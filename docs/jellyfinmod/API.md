@@ -912,7 +912,8 @@ file at a destination an import recorded (the destination is recorded before the
 nothing there; any file there, or a path that cannot be read, counts; 2026-10-29). An import with a seed release is judged by its library
 file alone: once that is gone, or is another file, for every import of the torrent, a row that only seeds may be deleted (ds.t31, user,
 2026-12-23). Otherwise, and for a file linked elsewhere,
-data outside the mapped folder, a file found in two of the places the client may keep it, a torrent that no longer holds every file its open seed releases name at the size it was imported with, or one JellyfinMod did not add, 409
+data outside the mapped folder, a file found in two of the places the client may keep it, a torrent that no longer holds every file its open seed releases name at the size it was imported with, one another download client
+also seeds or still imports, or one JellyfinMod did not add, 409
 `delete_not_allowed` with nothing changed. The queue is saved as soon as the client confirmed; the answer waits up to 10 s for the files to
 go, and only then does History say whether they went.
 Administrators' queue rows carry `canDeleteFiles` (2026-10-29, additive), the first of those tests, read for every row at once,
