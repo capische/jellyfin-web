@@ -3653,6 +3653,8 @@ and the player's seek (hc.21), on web `perf/one-tree` and plugin `perf/one-reque
 *A press belongs to what it was made for.* A page opened by a version's own id keeps that version (it had turned into the episode's first file: Play from
 the start, Watched on the other file), and an episode opens on the version part-way through; Watched and Favourite are off until the chosen file's own state
 is read; Play pressed before the episodes are known starts that episode only, or says why not; More is of the episode and the file it was pressed on.
+*The player's seek* (hc.21): the start is a position too, so progress and the next jump go on from it; of several quick jumps the last target stands until the
+element is nearer to it than to any place it left, or for 3 s; a target past the end, or past what a live stream can seek to, is that edge.
 
 **ip.23, the Codex review's findings on steps 1 to 4 and what they touch, 2026-12-23: fixed (not accepted).** The workspace's
 `reviews/codex-1223/3-web-speed.findings.md`; all thirteen were real, and each was made to happen in a browser before its fix. 1: the early

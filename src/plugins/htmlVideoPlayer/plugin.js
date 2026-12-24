@@ -355,6 +355,19 @@ const VOBSUB_DEBAND_RANGE = 15;
 const SECONDARY_TEXT_TRACK_INDEX = 1;
 /** The longest a TV's old position is taken for a seek it has not caught up with. */
 const SEEK_SETTLE_MS = 3000;
+/** Closer than this, in seconds, two positions are one place: right and left again. */
+const SAME_PLACE = 1;
+
+/**
+ * Where a seek to `time` can end: inside what the element can seek in, else inside its length.
+ * @param {HTMLMediaElement} element
+ * @param {number} time In seconds.
+ */
+function reachable({ seekable, duration }, time) {
+    const last = seekable.length - 1;
+    const [start, end] = last >= 0 && seekable.end(last) > seekable.start(0) ? [seekable.start(0), seekable.end(last)] : [0, duration];
+    return Math.max(start, isValidDuration(end) ? Math.min(time, end) : time);
+}
 
 /**
  * Whether a transcode only repackages the video, so an HDR source stays HDR: the server's
@@ -538,8 +551,9 @@ export class HtmlVideoPlayer {
 
     /**
      * A seek the element has not caught up with: a TV goes on reporting the position before it for a moment, above all when a
-     * paused video is played on. `since` is when it first did, since a paused video reports nothing.
-     * @type {{ from: number, to: number, since?: number } | null}
+     * paused video is played on. `left` are that position and those of the seeks this one took over from, which it may report too;
+     * `since` is when it first did, since a paused video reports nothing.
+     * @type {{ left: number[], to: number, since?: number } | null}
      */
     #seek = null;
 
@@ -1260,8 +1274,8 @@ export class HtmlVideoPlayer {
     };
 
     /**
-     * The position to go by when the element reports `time`: the one last sought to, until the element is nearer to it than to where
-     * it was, or has kept to the old one for so long that the seek has failed.
+     * The position to go by when the element reports `time`: the one last sought to, until the element is nearer to it than to any it
+     * has left, or has kept to those for so long that the seek has failed. Back where it was, it may still report the place between.
      * @param time {number}
      */
     #settledTime(time) {
@@ -1269,9 +1283,11 @@ export class HtmlVideoPlayer {
         const seek = this.#seek;
         if (!seek) return time;
         seek.since ??= performance.now();
-        if (Math.abs(time - seek.to) > Math.abs(time - seek.from) && performance.now() - seek.since < SEEK_SETTLE_MS) return seek.to;
-        this.#seek = null;
-        return time;
+        const others = seek.left.filter(old => Math.abs(old - seek.to) >= SAME_PLACE);
+        const reached = others.every(old => Math.abs(time - seek.to) < Math.abs(time - old));
+        const waiting = performance.now() - seek.since < SEEK_SETTLE_MS;
+        if (!waiting || (reached && others.length === seek.left.length)) this.#seek = null;
+        return waiting && !reached ? seek.to : time;
     }
 
     /**
@@ -2730,15 +2746,16 @@ export class HtmlVideoPlayer {
         const mediaElement = this.#mediaElement;
         if (mediaElement) {
             if (val != null) {
-                const to = val / 1000;
-                this.#seek = { from: this.#reportedTime ?? mediaElement.currentTime, to };
+                const to = reachable(mediaElement, val / 1000);
+                this.#seek = { left: this.#seek ? [...this.#seek.left, this.#seek.to] : [this.#reportedTime ?? mediaElement.currentTime], to };
                 this.#currentTime = to;
                 mediaElement.currentTime = to;
                 return;
             }
 
             const currentTime = this.#currentTime;
-            if (currentTime) {
+            // The start is a position too, once sought to.
+            if (currentTime || this.#seek) {
                 return currentTime * 1000;
             }
 
