@@ -1431,7 +1431,8 @@ const useRowEpisode = (view: HTMLElement, root: React.RefObject<HTMLElement>, se
                 if (!here() || !followEpisode(view, address, next)) throw new Error('The page shows another episode.');
                 await frames();
             }
-            return { source: latest.current.source, stands: same };
+            const shown = latest.current.source ?? id;
+            return { source: shown, stands: () => same() && (latest.current.source ?? id) === shown };
         }
     } : undefined), [view, api, userId, id, episode, address, settled, version, unsure, play, download, canAcquire, pressedOn]);
     // The last episode's download, notices and retention keep their room, unseen, until the page has followed the row.
