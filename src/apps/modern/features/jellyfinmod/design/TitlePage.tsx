@@ -232,7 +232,7 @@ const useTitleCommand = (view: HTMLElement, item?: PlayedItem) => {
             if (live()) runTitleCommand(view, command, opener);
         };
         if (command.icon === 'check') {
-            const itemId = command.of?.shown() ?? target.Id;
+            const itemId = command.of ? command.of.shown() : target.Id;
             const isPlayed = !!command.pressed;
             const here = titleVisit(command.of?.item.Id ?? new URLSearchParams(window.location.hash.split('?')[1]).get('id'),
                 command.of?.item.ServerId ?? ServerConnections.currentApiClient()?.serverId(), opener);
@@ -1325,12 +1325,13 @@ const useOwnUserData = (root: React.RefObject<HTMLElement>, item: BaseItemDto | 
 
 /**
  * The chosen version's own item: another file of a movie or an episode is an item of its own, with its own resume point, watched and favourite
- * state, which the head shows and changes. None when that is the page's item, or until it is read.
+ * state, which the head shows and changes. None when that is the page's item; `unread` until it is read, and when that failed.
  */
 const useVersion = (root: React.RefObject<HTMLElement>, item: BaseItemDto | undefined, sourceId: string | null | undefined) => {
     const { api, user } = useApi();
     const other = item && sourceId && !sameItemId(sourceId, item.Id) ? sourceId : '';
-    return useOwnUserData(root, useQuery(episodeItemQuery(api, user?.Id ?? '', other)).data);
+    const version = useOwnUserData(root, useQuery(episodeItemQuery(api, user?.Id ?? '', other)).data);
+    return { version, unread: !!other && !version };
 };
 
 /**
@@ -1340,12 +1341,12 @@ const useVersion = (root: React.RefObject<HTMLElement>, item: BaseItemDto | unde
  * the last episode's for a moment. Every other page keeps upstream's buttons.
  */
 const useHeadCommands = (view: HTMLElement | undefined, item: BaseItemDto | undefined, type: string, redesign: boolean,
-    model?: Partial<Pick<TitleModel, 'commands' | 'modCommands' | 'playedBadge'>>, version?: BaseItemDto, row?: RowCommands) => {
+    model: Partial<Pick<TitleModel, 'commands' | 'modCommands' | 'playedBadge'>>, { version, unread }: ReturnType<typeof useVersion>, row?: RowCommands) => {
     const mine = type === 'Movie' || type === 'Series' || (redesign && hasEpisodeRow(type));
-    const own = useMemo(() => (item && mine ? itemCommands(item, view, version, row) : undefined), [item, mine, view, version, row]);
-    const badge = model?.playedBadge;
-    const listed = model?.commands;
-    const mod = row ? undefined : model?.modCommands;
+    const own = useMemo(() => (item && mine ? itemCommands(item, view, version, row, unread) : undefined), [item, mine, view, version, row, unread]);
+    const badge = model.playedBadge;
+    const listed = model.commands;
+    const mod = row ? undefined : model.modCommands;
     return useMemo(() => {
         if (!own) return listed ?? [];
         const shuffle = type === 'Season' ? (listed ?? []).filter(command => command.icon === 'shuffle') : [];
@@ -1354,23 +1355,11 @@ const useHeadCommands = (view: HTMLElement | undefined, item: BaseItemDto | unde
 };
 
 /**
- * Play on a series' or a season's page while its episodes are still read (they were slower than the second the page waits): it is the
- * episode's the page starts on, once that is known, and never Jellyfin's Next Up in its place. Nothing starts once the page has been left.
+ * Play on a series' or a season's page while its episodes are still read (they were slower than the second the page waits), or could not
+ * be: it is the episode's the page starts on, once that is known, and never Jellyfin's Next Up in its place (`playWhenKnown`).
  */
-const useRowPlay = (series: SeriesModel, item: BaseItemDto | undefined, type: string, redesign: boolean, commands: TitleCommand[]) => {
-    const early = useRef<() => boolean>();
-    const { pending, selected, play } = series;
-    useEffect(() => {
-        const here = early.current;
-        if (pending || !here) return;
-        early.current = undefined;
-        if (here() && selected?.hasFile) play(selected);
-    }, [pending, selected, play]);
-    if (!pending || !item || !redesign || (type !== 'Series' && type !== 'Season')) return commands;
-    return commands.map(command => (command.play ? { ...command, run: (opener: HTMLElement) => {
-        early.current ??= titleVisit(item.Id, item.ServerId, opener);
-    } } : command));
-};
+const withRowPlay = ({ pending, failed, playWhenKnown }: SeriesModel, type: string, commands: TitleCommand[]) => (
+    (pending || failed) && (type === 'Series' || type === 'Season') ? commands.map(command => (command.play ? { ...command, run: playWhenKnown } : command)) : commands);
 
 /** What an episode the plugin alone knows shows: it has no Jellyfin item, so its page has no Watched, Favourite or More. */
 const entryItem = (episode: SeriesEpisode, page: BaseItemDto): BaseItemDto => ({ Type: 'Episode', Name: episode.title, IndexNumber: episode.number,
@@ -1393,16 +1382,14 @@ const useRowEpisode = (view: HTMLElement, root: React.RefObject<HTMLElement>, se
     const { api, user } = useApi();
     const userId = user?.Id ?? '';
     const episode = series.follows && series.active ? series.selected : undefined;
-    const id = episode?.native?.Id ?? '';
+    const id = episode ? series.itemId : '';
     const read = useQuery(episodeItemQuery(api, userId, id)).data;
     const settled = !episode || sameItemId(page?.Id, id);
     const item = useMemo(() => {
         if (!episode || !page) return page;
-        return read ?? episode.native ?? entryItem(episode, page);
-    }, [episode, page, read]);
-    const address = episode && episodePath(episode, page?.ServerId);
-    const latest = useRef(address);
-    latest.current = address;
+        return read ?? (settled ? page : episode.native) ?? entryItem(episode, page);
+    }, [episode, page, read, settled]);
+    const address = episode && episodePath(episode, page?.ServerId, id || undefined);
     // The address the page stands at, as it was opened until the row moves.
     const stands = useRef<string>();
     // Left before it had followed (the player opened from the row), it follows when it is back.
@@ -1422,20 +1409,25 @@ const useRowEpisode = (view: HTMLElement, root: React.RefObject<HTMLElement>, se
     // The file its Video control shows, once it is this episode's.
     const { source: file, isPlaceholderData } = useEpisodeSource(series, !!episode);
     const source = isPlaceholderData ? undefined : file?.Id ?? undefined;
+    const latest = useRef({ address, source });
+    latest.current = { address, source };
     const row = useMemo<RowCommands | undefined>(() => (episode ? {
-        source,
         // A combined file's watched state is not this episode's.
         version: episode.sourceId || episode.borrowedItem ? undefined : source,
         fromStart: () => play(episode, true),
         another: canAcquire && episode.hasFile && episode.entryEpisode ? opener => download(episode, opener) : undefined,
         // Its More holds the page's own items (the versions, Keep, Remove After Watching), which come as the page follows.
         ready: async () => {
-            if (settled || !address) return;
-            const next = await queryClient.query(episodeItemQuery(api, userId, id));
-            // The row moved on, or the page was left, while it was read: More is not that episode's any more.
-            if (latest.current !== address || view.classList.contains('hide')) throw new Error('The page shows another episode.');
-            followEpisode(view, address, next);
-            await frames();
+            const here = () => latest.current.address === address && !view.classList.contains('hide');
+            if (!settled && address) {
+                const next = await queryClient.query(episodeItemQuery(api, userId, id));
+                // The row moved on, or the page was left, while it was read: More is not that episode's any more.
+                if (!here()) throw new Error('The page shows another episode.');
+                followEpisode(view, address, next);
+                await frames();
+            }
+            const shown = latest.current.source;
+            return { source: shown, stands: () => here() && latest.current.source === shown };
         }
     } : undefined), [view, api, userId, id, episode, address, settled, source, play, download, canAcquire]);
     // The last episode's download, notices and retention keep their room, unseen, until the page has followed the row.
@@ -1635,7 +1627,7 @@ const Content: FC<TitlePageProps> = ({ view: page, host, type: openedAs, art: op
     const redesign = redesignedPage(type) && (!here || !!environment.item);
     // The file chosen in the head's Video list, which draws the page again (`change` above); an episode row's page knows its own.
     const version = useVersion(ref, item, chosenFile(view, type, item, shown, row));
-    const headItem = version ?? item;
+    const headItem = version.version ?? item;
     // Upstream's plain track line stands only until the page's own takes its place: a list opened on it would close by itself (ip.7).
     const tracksFinal = useTracksFinal(view, model.tracks.length > 0);
     // Laid out as a series' while its episodes are on their way, so nothing moves when they arrive (the pill keeps upstream's Play).
@@ -1727,7 +1719,7 @@ const Content: FC<TitlePageProps> = ({ view: page, host, type: openedAs, art: op
         <TitleLines view={view} model={model} type={environment.type} item={item} />;
     const { commands: listed, anotherQuality, download } = headPill(headCommands, series, rowModel.downloadKind);
     usePillMenuItem(view, anotherQuality, headItem, ANOTHER_QUALITY);
-    const commands = useRowPlay(series, item, type, redesign, withMore(listed, waiting, onMore));
+    const commands = withRowPlay(series, type, withMore(listed, waiting, onMore));
     const pill = shapes ? <ActionsPlaceholder /> : commands.length > 0 && <TitlePill view={view} item={headItem} commands={commands} series={series} split={splitKind(device, environment.type)}
         redesign={redesign} download={download} state={rowModel} />;
     // A series' seasons are the slider's now: no season row (ds.t14). The last episode's rows go when the row moves (they play it), its

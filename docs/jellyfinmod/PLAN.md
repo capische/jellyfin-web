@@ -3648,6 +3648,12 @@ At 20× a series' picture can come up to 0.14 s later, as Play is drawn before i
 answer (461 against 209 ms, TV 6× with 80 ms). The endpoint's time on this Mac, warm, against its two requests: a series of 40 episodes 33 against 37 ms, a movie
 17 against 22; cold 26 to 404 ms (the first after a restart). 14 commands on the plugin's database, as the two together; one for a title without an entry.
 
+**ip.23, the second Codex round (`codex-1223`, reviews 4 and 6), 2026-12-24: fixed (not accepted).** Season and episode pages (ds.t29), the speed fixes
+and the player's seek (hc.21), on web `perf/one-tree` and plugin `perf/one-request`. Every finding of P1 and P2 was made to happen on a local server first.
+*A press belongs to what it was made for.* A page opened by a version's own id keeps that version (it had turned into the episode's first file: Play from
+the start, Watched on the other file), and an episode opens on the version part-way through; Watched and Favourite are off until the chosen file's own state
+is read; Play pressed before the episodes are known starts that episode only, or says why not; More is of the episode and the file it was pressed on.
+
 **ip.23, the Codex review's findings on steps 1 to 4 and what they touch, 2026-12-23: fixed (not accepted).** The workspace's
 `reviews/codex-1223/3-web-speed.findings.md`; all thirteen were real, and each was made to happen in a browser before its fix. 1: the early
 request's token goes only to the server the page came from, so an app whose saved address is another name of its server starts as before the early request.

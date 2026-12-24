@@ -339,6 +339,13 @@ export const bestFirst = (versions: VersionDto[], rangeTypes?: VideoRangeTypes |
         .map(item => item.version);
 };
 
+/** Of the copies part-way through, the one played last; the server's order only where no dates are known. */
+export const resumingVersion = (versions: VersionDto[]) => {
+    const playedAt = (version: VersionDto) => (version.lastPlayedDate ? Date.parse(version.lastPlayedDate) || 0 : 0);
+    return versions.filter(version => version.inProgress)
+        .reduce<VersionDto | undefined>((last, version) => (!last || playedAt(version) > playedAt(last) ? version : last), undefined);
+};
+
 /**
  * The copy this device should start with, or null to leave Jellyfin's own default (V1 decision 4; Phase 12, user 2026-10-28:
  * TVs and computers the best copy, phones the phone copy). A TV and a computer take the highest resolution and, at equal
@@ -349,10 +356,7 @@ export const bestFirst = (versions: VersionDto[], rangeTypes?: VideoRangeTypes |
 export const preferredVersion = (versions: VersionDto[], device: DevicePreference,
     rangeTypes?: VideoRangeTypes | null): VersionDto | null => {
     if (versions.length < 2) return null;
-    // Of several copies part-way through, the one played last; the server's order only where no dates are known.
-    const playedAt = (version: VersionDto) => (version.lastPlayedDate ? Date.parse(version.lastPlayedDate) || 0 : 0);
-    const resuming = versions.filter(version => version.inProgress)
-        .reduce<VersionDto | undefined>((last, version) => (!last || playedAt(version) > playedAt(last) ? version : last), undefined);
+    const resuming = resumingVersion(versions);
     if (resuming) return resuming;
     // The plugin's mark follows the same rule (PhoneCopies.Mark), so it is the phone's file when there is one.
     const marked = device === 'mobile' ? versions.find(version => version.phoneCopy) : undefined;

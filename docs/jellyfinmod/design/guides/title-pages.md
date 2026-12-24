@@ -227,6 +227,11 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
 
 ## Season and episode pages (ds.t29)
 
+**An episode with several files.** Its page, or a series' page, opened by another version's own id (Continue Watching lists the version being
+watched) keeps that version for Play, the progress, the tracks, Watched, Favourite and More, and its address; opened by the episode's own id it
+starts on the version the viewer is part-way through, else on the device's copy (`startsWith` in `SeriesEpisodes.tsx`). A file chosen in the
+Video list goes before both. More opens for the episode and the file it was pressed on, or not at all once the page shows another.
+
 **Status: approved by the user 2026-12-22 ("Yes, build the Season and Episode pages", mockup workspace
 `reviews/season-episode/mockup`); built, not accepted, gate 1 (computer and TV, dark). The phone and the touch tablet keep the older
 head until gate 2 (`redesignedPage` in `design/Root.tsx`, the one rule for every part); a TMDB season's and episode's page keeps its own.**
@@ -344,9 +349,12 @@ movie's and a series' page on a computer and the TV, a season's and an episode's
   or the season from that, by the page's own rule (`startIndex` in `SeriesEpisodes.tsx`).
 - **They work from the first moment.** Play, Trailer, Shuffle, Watched and Favourite run what the finished page's do, with the same
   file and tracks. A press that waits for a read (a version's, a combined episode's) runs only if its page has not been left and the same
-  version is still chosen, and a version that cannot be read is a failed start. Watched and Favourite act on the file shown from the moment it is
-  chosen, whether its own item has been read or not. Play on a series' or a season's page whose episodes are still being read waits for the
-  episode the page starts on (`useRowPlay`), an OK pressed before it was drawn too; Next Up is never played in its place. With another version of a movie chosen (or listed first, as a part-way one
+  version is still chosen, and a version that cannot be read is a failed start. Watched and Favourite
+  change exactly the state they show: with another file chosen they are off (`.off`) until that file's own state is read, and stay off when it
+  cannot be. Play on a series' or a season's page whose episodes are still being read waits for the
+  episode the page starts on (`playWhenKnown`), an OK pressed before it was drawn too; it is dropped when the viewer moves to another episode
+  first, and Next Up is never played in its place. Episodes that could not be read are asked for again by the next Play, which says so when that
+  fails too. With another version of a movie chosen (or listed first, as a part-way one
   is), the head is that file's: Play or Resume with its time, Play from Start, Watched and Favourite show and change its own state,
   once it is read. Favourite and Watched show their new state when the server answers (a series' Watched after its confirmation, which may be given
 after the page has taken over); the page shows it, and the first frame only if it is drawn again before the page takes over. More

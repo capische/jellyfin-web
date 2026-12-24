@@ -17,7 +17,7 @@ import { loadEpisodeList, openReleasePicker } from '../integration/releasePicker
 import { restoreFocusTo } from '../integration/stockHeaderButton';
 import { titleVisit } from '../integration/titleVisit';
 import { PLAYBACK_FAILED, reportPlaybackFailure, type PlaybackFailure } from '../integration/playbackStart';
-import { sameItemId } from '../constants/versions';
+import { resumingVersion, sameItemId } from '../constants/versions';
 import { getEntryPath, getTmdbImage, selectedEpisodeParam, selectedSeasonParam, seriesSeasonPath } from '../utils/entryLinks';
 import { type EntryEpisode, FileState } from '../types/entry';
 import { BrowseCell } from './BrowsePage';
@@ -78,6 +78,17 @@ export interface EpisodeTracks {
 /** Only an explicit Video choice on this native row starts a source read; covered rows already have a mandatory file. */
 const pickedSourceFor = (episode: SeriesEpisode | undefined, tracks: EpisodeTracks | undefined) =>
     !episode?.sourceId && tracks?.key === episode?.key ? tracks?.source : undefined;
+
+/** The file of an episode its page was opened by, when that is another version of it than the episode's own item. */
+const versionOpened = (episode: SeriesEpisode | undefined, opened: string | undefined) => (episode?.sourceId || sameItemId(episode?.item?.Id, opened) ? undefined :
+    (episode?.entryEpisode?.versions ?? []).find(version => sameItemId(version.mediaSourceId, opened))?.mediaSourceId);
+
+/** What an episode starts with before a file is chosen: the version its page was opened by, else the one the viewer is part-way through. */
+const startsWith = (episode: SeriesEpisode | undefined, opened: string | undefined): EpisodeTracks | undefined => {
+    if (!episode || episode.sourceId) return undefined;
+    const source = versionOpened(episode, opened) ?? resumingVersion(episode.entryEpisode?.versions ?? [])?.mediaSourceId;
+    return source && !sameItemId(source, episode.item?.Id) ? { key: episode.key, source } : undefined;
+};
 
 const seasonCounts = (episodes: SeriesEpisode[]) => [...new Set(episodes.map(episode => episode.season))]
     .map(number => ({ number, count: episodes.filter(episode => episode.season === number).length }));
@@ -413,10 +424,41 @@ const seasonPath = (page: BaseItemDto, episodes: SeriesEpisode[], season: number
     return id ? nativePath(id, page.ServerId) : seriesSeasonPath({ SeriesId: page.SeriesId, IndexNumber: season }, page.ServerId);
 };
 const nativePath = (id: string, serverId?: string | null) => `#/details?id=${encodeURIComponent(id)}&serverId=${encodeURIComponent(serverId ?? '')}`;
-/** An episode's own page: Jellyfin's, or the plugin's for one Jellyfin has no item for. */
-export const episodePath = (episode: SeriesEpisode, serverId?: string | null) => {
-    if (episode.native?.Id) return nativePath(episode.native.Id, serverId);
+/** An episode's own page: Jellyfin's (`id` when it is one of its versions'), or the plugin's for one Jellyfin has no item for. */
+export const episodePath = (episode: SeriesEpisode, serverId?: string | null, id = episode.native?.Id) => {
+    if (id) return nativePath(id, serverId);
     return '#' + getEntryPath(episode.entryEpisode?.entryId ?? '', serverId ?? undefined) + '&season=' + episode.season + '&episode=' + episode.number;
+};
+
+/**
+ * Play pressed before the page knows its episode: whether the viewer is still here, and the episode they had moved to (none: the one
+ * the page starts on). It is that episode's alone: never another one's, nor Jellyfin's Next Up.
+ */
+interface EarlyPlay { here: () => boolean; at?: string }
+
+/** Jellyfin's episodes of the row; `failed` when they could not be read, `reading` also while they are asked for again after that. */
+const useNatives = (api: Api | undefined, userId: string, seriesId: string, enabled: boolean) => {
+    const { data, error, isError, isPending, isFetching, refetch } = useQuery({ ...seriesEpisodesQuery(api, userId, seriesId), enabled });
+    const failed = isError && !data;
+    return { data, failed, error: failed ? error : undefined, reading: isPending || (failed && isFetching), refetch };
+};
+
+/** Starts it once the episodes are known, unless the viewer has moved on since; `error` says they could not be read. */
+const useEarlyPlay = (early: MutableRefObject<EarlyPlay | undefined>, pending: boolean, error: unknown,
+    { episodes, live, play, openingKey }: { episodes: SeriesEpisode[]; live: LiveSelection; play: (episode: SeriesEpisode) => void; openingKey?: string }) => {
+    useEffect(() => {
+        const press = early.current;
+        if (pending || !press) return;
+        early.current = undefined;
+        if (!press.here()) return;
+        if (error) {
+            reportPlaybackFailure(error);
+            return;
+        }
+        const at = press.at ?? openingKey;
+        const episode = episodes.find(candidate => candidate.key === at);
+        if (episode?.hasFile && (live.get() ?? openingKey) === at) play(episode);
+    }, [early, pending, error, openingKey, episodes, live, play]);
 };
 
 /**
@@ -434,7 +476,7 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
     if (rowSeriesId(openedPage.current) !== seriesId) openedPage.current = page;
     const opened = openedPage.current;
     const enabled = !!api && !!userId && !!seriesId;
-    const natives = useQuery({ ...seriesEpisodesQuery(api, userId, seriesId), enabled });
+    const natives = useNatives(api, userId, seriesId, enabled);
     // useApi has no api for a moment after sign-in: the queries wait (`enabled`), keyed on a stand-in until then.
     const keyApi = api ?? ({ basePath: '' } as Api);
     const entry = useQuery({ ...entryIdQuery(keyApi, userId, seriesId), enabled });
@@ -504,8 +546,10 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
     const given = holding(episodes, chosen) >= 0;
     const settling = sourceIds.length > 0 && sourceItems.isPending && !given;
     // The file, audio and subtitles chosen for an episode on the computer's controls (ds.t19); Play sends them as a title page does.
-    const [tracks, setTracks] = useState<EpisodeTracks>();
+    const [picked, setTracks] = useState<EpisodeTracks>();
     const baseSelected = episodes[selectedIndex] as SeriesEpisode | undefined;
+    const tracksOf = useCallback((episode: SeriesEpisode | undefined) => (picked && picked.key === episode?.key ? picked : startsWith(episode, start.chosen)), [picked, start]);
+    const tracks = useMemo(() => tracksOf(baseSelected), [tracksOf, baseSelected]);
     const pickedSource = pickedSourceFor(baseSelected, tracks);
     const effectiveSource = baseSelected?.sourceId ?? pickedSource;
     const pickedItem = useQuery(episodeItemQuery(api, userId, pickedSource ?? ''));
@@ -514,18 +558,26 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
     const serverId = page?.ServerId;
     // The page's own address, which its visit is told by.
     const pageId = page?.Id;
-    // Play pressed on that episode while it may still move: whether the viewer is still here, asked when it plays.
-    const early = useRef<() => boolean>();
+    // Whether the row, the main button (its episode included) and the cards' marks are still on their way: the page is drawn once they are known.
+    const { failed, refetch: refetchNatives } = natives;
+    const pending = !!seriesId && (!enabled || natives.reading || entry.isPending || (!!entryId && detail.isPending) || settling);
+    const early = useRef<EarlyPlay>();
+    const playWhenKnown = useCallback((opener?: HTMLElement) => {
+        early.current?.here();
+        early.current = { here: titleVisit(pageId, serverId, opener), at: live.get() };
+        // The episodes could not be read: this press asks for them again.
+        if (failed) refetchNatives().catch(() => undefined);
+    }, [pageId, serverId, live, failed, refetchNatives]);
     const startKey = baseSelected?.key;
     const play = useCallback((episode: SeriesEpisode, fromStart = false) => {
         if (!episode.item?.Id) return;
         if (settling && episode.key === startKey) {
-            early.current = titleVisit(pageId, serverId);
+            playWhenKnown();
             return;
         }
         const itemId = episode.item.Id;
-        const picked = tracks?.key === episode.key ? tracks : undefined;
-        const sourceId = episode.sourceId ?? picked?.source;
+        const own = tracksOf(episode);
+        const sourceId = episode.sourceId ?? own?.source;
         let source = Promise.resolve(episode.item);
         if (sourceId && api) {
             source = sameItemId(file?.Id, sourceId) ? Promise.resolve(file!) :
@@ -535,17 +587,12 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
         const here = titleVisit(pageId, serverId);
         void source.then(playing => here() && playbackManager.play({ ids: [itemId], serverId,
             startPositionTicks: !fromStart && partWay(playPercent(playing)) ? playing.UserData?.PlaybackPositionTicks ?? 0 : undefined,
-            mediaSourceId: sourceId, audioStreamIndex: picked?.audio, subtitleStreamIndex: picked?.subtitle }), error => {
+            mediaSourceId: sourceId, audioStreamIndex: own?.audio, subtitleStreamIndex: own?.subtitle }), error => {
             if (here()) reportPlaybackFailure(error);
             throw error;
         }).catch(console.error);
-    }, [api, userId, pageId, serverId, tracks, file, settling, startKey]);
-    useEffect(() => {
-        const here = early.current;
-        if (settling || !here) return;
-        early.current = undefined;
-        if (here() && !given && selected?.hasFile) play(selected);
-    }, [settling, given, selected, play]);
+    }, [api, userId, pageId, serverId, tracksOf, file, settling, startKey, playWhenKnown]);
+    useEarlyPlay(early, pending, natives.error, { episodes, live, play, openingKey: episodes[startIndex(episodes, start.chosen, start.inSeason)]?.key });
     const refetch = detail.refetch;
     const download = useCallback((episode: SeriesEpisode, opener: HTMLElement) => {
         const data = detail.data;
@@ -556,8 +603,6 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
             .then(() => restoreFocusTo(opener), () => restoreFocusTo(opener));
     }, [api, detail.data, refetch]);
     // The series page's main button follows the selection; Get Another Quality only beside Play (the user, 2026-11-07).
-    // Whether the row, the main button (its episode included) and the cards' marks are still on their way: the page is drawn once they are known.
-    const pending = !!seriesId && (!enabled || natives.isPending || entry.isPending || (!!entryId && detail.isPending) || settling);
     // The episodes are still on their way (the page is shown after a second at most): the row keeps its room with loading cards,
     // and the page is laid out as a series' (the user, 2026-11-26: Peaky Blinders showed no episodes for a couple of seconds).
     const loading = episodes.length === 0 && (pending || (!!listEntry && listDone !== listEntry));
@@ -566,7 +611,9 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
         window.location.hash = seasonPath(opened, all, season);
     } } : undefined), [opened, all]);
     return { episodes, selected, selectedIndex, select, live, play, download, canAcquire, active: episodes.length > 0, loading,
-        showsPlay: !!selected?.hasFile, tracks, setTracks, pending, browse: browse ?? seasonList,
+        showsPlay: !!selected?.hasFile, tracks, setTracks, pending, failed, playWhenKnown, browse: browse ?? seasonList,
+        /** The selected episode's own item, which its page is: the version the page was opened by, where it was. */
+        itemId: versionOpened(baseSelected, start.chosen) ?? baseSelected?.native?.Id ?? '',
         /** An episode's page is the selected episode's: its card's name is no link of its own. */
         follows: opened?.Type === 'Episode',
         /** On a season's page a card opens its episode with OK, as the season's list did (the series' and an episode's row plays it). */
