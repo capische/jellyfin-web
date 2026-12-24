@@ -1400,8 +1400,7 @@ const useRowEpisode = (view: HTMLElement, root: React.RefObject<HTMLElement>, se
         if (stands.current === address && (settled || !id)) return;
         const moving = !!root.current?.querySelector('.jfmod-epRow .erail')?.contains(document.activeElement);
         const timer = setTimeout(() => {
-            stands.current = address;
-            followEpisode(view, address, settled ? undefined : read);
+            if (followEpisode(view, address, settled ? undefined : read)) stands.current = address;
         }, moving ? FOLLOW_MS : 0);
         return () => clearTimeout(timer);
     }, [view, root, drawn, onScreen, address, id, settled, read]);
@@ -1422,8 +1421,7 @@ const useRowEpisode = (view: HTMLElement, root: React.RefObject<HTMLElement>, se
             if (!settled && address) {
                 const next = await queryClient.query(episodeItemQuery(api, userId, id));
                 // The row moved on, or the page was left, while it was read: More is not that episode's any more.
-                if (!here()) throw new Error('The page shows another episode.');
-                followEpisode(view, address, next);
+                if (!here() || !followEpisode(view, address, next)) throw new Error('The page shows another episode.');
                 await frames();
             }
             const shown = latest.current.source;

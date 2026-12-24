@@ -252,7 +252,7 @@ head until gate 2 (`redesignedPage` in `design/Root.tsx`, the one rule for every
   description, credits and tracks with that episode's one read; and once the row rests (its glide, 0.486 s; at once when the focus has
   left the row) the address, the download under the tracks, More's file items, Cast and Scenes (`useRowEpisode`,
   `integration/followEpisode.ts`). Until then the last episode's download and notices keep their room unseen (`.jfmod-behind`) and its
-  playable rows are away; More waits for its own episode. An answer for an episode already left is dropped. With another file
+  playable rows are away; More waits for its own episode. An answer for an episode already left is dropped, and once the viewer has opened something else the page changes no address. With another file
   of the episode chosen, ✓, ♥, Play from Start and More are that file's (`useVersion`). Back from the player
   shows the kept page; a reload opens the episode at the address. An episode Jellyfin has no item for shows no ✓, ♥ or More, and its
   main button and time as any other: Play of a combined file, Download, or its air date (`pillStands`).
