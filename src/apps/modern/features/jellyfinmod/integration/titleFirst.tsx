@@ -7,8 +7,10 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
+import { appRouter } from 'components/router/appRouter';
 import { ApiProvider } from 'hooks/useApi';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
+import { history } from 'RootAppRouter';
 import { getKeyName } from 'scripts/keyboardNavigation';
 import { queryClient } from 'utils/query/queryClient';
 
@@ -19,6 +21,7 @@ import { rowSeriesId } from '../design/SeriesEpisodes';
 import { giveTitleSlots, TitlePage } from '../design/TitlePage';
 import { knownWithoutFile } from './cardGetRelease';
 import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingAhead, openingKept, openingMark, openingStep, PAGE_LAID_OUT, PAGE_WHOLE } from './openingLog';
+import { libraryChanges } from './libraryChanges';
 import { holdStockRead } from './sharedItemRead';
 import { compactId, onTitlePressed } from './titleOpening';
 import { endSelection, keepTitle, keptTitle, onTitleSelected, readAround, readPressed, sameAsKept, shareRead, titleArt } from './titlePreload';
@@ -187,12 +190,14 @@ const draw = (item?: BaseItemDto) => {
 };
 
 const leave = () => {
-    if (first && !opensHere(first.id)) clearTitleFirst();
+    // A press still held has asked for no address yet: this change is an earlier Back's.
+    if (first && !first.go && !opensHere(first.id)) clearTitleFirst();
 };
 
 /** Nothing opened: the page left behind is back, with its focus. */
 const giveBack = () => {
     const from = first?.from;
+    if (first) first.go = undefined;
     leave();
     if (!first && layoutManager.tv && from instanceof HTMLElement && from.isConnected && document.activeElement === document.body) focusManager.focus(from);
 };
@@ -209,6 +214,14 @@ const letGo = () => {
     if (focused instanceof HTMLElement && first?.host.contains(focused)) focusManager.focus(focused);
 };
 
+/** The router has taken the title's address, which it does a moment after the window has. */
+const routedHere = ({ id }: First) => compactId(new URLSearchParams(history.location.search).get('id')) === id;
+/** Back, pressed as the press had just gone on: the page is left as it comes, unless nothing opened. */
+const backOnceHere = async (tree: First) => {
+    while (first === tree && !routedHere(tree)) await nextPaint();
+    if (first === tree) await appRouter.back();
+};
+
 /** A dialog one of the head's controls opened (Watched's confirmation): the keys and the focus are its own. */
 const dialogOpen = () => !!document.querySelector('.dialogContainer > .opened');
 
@@ -219,11 +232,12 @@ const dialogOpen = () => !!document.querySelector('.dialogContainer > .opened');
 const key = (event: KeyboardEvent) => {
     const name = getKeyName(event);
     if (!first || !layoutManager.tv || dialogOpen()) return;
-    if (first.go && (name === 'Escape' || name === 'Back')) {
-        // Back before the route has moved: there is nowhere to go back from.
+    if ((name === 'Escape' || name === 'Back') && !routedHere(first)) {
+        // Back before the route has moved: there is nowhere to go back from, and Home would close the app.
         event.preventDefault();
         event.stopImmediatePropagation();
-        giveBack();
+        if (first.go) giveBack();
+        else void backOnceHere(first);
         return;
     }
     if (!['Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(name)) return;
@@ -361,22 +375,25 @@ onTitlePressed((id, type, client, read, path, go) => {
     if (!opened) return false;
     // Its own opening, and its own user, or the answer is nobody's: the client is the same one for whoever signs in next.
     const userId = client.getCurrentUserId();
+    const changes = libraryChanges();
     read.then(item => {
         if (first !== opened || client.getCurrentUserId() !== userId) return;
         const now = sameAsKept(client, item);
-        keepTitle(client, now);
-        shareRead(client, now);
+        keepTitle(client, now, changes);
+        shareRead(client, now, changes);
         draw(now);
     }, () => undefined);
     opened.go = go;
     // It is given the time to open from when it goes on: the frame before that can take longer than that on a TV.
     clearTimeout(opened.timer);
     if (!opened.item) {
-        readPressed(client, id, type, path);
+        // Its words come first, and are waited for no longer than the press is given to open anything.
         takeAfter(new Promise<void>(resolve => {
             opened.letIn = resolve;
+            setTimeout(resolve, OPENS_MS);
             read.then(() => opened.words).then(resolve, resolve);
         }));
+        readPressed(client, id, type, path);
     }
     const on = () => {
         if (first === opened) letGo();
@@ -400,10 +417,10 @@ export const titleFirst = (id: string, type: string | null | undefined, client: 
     open(id, type, client);
 };
 
-/** The item as read now: the first frame shows it; settled when the rest of the page may be built. */
-export const firstFrame = (client: ApiClient, item: BaseItemDto) => {
+/** The item as read now (`changes` as `asked` in `keepTitle`): the first frame shows it; settled when the rest of the page may be built. */
+export const firstFrame = (client: ApiClient, item: BaseItemDto, changes: number) => {
     if (!item.Id) return undefined;
-    shareRead(client, item);
+    shareRead(client, item, changes);
     titleFirst(item.Id, item.Type, client);
     if (first) draw(item);
     return first?.painted;

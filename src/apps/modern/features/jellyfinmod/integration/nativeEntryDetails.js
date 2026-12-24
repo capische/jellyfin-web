@@ -14,7 +14,8 @@ import { redesignedPage } from '../design/Root';
 import { TITLE_REFRESH } from '../design/titleModel';
 import { TITLE_FOLLOW } from './followEpisode';
 import { clearTitleFirst, endOpening, firstFrame, openingOf, openMore, titleFirst } from './titleFirst';
-import { keepTitle, keptTitle, sameAsKept } from './titlePreload';
+import { libraryChanges } from './libraryChanges';
+import { keepTitle, keptTitle, sameAsKept, shareRead } from './titlePreload';
 import { nativeRatingTitle } from '../utils/ratingLinks';
 import NativeRatingsLine, { prefetchItemRatings } from '../components/NativeRatingsLine';
 import TraktIndicator from '../components/TraktIndicator';
@@ -92,7 +93,11 @@ export default function initializeNativeEntryDetails(view, params) {
         mount?.remove();
         mount = undefined;
     };
+    // The type of a season's or an episode's page opened redesigned, which it stays in a window made narrower (`TitlePage.tsx`).
+    let laidOut;
+    const redesigned = type => type === laidOut || redesignedPage(type);
     const hide = () => {
+        laidOut = undefined;
         clearTitlePage(view);
         // Upstream sets the title's Backdrop on the whole window, under the painted page; left there it shows for the frames
         // between this page and the next (the user, 2026-11-25: "the background blinks" on a click in Cast).
@@ -160,11 +165,11 @@ export default function initializeNativeEntryDetails(view, params) {
      * no cache, so another user's item never lands under their name (Codex Astra review of the web, P2 8).
      */
     const stillSignedIn = (client, userId) => !!userId && client.getCurrentUserId() === userId;
-    const remember = (client, userId, item) => {
+    const remember = (client, userId, item, asked) => {
         if (!stillSignedIn(client, userId)) return;
         // A redesigned page's text and picture for its next first frame (ip.13); its state is read fresh. The other pages draw
         // from the whole item as last read.
-        if (redesignedPage(item.Type)) keepTitle(client, item);
+        if (redesigned(item.Type)) keepTitle(client, item, asked);
         else queryClient.setQueryData([...nativeItemKey(ServerConnections.getApi(client.serverId()), userId, params.id), 'Seen'], item);
     };
     const compactId = id => String(id ?? '').replace(/-/g, '').toLowerCase();
@@ -183,20 +188,25 @@ export default function initializeNativeEntryDetails(view, params) {
         const visit = generation;
         const routeChanges = changesOf(params.id);
         const userId = client.getCurrentUserId();
+        const asked = libraryChanges();
         freshItemRead(client, userId, params.id).then(fresh => {
             // A change of the item seen while this read was on its way started a newer read, which draws instead.
             if (visit !== generation || !fresh || !stillSignedIn(client, userId) || changesOf(params.id) !== routeChanges) return;
-            remember(client, userId, fresh);
+            remember(client, userId, fresh, asked);
+            shareRead(client, fresh, asked);
             titlePage(view, fresh.Type, getItemBackdropImageUrl(client, fresh, { maxWidth: window.innerWidth }) ?? '', fresh.MediaSources, fresh);
             // A series page's episodes hold each one's position and watched mark, which its Resume sends (Codex Astra review of the
             // web, P1 2): they are read again too, in place, keeping the selected episode.
             // So are those of a season's and an episode's page.
-            const seriesId = redesignedPage(fresh.Type) ? fresh.SeriesId : undefined;
-            if (fresh.Type === 'Series' || seriesId) {
+            const seriesId = fresh.Type === 'Series' ? fresh.Id : redesigned(fresh.Type) && fresh.SeriesId;
+            if (seriesId) {
                 const own = ['JellyfinMod', ServerConnections.getApi(client.serverId())?.basePath, userId];
-                for (const surface of [['SeriesEpisodes', seriesId ?? params.id], ['CoveredEpisodeFiles', seriesId ?? params.id], ['EpisodeItem']]) {
-                    queryClient.invalidateQueries({ queryKey: [...own, ...surface] }).catch(() => undefined);
+                for (const surface of ['SeriesEpisodes', 'CoveredEpisodeFiles']) {
+                    queryClient.invalidateQueries({ queryKey: [...own, surface, seriesId] }).catch(() => undefined);
                 }
+                // The page's own episode has just been read; another show's is another page's.
+                queryClient.invalidateQueries({ queryKey: [...own, 'EpisodeItem'],
+                    predicate: query => query.queryKey[4] !== fresh.Id && query.state.data?.SeriesId === seriesId }).catch(() => undefined);
             }
             // Upstream's controller takes the user data of the copy it holds, matched by item id as its own onUserDataChanged does:
             // with another version chosen in the Video list, that version's own is read (Codex Astra review of the web, P2 4).
@@ -293,6 +303,7 @@ export default function initializeNativeEntryDetails(view, params) {
         const opening = known?.Type ?? openedType(params.id);
         titleFirst(params.id, opening, client);
         opened = openingOf(params.id);
+        const asked = libraryChanges();
         const fullItem = itemRead(client, userId, params.id).then(item => sameAsKept(client, item));
         // The plugin rates only movies and series (Ratings/Items answers a season, an episode or a person with none): a redesigned
         // season's and episode's page shows its series' ratings (ds.t29), the others read none (Codex Astra's performance review, A1).
@@ -318,13 +329,14 @@ export default function initializeNativeEntryDetails(view, params) {
             // from Season and a season's list, each a read of the episodes the page's own row has (ds.t29).
             const own = redesignedPage(full.Type);
             if (own || full.Type === 'Movie' || full.Type === 'Series') view.querySelector('.itemDetailsGroup')?.remove();
+            if (own && partOf(full)) laidOut = full.Type;
             if (own) view.querySelector('.moreFromSeasonSection')?.remove();
             if (own && full.Type === 'Season') view.querySelector('#listChildrenCollapsible')?.remove();
             titlePage(view, full.Type, getItemBackdropImageUrl(client, full, { maxWidth: window.innerWidth }) ?? '', full.MediaSources, full);
         };
         const read = fullItem.then(async fresh => {
             if (currentGeneration === generation && fresh) {
-                const painted = firstFrame(client, fresh);
+                const painted = firstFrame(client, fresh, asked);
                 opened = openingOf(params.id);
                 await painted;
             }
@@ -335,7 +347,7 @@ export default function initializeNativeEntryDetails(view, params) {
             queryClient.setQueryData(itemKey, facts);
             // The files' streams are in this visit's read: the file chooser takes them instead of reading the item again (ip.15).
             if (fresh?.MediaSources) queryClient.setQueryData(mediaSourcesKey(api, userId, params.id), fresh.MediaSources);
-            if (fresh) remember(client, userId, fresh);
+            if (fresh) remember(client, userId, fresh, asked);
             return facts;
         });
         // Behind its first frame the page waits for the read: what the viewer watched and what is on disk are never an older read's.
@@ -406,7 +418,7 @@ export default function initializeNativeEntryDetails(view, params) {
             seriesId: item?.SeriesId,
             seasonNumber: item?.IndexNumber,
             isAdmin: !!user?.Policy?.IsAdministrator,
-            ownRow: redesignedPage(item?.Type) && !!item?.SeriesId,
+            ownRow: redesigned(item?.Type) && !!item?.SeriesId,
             view
         }, mount);
         openMore();

@@ -6,7 +6,7 @@ import { playbackManager } from 'components/playback/playbackmanager';
 import { appRouter } from 'components/router/appRouter';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 
-import { fileSources } from '../constants/versions';
+import { fileSources, sameItemId } from '../constants/versions';
 import { deviceMediaSource } from '../integration/deviceSource';
 import { reportPlaybackFailure } from '../integration/playbackStart';
 import { shufflesInHeader } from '../integration/shuffleMenu';
@@ -91,16 +91,19 @@ const play = (item: BaseItemDto, version: BaseItemDto | undefined, fromStart: bo
 
 /**
  * What an episode's page does its own way (ds.t29): its row can have moved on before upstream's hidden selects, so the file shown and
- * the start are the row's (`version` when that file is an item of the episode's own), and More waits until the page's menu items are the shown episode's.
+ * the start are the row's (`version` when that file is an item of the episode's own), and More waits until the page's menu items are the
+ * shown episode's, then says which file that is and whether the page still shows it.
  */
-export interface RowCommands { source?: string; version?: string; fromStart: () => void; ready: () => Promise<void>; another?: (opener: HTMLElement) => void }
+export interface RowCommands { version?: string; fromStart: () => void; ready: () => Promise<{ source?: string; stands: () => boolean }>; another?: (opener: HTMLElement) => void }
 
 /** Upstream's `onMoreCommandsClick` and `getContextMenuOptions`: the shown version read again, its menu, and what follows. */
-const showMore = (item: BaseItemDto, opener: HTMLElement, view?: HTMLElement, source?: string) => {
+const showMore = (item: BaseItemDto, opener: HTMLElement, view?: HTMLElement, row?: Awaited<ReturnType<RowCommands['ready']>>) => {
     const client = ServerConnections.getApiClient(item.ServerId!);
     if (!client) return;
-    const shown = source || choiceIn(item, view).mediaSourceId || item.Id!;
-    const stands = source ? titleVisit(item.Id, item.ServerId) : pressedOn(item, view);
+    const shown = (row ? row.source : choiceIn(item, view).mediaSourceId) || item.Id!;
+    const here = row ? titleVisit(item.Id, item.ServerId) : pressedOn(item, view);
+    // A page's visit goes on as its row moves; the menu is of the episode and the file it was pressed for.
+    const stands = () => here() && row?.stands() !== false;
     Promise.all([client.getItem(client.getCurrentUserId(), shown), client.getCurrentUser()]).then(([selected, user]) => {
         if (!stands()) return;
         return itemContextMenu.show({
@@ -128,7 +131,7 @@ const playCommands = (item: BaseItemDto, view?: HTMLElement, version?: BaseItemD
     ];
 };
 
-const userDataCommands = (item: BaseItemDto, shown: () => string) => {
+const userDataCommands = (item: BaseItemDto, shown: () => string | undefined) => {
     const commands: TitleCommand[] = [];
     if (itemHelper.canMarkPlayed(item)) {
         // Run by the page (`useTitleCommand`): the watched toggle with its confirmation.
@@ -140,6 +143,7 @@ const userDataCommands = (item: BaseItemDto, shown: () => string) => {
         commands.push(make('btnUserRating', globalize.translate(favorite ? 'Favorite' : 'AddToFavorites'), opener => {
             const client = ServerConnections.getApiClient(item.ServerId!);
             const itemId = shown();
+            if (!itemId) return;
             client?.updateFavoriteStatus(client.getCurrentUserId(), itemId, !favorite)
                 .then((userData: UserItemDataDto) => shareUserData(opener, { itemId, userData }), () => undefined);
         }, favorite));
@@ -150,10 +154,10 @@ const userDataCommands = (item: BaseItemDto, shown: () => string) => {
 /**
  * The head's commands for a movie or a page with an episode row, in upstream's order: Play, Play from Start (resumable), Trailer, Shuffle (a series
  * watched in any order), Watched, Favourite, More. `view` is the page whose choices Play sends; a first frame has none. `version` is
- * the chosen version's own item, whose resume point, watched and favourite state the commands show and change (`useVersion`). An
- * episode Jellyfin has no item for has none.
+ * the chosen version's own item, whose resume point, watched and favourite state the commands show and change (`useVersion`); until it
+ * is read (`unread`) Watched and Favourite are off, so a press never changes what is not shown. An episode Jellyfin has no item for has none.
  */
-export const itemCommands = (item: BaseItemDto, view?: HTMLElement, version?: BaseItemDto, row?: RowCommands): TitleCommand[] => {
+export const itemCommands = (item: BaseItemDto, view?: HTMLElement, version?: BaseItemDto, row?: RowCommands, unread = false): TitleCommand[] => {
     if (!item.Id) return [];
     const commands = playCommands(item, view, version, row);
     if ((item.LocalTrailerCount || item.RemoteTrailers?.length) && playbackManager.getSupportedCommands().includes('PlayTrailers')) {
@@ -167,11 +171,12 @@ export const itemCommands = (item: BaseItemDto, view?: HTMLElement, version?: Ba
             Promise.resolve(playbackManager.shuffle(item)).catch(() => undefined);
         }));
     }
-    // Asked at the press: another file of a movie is an item of its own, chosen before it is read.
-    const shown = () => (item.Type === 'Movie' ? choiceIn(item, view).mediaSourceId : version?.Id ?? row?.version) ?? item.Id!;
-    commands.push(...userDataCommands(version ?? item, shown));
+    // The item whose state the head shows; none when another file of a movie has been chosen since it was drawn.
+    const state = version ?? item;
+    const shown = () => (item.Type !== 'Movie' || sameItemId(choiceIn(item, view).mediaSourceId ?? state.Id, state.Id) ? state.Id : undefined);
+    commands.push(...userDataCommands(state, shown).map(command => ({ ...command, disabled: unread })));
     commands.push(make('btnMoreCommands', globalize.translate('ButtonMore'), opener => {
-        if (row) row.ready().then(() => showMore(item, opener, view, row.source || item.Id), () => undefined);
+        if (row) row.ready().then(ready => showMore(item, opener, view, ready), () => undefined);
         else showMore(item, opener, view);
     }));
     if (row?.another) commands.push(make('jfmod-getRelease', 'Download', row.another));

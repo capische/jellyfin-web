@@ -1,3 +1,5 @@
+import { onLibraryChange } from './libraryChanges';
+
 /**
  * A native title page's full item, read once per visit (Codex Astra's performance review, A6): the mod's page and upstream's
  * item detail controller both ask for it as the page opens. The same server, user and item share the request while it is in
@@ -7,6 +9,8 @@
  * kept for the page, for two seconds at most, and forgotten as soon as the page has taken it.
  */
 const reads = new Map();
+// One still under way may answer with what has changed since: the next ask reads again.
+onLibraryChange(() => reads.clear());
 const KEEP_MS = 2000;
 const keyOf = (apiClient, userId, itemId) => [apiClient.serverId(), userId, itemId].join('|');
 

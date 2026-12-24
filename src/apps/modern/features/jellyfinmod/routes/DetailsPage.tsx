@@ -72,9 +72,14 @@ const DetailsPage: FC = () => {
     useEffect(() => {
         // An episode's page that moved along its row is already the page of this address (ds.t29).
         if (takeFollowed(location.pathname + location.search)) return;
+        const leave = () => {
+            viewOptions.cancel = true;
+        };
         const viewOptions = {
             url: location.pathname + location.search,
             state: location.state,
+            // Set once this address has been left: a view still on its way then is not shown, over whatever is there now (ip.23).
+            cancel: false,
             autoFocus: false,
             fullscreen: false,
             options: {
@@ -87,7 +92,7 @@ const DetailsPage: FC = () => {
             // Both resolved before the view is loaded, because the view manager calls the factory synchronously
             // on `viewinit` and the listeners it registers have to exist before `viewshow` fires.
             const [controllerFactory, view] = await Promise.all([loadController(), loadTemplate()]);
-            viewManager.loadView({ ...viewOptions, controllerFactory, view });
+            viewManager.loadView(Object.assign(viewOptions, { controllerFactory, view }));
         };
 
         // A mod card is a plain `<a href="#/details…">`, which the browser follows itself, so the router reports a Pop, as for
@@ -98,13 +103,14 @@ const DetailsPage: FC = () => {
         if (linked) window.history.replaceState({ jfmodVisited: true }, '');
         if (navigationType !== Action.Pop || linked) {
             void load();
-            return;
+            return leave;
         }
 
         viewManager.tryRestoreView(viewOptions)
             .catch(async (result?: RestoreViewFailResponse) => {
                 if (!result?.cancelled) await load();
             });
+        return leave;
     // location.state and navigationType are excluded for the reason upstream excludes them: a dialog updates
     // state while the view stays the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps

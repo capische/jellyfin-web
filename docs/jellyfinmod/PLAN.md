@@ -3648,6 +3648,29 @@ At 20× a series' picture can come up to 0.14 s later, as Play is drawn before i
 answer (461 against 209 ms, TV 6× with 80 ms). The endpoint's time on this Mac, warm, against its two requests: a series of 40 episodes 33 against 37 ms, a movie
 17 against 22; cold 26 to 404 ms (the first after a restart). 14 commands on the plugin's database, as the two together; one for a title without an entry.
 
+**ip.23, the second Codex round (`codex-1223`, reviews 4 and 6), 2026-12-24: fixed (not accepted).** Season and episode pages (ds.t29), the speed fixes
+and the player's seek (hc.21), on web `perf/one-tree` and plugin `perf/one-request`. Every finding of P1 and P2 was made to happen on a local server first.
+*A press belongs to what it was made for.* A page opened by a version's own id keeps that version (it had turned into the episode's first file: Play from
+the start, Watched on the other file), and an episode opens on the version part-way through; Watched and Favourite are off until the chosen file's own state
+is read; Play pressed before the episodes are known starts that episode only, or says why not; More is of the episode and the file it was pressed on.
+*The player's seek* (hc.21): the start is a position too, so progress and the next jump go on from it; of several quick jumps the last target stands until the
+element is nearer to it than to any place it left, or for 3 s; a target past the end, or past what a live stream can seek to, is that edge.
+*Back at once after OK* (the open item below): `DetailsPage.tsx` still showed the page it had started loading once the route was left. It now tells the view it
+was left, before or while it loads, and `viewContainer.js` drops it. Back in the moment between the press going on and the router's new address was lost (and at Home on a
+TV would have closed the app); the page is left as it comes. OK and Back 0 to 300 ms apart on the TV's Home, title over Home / Back lost: 9 and 3 of 52 (CPU 6×), 9 and 3 of 26
+(20×) before; none of 65 and of 52 after.
+*Season and episode pages* (ds.t29): an episode with no Jellyfin item keeps its main button; a page opened redesigned stays so in a narrower window, which
+had taken its episodes away.
+*One rule for what was read ahead*: an answer asked for before the library's last change is not kept (`integration/libraryChanges.ts`; one count, told by the one
+handler of LibraryChanged): not a title's item, not the page built from it, not the entry that came with `Title`, which also gives way to a detail read since. A change reads
+only a card that rests selected, once. A pressed title's answers wait for its own words only, and 1.5 s at most. A rested movie's entry is read with it (its page had asked at the
+press), and the item of the file it starts on; a series with no file is known by the item that holds its place, so its detail is asked once. Back reads the page's own item, not other
+shows' episodes. The plugin's `Title` finds the entry without working out its queue twice. (13 → 11 database commands for a movie, 42 → 40 for a series of 117 episodes).
+Checked in Chromium and real Chrome on local alpha with a generated episode of two files, removed since, and the lists of steps 3 to 5; rested and pressed openings and Home's
+start, builds in turn, are level with staging's (a pressed series at TV 20× with 80 ms: Play 527 → 532 ms, the row 1301 → 1260). Shown with the server's answer altered in the browser: an episode
+with no Jellyfin item, a movie of two files. Not run: the LG TV, a live stream, a tablet. **Open:** a Season or Episode page opened under 900 px and then widened shows its
+episodes twice, the row and the old list; one narrowed to 500 px can be scrolled sideways a little.
+
 **ip.23, the Codex review's findings on steps 1 to 4 and what they touch, 2026-12-23: fixed (not accepted).** The workspace's
 `reviews/codex-1223/3-web-speed.findings.md`; all thirteen were real, and each was made to happen in a browser before its fix. 1: the early
 request's token goes only to the server the page came from, so an app whose saved address is another name of its server starts as before the early request.
@@ -3660,7 +3683,7 @@ the page has been left. 12: 500 blurred pictures are kept, and one nobody waits 
 are read in one call (19 → 14 database commands, warm). No upstream file is changed. Against staging's build, on a busy Mac: Home's
 start, rested openings and the keys along the rows are the same, and a pressed series' Play at TV 20× with 80 ms stays step 5's gain (1418 → 547 ms).
 Checked in Chromium and real Chrome with the lists of steps 3 to 5. Not run: the LG TV, a movie with two real files (the second was made up in the
-browser), the Codex re-review. **Open**, seen on both builds: Back pressed about 20 ms after OK can leave the title's page
+browser), the Codex re-review. **Open then, fixed 2026-12-24**: Back pressed about 20 ms after OK could leave the title's page
 over Home (7 of 52 tries on staging's build, 2 of 52 on this one): the route loads its view though it has been left (`routes/DetailsPage.tsx`, `load`).
 
 **ip.23 step 4, one request for Home's first screen, 2026-12-23: built (not accepted), gate 1.** Web `perf/one-tree`, plugin `perf/one-request`. Home

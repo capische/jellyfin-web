@@ -128,11 +128,14 @@ const useKnownApi = () => {
     return known && client?.serverId() === known.serverId && client.getCurrentUserId() === known.user.Id && client.accessToken() === known.api.accessToken ? known : outer;
 };
 
-export const Root: FC<PropsWithChildren<{ className?: string; tabletAsComputer?: boolean }>> = ({ children, className = '', tabletAsComputer }) => {
+/** `keepDevice`: the page keeps the layout it opened with, whatever the window's width becomes. */
+export const Root: FC<PropsWithChildren<{ className?: string; tabletAsComputer?: boolean; keepDevice?: boolean }>> = ({ children, className = '', tabletAsComputer, keepDevice }) => {
     const api = useKnownApi();
     const ref = useRef<HTMLDivElement>(null);
     const [raw, setEnv] = useState(readEnvironment);
-    const env = tabletAsComputer ? { ...raw, device: asComputer(raw.device) } : raw;
+    const opened = useRef(raw.device);
+    const device = keepDevice ? opened.current : raw.device;
+    const env = { ...raw, device: tabletAsComputer ? asComputer(device) : device };
     useLayoutEffect(() => {
         const update = () => setEnv(previous => {
             const next = readEnvironment();
