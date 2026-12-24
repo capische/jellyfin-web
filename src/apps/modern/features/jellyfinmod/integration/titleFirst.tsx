@@ -68,6 +68,8 @@ interface First extends Tree {
     taken?: boolean;
     /** OK was pressed before there was a button to press. */
     pressed?: boolean;
+    /** Back was pressed before the router had its address. */
+    leaving?: boolean;
     /** More was pressed: it opens once the page is whole, with the page's own items (ip.17). */
     more?: boolean;
     timer: ReturnType<typeof setTimeout>;
@@ -216,10 +218,12 @@ const letGo = () => {
 
 /** The router has taken the title's address, which it does a moment after the window has. */
 const routedHere = ({ id }: First) => compactId(new URLSearchParams(history.location.search).get('id')) === id;
-/** Back, pressed as the press had just gone on: the page is left as it comes, unless nothing opened. */
+/** Back, pressed as the press had just gone on: the page is left as it comes, complete or not, unless nothing opened. Once, for a second one too. */
 const backOnceHere = async (tree: First) => {
+    if (tree.leaving) return;
+    tree.leaving = true;
     while (first === tree && !routedHere(tree)) await nextPaint();
-    if (first === tree) await appRouter.back();
+    if (routedHere(tree)) await appRouter.back();
 };
 
 /** A dialog one of the head's controls opened (Watched's confirmation): the keys and the focus are its own. */

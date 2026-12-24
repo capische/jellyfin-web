@@ -20,16 +20,18 @@ export const takeFollowed = (url: string) => {
 
 /**
  * The page of the episode the row rests on: its address, for a reload and for Back (the kept view answers to it), and its item for
- * the parts that hang on it. An episode Jellyfin has no item for changes the address only.
+ * the parts that hang on it. An episode Jellyfin has no item for changes the address only. False when the viewer has opened something
+ * else, whose view may still be on its way: that address is not this page's to change.
  */
 export const followEpisode = (view: HTMLElement, address: string, item?: BaseItemDto) => {
-    if (view.classList.contains('hide')) return;
+    if (view.classList.contains('hide')) return false;
     const url = address.replace(/^#/, '');
     if (window.location.hash !== address) {
+        if (!renameView(view, window.location.hash.slice(1), url)) return false;
         followed = url;
-        renameView(view, url);
         visitMoved(idOf(window.location.hash), idOf(address));
         history.replace(url);
     }
     if (item) view.dispatchEvent(new CustomEvent(TITLE_FOLLOW, { detail: item }));
+    return true;
 };

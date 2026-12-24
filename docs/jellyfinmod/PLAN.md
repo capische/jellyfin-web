@@ -3671,6 +3671,15 @@ start, builds in turn, are level with staging's (a pressed series at TV 20× wit
 with no Jellyfin item, a movie of two files. Not run: the LG TV, a live stream, a tablet. **Open:** a Season or Episode page opened under 900 px and then widened shows its
 episodes twice, the row and the old list; one narrowed to 500 px can be scrolled sideways a little.
 
+**ip.23, the third Codex round (`codex-1223`, review 10), 2026-12-24: 1 to 6, 8 and 12 fixed (not accepted), each made to happen first.** Left for later: 7, a library change during an episode's
+follow; 9, a seek into a gap between two seekable ranges; 10, the two lists above; 11, one extra read of the chosen file on Back. The plugin: `Title` refuses what the entry's own detail refuses, by the entry's
+own library, where its item has moved to another.
+*The player's seek*: frame by frame on a paused video, two quick presses go two frames on.
+*A row's follow* changes only the address of its own page: a cast member opened just after a move opens, where the follow had taken the address back.
+*One check for a press that waits* (`pressedOn` in `SeriesEpisodes.tsx`): Play and More run only while the viewer is on the same page, episode (the ring's, ahead of the page) and file. Watched and Favourite
+are the file's Play would start, the row's own start included, and off until it is read and while two files leave that open.
+*Back in the moment before the router's address* survives a page that is complete at once, and counts once. A card read ahead no longer waits for a title opened later.
+
 **ip.23, the Codex review's findings on steps 1 to 4 and what they touch, 2026-12-23: fixed (not accepted).** The workspace's
 `reviews/codex-1223/3-web-speed.findings.md`; all thirteen were real, and each was made to happen in a browser before its fix. 1: the early
 request's token goes only to the server the page came from, so an app whose saved address is another name of its server starts as before the early request.

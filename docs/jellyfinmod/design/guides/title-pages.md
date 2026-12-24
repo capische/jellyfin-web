@@ -230,7 +230,8 @@ Code: `design/titleTop.scss` (the ds.t10 block), `Ratings.tsx`, `TitlePage.tsx`.
 **An episode with several files.** Its page, or a series' page, opened by another version's own id (Continue Watching lists the version being
 watched) keeps that version for Play, the progress, the tracks, Watched, Favourite and More, and its address; opened by the episode's own id it
 starts on the version the viewer is part-way through, else on the device's copy (`startsWith` in `SeriesEpisodes.tsx`). A file chosen in the
-Video list goes before both. More opens for the episode and the file it was pressed on, or not at all once the page shows another.
+Video list goes before both. ✓ and ♥ are off until the file Play would start is known and read. Play and More that wait for a read run for
+the episode and the file they were pressed on, or not at all once the ring or the Video list is on another (`pressedOn`).
 
 **Status: approved by the user 2026-12-22 ("Yes, build the Season and Episode pages", mockup workspace
 `reviews/season-episode/mockup`); built, not accepted, gate 1 (computer and TV, dark). The phone and the touch tablet keep the older
@@ -252,7 +253,7 @@ head until gate 2 (`redesignedPage` in `design/Root.tsx`, the one rule for every
   description, credits and tracks with that episode's one read; and once the row rests (its glide, 0.486 s; at once when the focus has
   left the row) the address, the download under the tracks, More's file items, Cast and Scenes (`useRowEpisode`,
   `integration/followEpisode.ts`). Until then the last episode's download and notices keep their room unseen (`.jfmod-behind`) and its
-  playable rows are away; More waits for its own episode. An answer for an episode already left is dropped. With another file
+  playable rows are away; More waits for its own episode. An answer for an episode already left is dropped, and once the viewer has opened something else the page changes no address. With another file
   of the episode chosen, ✓, ♥, Play from Start and More are that file's (`useVersion`). Back from the player
   shows the kept page; a reload opens the episode at the address. An episode Jellyfin has no item for shows no ✓, ♥ or More, and its
   main button and time as any other: Play of a combined file, Download, or its air date (`pillStands`).

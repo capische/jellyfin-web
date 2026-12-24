@@ -227,10 +227,12 @@ export function tryRestoreView(options) {
     return Promise.reject();
 }
 
-/** JellyfinMod: a kept view that became another address's page in place (an episode's page along its row) is found by that address. */
-export function renameView(view, url) {
+/** JellyfinMod: a kept view that became another address's page in place (an episode's page along its row) is found by that address; false when `from` is not its own. */
+export function renameView(view, from, url) {
     const index = allPages.indexOf(view);
-    if (index !== -1) currentUrls[index] = url;
+    if (index === -1 || currentUrls[index] !== from) return false;
+    currentUrls[index] = url;
+    return true;
 }
 
 function triggerDestroy(view) {

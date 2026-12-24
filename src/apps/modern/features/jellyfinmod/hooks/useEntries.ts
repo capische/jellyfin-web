@@ -171,8 +171,9 @@ export const nativeEpisodesQuery = (api: Api, userId: string, seriesId: string, 
 });
 
 /** What a title being opened draws first: its own other answers are taken in once it has been painted, or its opening is over (`titleFirst.tsx`, ip.23). */
-let opening: Promise<unknown> | undefined;
-export const takeAfter = (painted?: Promise<unknown>) => {
+const none = Promise.resolve();
+let opening: Promise<unknown> = none;
+export const takeAfter = (painted: Promise<unknown> = none) => {
     opening = painted;
 };
 /** The opening under way: a read that asks one thing after another takes it at its start, so no later title's holds it up. */
