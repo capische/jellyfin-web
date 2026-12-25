@@ -14,7 +14,7 @@ import { renderComponent } from 'utils/reactUtils';
 import HomeHero from '../components/HomeHero';
 import { heroHeight } from '../design/Hero';
 import { composeHomeSections, unmountHomeRows } from './homeSections';
-import { holdHome, homeHeld } from '../utils/homeHold';
+import { holdHome, homeHeld, showBarWithHome } from '../utils/homeHold';
 import { createFocusOwnership, takeNavigationFocus, topBarFocus, type FocusOwnership } from '../utils/focusOwnership';
 
 /** How long the TV's first focus waits for the hero before falling back to the first row. It looks again every frame. */
@@ -138,11 +138,12 @@ const nearestCard = (view: HTMLElement, memory: FocusMemory) => Array.from(
  * Home kept while the TV is on a title page, in the player (Instant pages, ip.3; the user's decision 2, 2026-12-16) or on Search
  * (ip.18: Back from Search drew Home again, and after a minute there its hero waited for the refreshed Continue Watching): leaving
  * Home parks its tab instead of destroying it, with its hero, rows, React roots and query observers alive, and the next Home adopts
- * it, so Back shows the same page in its first frame with the same card focused. Any other destination (a library, Settings,
+ * it, so Back shows the same page in its first frame with the same card focused. The libraries, New Releases, lists, the Queue and
+ * Free Up Space keep it too (ip.28: Back from them showed the bar over an empty page first). Any other destination (Settings,
  * sign-out, another user or server) destroys it, so a changed Home layout or user is never shown from the past.
  */
 let parked: { tab: ModHomeTab; serverId: string; userId: string; unlisten: () => void } | null = null;
-const KEPT_ROUTES = ['/home', '/details', '/video', '/search'];
+const KEPT_ROUTES = ['/home', '/details', '/video', '/search', '/tv', '/movies', '/newreleases', '/list', '/catalog/queue', '/catalog/space'];
 const dropParked = () => {
     const tab = parked?.tab;
     parked?.unlisten();
@@ -540,6 +541,7 @@ export default class ModHomeTab {
             parts.forEach(part => {
                 part.classList.remove(HOLD_CLASS);
             });
+            showBarWithHome();
             loading.hide();
         };
         const stop = () => {

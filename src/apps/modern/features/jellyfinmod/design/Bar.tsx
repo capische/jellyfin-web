@@ -16,6 +16,7 @@ import { QUERY_KEY } from 'apps/modern/features/syncPlay/hooks/api/useSyncPlayGr
 import { useQuery } from '@tanstack/react-query';
 import type { GroupInfoDto } from '@jellyfin/sdk/lib/generated-client';
 import { queryClient } from 'utils/query/queryClient';
+import { showBarWithHome } from '../utils/homeHold';
 import { useHomeStands } from '../utils/homeStands';
 import RemotePlayMenu from 'apps/modern/components/AppToolbar/menus/RemotePlayMenu';
 import RemotePlayActiveMenu from 'apps/modern/components/AppToolbar/menus/RemotePlayActiveMenu';
@@ -73,6 +74,12 @@ const TvLibraries: FC<{ pathname: string }> = ({ pathname }) => {
 const useBarWait = (phone: boolean) => {
     const { user } = useApi();
     const { isPending } = useUserViews();
+    const { pathname, search } = useLocation();
+    // The app opening on Home shows the bar with it (`homeTab.ts`, `drawTogether`); opening on any other page, at once.
+    const opensHome = pathname === '/home' && !isFavorites(pathname, search);
+    useLayoutEffect(() => {
+        if (!opensHome) showBarWithHome();
+    }, [opensHome]);
     return !user || (!phone && isPending) ? ' jfmod-barWait' : '';
 };
 
