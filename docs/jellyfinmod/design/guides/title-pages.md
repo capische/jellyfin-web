@@ -676,14 +676,13 @@ Every row on a title or browse page (`TitleRow.tsx`) sits on upstream's scroller
 
 **The TV's row stops at its end (ip.25, the user 2026-12-24: "we should not scroll till the last episode is first in the row, it should stick the right"; built, not accepted, gate 1, TV only):** the row slides under the first slot until the last card's right edge meets the right margin (Bφ², the page's gutter), and stands there: the ring, the size and the band then move from card to card along it, on the same 0.236 s glide (0.146 s held), and Left takes them back to the first slot before the row slides again. The first card then stands part-way over the left margin, as on the computer's strip. A series whose episodes all fit never slides. The season pill names the selected episode's season. This replaces the room to the right of 2026-11-23. Code: `useRowFit` and `rowPlace` in `SeriesEpisodes.tsx`.
 
-**The TV's row is Spotlight (ip.26, the user 2026-12-24: "build Spotlight", from three designs in the workspace's `reviews/episode-row`; built, not accepted, gate 1, TV only). It replaces, on the TV, the growing card, the band and the glides of round 7d, TVR18, TVR19, TVR29, TVR30 and ip.24; ip.25's stop at the end stands.** B is the TV's B.
+**The TV's row is Spotlight (ip.26, the user 2026-12-24: "build Spotlight", from three designs in the workspace's `reviews/episode-row`, and 2026-12-24 on the G2: "runs smoothly"; built, not accepted, gate 2 run, TV only). It replaces, on the TV, the growing card, the band and the glides of round 7d, TVR18, TVR19, TVR29, TVR30 and ip.24; ip.25's stop at the end stands.** B is the TV's B.
 
 - **Cards:** all one size, the still Bφ⁵·⁵ wide (341 px at 1920), 16:9, Bφ⁻¹ apart; the row's height is unchanged (Bφ⁶ × 9/16). Time and score (B, white) on the still's foot over a shade, clear to black 76.4 %, padding Bφ¹ / Bφ⁻¹ / Bφ⁻². The name under it: B, 700, one line, Bφ⁻² below, cut with an ellipsis. Marks and watch bar as before; no centre disc on the chosen card (a download keeps its corner mark).
 - **The light** stands in the first place: the Bφ⁻³ primary ring round the chosen still (only while the row has the focus) and the page's ground at 38.2 % (φ⁻²) over the cards on either side, from half a gap off it.
 - **Movement:** one strip slides under the light, on `transform`. At the row's end the strip stands and the light moves. One press 0.236 s (φ⁻³ s), `cubic-bezier(0, 0, 0.618, 1)`; held Right 0.090 s (φ⁻⁵ s), held Left 0.056 s (φ⁻⁶ s). Nothing grows or fades. The previous episode's edge shows in the left margin.
 - **The season list** chooses the season's first episode, Play with it; the row is placed at once and fades in over 0.146 s.
-- **Couldn't play · OK to retry** (TVR23) stands in the time's place.
-- If the G2's graphics chip stumbles on the two dimming panels, they go and the ring stays.
+- **Couldn't play · OK to retry** (TVR23) stands in the place of the time and the score, in the dark theme's `#ff7b72` in both themes: the still's foot is dark in both.
 
 Code: `EpisodeRow`, `SpotCard`, `stripOffset` in `SeriesEpisodes.tsx`; `tvEpisodeRow.scss`.
 

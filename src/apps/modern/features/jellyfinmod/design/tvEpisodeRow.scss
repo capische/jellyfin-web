@@ -109,7 +109,8 @@
 
     &:focus-within .jfmod-spLight b { display: block; }
 
-    // A play that failed says so in the time's place (TVR23), in the theme's failure ink.
+    // A play that failed says so in the time's place (TVR23), in the dark theme's failure ink: the still's foot is dark in both.
+    .cell[data-jfmod-failed] .jfmod-spFoot { color: transparent; }
     .cell[data-jfmod-failed] .jfmod-spFoot > * { visibility: hidden; }
 
     .cell[data-jfmod-failed] .jfmod-spFoot::after {
@@ -117,7 +118,7 @@
         position: absolute;
         bottom: var(--jfmod-s-2);
         left: var(--jfmod-s-1);
-        color: var(--err);
+        color: #ff7b72;
         font-weight: 600;
     }
 }
