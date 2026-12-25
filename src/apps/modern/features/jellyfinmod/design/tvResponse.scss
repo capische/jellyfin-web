@@ -69,7 +69,7 @@
 // Left or Right on the TV's episode row moves it on transforms and opacity only (TVR29 and TVR30, the user 2026-12-13;
 // title-pages.md): the cards take their sizes at once (`data-jfmod-glide` for a single press, set by `useRowSlide`;
 // `data-jfmod-held` for a held run), with no `width` transition to lay out and paint on every frame, and a single press's
-// 0.3 s glide is drawn from script (`glideCards` in SeriesEpisodes.tsx): the cards move, a still scales from its top left
+// 0.236 s glide is drawn from script (`glideCards` in SeriesEpisodes.tsx): the cards move, a still scales from its top left
 // corner with its corner marks scaled back, the caption rides the still's foot, and the selected band takes the still's width
 // with its lines scaled back, clipped at its own edge. The ring's fade is an overlay's opacity (`fadeRing`), the still's own
 // ring off while it runs. A pointer's click, which moves no row, keeps the cards' own transition (titleTop.scss).

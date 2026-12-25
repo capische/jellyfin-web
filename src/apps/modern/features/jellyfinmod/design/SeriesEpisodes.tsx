@@ -943,8 +943,8 @@ const focusRing = (card?: HTMLElement) => {
  * frame (tvResponse.scss). A single press glides (`glideMs`).
  */
 const HELD_SLIDE_MS = 146;
-/** A single press's glide: φ^-2.5 s on the TV (the user, 2026-12-24: "so it's faster"), φ^-1.5 s on the computer. */
-const TV_GLIDE_MS = 300;
+/** A single press's glide: φ⁻³ s on the TV (the user, 2026-12-24: "so it's faster", then "a little bit faster"), φ^-1.5 s on the computer. */
+const TV_GLIDE_MS = 236;
 export const glideMs = (tv: boolean) => (tv ? TV_GLIDE_MS : 486);
 const HELD_EASE = [0.2, 0.6, 0.3, 1] as const;
 /** How far along its way a cubic-bezier(x1, y1, x2, y2) movement is at `time` (0 to 1) of its length. */

@@ -3653,7 +3653,7 @@ the right margin and the ring moves on along the row; `design/guides/title-pages
 presses, quick presses and holds both ways, and a series of three episodes, which never slides. Not run: the light theme, real Chrome, the TV.
 
 **ip.24, a faster episode row on the TV, 2026-12-24: built (not accepted), gate 1.** Web `perf/one-tree`, asked for by the user, timings with Fable. One
-press glides in 0.300 s from full speed (was 0.486 s with a soft start), and the band's tint and words are there in 0.146 s; values and reasons in
+press glides in 0.236 s (first 0.300 s; the user asked for a little faster) from full speed (was 0.486 s with a soft start), and the band's tint and words are there in 0.146 s; values and reasons in
 `design/guides/title-pages.md`. At 6× the old row dropped no frame either, so its length was the wait. The TV's own GPU is not measured.
 
 **ip.23, the second Codex round (`codex-1223`, reviews 4 and 6), 2026-12-24: fixed (not accepted).** Season and episode pages (ds.t29), the speed fixes
