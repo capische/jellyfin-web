@@ -421,7 +421,9 @@ export default class ModHomeTab {
      * Coming back to Home, the target is instead the card the user left from, once its row has rendered.
      */
     private stillWaiting(waited: number) {
-        return waited < HERO_FOCUS_WAIT_MS || (!this.composed && waited < HOME_FOCUS_LIMIT_MS);
+        // The hero not chosen yet, or Home still behind the spinner: its Play may yet come (a slow server).
+        const coming = !this.composed || homeHeld('hero') || !!this.heroMount?.classList.contains(HOLD_CLASS);
+        return waited < HERO_FOCUS_WAIT_MS || (coming && waited < HOME_FOCUS_LIMIT_MS);
     }
 
     private autoFocusWhenReady(generation: number, memory: FocusMemory | null, started = Date.now(), ownership = this.focusOwnership) {

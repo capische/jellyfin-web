@@ -704,5 +704,5 @@ Code: `EpisodeRow`, `SpotCard`, `stripOffset` in `SeriesEpisodes.tsx`; `tvEpisod
   episode's page, whose series' own is not at hand, the spinner. They come with the title's own answer (`JellyfinMod/Title`), not by a second request.
 - **The Seasons list** opens and closes at once on the TV (it faded for 0.382 s).
 - **Home shows whole:** behind the spinner until the banner with its picture and ratings, the rows' cards and the pictures on the first screen are in, 4 s at most
-  (`drawTogether` in `homeTab.ts`; every layout).
+  (`drawTogether` in `homeTab.ts`; every layout). The TV's first focus waits for the banner's Play as long as it may still come, 10 s at most.
 - **A card's name is no stop** for the remote on the TV, and a long one ends in an ellipsis on every layout (it ran on over the next card, and Right stopped on it).
