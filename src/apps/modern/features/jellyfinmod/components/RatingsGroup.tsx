@@ -553,7 +553,7 @@ const RatingsGroup: FC<RatingsGroupProps> = ({ ratings, sources, ready, wanted, 
     const popupWidth = popupWidthOf(box.current, reserved, standInKey);
     if (design) {
         return <DesignRatings href={href} onClick={onClick} resolvedSources={resolvedSources} tv={tv} fullWidth={popupWidth ?? undefined} box={box} button={button} popup={popup} standIn={standIn} stack={standInKey === FALLBACK_KEY} label={label} id={popupId}
-            standInList={standInList} inline={inline} enabled={enabled} onBlur={onBlur} fetching={!!fetching && !standIn} waiting={wanted === true && shown === null} />;
+            standInList={standInList} inline={inline} enabled={enabled} onBlur={onBlur} fetching={!!fetching && !standIn} waiting={wanted === true && shown === null} own={title?.communityRating} />;
     }
     return <span ref={box} className={popup.groupClass} onPointerEnter={enter} onPointerLeave={leave}
         data-jfmod-full-width={popupWidth ?? undefined} data-jfmod-rating-sources={resolvedSources}>

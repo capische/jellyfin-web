@@ -2,6 +2,7 @@ import { clearBackdrop } from 'components/backdrop/backdrop';
 import * as homeSections from 'components/homesections/homesections';
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
+import loading from 'components/loading/loading';
 import { selectedTabIndex } from 'components/maintabsmanager';
 import { getUserViewsQuery } from 'hooks/api/useUserViews';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -14,14 +15,14 @@ import HomeHero from '../components/HomeHero';
 import { heroHeight } from '../design/Hero';
 import { composeHomeSections, unmountHomeRows } from './homeSections';
 import { holdHome, homeHeld } from '../utils/homeHold';
-import { readingHero } from '../utils/homeReads';
 import { createFocusOwnership, takeNavigationFocus, topBarFocus, type FocusOwnership } from '../utils/focusOwnership';
 
 /** How long the TV's first focus waits for the hero before falling back to the first row. It looks again every frame. */
 const HERO_FOCUS_WAIT_MS = 3000;
 const HOME_FOCUS_LIMIT_MS = 10000;
-/** The frames the rows leave to a hero whose answer is in: mounted, chosen, shown (`drawTogether`), and one to spare. */
-const HERO_FRAMES = 4;
+/** How long a starting Home may stay behind the spinner for what is not in yet. */
+const HOME_HOLD_MS = 4000;
+const HOLD_CLASS = 'jfmod-homeHold';
 /** Sent by the bar's logo and Home while Home is on screen (design/Bar.tsx). */
 const HOME_TOP_EVENT = 'jfmod-home-top';
 
@@ -343,11 +344,6 @@ export default class ModHomeTab {
                 // The bar's own read of the libraries (`ModAppLayout`), not a second request for them.
                 const views = await queryClient.query(getUserViewsQuery(ServerConnections.getApi(apiClient.serverId()),
                     { userId: apiClient.getCurrentUserId() }));
-                // The hero first when it can be drawn at once: its answer is here with the rows' (ip.23), and they are the longer work.
-                const reading = () => readingHero(apiClient.serverAddress(), apiClient.getCurrentUserId());
-                for (let frame = 0; this.stopHold && !reading() && frame < HERO_FRAMES; frame++) {
-                    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
-                }
                 // A resume that was superseded while the user was being fetched must not draw over the newer one.
                 if (current !== this.generation) return;
                 await composeHomeSections(sections, {
@@ -526,58 +522,50 @@ export default class ModHomeTab {
     }
 
     /**
-     * Nothing arrives above a row already on screen (`utils/homeHold.ts`). The hero's room is kept from the start (its height
-     * is the window's, `heroHeight`) and the hero is shown in it once it is chosen and its ratings line has settled; the rows
-     * show at once (the user, 2026-11-25: a placeholder is fine, so the rows need not wait for the hero; the notices they once
-     * waited for are rows of the notifications bar now). A second at most for the hero.
-     *
-     * On the TV the hero is shown the frame it is chosen, piece by piece (ip.6, the user 2026-12-17): its text, buttons and Play,
-     * while the backdrop fades in under them (`Hero.tsx`) and the ratings pill holds its place with the spinner until the values
-     * answer (`jfmod-rwait`). It waits only to know whether the ratings line is there at all, so the bottom-anchored text never moves.
+     * Home shows in one go (the user, 2026-12-24): behind the spinner until the hero with its picture and ratings, the rows' cards and
+     * the pictures on the first screen are all in, `HOME_HOLD_MS` at most. The hero's room is kept from the start (`heroHeight`),
+     * and closes when there is none.
      */
     private drawTogether(parts: HTMLElement[]) {
         const [hero, ...rest] = parts;
         hero.style.minHeight = heroHeight() + 'px';
         parts.forEach(part => {
-            part.style.opacity = '0';
+            part.classList.add(HOLD_CLASS);
         });
+        loading.show();
         let frame = 0;
-        let heroShown = false;
-        let restShown = false;
-        const showHero = () => {
-            hero.style.opacity = '';
-            heroShown = true;
-        };
-        const showRest = () => {
-            rest.forEach(part => {
-                part.style.opacity = '';
+        const show = () => {
+            parts.forEach(part => {
+                part.classList.remove(HOLD_CLASS);
             });
-            restShown = true;
+            loading.hide();
         };
-        const cap = setTimeout(() => {
-            showHero();
-            showRest();
-        }, 1000);
         const stop = () => {
             cancelAnimationFrame(frame);
             clearTimeout(cap);
             clearTimeout(end);
             hero.style.minHeight = '';
-            showHero();
-            showRest();
+            show();
             this.stopHold = null;
         };
+        const cap = setTimeout(show, HOME_HOLD_MS);
         // A part that never answers (a read that hangs) gives the hero's room back after ten seconds.
         const end = setTimeout(stop, 10000);
+        const onFirstScreen = (image: HTMLImageElement) => {
+            const { top, left } = image.getBoundingClientRect();
+            return top < window.innerHeight && left < window.innerWidth;
+        };
+        const ready = () => {
+            const ratings = hero.querySelector('.jfmod-metaRatings');
+            return this.composed && (!ratings || !!ratings.querySelector('[data-jfmod-rating-sources]')) && !hero.querySelector('.jfmod-heroFade:not(.jfmod-heroIn)')
+                && !rest.some(part => part.querySelector('.jfmod-loadingCell, [data-jfmod-row-pending]'))
+                && !rest.some(part => Array.from(part.querySelectorAll('img')).some(image => !image.complete && onFirstScreen(image)));
+        };
         const check = () => {
             const chosen = !homeHeld('hero');
             // Chosen: the hero draws its own height, or there is none and its room closes.
             if (chosen) hero.style.minHeight = '';
-            const ratings = hero.querySelector('.jfmod-metaRatings');
-            const settled = layoutManager.tv ? '[data-jfmod-rating-sources], .jfmod-rwait' : '[data-jfmod-rating-sources]';
-            if (!heroShown && chosen && (!ratings || ratings.querySelector(settled))) showHero();
-            if (!restShown) showRest();
-            if (heroShown && restShown && chosen) stop();
+            if (chosen && ready()) stop();
             else frame = requestAnimationFrame(check);
         };
         frame = requestAnimationFrame(check);

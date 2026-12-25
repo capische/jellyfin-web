@@ -8,8 +8,10 @@ import { getItemRatings } from '../api/ratingsApi';
 import { RATINGS_CAPABILITY, RATINGS_STALE_MS } from '../constants/ratings';
 import { QUEUE_POLL_MS } from '../constants/queue';
 import { usePluginHealthSummary } from '../hooks/useAcquisition';
+import { entryIdQuery, prefetchNativeEntry } from '../hooks/useEntries';
 import { loadPluginCapabilities, loadRatingsPreferences, useRatingsPreferences } from '../hooks/useRatingsPreferences';
 import RatingsGroup from './RatingsGroup';
+import type { ItemRatings } from '../types/ratings';
 import type { RatingTitle } from '../utils/ratingLinks';
 import { DesignEnvironment } from '../design/Root';
 
@@ -28,6 +30,18 @@ interface NativeRatingsLineProps {
 export const itemRatingsKey = (basePath: string, userId: string, itemId: string) => ['JellyfinMod', basePath, userId, 'Ratings', itemId];
 
 /**
+ * The first answer is the title's own (`JellyfinMod/Title`, which holds its ratings), when its page or its card has asked for that: one
+ * request for the page. Later ones, and Home's hero, ask for the ratings alone.
+ */
+const readRatings = async (api: Api, userId: string, itemId: string, signal: AbortSignal): Promise<ItemRatings> => {
+    if (!queryClient.getQueryData(itemRatingsKey(api.basePath, userId, itemId)) && queryClient.getQueryState(entryIdQuery(api, userId, itemId).queryKey)) {
+        const held = await prefetchNativeEntry(api, userId, itemId);
+        if (held?.ratings) return { entryId: held.entry.id, ratings: held.ratings, fetching: held.ratingsFetching };
+    }
+    return getItemRatings(api, itemId, { signal });
+};
+
+/**
  * Loads a native page's ratings and the user's choice into the cache before the page mounts its line. Both loads run side
  * by side under one 3 s deadline (web review 2026-10-07 round 2: they were two 3 s waits one after the other).
  */
@@ -36,7 +50,7 @@ export const prefetchItemRatings = async (api: Api, userId: string, itemId: stri
         const health = await loadPluginCapabilities(api);
         if (!health.capabilities.includes(RATINGS_CAPABILITY)) return;
         await queryClient.fetchQuery({ queryKey: itemRatingsKey(api.basePath, userId, itemId),
-            queryFn: ({ signal }) => getItemRatings(api, itemId, { signal }), staleTime: RATINGS_STALE_MS, retry: false });
+            queryFn: ({ signal }) => readRatings(api, userId, itemId, signal), staleTime: RATINGS_STALE_MS, retry: false });
     })().catch(() => undefined);
     await Promise.race([Promise.all([loadRatingsPreferences(api, userId), ratings]), new Promise(resolve => setTimeout(resolve, 3000))]);
 };
@@ -68,7 +82,7 @@ const NativeRatingsLine: FC<NativeRatingsLineProps> = ({ api, userId, itemId, it
     }, [itemType]);
     const ratings = useQuery({
         queryKey: itemRatingsKey(api.basePath, userId, itemId),
-        queryFn: ({ signal }) => getItemRatings(api, itemId, { signal }),
+        queryFn: ({ signal }) => readRatings(api, userId, itemId, signal),
         enabled: supported && preferences.enabled,
         retry: false,
         staleTime: RATINGS_STALE_MS,

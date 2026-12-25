@@ -234,19 +234,37 @@ html:not(.jfmod-startingPlayback) .jfds.jfmod-tvResponse.layout-tv.loadingportal
 
 .jfds.dev-tv[data-theme='light'] .hero2.jfmod-heroFade { background: #202020; }
 
-// While the values are on their way the ratings pill stands in its place with the spinner where the first mark goes (ip.6): the
-// stand-in's glass shows on the TV's Home hero, its hidden widest marks hold the width. The spinner never adds width, so the
-// reserve measured from the stand-in is the same everywhere.
-.jfds .rgwrap.jfmod-rwait .rgroup { position: relative; }
-
-.jfds .rgwrap.jfmod-rwait .rgroup > .jfmod-rspin {
+// Until the ratings answer, the pill shows Jellyfin's own rating and the spinner (the user, 2026-12-24: never empty) over the hidden
+// stand-in, whose width it keeps.
+.jfds .rgwrap .jfmod-rwaitIn {
     position: absolute;
-    top: 50%;
+    top: 0;
+    bottom: 0;
     left: var(--jfmod-s0);
-    margin: calc(var(--jfmod-s0) / -2) 0 0;
+    display: flex;
+    align-items: center;
+
+    .rm {
+        width: var(--jfmod-s0);
+        height: var(--jfmod-s0);
+        color: #f2b01e;
+    }
+
+    .jfmod-rspin:first-child { margin-left: 0; }
 }
+
+.jfds .rgwrap.jfmod-rwait,
+.jfds .rgwrap.jfmod-phHold { position: relative; }
 
 .jfds.dev-tv .herotext .rgwrap.jfmod-rwait {
     .rgroup { visibility: visible; }
-    .ritem { visibility: hidden; }
+    .rgroup .ritem { visibility: hidden; }
 }
+
+// Home is drawn unseen until it is whole (homeTab.ts); its picture is then there, not fading in.
+.jfmod-homeHold { opacity: 0; }
+
+.jfmod-homeHold .jfds.dev-tv .hero2.jfmod-heroFade .pic { transition: none; }
+
+// The seasons open and close at once.
+.jfds .pmenu.mn.jfmod-atOnce { transition: none; }

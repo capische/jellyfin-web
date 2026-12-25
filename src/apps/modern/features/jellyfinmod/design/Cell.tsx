@@ -2,6 +2,7 @@ import React, { type FC, type KeyboardEvent, type FocusEvent, useContext } from 
 import { watchedLabel } from '../utils/watched';
 import itemHelper from 'components/itemHelper';
 import { playbackManager } from 'components/playback/playbackmanager';
+import layoutManager from 'components/layoutManager';
 import { ItemAction } from 'constants/itemAction';
 import type { CardOptions } from 'types/cardOptions';
 import type { BrowseRow } from '../types/browse';
@@ -97,7 +98,8 @@ export const CellDisc: FC<{ model: CellModel }> = ({ model }) => {
 const CellCaption: FC<{ model: CellModel }> = ({ model }) => {
     const { name, second, rating, item, entry, seriesHref } = model;
     return <div className='capt'>
-        {seriesHref ? <a className='ln t itemAction' data-action={ItemAction.None} href={seriesHref}>{name}</a> : <div className='ln t'>{name}</div>}<div className='ln'>{second}{rating && <span className={'jfmod-cardRating' + (rating.stale ? ' jfmod-cardRating-stale' : '')}> · <RatingIcon rating={rating} />{cardRatingValue(rating)}</span>}</div>
+        {/* No link on the TV, whose remote would stop on it between two cards (the user, 2026-12-24). */}
+        {seriesHref && !layoutManager.tv ? <a className='ln t itemAction' data-action={ItemAction.None} href={seriesHref}>{name}</a> : <div className='ln t'>{name}</div>}<div className='ln'>{second}{rating && <span className={'jfmod-cardRating' + (rating.stale ? ' jfmod-cardRating-stale' : '')}> · <RatingIcon rating={rating} />{cardRatingValue(rating)}</span>}</div>
         <div className='ln d' data-jfmod-cast={item?.Id ?? entry?.id} />
     </div>;
 };

@@ -1724,7 +1724,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     useControlsTold(here, known, onControls);
     const cutName = useCutName(ref, words.title, part);
     const rowModel = useRowModel(model, words, episode, item, settled);
-    const lines = redesign ? <HeadFacts item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings'><RatingsPlaceholder /></Slot></HeadFacts> :
+    const lines = redesign ? <HeadFacts item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings'><RatingsPlaceholder item={item} /></Slot></HeadFacts> :
         <TitleLines view={view} model={model} type={environment.type} item={item} />;
     const { commands: listed, anotherQuality, download } = headPill(headCommands, series, rowModel.downloadKind);
     usePillMenuItem(view, anotherQuality, headItem, ANOTHER_QUALITY);

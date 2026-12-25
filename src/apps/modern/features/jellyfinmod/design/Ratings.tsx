@@ -24,8 +24,9 @@ interface Props {
     onBlur: (event: FocusEvent) => void;
     /** The plugin is fetching the title's ratings (ds.t16). */
     fetching: boolean;
-    /** Ratings are on for this title and its values have not answered yet: Home's TV hero shows the pill with the spinner (ip.6). */
+    /** Ratings are on for this title and its values have not answered yet; `own` is Jellyfin's, shown meanwhile. */
     waiting?: boolean;
+    own?: number | null;
 }
 
 const reducedMotion = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -38,6 +39,11 @@ const STAGGER_MS = 146;
 /** One mark's box (s0): a white 30 % track and a φ⁻² (38.2 %) arc turning once a second. */
 const Spinner: FC<{ out?: boolean }> = ({ out }) => <span className={'jfmod-rspin' + (out ? ' out' : '')} aria-hidden='true'>
     <svg viewBox='0 0 24 24'><circle className='tr' cx='12' cy='12' r='9.25' /><circle className='ar' cx='12' cy='12' r='9.25' pathLength='100' /></svg>
+</span>;
+
+/** Until the ratings answer, the pill has Jellyfin's own and the spinner (the user, 2026-12-24: never empty). */
+export const RatingsWaiting: FC<{ rating?: number | null }> = ({ rating }) => <span className='jfmod-rwaitIn' aria-hidden='true'>
+    {!!rating && <span className='ritem'><span className='mk0'><Icon name='star' className='rm' /></span><b>{rating.toFixed(1)}</b></span>}<Spinner />
 </span>;
 
 /**
@@ -159,7 +165,7 @@ const useGlide = (button: RefObject<HTMLButtonElement>, shape: string, arriving:
 };
 
 /** ds.js ratings: presentation only; RatingsGroup retains values, reserves, focus and Back logic. */
-export const DesignRatings: FC<Props> = ({ box, button, popup, standIn, stack, label, id, standInList, inline, enabled, onBlur, fullWidth, tv, href, onClick, resolvedSources, fetching, waiting }) => {
+export const DesignRatings: FC<Props> = ({ box, button, popup, standIn, stack, label, id, standInList, inline, enabled, onBlur, fullWidth, tv, href, onClick, resolvedSources, fetching, waiting, own }) => {
     const hand = useHandOver(inline, standIn, fetching, tv);
     const shown = standIn ? standInList : hand.list;
     const shape = shown.map(rating => rating.source).join(',') + (hand.spinner ? '+spin' : '');
@@ -181,9 +187,9 @@ export const DesignRatings: FC<Props> = ({ box, button, popup, standIn, stack, l
                 <span className='mk0'><RatingIcon className={'rm' + (rating.source.startsWith('tomatoes') ? ' rt' : '')} rating={rating} /></span><b className={rating.scale === 'percent' ? 'pc' : undefined}>{formatValue(rating)}</b>
             </span>)}
             {!standIn && hand.spinner && <Spinner out={hand.spinnerOut} />}
-            {waiting && standIn && <Spinner />}
             {!tv && <Icon name='down' className='jfmod-rchev' />}
         </button>
+        {waiting && standIn && <RatingsWaiting rating={own} />}
         <span className='rcentre'><div id={id} aria-hidden={!popup.open || undefined} className={'pmenu mn from-top rmenu' + (popup.open ? ' open' : '')} data-jfmod-ratings-popup='' role='group' aria-label='Ratings sources'>
             {enabled.map(rating => {
                 const url = href(rating);

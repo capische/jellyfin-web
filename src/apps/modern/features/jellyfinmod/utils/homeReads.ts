@@ -21,9 +21,6 @@ export const continueWatchingKey = (basePath: string | undefined, userId: string
     ['JellyfinMod', basePath, userId, 'ContinueWatching', 'Server', params];
 export const startWatchingKey = (basePath: string | undefined, userId: string | undefined, libraryIds: string[]) =>
     ['JellyfinMod', basePath, userId, 'HomeRecent', 'Server', libraryIds];
-/** Whether what the hero is chosen from is still being read (Continue Watching, or the newest title in its place). */
-export const readingHero = (basePath: string, userId: string) =>
-    ['ContinueWatching', 'HomeHero'].some(name => queryClient.isFetching({ queryKey: ['JellyfinMod', basePath, userId, name] }) > 0);
 export const newReleasesKey = (basePath: string | undefined, userId: string | undefined) => ['JellyfinMod', basePath, userId, 'NewReleases'];
 
 export const readContinueWatching = async (api: Api, params: ContinueWatchingParams, signal?: AbortSignal) =>

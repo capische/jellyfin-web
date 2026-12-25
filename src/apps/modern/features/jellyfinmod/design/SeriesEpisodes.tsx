@@ -31,6 +31,7 @@ import { downloadProgress, type DownloadProgress, isUnderWay } from '../constant
 import { currentRowFor, packEpisodeView, useQueue, useQueueCapability } from '../hooks/useQueue';
 import { TitleRow } from './TitleRow';
 import { DesignContext } from './Root';
+import { glidePage } from '../utils/pageGlide';
 import { hasEpisodeRow } from './titleModel';
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
@@ -823,19 +824,6 @@ const stripOffset = (index: number, total: number, { pitch, gap, room }: RowFit)
 const cardOf = (root: HTMLElement | null | undefined, key?: string) => Array.from(root?.querySelectorAll<HTMLElement>('.cell[data-key]') ?? [])
     .find(card => card.dataset.key === key) ?? null;
 
-/** cubic-bezier(0.236, 0, 0, 1), the mod's --ease, solved for x by bisection. */
-const ease = (t: number) => {
-    const curve = (a: number, b: number, u: number) => 3 * a * u * (1 - u) * (1 - u) + 3 * b * u * u * (1 - u) + u * u * u;
-    let lo = 0;
-    let hi = 1;
-    for (let step = 0; step < 24; step++) {
-        const mid = (lo + hi) / 2;
-        if (curve(0.236, 0, mid) < t) lo = mid;
-        else hi = mid;
-    }
-    return curve(0, 1, (lo + hi) / 2);
-};
-
 /**
  * Round 7d's first screen under the remote or the keyboard (the user, 2026-11-17; series7-bg.html): the hero and the row are both
  * in view, so the TV's scroll manager leaves them alone (`data-scroll-mode-*`) and focus coming back into them from Cast glides the
@@ -868,22 +856,6 @@ const useTvScreen = (row: React.RefObject<HTMLDivElement>, on: boolean, selected
         };
         document.addEventListener('keydown', keyed, true);
         document.addEventListener('mousedown', pointed, true);
-        let frame = 0;
-        const glideTo = (y: number) => {
-            cancelAnimationFrame(frame);
-            const from = window.scrollY;
-            if (Math.abs(y - from) < 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-                window.scrollTo(0, y);
-                return;
-            }
-            const start = performance.now();
-            const step = (now: number) => {
-                const t = Math.min(1, (now - start) / 618);
-                window.scrollTo(0, from + (y - from) * ease(t));
-                if (t < 1) frame = requestAnimationFrame(step);
-            };
-            frame = requestAnimationFrame(step);
-        };
         const toSelected = () => {
             const own = cardOf(node, selected.current);
             if (own) focusManager.focus(own);
@@ -906,12 +878,11 @@ const useTvScreen = (row: React.RefObject<HTMLDivElement>, on: boolean, selected
             // Back to the top only when the focused control is still in view there (a card: the row's rail, whose height is fixed
             // while the cards resize); a short window reveals it where it is.
             const extent = (element.closest<HTMLElement>('.jfmod-epRow .erail') ?? element).getBoundingClientRect();
-            if (extent.bottom + window.scrollY <= window.innerHeight) glideTo(0);
+            if (extent.bottom + window.scrollY <= window.innerHeight) glidePage(0);
             else element.scrollIntoView({ block: 'nearest' });
         };
         screen.addEventListener('focusin', focus);
         return () => {
-            cancelAnimationFrame(frame);
             screen.removeEventListener('focusin', focus);
             document.removeEventListener('keydown', keyed, true);
             document.removeEventListener('mousedown', pointed, true);
@@ -1117,7 +1088,7 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
                 {seasonName(season)}<Icon name='down' /></button>
             {next && <span className='jfmod-nextEp'><span className='jfmod-creditLabel'>Next episode</span>{next.airs}</span>}
         </div>
-        {open && pill.current && <Menu close={close} label='Seasons' anchor={pill.current} anchored>
+        {open && pill.current && <Menu close={close} label='Seasons' anchor={pill.current} anchored className='jfmod-atOnce'>
             {seasons.map(item => <button type='button' key={item.number} className={'mi focusable' + (item.number === season ? ' sel' : '')}
                 onClick={() => openSeason(item.number)}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
         </Menu>}
