@@ -66,53 +66,6 @@
     }
 }
 
-// Left or Right on the TV's episode row moves it on transforms and opacity only (TVR29 and TVR30, the user 2026-12-13;
-// title-pages.md): the cards take their sizes at once (`data-jfmod-glide` for a single press, set by `useRowSlide`;
-// `data-jfmod-held` for a held run), with no `width` transition to lay out and paint on every frame, and a single press's
-// 0.236 s glide is drawn from script (`glideCards` in SeriesEpisodes.tsx): the cards move, a still scales from its top left
-// corner with its corner marks scaled back, the caption rides the still's foot, and the selected band takes the still's width
-// with its lines scaled back, clipped at its own edge. The ring's fade is an overlay's opacity (`fadeRing`), the still's own
-// ring off while it runs. A pointer's click, which moves no row, keeps the cards' own transition (titleTop.scss).
-.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .jfmod-epRow .erail {
-    .cell .post,
-    .cell .capt,
-    .cell .capt .ln,
-    .jfmod-ering { transform-origin: 0 0; }
-
-    .cell .corner { transform-origin: 100% 0; }
-    .cell[data-jfmod-ring] .post { box-shadow: none; }
-
-    .jfmod-ering {
-        position: absolute;
-        top: 0;
-        left: 0;
-        z-index: 3;
-        width: 100%;
-        border-radius: 0.618em;
-        pointer-events: none;
-    }
-
-    &[data-jfmod-glide] .cell,
-    &[data-jfmod-held] .cell { transition: none; }
-
-    // A single press: the band's tint and its words are there in φ⁻⁴ s, before the row has come to rest, so a name can be read on
-    // every press (the user, 2026-12-24). The card sliding out keeps its caption as it was.
-    .cell .capt {
-        animation-duration: 0.146s;
-        animation-timing-function: ease-out;
-    }
-
-    .cell.jfmod-ghost .capt { animation: none; }
-
-    // Left or Right held (fix round 2, TVR18; `useTvKeys` sets the attribute for the run and one glide's length after it): the
-    // ring moves at once, so a caption takes its place with no fade on every repeat. A single press keeps the glide.
-    // The fade keeps its name and loses only its length, so nothing fades again when the attribute goes. The row itself slides
-    // one card in φ⁻⁴ s (0.146 s) on its transform, from script (`useRowSlide`; TVR19, the user 2026-12-12), so nothing here
-    // is laid out for it.
-    &[data-jfmod-held] .cell .capt { animation-duration: 0s; }
-    &[data-jfmod-glide] .cell.sel .capt { overflow: hidden; }
-}
-
 // The TV's action pill keeps one footprint (TVR20; the user 2026-12-12, mockup reviews/tv-response/ux-mockup, idea 2;
 // buttons-and-row-actions.md). The button's hidden widest labels and the lines' hidden widest forms hold every width, the glass
 // keeps its Bφ⁰ end in every state (no `.nf`), and the icon's box is the widest icon's (Download's cloud, Bφ¹), so the actions'
@@ -189,22 +142,6 @@ html:not(.jfmod-startingPlayback) .jfds.jfmod-tvResponse.layout-tv.loadingportal
 
 .jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .actbar.jfmod-pillT .jfmod-playTime .jfmod-tgBad,
 .jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .actbar.jfmod-pillT .jfmod-playTime.jfmod-bad .t1 { font-weight: 600; }
-
-.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .jfmod-epRow .erail .cell[data-jfmod-failed] .capt .ln.d {
-    position: relative;
-    visibility: hidden;
-}
-
-.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .jfmod-epRow .erail .cell[data-jfmod-failed] .capt .ln.d::after {
-    content: 'Couldn\2019t play \00b7  OK to retry';
-    position: absolute;
-    top: 0;
-    left: 0;
-    color: var(--err);
-    font-weight: 600;
-    white-space: nowrap;
-    visibility: visible;
-}
 
 // The whole description on the TV (TVR34; the user 2026-12-13, "if more text is too big - let's do 4b"; workspace
 // reviews/tv-response/title-center, state 4b; title-pages.md): "more" on a cut description is a remote stop, the track controls'

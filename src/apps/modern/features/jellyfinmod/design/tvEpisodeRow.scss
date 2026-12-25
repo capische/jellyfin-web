@@ -1,0 +1,123 @@
+// The TV's episode row, Spotlight (the user, 2026-12-24: "build Spotlight"; workspace reviews/episode-row, title-pages.md;
+// `EpisodeRow` in SeriesEpisodes.tsx). One strip of equal cards slides under a light that stands still, both on `transform` only.
+.jfds.jfmod-tvResponse.layout-tv .jfmod-titleTop.jfmod-titleE .jfmod-epSpot .erail {
+    position: relative;
+
+    .cell {
+        width: calc(var(--jfmod-base) * 14.1068961); // Bφ⁵·⁵
+        transition: none;
+    }
+
+    // The ring is the light's.
+    .cell .post { box-shadow: none; }
+
+    // The row while its episodes are on their way: these cards' one line.
+    .capt .ln.d { display: none; }
+
+    .jfmod-spStrip,
+    .jfmod-spLight {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 100%;
+        will-change: transform;
+    }
+
+    .jfmod-spStrip .cell {
+        position: absolute;
+        top: 0;
+        margin: 0;
+    }
+
+    // The light: the page's ground at φ⁻² over the cards on either side, from half a gap off the chosen one, and its ring.
+    .jfmod-spLight {
+        width: calc(var(--jfmod-base) * 14.1068961);
+        pointer-events: none;
+
+        i {
+            position: absolute;
+            top: calc(-1 * var(--jfmod-s-3));
+            bottom: calc(-1 * var(--jfmod-s-3));
+            width: 100vw;
+            background: rgba(var(--jfmod-g), 0.382);
+        }
+
+        i:first-child { right: calc(100% + var(--jfmod-s-1) / 2); }
+        i:nth-child(2) { left: calc(100% + var(--jfmod-s-1) / 2); }
+
+        b {
+            display: none;
+            padding-top: 56.25%;
+            border-radius: 0.618em;
+            box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary);
+        }
+    }
+
+    // One press φ⁻³ s; a held Right φ⁻⁵ s and Left φ⁻⁶ s, so the chosen card stays on the screen while the key runs.
+    &[data-jfmod-motion] .jfmod-spStrip,
+    &[data-jfmod-motion] .jfmod-spLight { transition: transform 0.236s cubic-bezier(0, 0, 0.618, 1); }
+
+    &[data-jfmod-motion='held'] .jfmod-spStrip,
+    &[data-jfmod-motion='held'] .jfmod-spLight { transition-duration: 0.09s; }
+
+    &[data-jfmod-motion='back'] .jfmod-spStrip,
+    &[data-jfmod-motion='back'] .jfmod-spLight { transition-duration: 0.056s; }
+
+    @media (prefers-reduced-motion: reduce) {
+        &[data-jfmod-motion] .jfmod-spStrip,
+        &[data-jfmod-motion] .jfmod-spLight { transition: none; }
+    }
+
+    // The time and the score on the still's foot, over a shade that is part of the card; the watch bar stays over it.
+    .jfmod-spFoot {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: flex;
+        align-items: center;
+        padding: var(--jfmod-s1) var(--jfmod-s-1) var(--jfmod-s-2);
+        background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.764));
+        color: #fff;
+        font-size: var(--jfmod-s0);
+        line-height: 1;
+        white-space: nowrap;
+
+        .bullet {
+            margin: 0 var(--jfmod-s-1);
+            opacity: 0.618;
+        }
+
+        svg {
+            width: 1em;
+            height: 1em;
+            margin-right: var(--jfmod-s-3);
+            color: #f2b01e;
+        }
+    }
+
+    .prog { z-index: 2; }
+
+    .jfmod-spName {
+        overflow: hidden;
+        margin-top: var(--jfmod-s-2);
+        font-weight: 700;
+        line-height: 1.618;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    &:focus-within .jfmod-spLight b { display: block; }
+
+    // A play that failed says so in the time's place (TVR23), in the theme's failure ink.
+    .cell[data-jfmod-failed] .jfmod-spFoot > * { visibility: hidden; }
+
+    .cell[data-jfmod-failed] .jfmod-spFoot::after {
+        content: 'Couldn\2019t play \00b7  OK to retry';
+        position: absolute;
+        bottom: var(--jfmod-s-2);
+        left: var(--jfmod-s-1);
+        color: var(--err);
+        font-weight: 600;
+    }
+}

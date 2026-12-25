@@ -5,7 +5,7 @@ import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { queryClient } from 'utils/query/queryClient';
-import React, { type FC, type MutableRefObject, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { memo, type FC, type MutableRefObject, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import ResizeObserver from 'resize-observer-polyfill';
 import { playbackManager } from 'components/playback/playbackmanager';
 import datetime from 'scripts/datetime';
@@ -724,9 +724,18 @@ const useEpisodeDownloads = (episodes: SeriesEpisode[]) => {
     }, [items, episodes, watching]);
 };
 
+const CardCorner: FC<{ episode: SeriesEpisode; download?: DownloadProgress }> = ({ episode, download }) => {
+    const moving = !!download && download.kind !== 'failed';
+    return <span className='corner'>
+        {episode.played && <span className='pill2 tick'><Icon name='check' /></span>}
+        {episode.airs && <span className='cmark glassy air'>Airs {episode.airs}</span>}
+        {moving && <span className='cmark glassy' data-ds-download=''><DownloadMark progress={download} size='card' /></span>}
+        {!episode.airs && !episode.hasFile && !moving && !episode.tmdbPage && <span className='cmark glassy' data-ds-state-kind='not-downloaded' title='Not Downloaded'><DownloadMark kind='not-downloaded' size='card' /></span>}
+    </span>;
+};
+
 const EpisodeCard: FC<{ episode: SeriesEpisode; selected: boolean; boundary: boolean; onSelect: () => void; onDownload?: (opener: HTMLElement) => void; download?: DownloadProgress; follows?: boolean }> = ({ episode, selected, boundary, onSelect, onDownload, download, follows }) => {
     const runtime = episode.ticks ? datetime.getDisplayDuration(episode.ticks) : '';
-    const moving = !!download && download.kind !== 'failed';
     const name = <>{episode.number != null && episode.number + '. '}{episode.title}</>;
     const device = useContext(DesignContext);
     const tv = device === 'tv';
@@ -737,12 +746,7 @@ const EpisodeCard: FC<{ episode: SeriesEpisode; selected: boolean; boundary: boo
         className={'cell w focusable ecard' + (onDownload ? ' act' : '') + (selected ? ' sel' : '') + (boundary ? ' sfirst' : '') + (download ? ' jfmod-pdOn' : '')}
         onClick={onSelect} onKeyDown={event => { if (event.key === 'Enter') onSelect(); }}>
         <div className='tile'><Poster src={episode.image} blur={episode.blur} icon='tv' decoding='async'>
-            <span className='corner'>
-                {episode.played && <span className='pill2 tick'><Icon name='check' /></span>}
-                {episode.airs && <span className='cmark glassy air'>Airs {episode.airs}</span>}
-                {moving && <span className='cmark glassy' data-ds-download=''><DownloadMark progress={download} size='card' /></span>}
-                {!episode.airs && !episode.hasFile && !moving && !episode.tmdbPage && <span className='cmark glassy' data-ds-state-kind='not-downloaded' title='Not Downloaded'><DownloadMark kind='not-downloaded' size='card' /></span>}
-            </span>
+            <CardCorner episode={episode} download={download} />
             <ProgressDisc state={download ? discState(download) : null} />
             {!!episode.progress && <span className='prog'><i style={{ width: episode.progress + '%' }} /></span>}
             {onDownload && <button type='button' className={'disc hov glassy' + (tv ? '' : ' focusable')} tabIndex={tv ? -1 : 0} data-ds-primary-action='get' aria-label={'Download ' + episode.title}
@@ -781,32 +785,30 @@ export const EpisodeStrip: FC<{ series: SeriesModel }> = ({ series }) => {
 };
 
 /** The row while the series' episodes are on their way: the season pill's and the cards' flat shapes, the row's own size. */
-export const LoadingRow: FC<{ row: boolean }> = ({ row }) => <div className={'sect plain estrip' + (row ? ' jfmod-epRow' : '') + ' jfmod-epLoading'}
-    data-ds-section='episodes' aria-busy='true'>
-    <div className='etop'><span className='spill jfmod-ph jfmod-phSeason' aria-hidden='true'>&nbsp;</span></div>
-    <div className='erail' aria-hidden='true'>{Array.from({ length: 8 }, (_, index) => <div key={index} className={'cell w ecard' + (row && !index ? ' sel' : '')}>
-        <div className='tile'><span className='post sk' /><div className='capt jfmod-phCapt'><div className='ln t'>&nbsp;</div><div className='ln d'>&nbsp;</div></div></div></div>)}</div>
-</div>;
+export const LoadingRow: FC<{ row: boolean }> = ({ row }) => {
+    // The TV's cards are all one size (`EpisodeRow`).
+    const tv = useContext(DesignContext) === 'tv';
+    return <div className={'sect plain estrip' + (row ? ' jfmod-epRow' : '') + (tv ? ' jfmod-epSpot' : '') + ' jfmod-epLoading'} data-ds-section='episodes' aria-busy='true'>
+        <div className='etop'><span className='spill jfmod-ph jfmod-phSeason' aria-hidden='true'>&nbsp;</span></div>
+        <div className='erail' aria-hidden='true'>{Array.from({ length: 8 }, (_, index) => <div key={index} className={'cell w ecard' + (row && !tv && !index ? ' sel' : '')}>
+            <div className='tile'><span className='post sk' /><div className='capt jfmod-phCapt'><div className='ln t'>&nbsp;</div><div className='ln d'>&nbsp;</div></div></div></div>)}</div>
+    </div>;
+};
 
 const PHI = 1.6180339887;
-/**
- * `count`: the cards that fit whole in the row, one of them the big selected one: k = 1 + floor((W − Bφ⁶) ÷ (Bφ⁵ + Bφ⁻¹)).
- * `pitch`: one card's step. `over`: how much of the first of k + 1 cards stands past the row's start when the last one's right
- * edge meets its end.
- */
-interface RowFit { count: number; pitch: number; over: number }
+/** The TV row's measures: a card's step (Bφ⁵·⁵ and its gap Bφ⁻¹) and the room between the page's margins. */
+interface RowFit { pitch: number; gap: number; room: number }
 const useRowFit = (row: React.RefObject<HTMLDivElement>, ready: boolean) => {
-    const [fit, setFit] = useState<RowFit>({ count: 1, pitch: 1, over: 0 });
+    const [fit, setFit] = useState<RowFit>({ pitch: 1, gap: 0, room: 0 });
     useLayoutEffect(() => {
         const node = row.current;
         if (!node) return;
         const measure = () => {
             const base = parseFloat(getComputedStyle(node).fontSize);
-            const pitch = base * PHI ** 5 + base / PHI;
-            const room = node.clientWidth - base * PHI ** 6;
-            const count = Math.max(1, 1 + Math.floor((room + 0.5) / pitch));
-            const over = count * pitch - room;
-            setFit(now => (now.count === count && now.pitch === pitch && now.over === over ? now : { count, pitch, over }));
+            const gap = base / PHI;
+            const pitch = base * PHI ** 5.5 + gap;
+            const room = node.clientWidth;
+            setFit(now => (now.pitch === pitch && now.room === room ? now : { pitch, gap, room }));
         };
         measure();
         const observer = new ResizeObserver(measure);
@@ -815,14 +817,8 @@ const useRowFit = (row: React.RefObject<HTMLDivElement>, ready: boolean) => {
     }, [row, ready]);
     return fit;
 };
-/**
- * Where the row stands, in cards, with an episode chosen: that episode first, but never past the row's end, where the last card's
- * right edge meets the right line (part of a card further than whole cards go, so its whole part is always the first card drawn).
- */
-const rowPlace = (index: number, total: number, { count, pitch, over }: RowFit) => {
-    const last = Math.max(0, total - count - 1);
-    return index <= last || total <= count ? Math.min(index, last) : last + Math.min(over / pitch, 0.999);
-};
+/** How far the strip stands to the left with an episode chosen: that one first, but never past the last card on the right margin. */
+const stripOffset = (index: number, total: number, { pitch, gap, room }: RowFit) => Math.round(Math.min(index * pitch, Math.max(0, total * pitch - gap - room)));
 
 const cardOf = (root: HTMLElement | null | undefined, key?: string) => Array.from(root?.querySelectorAll<HTMLElement>('.cell[data-key]') ?? [])
     .find(card => card.dataset.key === key) ?? null;
@@ -925,381 +921,24 @@ const useTvScreen = (row: React.RefObject<HTMLDivElement>, on: boolean, selected
     }, [row, on, tv, moving]);
 };
 
-/**
- * Round 7d's slide (the user, 2026-11-17): when the remote or the keyboard moves the selection, the row slides one card under the
- * fixed slot while the arriving card grows and the leaving one shrinks (on transforms, `glideCards`); a card leaving the row is
- * drawn once more where it was and fades out, one entering fades in. φ^-1.5 (0.486 s, between --d2 and --d3, the user 2026-11-25) on an even ease in and out, cubic-bezier(φ⁻², 0, φ⁻¹, 1), so it glides (the user,
- * 2026-11-24); the row moves by exactly how far a card it keeps moved, so nothing jumps. Nothing moves with reduced motion.
- */
-/** The focus ring drawn on a card's still, or '' when it has none (the mouse draws none). */
-const focusRing = (card?: HTMLElement) => {
-    const shadow = card ? getComputedStyle(card.querySelector('.post') ?? card).boxShadow : 'none';
-    return shadow === 'none' ? '' : shadow;
-};
-
-/**
- * A held key's slide (the user, 2026-12-12, on the approved TV mockup: "looks okay"): the row moves one card in φ⁻⁴ s on its
- * transform only, easing out, while the cards take their sizes, the ring its card and the captions their places on the same
- * frame (tvResponse.scss). A single press glides (`glideMs`).
- */
-const HELD_SLIDE_MS = 146;
-/** A single press's glide: φ⁻³ s on the TV (the user, 2026-12-24: "so it's faster", then "a little bit faster"), φ^-1.5 s on the computer. */
-const TV_GLIDE_MS = 236;
-export const glideMs = (tv: boolean) => (tv ? TV_GLIDE_MS : 486);
-const HELD_EASE = [0.2, 0.6, 0.3, 1] as const;
-/** How far along its way a cubic-bezier(x1, y1, x2, y2) movement is at `time` (0 to 1) of its length. */
-const easedAt = ([x1, y1, x2, y2]: readonly number[], time: number) => {
-    const curve = (a: number, b: number, t: number) => 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t;
-    let low = 0;
-    let high = 1;
-    for (let step = 0; step < 16; step++) {
-        const middle = (low + high) / 2;
-        if (curve(x1, x2, middle) < time) low = middle;
-        else high = middle;
-    }
-    return curve(y1, y2, (low + high) / 2);
-};
-/** One card's step along the row: two small cards' distance, read once (the row needs three cards for it; fewer do not slide). */
-const railPitch = (rail: HTMLElement) => {
-    const card = rail.querySelector<HTMLElement>('.cell[data-key]:not(.sel) + .cell[data-key]:not(.sel)');
-    return card ? card.offsetLeft - (card.previousElementSibling as HTMLElement).offsetLeft : 0;
-};
-
-/** The ring fade under way: ending it takes its overlay away and gives the card its own ring back. */
-interface RingFade { cancel: () => void }
-interface RowMotion { slide?: Animation; ring?: RingFade; arrivals: Animation[]; cards: Animation[]; held?: { from: number } }
-type GlideTiming = { duration: number; easing: string };
-/** Where and how large the row's cards were drawn before a move, by card key. */
-interface RowBefore {
-    start: number;
-    ring: string;
-    widths: Map<string, number>;
-    heights: Map<string, number>;
-    lefts: Map<string, number>;
-    nodes: Map<string, HTMLElement>;
-    ghosts: Array<[HTMLElement, number]>;
-}
-
-/**
- * The focus ring's fade on opacity (TVR30, the user 2026-12-13; before, the still's `box-shadow` was animated, painted on every
- * frame): a ring drawn once on an overlay over the still fades and, with a still that grows, scales with it; the card's own ring
- * is off meanwhile (`data-jfmod-ring`, tvResponse.scss) and back, the same pixels, when the fade ends.
- */
-const RING = 'data-jfmod-ring';
-const fadeRing = (card: HTMLElement, ring: string, opacity: [number, number], timing: GlideTiming, scale = 1): RingFade | undefined => {
-    const tile = card.querySelector<HTMLElement>('.tile');
-    const post = card.querySelector<HTMLElement>('.post');
-    if (!tile || !post) return undefined;
-    const overlay = document.createElement('i');
-    overlay.className = 'jfmod-ering';
-    overlay.setAttribute('aria-hidden', 'true');
-    overlay.style.height = post.offsetHeight + 'px';
-    overlay.style.boxShadow = ring;
-    tile.appendChild(overlay);
-    card.setAttribute(RING, '');
-    const fade = overlay.animate([{ opacity: opacity[0], transform: `scale(${scale})` }, { opacity: opacity[1], transform: 'scale(1)' }],
-        { ...timing, fill: 'forwards' });
-    const end = () => {
-        overlay.remove();
-        card.removeAttribute(RING);
-    };
-    fade.onfinish = end;
-    return { cancel: () => {
-        fade.onfinish = null;
-        fade.cancel();
-        end();
-    } };
-};
-/** The computer's ring fade, on the still's own `box-shadow` as before: there the cards keep their `width` transition too. */
-const fadeShadow = (card: HTMLElement, ring: string, opacity: [number, number], timing: GlideTiming): RingFade | undefined => {
-    const clear = ring.replace(/rgba?\([^)]*\)/, 'transparent');
-    return card.querySelector<HTMLElement>('.post')?.animate(opacity.map(shown => ({ boxShadow: shown ? ring : clear })), timing);
-};
-
-/**
- * Keyframes that undo, at every moment, a scale running from `from` to 1 on the same timing (a scale's inverse is not linear).
- * `inset` is how far the node stands from the scaled box's left edge, which is kept too.
- */
-const UNSCALE_STEPS = 8;
-const unscaled = (from: number, axis: 'scale' | 'scaleX', inset = 0) => Array.from({ length: UNSCALE_STEPS + 1 }, (_, step) => {
-    const at = step / UNSCALE_STEPS;
-    const undo = 1 / (from + (1 - from) * at);
-    return { offset: at, transform: `translateX(${inset * (undo - 1)}px) ${axis}(${undo})` };
-});
-
-interface CardPlace { card: HTMLElement; key: string; left: number; post: HTMLElement | null; width: number; height: number }
-/** The cards' places and sizes as the page lays them out (read with no motion on them). */
-const placesOf = (cards: HTMLElement[]): CardPlace[] => cards.map(card => {
-    const post = card.querySelector<HTMLElement>('.post');
-    const still = (post ?? card).getBoundingClientRect();
-    return { card, key: card.dataset.key ?? '', left: card.getBoundingClientRect().left, post, width: still.width, height: still.height };
-});
-
-/**
- * A single press's glide on transforms only (TVR29, the user 2026-12-13; before, each card's `width` was a transition, so the
- * row was laid out and painted on every frame of it). The cards take their sizes at once and each starts where, and as large
- * as, it was drawn: the card moves; its still scales from its top left corner, the corner marks scaled back to their own size;
- * the caption under a still that shrinks rides its foot; the band of the one that grows takes the still's width and foot, its
- * lines scaled back. Everything runs on the row's own timing, so the drawn places and sizes are the old transition's at every
- * moment. `shift` is how far the row itself starts from its place (its own slide). `GLIDE` on the row turns the cards' own
- * `width` transition off for the glide (tvResponse.scss); a click's selection, which moves no row, keeps that transition.
- */
-const GLIDE = 'data-jfmod-glide';
-type Run = (node: Element | null | undefined, frames: Keyframe[]) => void;
-/** A card's still from the size it was drawn at (`scale` of its own) to its own, with what stands on and under it. */
-const resizeCard = ({ card, post }: CardPlace, scale: number, drop: number, run: Run) => {
-    run(post, [{ transform: `scale(${scale})` }, { transform: 'scale(1)' }]);
-    run(card.querySelector('.corner'), unscaled(scale, 'scale'));
-    const caption = card.querySelector('.capt');
-    if (!card.classList.contains('sel')) {
-        run(caption, [{ transform: `translateY(${drop}px)` }, { transform: 'translateY(0px)' }]);
-        return;
-    }
-    run(caption, [{ transform: `translateY(${drop}px) scaleX(${scale})` }, { transform: 'translateY(0px) scaleX(1)' }]);
-    for (const line of Array.from(caption?.querySelectorAll<HTMLElement>('.ln') ?? [])) run(line, unscaled(scale, 'scaleX', line.offsetLeft));
-};
-const glideCards = (places: CardPlace[], prev: RowBefore, shift: number, timing: GlideTiming) => {
-    const motions: Animation[] = [];
-    const run: Run = (node, frames) => {
-        if (node) motions.push(node.animate(frames, timing));
-    };
-    // A card new to the row rides with the one before it.
-    let carry = 0;
-    for (const place of places) {
-        const from = prev.lefts.get(place.key);
-        let offset = carry;
-        if (from !== undefined) {
-            const drawn = prev.widths.get(place.key) ?? place.width;
-            const scale = place.width ? drawn / place.width : 1;
-            offset = from - place.left - shift;
-            carry = offset + drawn - place.width;
-            if (Math.abs(scale - 1) > 0.01) resizeCard(place, scale, (prev.heights.get(place.key) ?? place.height) - place.height, run);
-        }
-        if (Math.abs(offset) > 0.5) run(place.card, [{ transform: `translateX(${offset}px)` }, { transform: 'translateX(0px)' }]);
-    }
-    return motions;
-};
-/** Cards new to the row fade in as it slides. */
-const fadeArrivals = (cards: HTMLElement[], prev: RowBefore, motion: RowMotion, timing: GlideTiming) => {
-    for (const card of cards.filter(candidate => !prev.widths.has(candidate.dataset.key ?? ''))) {
-        const arrival = card.animate([{ opacity: 0 }, { opacity: 1 }], timing);
-        motion.arrivals.push(arrival);
-        arrival.onfinish = () => {
-            motion.arrivals = motion.arrivals.filter(animation => animation !== arrival);
-        };
-    }
-};
-/** The ring fades in on the card that slides into the slot, from the size it was drawn at on the TV. */
-const fadeArriving = (tv: boolean, prev: RowBefore, arriving: CardPlace | undefined, timing: GlideTiming) => {
-    if (!prev.ring || !arriving) return undefined;
-    if (!tv) return fadeShadow(arriving.card, prev.ring, [0, 1], timing);
-    const drawn = prev.widths.get(arriving.key);
-    return fadeRing(arriving.card, prev.ring, [0, 1], timing, drawn && arriving.width ? drawn / arriving.width : 1);
-};
-const endCards = (motion: RowMotion) => {
-    motion.cards.forEach(card => {
-        card.cancel();
-    });
-    motion.cards = [];
-};
-/** A held key's move, before React draws it: the motion under way ends, and the held slide's own remaining distance is kept. */
-const takeHeldMove = (rail: HTMLElement, moved: number, cards: number, motion: RowMotion) => {
-    const last = motion.held;
-    // Under way or about to start (an older engine calls the second "pending").
-    const state = motion.slide?.playState;
-    const sliding = !!last && !!state && state !== 'finished' && state !== 'idle';
-    // At the row's end a repeat moves nothing: the slide under way finishes.
-    if (!moved && sliding) return null;
-    const rest = last && sliding ? last.from * (1 - easedAt(HELD_EASE, Math.min(1, Number(motion.slide?.currentTime ?? 0) / HELD_SLIDE_MS))) : 0;
-    motion.held = undefined;
-    motion.slide?.cancel();
-    motion.ring?.cancel();
-    motion.ring = undefined;
-    endCards(motion);
-    rail.removeAttribute(GLIDE);
-    motion.arrivals.forEach(arrival => {
-        arrival.cancel();
-    });
-    motion.arrivals = [];
-    // The glide's leaving cards go; a held run's own stay until they have faded.
-    if (!sliding) {
-        rail.querySelectorAll('.jfmod-ghost').forEach(ghost => {
-            ghost.remove();
-        });
-    }
-    if (!moved) return null;
-    const leaving = cards > 0 ? rail.querySelector<HTMLElement>('.cell[data-key]')?.cloneNode(true) as HTMLElement | undefined : undefined;
-    return { moved, cards, rest, leaving };
-};
-
-/**
- * The leaving card keeps its look (selected band, and the focus ring it had) and slides out with the row from where it was
- * drawn, fading only once mostly gone; its own .cell + .cell margin must not shift it (the user, 2026-11-25).
- */
-const sendOut = (rail: HTMLElement, ghost: HTMLElement, left: string, width: number) => {
-    ghost.classList.add('jfmod-ghost');
-    ghost.classList.remove('focusable');
-    ghost.style.margin = '0';
-    ghost.removeAttribute('data-key');
-    ghost.removeAttribute('tabindex');
-    ghost.setAttribute('aria-hidden', 'true');
-    ghost.setAttribute('inert', '');
-    ghost.style.left = left;
-    ghost.style.width = width + 'px';
-    rail.appendChild(ghost);
-};
-
-/** `moved`: how far the row goes, in cards (part of one onto its end); `cards`: how many leave or join its start. */
-interface HeldMove { moved: number; cards: number; rest: number; leaving?: HTMLElement }
-/** A held key's slide of one card (`step` wide), φ⁻⁴ s on the row's transform (TVR19). */
-const slideHeld = (rail: HTMLElement, held: HeldMove, step: number, motion: RowMotion) => {
-    // From where the row is: a repeat during a slide carries on from there instead of starting again. Never further than
-    // two cards to the right of its place, nor one to the left, where the card with the ring comes in over the screen's
-    // edge: about half of it shows on a step's first frame, however fast the keys come.
-    const from = Math.max(-step, Math.min(2 * step, held.moved * step + held.rest));
-    motion.held = { from };
-    const timing = { duration: HELD_SLIDE_MS, easing: `cubic-bezier(${HELD_EASE.join(', ')})` };
-    // It starts with the frame that first shows it, so that frame draws the row where it was.
-    motion.slide = rail.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], timing);
-    // The cards that left earlier in this run move on with the row; the one leaving now goes out from the first slot, small.
-    rail.querySelectorAll<HTMLElement>('.jfmod-ghost').forEach(ghost => {
-        ghost.style.left = (parseFloat(ghost.style.left) - held.cards * step) + 'px';
-    });
-    const ghost = held.leaving;
-    if (!ghost) return;
-    ghost.classList.add('jfmod-ghost');
-    ghost.classList.remove('focusable', 'sel', 'focus');
-    ghost.removeAttribute('data-key');
-    ghost.removeAttribute('tabindex');
-    ghost.setAttribute('aria-hidden', 'true');
-    ghost.style.left = -step + 'px';
-    rail.appendChild(ghost);
-    ghost.animate([{ opacity: 1 }, { opacity: 1, offset: 0.618 }, { opacity: 0 }], { ...timing, fill: 'forwards' }).onfinish = () => ghost.remove();
-};
-
-/** `tv`: the cards glide on transforms and the ring fades on an overlay (TVR29, TVR30); the computer keeps the cards' `width`
- * transition and the still's `box-shadow` fade, which its keyboard drives the same way. */
-const useRowSlide = (row: React.RefObject<HTMLDivElement>, position: number, selected: number, tv: boolean) => {
-    const before = useRef<RowBefore | null>(null);
-    // The running slide, the cards' own motion and the ring fade, kept here: getAnimations() is newer than the TV's Chromium 79.
-    const running = useRef<RowMotion>({ arrivals: [], cards: [] });
-    // A held key's move, taken before React draws it: how many cards, how far the slide under way still had to go, and the card
-    // that leaves the first slot.
-    const heldMove = useRef<HeldMove | null>(null);
-    const pitch = useRef(0);
-    useLayoutEffect(() => {
-        const prev = before.current;
-        before.current = null;
-        const rail = row.current;
-        const held = heldMove.current;
-        heldMove.current = null;
-        if (held && rail) {
-            pitch.current = pitch.current || railPitch(rail);
-            if (pitch.current) slideHeld(rail, held, pitch.current, running.current);
-            return;
-        }
-        if (!prev || !rail || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            rail?.removeAttribute(GLIDE);
-            return;
-        }
-        // The TV starts at speed (ease out only), so a press answers at once (the user, 2026-12-24). The computer keeps the even ease
-        // in and out (φ⁻², φ⁻¹; 2026-11-24), and there too a press during a slide carries on at speed.
-        const moving = running.current.slide?.playState === 'running';
-        const timing = { duration: glideMs(tv), easing: tv || moving ? 'cubic-bezier(0, 0, 0.618, 1)' : 'cubic-bezier(0.382, 0, 0.618, 1)' };
-        const cards = Array.from(rail.querySelectorAll<HTMLElement>('.cell[data-key]'));
-        fadeArrivals(cards, prev, running.current, timing);
-        const moved = Math.floor(position) - Math.floor(prev.start);
-        const kept = cards.find(card => prev.lefts.has(card.dataset.key ?? ''));
-        if (!kept) {
-            rail.removeAttribute(GLIDE);
-            return;
-        }
-        // Positions are taken as drawn, so a press during a slide carries on from where the row is instead of jumping (a held or
-        // quickly repeated key): the running slide stops, and the row and every card leaving it go on from where they are.
-        running.current.slide?.cancel();
-        running.current.held = undefined;
-        endCards(running.current);
-        const origin = rail.getBoundingClientRect().left;
-        const places = placesOf(cards);
-        const shift = (prev.lefts.get(kept.dataset.key ?? '') ?? 0) - (places.find(place => place.card === kept)?.left ?? 0);
-        running.current.slide = rail.animate([{ transform: `translateX(${shift}px)` }, { transform: 'none' }], timing);
-        running.current.slide.onfinish = () => rail.removeAttribute(GLIDE);
-        running.current.cards = tv ? glideCards(places, prev, shift, timing) : [];
-        // Started on this frame, not held pending for the next ones, so a repeated press does not pause the row.
-        if (moving) running.current.slide.startTime = document.timeline.currentTime;
-        const placeOf = (left: number) => (left - origin - shift) + 'px';
-        for (const [ghost, left] of prev.ghosts) ghost.style.left = placeOf(left);
-        // The focus ring does not jump: the arriving card's fades in as it slides into the slot, and the leaving card carries its
-        // ring out, fading (the user, 2026-11-25). Script animations, since the TV turns focus transitions off.
-        running.current.ring = fadeArriving(tv, prev, places.find(place => place.card.classList.contains('sel')), timing);
-        Array.from(prev.nodes.keys()).filter(key => !cards.some(card => card.dataset.key === key)).forEach(key => {
-            const ghost = prev.nodes.get(key)!;
-            sendOut(rail, ghost, placeOf(prev.lefts.get(key) ?? 0), prev.widths.get(key) ?? 0);
-            if (prev.ring && ghost.classList.contains('sel')) (tv ? fadeRing : fadeShadow)(ghost, prev.ring, [1, 0], timing);
-            ghost.animate(moved > 0 ? [{ opacity: 1 }, { opacity: 1, offset: 0.618 }, { opacity: 0 }] : [{ opacity: 1 }, { opacity: 0 }], timing)
-                .onfinish = () => ghost.remove();
-        });
-    // At the row's end only the selection moves: its cards still glide.
-    }, [row, position, selected, tv]);
-    return useCallback((start: number, immediate = false) => {
-        const rail = row.current;
-        if (!rail) return;
-        if (immediate) {
-            // A held remote advances faster than the approved single-press glide: that motion ends here, including incoming
-            // opacity, and the held slide (the layout effect above) carries the row on from where its own last slide had got to.
-            before.current = null;
-            const from = Number(rail.dataset.first ?? 0);
-            heldMove.current = takeHeldMove(rail, start - from, Math.floor(start) - Math.floor(from), running.current);
-            return;
-        }
-        const cards = Array.from(rail.querySelectorAll<HTMLElement>('.cell[data-key]'));
-        const focused = cards.find(card => card.contains(document.activeElement));
-        const previousStart = Number(rail.dataset.first ?? 0);
-        const moved = Math.floor(start) - Math.floor(previousStart);
-        const outgoing = moved > 0 ? cards.slice(0, moved) : cards.slice(cards.length + moved);
-        // As drawn: a card part-way through a glide is read where its motion has it, and as large as its still is scaled.
-        const drawn = placesOf(cards);
-        // The ring as CSS draws it, not part-way through its fade-in.
-        running.current.ring?.cancel();
-        running.current.ring = undefined;
-        before.current = { start: previousStart,
-            widths: new Map(drawn.map(place => [place.key, place.width])),
-            heights: new Map(drawn.map(place => [place.key, place.height])),
-            lefts: new Map(drawn.map(place => [place.key, place.left])),
-            nodes: new Map(outgoing.map(card => [card.dataset.key ?? '', card.cloneNode(true) as HTMLElement])),
-            ghosts: Array.from(rail.querySelectorAll<HTMLElement>('.jfmod-ghost')).map(ghost => [ghost, ghost.getBoundingClientRect().left]),
-            ring: focusRing(focused) };
-        // Read first: a click's width transition still under way is taken where it was drawn, and ends here.
-        if (tv) rail.setAttribute(GLIDE, '');
-    }, [row, tv]);
-};
+/** How long the page's details wait for a card: its slide, φ⁻³ s on the TV (tvEpisodeRow.scss), φ^-1.5 s on the computer. */
+export const glideMs = (tv: boolean) => (tv ? 236 : 486);
 
 /**
  * TV keys on a card (the user, 2026-11-17): Left and Right select the next episode, which takes the focus and grows; OK plays it
  * at once (resuming one started) or, with no file, does what the head's button does (Download); Up goes to the season pill
  * (round 7d), Down to Cast as the D-pad finds it.
  */
-interface RowWindow {
+interface RowKeys {
     series: SeriesModel;
-    position: number;
-    /** Where the row stands with an episode selected (`rowPlace`). */
-    positionOf: (index: number) => number;
-    setStart: (start: number) => void;
     setFocusKey: (key: string) => void;
-    snapshot: (start: number, immediate?: boolean) => void;
     /** Set while the row's own Left or Right moves the focus from one card to the next (`useTvScreen` then measures nothing). */
     moving: MutableRefObject<boolean>;
 }
-/**
- * On the row while Left or Right is held, and for `HELD_COOL_MS` after: the ring moves at once, so the cards take their sizes
- * and the captions their places with no glide (tvResponse.scss; review 2026-12-12, performance 3), and the row slides under them
- * in φ⁻⁴ s on its transform (`useRowSlide`). It stays one glide's length past the run, so no caption's fade is still under way
- * when the glide comes back; a press inside that moment moves the same way.
- */
-const HELD = 'data-jfmod-held';
+/** On the row: how its last move runs (tvEpisodeRow.scss): `step`, `held` (Right) or `back` (Left held); none is placed at once. */
+const MOTION = 'data-jfmod-motion';
 const FAILED = 'data-jfmod-failed';
-const HELD_COOL_MS = TV_GLIDE_MS;
-const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: RowWindow) => {
+const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: RowKeys) => {
     const latest = useRef(state);
     latest.current = state;
     useEffect(() => {
@@ -1308,16 +947,12 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
         let repeating = false;
         let keyAt = 0;
         let releaseFrame = 0;
-        let cooling: ReturnType<typeof setTimeout> | undefined;
         const endRepeat = () => {
             repeating = false;
-            if (node.hasAttribute(HELD)) cooling = setTimeout(() => node.removeAttribute(HELD), HELD_COOL_MS);
         };
         // The run's keyup never came (the app was left with the key down): the next press is a new one.
         const forgetLostRun = (repeat: boolean) => {
-            if (repeat || Date.now() - keyAt <= KEY_LOST_MS) return;
-            repeating = false;
-            node.removeAttribute(HELD);
+            if (!repeat && Date.now() - keyAt > KEY_LOST_MS) repeating = false;
         };
         const release = (event: KeyboardEvent) => {
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -1330,16 +965,15 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
                 releaseFrame = requestAnimationFrame(endRepeat);
             });
         };
-        const move = (index: number, step: number, immediate: boolean) => {
-            const { series, position, positionOf, setStart, setFocusKey, snapshot, moving } = latest.current;
+        const move = (index: number, step: number) => {
+            const { series, setFocusKey, moving } = latest.current;
             const { episodes } = series;
-            const next = Math.max(0, Math.min(episodes.length - 1, index + step));
-            // The selection rests in the first slot, under the title, the season pill and Play, and the row slides under it, until
-            // the last card meets the right line: there the row stays and the selection moves on along it (the user, 2026-12-24).
-            const start = positionOf(next);
-            if ((immediate || next !== index || start !== position) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) snapshot(start, immediate);
-            moving.current = next !== index;
-            setStart(next);
+            const next = index + step;
+            if (next < 0 || next >= episodes.length) return;
+            // Before React moves the strip, so its transition runs at this move's length.
+            const held = step > 0 ? 'held' : 'back';
+            node.setAttribute(MOTION, repeating ? held : 'step');
+            moving.current = true;
             // The row and the head's main button follow at once; the page's selection when the remote rests (`createLiveSelection`).
             series.live.move(episodes[next].key);
             setFocusKey(episodes[next].key);
@@ -1363,15 +997,11 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
             if (!card || index < 0) return;
             if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
                 cancelAnimationFrame(releaseFrame);
-                clearTimeout(cooling);
                 forgetLostRun(event.repeat);
                 keyAt = Date.now();
-                const immediate = event.repeat || repeating || node.hasAttribute(HELD);
                 repeating = repeating || event.repeat;
-                // Before React draws the move, so the cards it changes take their sizes with no transition to lay out.
-                if (immediate) node.setAttribute(HELD, '');
                 latest.current.series.live.press(true);
-                move(index, event.key === 'ArrowRight' ? 1 : -1, immediate);
+                move(index, event.key === 'ArrowRight' ? 1 : -1);
             } else if (event.key === 'Enter') {
                 // Only the card itself plays; its title link and Download button keep their own Enter.
                 if (event.target !== card) return;
@@ -1397,8 +1027,6 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
         document.addEventListener(PLAYBACK_FAILED, failed);
         return () => {
             cancelAnimationFrame(releaseFrame);
-            clearTimeout(cooling);
-            node.removeAttribute(HELD);
             node.removeEventListener('keydown', key);
             node.removeEventListener('focusout', left);
             document.removeEventListener('keyup', release);
@@ -1407,44 +1035,47 @@ const useTvKeys = (row: React.RefObject<HTMLDivElement>, on: boolean, state: Row
     }, [row, on]);
 };
 
+/** A card of the TV's row: every one the same size, its time and score on the still's foot and its name under it. Nothing in it but
+ * `selected` changes as the row moves, so a press draws two of them again (`memo`). */
+const SpotCardView: FC<{ episode: SeriesEpisode; selected: boolean; left: number; onSelect: (key: string) => void; download?: DownloadProgress }> = ({ episode, selected, left, onSelect, download }) => {
+    const runtime = episode.ticks ? datetime.getDisplayDuration(episode.ticks) : '';
+    return <div role='button' tabIndex={0} aria-pressed={selected} data-season={episode.season} data-key={episode.key} style={{ left }}
+        aria-label={`S${episode.season}:E${episode.number ?? ''} ${episode.title}`} className={'cell w focusable ecard' + (selected ? ' sel' : '')}
+        onClick={() => onSelect(episode.key)} onKeyDown={event => { if (event.key === 'Enter') onSelect(episode.key); }}>
+        <Poster src={episode.image} blur={episode.blur} icon='tv' decoding='async'>
+            {(runtime || !!episode.rating) && <span className='jfmod-spFoot'>{runtime && <span>{runtime}</span>}{runtime && !!episode.rating && <span className='bullet' aria-hidden='true'>•</span>}
+                {!!episode.rating && <><Icon name='star' />{episode.rating.toFixed(1)}</>}</span>}
+            <CardCorner episode={episode} download={download} />
+            {!!episode.progress && <span className='prog'><i style={{ width: episode.progress + '%' }} /></span>}
+        </Poster>
+        <div className='jfmod-spName'>{episode.number != null && episode.number + '. '}{episode.title}</div>
+    </div>;
+};
+const SpotCard = memo(SpotCardView);
+
+/** Cards drawn past each side of the screen, so one coming in is there before it shows, also when a held key is ahead of the strip. */
+const SPARE = 2;
+
 /**
- * The computer's episode row (ds.t20, the user 2026-11-16, REVIEW.md round 6): full width under the head, small stills Bφ⁵ with
- * their two lines under them and the selected episode, the one on Play, Bφ⁶ with its lines in a glass band. Whole cards only,
- * the rest of the row empty; it opens on the selected episode near its start, earlier episodes filling in behind it. A click
- * selects at once; the arrows page whole cards; the season pill names the first card's season and jumps to a season.
+ * The TV's episode row, Spotlight (the user, 2026-12-24, "build Spotlight"; workspace reviews/episode-row, title-pages.md): one
+ * strip of equal cards slides under a light that stands in the first place, the ring round the chosen card and the page's ground
+ * over the others. At the row's end, its last card on the right margin, the strip stands and the light moves on along it. Only
+ * those two move, on `transform`; nothing grows or fades.
  */
 const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
-    const tv = useContext(DesignContext) === 'tv';
-    const section = useRef<HTMLDivElement>(null);
     const [focusKey, setFocusKey] = useState<string>();
     const row = useRef<HTMLDivElement>(null);
     const pill = useRef<HTMLButtonElement>(null);
     const [open, setOpen] = useState(false);
-    const { episodes } = series;
+    const { episodes, select } = series;
     // The row draws the episode under the remote, which the page's selection follows when the remote rests (`createLiveSelection`).
     const selected = useLiveEpisode(series);
     const liveIndex = selected && selected !== series.selected ? episodes.findIndex(episode => episode.key === selected.key) : -1;
-    const selectedIndex = liveIndex >= 0 ? liveIndex : series.selectedIndex;
+    const index = Math.max(0, liveIndex >= 0 ? liveIndex : series.selectedIndex);
     const moving = useRef(false);
     const downloads = useEpisodeDownloads(episodes);
     const total = episodes.length;
     const fit = useRowFit(row, total > 0);
-    const { count } = fit;
-    const [start, setStart] = useState<number>();
-    const swipeFrom = useRef<number>();
-    // Once per series the row opens on the episode selected then, again once the plugin's list has merged in (it can add cards; the
-    // page is still hidden until then); selecting another later never moves the row.
-    const seriesKey = (episodes[0]?.key ?? '') + (series.pending ? ':early' : '');
-    const opened = useRef({ key: '', index: 0 });
-    if (opened.current.key !== seriesKey) opened.current = { key: seriesKey, index: Math.max(0, selectedIndex) };
-    useEffect(() => setStart(undefined), [seriesKey]);
-    // It opens with the selected episode in the first slot, as the keys keep it (the user, 2026-11-23).
-    const at = Math.max(0, Math.min(start ?? opened.current.index, total - 1));
-    const positionOf = (index: number) => rowPlace(index, total, fit);
-    const position = positionOf(at);
-    const first = Math.floor(position);
-    // Past the last start on whole cards, the row stands with its last card's right edge on the right line.
-    const ended = position > first;
     const seasons = useMemo(() => series.browse?.seasons ?? seasonCounts(episodes), [series.browse?.seasons, episodes]);
     const close = useCallback(() => setOpen(false), []);
     // The season list opens on the current season, not the first (the user, 2026-11-21); after Menu's own autofocus.
@@ -1453,55 +1084,49 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         const current = document.querySelector<HTMLElement>('[role="menu"][aria-label="Seasons"] .mi.sel');
         if (current) focusManager.focus(current);
     }, [open]);
-    useTvScreen(row, total > 0, selected?.key, tv, series.select, moving);
-    const snapshot = useRowSlide(row, position, selectedIndex, tv);
-    // The keyboard is the remote on every layout (the user, 2026-11-17); the mouse keeps its clicks.
-    useTvKeys(row, total > 0, { series, position, positionOf, setStart, setFocusKey, snapshot, moving });
+    useTvScreen(row, total > 0, selected?.key, true, select, moving);
+    useTvKeys(row, total > 0, { series, setFocusKey, moving });
     // Place focus before paint once the chosen card is rendered; held repeats must never paint an unfocused frame.
     useLayoutEffect(() => {
         const card = focusKey ? cardOf(row.current, focusKey) : null;
         if (card && document.activeElement !== card) focusManager.focus(card);
         moving.current = false;
-    }, [focusKey, position]);
-    if (!total) return null;
-    // One card more than fit whole, cut off at the window's edge, so the row shows more follow (Group B, the user 2026-11-26).
-    const shown = episodes.slice(first, first + count + 1);
-    const season = episodes[at].season;
-    const page = (step: number) => setStart(Math.max(0, Math.min(at + step * Math.max(1, count - 1), total - count)));
-    // A touch screen pages the row with a swipe, as the arrows do (a tablet, the user 2026-11-19); a tap still selects.
-    const swipe = (event: React.TouchEvent) => {
-        const from = swipeFrom.current;
-        swipeFrom.current = undefined;
-        const dx = from === undefined ? 0 : event.changedTouches[0].clientX - from;
-        if (Math.abs(dx) > 40) page(dx < 0 ? 1 : -1);
+    }, [focusKey]);
+    // A season from the list: its first episode is chosen, the strip placed there at once and faded in (φ⁻⁴ s).
+    const openSeason = (season: number) => {
+        close();
+        if (series.browse) {
+            series.browse.open(season);
+            return;
+        }
+        const episode = episodes.find(candidate => candidate.season === season);
+        if (!episode) return;
+        row.current?.removeAttribute(MOTION);
+        select(episode.key);
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) row.current?.animate([{ opacity: 0 }, { opacity: 1 }], 146);
     };
+    if (!total) return null;
+    const offset = stripOffset(index, total, fit);
+    const first = Math.max(0, Math.floor(offset / fit.pitch) - SPARE);
+    const shown = episodes.slice(first, Math.ceil((offset + fit.room) / fit.pitch) + 1 + SPARE);
+    const { season } = episodes[index];
     const next = episodes.find(episode => episode.airs);
-    return <div ref={section} className='sect plain estrip jfmod-epRow' data-ds-section='episodes'>
+    return <div className='sect plain estrip jfmod-epRow jfmod-epSpot' data-ds-section='episodes'>
         <div className='etop'>
             <button ref={pill} type='button' className='spill glassy focusable' aria-haspopup='menu' aria-expanded={open} onClick={() => setOpen(!open)}>
                 {seasonName(season)}<Icon name='down' /></button>
             {next && <span className='jfmod-nextEp'><span className='jfmod-creditLabel'>Next episode</span>{next.airs}</span>}
-            {/* Shown while there is anything to page to: with the selection first, a short season can hide earlier episodes (Codex P2). */}
-            <div className={'actbar static glassy arrows' + (total <= count ? ' jfmod-hidden' : '')}>
-                <button type='button' className={'dbtn focusable' + (position <= 0 ? ' off' : '')} disabled={position <= 0} aria-label='Previous' onClick={() => page(-1)}><Icon name='prev' /></button>
-                <button type='button' className={'dbtn focusable' + (ended || total <= count ? ' off' : '')} disabled={ended || total <= count} aria-label='Next' onClick={() => page(1)}><Icon name='nextp' /></button>
-            </div>
         </div>
         {open && pill.current && <Menu close={close} label='Seasons' anchor={pill.current} anchored>
-            {seasons.map(item => <button type='button' key={item.number} className={'mi focusable' + (item.number === season ? ' sel' : '')} onClick={() => {
-                close();
-                if (series.browse) series.browse.open(item.number);
-                else setStart(episodes.findIndex(episode => episode.season === item.number));
-            }}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
+            {seasons.map(item => <button type='button' key={item.number} className={'mi focusable' + (item.number === season ? ' sel' : '')}
+                onClick={() => openSeason(item.number)}>{seasonName(item.number)}<span className='sub'>{item.count} episodes</span></button>)}
         </Menu>}
-        <div ref={row} className='erail' data-first={position} style={{ left: ended ? -fit.over : 0 }} {...heldRow(series)} onTouchStart={event => { swipeFrom.current = event.touches[0].clientX; }} onTouchEnd={swipe}>
-            {shown.map((episode, offset) => {
-                const index = first + offset;
-                return <EpisodeCard key={episode.key} episode={index === selectedIndex ? selected ?? episode : episode} selected={index === selectedIndex} boundary={false}
-                    onSelect={() => series.select(episode.key)}
-                    onDownload={series.canAcquire && !episode.hasFile && !episode.airs && episode.entryEpisode && !inFlight(episode) ?
-                        opener => series.download(episode, opener) : undefined} download={downloads.get(episode.key)} follows={series.follows} />;
-            })}
+        <div ref={row} className='erail' {...heldRow(series)}>
+            <div className='jfmod-spStrip' style={{ transform: `translate3d(${-offset}px, 0, 0)` }}>
+                {shown.map((episode, at) => <SpotCard key={episode.key} episode={episode} selected={first + at === index} left={Math.round((first + at) * fit.pitch)}
+                    onSelect={select} download={downloads.get(episode.key)} />)}
+            </div>
+            <div className='jfmod-spLight' aria-hidden='true' style={{ transform: `translate3d(${Math.round(index * fit.pitch) - offset}px, 0, 0)` }}><i /><i /><b /></div>
         </div>
     </div>;
 };

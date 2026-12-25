@@ -8,6 +8,7 @@ import './titleTop.scss';
 import './ratingLinks.scss';
 import './progressRatings.scss';
 import './tvResponse.scss';
+import './tvEpisodeRow.scss';
 
 export type Device = 'computer' | 'tablet' | 'phone' | 'tv';
 

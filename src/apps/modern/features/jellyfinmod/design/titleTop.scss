@@ -1236,12 +1236,6 @@
         padding-top: var(--jfmod-s-1);
         padding-bottom: var(--jfmod-s-1);
     }
-
-    .jfmod-epRow .erail .cell.sel .capt {
-        background-color: rgba(0, 0, 0, 0.66);
-        backdrop-filter: none;
-        color: #fff;
-    }
 }
 
 /* ---------------------------------------------------------------------------------------------------------------------
@@ -1458,16 +1452,6 @@
 
     /* The empty room of an episode with no file's track controls (EpisodeTrackFields). */
     .jfmod-gpkEmpty { visibility: hidden; }
-
-    /* The slide (round 7d): the rail moves under the fixed slot; a card that left rides it once more while it fades. */
-    .jfmod-screen1 .jfmod-epRow .erail { position: relative; }
-
-    .jfmod-epRow .erail .jfmod-ghost {
-        position: absolute;
-        top: 0;
-        margin: 0;
-        pointer-events: none;
-    }
 
     /* The computer's strip (Group B, "strip like Cast", the user 2026-11-26): scrolled natively (a trackpad moves it as smoothly as
        the page) and open to the window's edges; the gutter is the rail's own padding, so at rest the first card sits on the
