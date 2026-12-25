@@ -1169,7 +1169,7 @@ const useStillsLoaded = (root: React.RefObject<HTMLElement>, rail: boolean, show
         if (!active || shown) return;
         let frame = 0;
         const check = () => {
-            const cards = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-ds-section="episodes"]:not(.jfmod-epLoading) .erail > .cell') ?? [])
+            const cards = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-ds-section="episodes"]:not(.jfmod-epLoading) .erail .cell') ?? [])
                 .filter(card => card.getBoundingClientRect().right > 0 && card.getBoundingClientRect().left < window.innerWidth);
             // The stills in view load now, not when the hidden page's lazy loading gets to them.
             for (const image of cards.map(card => card.querySelector<HTMLImageElement>('.post img'))) {
