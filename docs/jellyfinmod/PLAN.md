@@ -3653,6 +3653,8 @@ the user asked for on 2026-12-24, `design/guides/title-pages.md`. Chromium on st
 before; each glide 0.58 s with no frame over 34 ms at 6×, single and held, Home and The Boys; one request fewer on a title's page; the Seasons list in one frame. The ratings are
 fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run: the TV, real Chrome, the matrix.
 
+**ip.28, the bar together with Home, 2026-12-25: built (not accepted), gate 1.** The user: Back showed Home and the bar one after the other, "all should go together". Measured on staging at 6x: Back from a title page or the player already showed both in one frame; Back from Shows, Movies or New Releases built Home again for about 0.4 s beside the bar, and the app's opening showed the bar about 0.5 s before Home. Now the TV keeps Home behind those pages, and at the opening the bar waits for Home: one frame in both cases (TV and computer). Not run: the G2, phone, real Chrome, the matrix, Codex review.
+
 **ip.26, the TV's episode row as Spotlight, 2026-12-24: built (not accepted), gate 2 run; no code review yet.** Web `perf/one-tree`; the user chose it from three designs
 (`reviews/episode-row`). Equal cards slide under a light that stands still; `design/guides/title-pages.md`. About 470 lines of script motion are gone. Bundled Chromium on
 staging's data, 1920 and 1280: single, quick and held presses both ways, the row's end, the season list. At 6× no frame over 34 ms; at 20× the longest gap of a press is

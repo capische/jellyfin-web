@@ -22,3 +22,6 @@ export const useHomePart = (part: string, pending: boolean) => {
         if (!pending) held.delete(part);
     }, [part, pending]);
 };
+
+/** On `html` from the first page the app shows: until then the bar waits, so an app that opens on Home shows both in one frame (ip.28). */
+export const showBarWithHome = () => document.documentElement.classList.add('jfmod-barShown');

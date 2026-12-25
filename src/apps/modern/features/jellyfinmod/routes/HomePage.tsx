@@ -15,6 +15,7 @@ import 'elements/emby-tabs/emby-tabs';
 import 'elements/emby-button/emby-button';
 import 'elements/emby-scroller/emby-scroller';
 import TvSettingsLink from '../components/TvSettingsLink';
+import { showBarWithHome } from '../utils/homeHold';
 
 type OnResumeOptions = {
     autoFocus?: boolean;
@@ -143,7 +144,10 @@ const Home = () => {
             controller.refreshed = true;
             tabController.current = controller;
         }).catch(err => {
-            if (!disposed.current) console.error('[Home] failed to get tab controller', err);
+            if (disposed.current) return;
+            console.error('[Home] failed to get tab controller', err);
+            // Home cannot be drawn: the bar is the way out of it.
+            showBarWithHome();
         });
     }, [ getTabController, isReturning ]);
 
