@@ -1043,7 +1043,7 @@ const SpotCardView: FC<{ episode: SeriesEpisode; selected: boolean; left: number
         aria-label={`S${episode.season}:E${episode.number ?? ''} ${episode.title}`} className={'cell w focusable ecard' + (selected ? ' sel' : '')}
         onClick={() => onSelect(episode.key)} onKeyDown={event => { if (event.key === 'Enter') onSelect(episode.key); }}>
         <Poster src={episode.image} blur={episode.blur} icon='tv' decoding='async'>
-            {(runtime || !!episode.rating) && <span className='jfmod-spFoot'>{runtime && <span>{runtime}</span>}{runtime && !!episode.rating && <span className='bullet' aria-hidden='true'>•</span>}
+            {(episode.hasFile || runtime || !!episode.rating) && <span className='jfmod-spFoot'>{runtime && <span>{runtime}</span>}{runtime && !!episode.rating && <span className='bullet' aria-hidden='true'>•</span>}
                 {!!episode.rating && <><Icon name='star' />{episode.rating.toFixed(1)}</>}</span>}
             <CardCorner episode={episode} download={download} />
             {!!episode.progress && <span className='prog'><i style={{ width: episode.progress + '%' }} /></span>}

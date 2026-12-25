@@ -3648,10 +3648,12 @@ At 20× a series' picture can come up to 0.14 s later, as Play is drawn before i
 answer (461 against 209 ms, TV 6× with 80 ms). The endpoint's time on this Mac, warm, against its two requests: a series of 40 episodes 33 against 37 ms, a movie
 17 against 22; cold 26 to 404 ms (the first after a restart). 14 commands on the plugin's database, as the two together; one for a title without an entry.
 
-**ip.26, the TV's episode row as Spotlight, 2026-12-24: built (not accepted), gate 1.** Web `perf/one-tree`; the user chose it from three designs
+**ip.26, the TV's episode row as Spotlight, 2026-12-24: built (not accepted), gate 2 run; no code review yet.** Web `perf/one-tree`; the user chose it from three designs
 (`reviews/episode-row`). Equal cards slide under a light that stands still; `design/guides/title-pages.md`. About 470 lines of script motion are gone. Bundled Chromium on
 staging's data, 1920 and 1280: single, quick and held presses both ways, the row's end, the season list. At 6× no frame over 34 ms; at 20× the longest gap of a press is
-83 ms (133 ms for the row before). Not run: the light theme, mixed file states, a failed play, real Chrome, the TV.
+83 ms (133 ms for the row before). On the G2 the user finds it smooth. Gate 2 on staging's data: the light theme, 1280, a series of three, missing, unaired and pictureless
+episodes, long names, the season and episode pages, a failed play, and real Chrome 153 (presses and holds at 6×, no frame over 34 ms). A download, a queued and a failed one were
+only drawn from answers altered in the browser, as nothing was downloading. Fixed there: the score showed through "Couldn't play", whose ink was dark on dark in the light theme.
 
 **ip.25, the TV's episode row stops at its end, 2026-12-24: built (not accepted), gate 1.** Web `perf/one-tree`, asked for by the user. The last card stops on
 the right margin and the ring moves on along the row; `design/guides/title-pages.md`. Checked in Chromium at 1920 (1× and 6×) and 1280 on staging's data: single
