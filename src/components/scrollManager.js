@@ -3,6 +3,7 @@
  * @module components/scrollManager
  */
 
+import { glidePage, pageGlides } from 'apps/modern/features/jellyfinmod/utils/pageGlide';
 import dom from '../utils/dom';
 import appSettings from 'scripts/settings/appSettings';
 import layoutManager from './layoutManager';
@@ -463,6 +464,12 @@ function animateScroll(xScroller, scrollX, yScroller, scrollY) {
      */
 function doScroll(xScroller, scrollX, yScroller, scrollY, smooth) {
     resetScrollTimer();
+
+    if (yScroller instanceof DocumentScroller && pageGlides()) {
+        if (xScroller !== yScroller) builtinScroll(xScroller, scrollX, null, 0, false);
+        glidePage(scrollY);
+        return;
+    }
 
     if (smooth) {
         animateScroll(xScroller, scrollX, yScroller, scrollY);

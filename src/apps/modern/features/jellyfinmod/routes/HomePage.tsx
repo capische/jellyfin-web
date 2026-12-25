@@ -5,6 +5,7 @@ import { useNavigationType, useSearchParams } from 'react-router-dom';
 
 import globalize from 'lib/globalize';
 import { clearBackdrop } from 'components/backdrop/backdrop';
+import spinner from 'components/loading/loading';
 import layoutManager from 'components/layoutManager';
 import Page from 'components/Page';
 import { EventType } from 'constants/eventType';
@@ -97,11 +98,17 @@ const Home = () => {
 
         const tabContent = element.current?.querySelector(".tabContent[data-index='" + index + "']") as HTMLElement;
 
+        // The app's start-up spinner has gone with what it stood for: Home's stands until Home is whole (the user, 2026-12-24).
+        if (index === 0) spinner.show();
         // Slot 0 is the mod's own tab; slot 1 is upstream's Favorites, imported unchanged. They are built
         // separately because their constructors differ — upstream's shell hid that behind a dynamic import.
         const built: Promise<ControllerProps> = index === 0 ?
             import('../integration/homeTab')
-                .then(({ default: ModHomeTab, takeParkedHome }) => (takeParkedHome(tabContent) ?? new ModHomeTab(tabContent)) as unknown as ControllerProps) :
+                .then(({ default: ModHomeTab, takeParkedHome }) => {
+                    // The tab's own spinner goes on from here (`drawTogether`); a kept Home needs none.
+                    spinner.hide();
+                    return (takeParkedHome(tabContent) ?? new ModHomeTab(tabContent)) as unknown as ControllerProps;
+                }) :
             import(/* webpackChunkName: "[request]" */ 'apps/legacy/controllers/favorites')
                 .then(({ default: FavoritesTab }) => new FavoritesTab(tabContent, null) as unknown as ControllerProps);
 

@@ -189,7 +189,7 @@ h2.rowt { margin: 0; padding: 1.618em 0 0; font-size: 1.618em; font-weight: 400;
 .cell.w .post { padding-top: 56.25%; }
 .post.sk { opacity: 0.65; }
 .capt { color: var(--text); font-size: 1em; line-height: 1.618; padding: 0.382em 0 0; }
-.capt .ln { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.618em; }
+.capt .ln { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.618em; }
 .capt .t { font-weight: 700; }
 .capt .d { opacity: 0.854; }
 .capt .k { margin-left: 0.618em; opacity: 0.854; }

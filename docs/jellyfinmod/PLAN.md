@@ -3648,6 +3648,11 @@ At 20× a series' picture can come up to 0.14 s later, as Play is drawn before i
 answer (461 against 209 ms, TV 6× with 80 ms). The endpoint's time on this Mac, warm, against its two requests: a series of 40 episodes 33 against 37 ms, a movie
 17 against 22; cold 26 to 404 ms (the first after a restart). 14 commands on the plugin's database, as the two together; one for a title without an entry.
 
+**ip.27, Home in one go, the glide, and ratings that are never empty, 2026-12-25: built (not accepted), gate 1.** Web `perf/one-tree`, plugin `perf/one-request`; five fixes
+the user asked for on 2026-12-24, `design/guides/title-pages.md`. Chromium on staging's data: Home's parts at 6× came over 0.5 s and now show in one frame, about as late as the last did
+before; each glide 0.58 s with no frame over 34 ms at 6×, single and held, Home and The Boys; one request fewer on a title's page; the Seasons list in one frame. The ratings are
+fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run: the TV, real Chrome, the matrix.
+
 **ip.26, the TV's episode row as Spotlight, 2026-12-24: built (not accepted), gate 2 run; no code review yet.** Web `perf/one-tree`; the user chose it from three designs
 (`reviews/episode-row`). Equal cards slide under a light that stands still; `design/guides/title-pages.md`. About 470 lines of script motion are gone. Bundled Chromium on
 staging's data, 1920 and 1280: single, quick and held presses both ways, the row's end, the season list. At 6× no frame over 34 ms; at 20× the longest gap of a press is

@@ -7,11 +7,13 @@ export interface RatingTitle {
     imdbId?: string | null;
     tmdbId?: string | number | null;
     externalUrls?: BaseItemDto['ExternalUrls'];
+    /** Jellyfin's own rating, shown until the others answer. */
+    communityRating?: number | null;
 }
 
-export const nativeRatingTitle = (item: Pick<BaseItemDto, 'Name' | 'SeriesName' | 'ProviderIds' | 'ExternalUrls'> & { Type?: string | null }): RatingTitle => ({
+export const nativeRatingTitle = (item: Pick<BaseItemDto, 'Name' | 'SeriesName' | 'ProviderIds' | 'ExternalUrls' | 'CommunityRating'> & { Type?: string | null }): RatingTitle => ({
     title: item.SeriesName || item.Name || '', movie: item.Type === 'Movie',
-    imdbId: item.ProviderIds?.Imdb, tmdbId: item.ProviderIds?.Tmdb, externalUrls: item.ExternalUrls
+    imdbId: item.ProviderIds?.Imdb, tmdbId: item.ProviderIds?.Tmdb, externalUrls: item.ExternalUrls, communityRating: item.Type === 'Episode' ? undefined : item.CommunityRating
 });
 
 /** Rebuild only known source title paths. Never carry credentials, query strings or fragments into a link. */

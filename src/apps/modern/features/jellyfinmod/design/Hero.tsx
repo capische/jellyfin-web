@@ -14,6 +14,7 @@ import { getDataAttributes } from 'utils/items';
 import type { ItemDto } from 'types/base/models/item-dto';
 import datetime from 'scripts/datetime';
 import { useQueryClient } from '@tanstack/react-query';
+import { glidePage } from '../utils/pageGlide';
 import { nativeRatingTitle } from '../utils/ratingLinks';
 import NativeRatingsLine from '../components/NativeRatingsLine';
 import { Root, DesignContext, readEnvironment } from './Root';
@@ -156,7 +157,7 @@ const HeroBody: FC<Props> = ({ item, backdrop, overview, details, onPlay, error 
     // The text draws as soon as the hero is chosen and the backdrop fades in under it once it has loaded (the TV, ip.6; tvResponse.scss).
     const loaded = useLoaded(backdrop, device === 'tv');
     // The TV's focus scrolling would centre Play and take the bar off the top of the page: the hero stays at the page's top.
-    const holdTop = device === 'tv' ? { 'data-scroll-mode-y': 'custom', onFocusCapture: () => window.scrollTo(0, 0) } : {};
+    const holdTop = device === 'tv' ? { 'data-scroll-mode-y': 'custom', onFocusCapture: () => glidePage(0) } : {};
     return <div className={'hero2 onart' + (device === 'tv' ? ' jfmod-heroFade' : '') + (loaded ? ' jfmod-heroIn' : '')} data-jfmod-hero-id={item.Id} data-jfmod-detail-href={details} {...holdTop} style={{ height }}>
         <div className='pic' style={{ backgroundImage: `url("${backdrop}")` }} /><div className='scrim' /><div className='foot' />
         <div className='herotext' ref={text}>
