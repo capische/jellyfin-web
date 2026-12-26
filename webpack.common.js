@@ -203,6 +203,16 @@ const config = {
             chunks: 'all',
             maxInitialRequests: Infinity,
             cacheGroups: {
+                // JellyfinMod (ip.31): what the mod's start needs of the libraries is one file, not forty, which a TV reads six at a time.
+                modStart: {
+                    test(module) {
+                        return NODE_MODULES_REGEX.test(module.context);
+                    },
+                    chunks: chunk => chunk.name === 'main.jellyfinmod',
+                    name: 'jellyfinmod.libraries',
+                    priority: 10,
+                    enforce: true
+                },
                 node_modules: {
                     test(module) {
                         return NODE_MODULES_REGEX.test(module.context);
