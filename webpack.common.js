@@ -61,6 +61,10 @@ const THEMES_BY_ID = THEMES.reduce((acc, theme) => {
     return acc;
 }, {});
 
+// JellyfinMod (ip.33): the oldest browser is webOS 6's, Chrome 79 (and iOS 14), not upstream's Chrome 27: a fifth less code to read at a start.
+// Babel, webpack and the styles take it from here; TypeScript from `compilerOptions.target` below.
+process.env.BROWSERSLIST ||= 'last 2 Chrome versions, last 2 ChromeAndroid versions, last 2 Edge versions, last 2 Firefox versions, Firefox ESR, last 2 Safari versions, iOS >= 14, Chrome 79';
+
 const config = {
     context: path.resolve(__dirname, 'src'),
     target: 'browserslist',
@@ -196,6 +200,8 @@ const config = {
         publicPath: 'auto'
     },
     optimization: {
+        // JellyfinMod (ip.33): left to itself the minifier writes ES2020 for Chrome 79, which cannot read its `??`.
+        minimizeOptions: { javascript: { ecma: 2017, compress: { passes: 2 } } },
         runtimeChunk: 'single',
         removeAvailableModules: false,
         removeEmptyChunks: false,
@@ -347,7 +353,7 @@ const config = {
                         loader: 'ts-loader',
                         options: {
                             transpileOnly: true,
-                            compilerOptions: { sourceMap: DEV_MODE }
+                            compilerOptions: { sourceMap: DEV_MODE, target: 'ES2019' }
                         }
                     }
                 ]
@@ -359,7 +365,7 @@ const config = {
                     loader: 'ts-loader',
                     options: {
                         transpileOnly: true,
-                        compilerOptions: { sourceMap: DEV_MODE }
+                        compilerOptions: { sourceMap: DEV_MODE, target: 'ES2019' }
                     }
                 }]
             },
