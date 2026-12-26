@@ -4,7 +4,7 @@ import layoutManager from 'components/layoutManager';
 import loading from 'components/loading/loading';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { queryClient } from 'utils/query/queryClient';
-import { freshItemRead, itemRead } from './sharedItemRead';
+import { breath, freshItemRead, itemRead } from './sharedItemRead';
 import { renderComponent } from 'utils/reactUtils';
 
 import { getEntries } from '../api/modApi';
@@ -318,6 +318,9 @@ export default function initializeNativeEntryDetails(view, params) {
         }
         // Shuffle stays in the header only for shows watched in any order; elsewhere it moves into More (P1.FU12).
         undoShuffle = moveShuffle(view, item, client);
+        // Apart from the page's own drawing and upstream's, so a key is served between them (ip.33).
+        await breath();
+        if (currentGeneration !== generation) return;
         mountItem(item, user, client, api, target);
     };
     /** The plugin's parts for the page's item, in the head's slots. */

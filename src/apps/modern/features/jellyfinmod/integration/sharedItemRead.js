@@ -45,9 +45,14 @@ export const holdStockRead = until => {
     held = until;
 };
 
-/** Upstream's item detail controller: the same read, once the page's first frame has been painted. */
+/** Lets the remote's keys and the next frame in between two parts of a page's work (ip.33). */
+export const breath = () => new Promise(resolve => {
+    setTimeout(resolve);
+});
+
+/** Upstream's item detail controller: the same read, once the page's first frame has been painted, and not in one go with the mod's own page. */
 export const sharedItemRead = (apiClient, userId, itemId) => itemRead(apiClient, userId, itemId)
-    .then(item => Promise.resolve(held?.(itemId)).then(() => item));
+    .then(item => Promise.resolve(held?.(itemId)).then(breath).then(() => item));
 
 /** The item as it is now, never an earlier read's answer: a kept page shown again, or its user data changed. */
 export const freshItemRead = (apiClient, userId, itemId) => {
