@@ -47,6 +47,7 @@ import { deviceMediaSource } from '../integration/deviceSource';
 import { openingStep } from '../integration/openingLog';
 import { PLAYBACK_FAILED, type PlaybackFailure } from '../integration/playbackStart';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
+import { titleStands } from '../integration/afterTitle';
 import { titleVisit } from '../integration/titleVisit';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { createFocusOwnership, type FocusOwnership } from '../utils/focusOwnership';
@@ -1741,8 +1742,10 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
         if (main) focusManager.focus(main);
     }, [device, seriesMain]);
     useLayoutEffect(() => {
-        if (drawn) onDrawn();
-    }, [drawn, onDrawn]);
+        if (!drawn) return;
+        onDrawn();
+        titleStands(view);
+    }, [drawn, onDrawn, view]);
     const waiting = redesign && !drawn;
     const known = headKnown(type, item, series, noFile);
     const shapes = waiting && !known;
