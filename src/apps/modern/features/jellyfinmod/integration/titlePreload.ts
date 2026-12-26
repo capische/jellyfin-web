@@ -52,12 +52,15 @@ const own = (client: ApiClient) => {
 export const titleArt = (client: ApiClient, item: BaseItemDto) => (item.BackdropImageTags?.length || item.ParentBackdropImageTags?.length ?
     getItemBackdropImageUrl(client, item, { maxWidth: window.innerWidth }) : undefined);
 
-/** `asked` is the library's change (`libraryChanges`) the item was read at: one read before the last change is not kept. */
-export const keepTitle = (client: ApiClient, item: BaseItemDto, asked = libraryChanges()) => {
+/**
+ * `asked` is the library's change (`libraryChanges`) the item was read at: one read before the last change is not kept. `ready` holds its
+ * picture too, for the title about to open only.
+ */
+export const keepTitle = (client: ApiClient, item: BaseItemDto, asked = libraryChanges(), ready = true) => {
     if (asked !== libraryChanges()) return;
     own(client);
     const id = compactId(item.Id);
-    const art = titleArt(client, item);
+    const art = ready && titleArt(client, item);
     if (art && picture?.src !== art) {
         picture = new Image();
         picture.src = art;
@@ -146,6 +149,44 @@ const preload = async (client: ApiClient, id: string, path: string) => {
     if (selected === id) await buildAhead(client, id, path);
 };
 
+/** How many titles near the selected card are read after it: about a row of posters. */
+const NEAR = 8;
+
+/** The other titles on the screen, nearest first, each with the address its card opens. */
+const nearTo = (card: HTMLElement) => {
+    const from = card.getBoundingClientRect();
+    const found = new Map<string, { path: string; far: number }>();
+    for (const other of card.closest('.page')?.querySelectorAll<HTMLElement>('[data-id][data-type]') ?? []) {
+        const box = other.getBoundingClientRect();
+        const seen = box.width && box.right > 0 && box.left < window.innerWidth && box.bottom > 0 && box.top < window.innerHeight;
+        const id = seen && ['Movie', 'Series', 'Season', 'Episode'].includes(other.getAttribute('data-type')!) ? opensTitle(other, other) : null;
+        const far = Math.hypot(box.left - from.left, box.top - from.top);
+        if (id && id !== selected && far < (found.get(id)?.far ?? Infinity)) found.set(id, { path: opensPath(other, other), far });
+    }
+    return [...found].sort(([, a], [, b]) => a.far - b.far).slice(0, NEAR);
+};
+
+/**
+ * The titles around the card that rests (ip.31), one at a time, so an OK pressed the moment another is reached draws its page from what is
+ * held, its ratings and episodes with it. Ends when the remote moves on: the next card that rests goes on from there. What is held already
+ * is not read again, and events keep it current as they do the selected one's.
+ */
+const readNear = async (client: ApiClient, id: string, card: HTMLElement) => {
+    for (const [near, { path }] of nearTo(card)) {
+        const asked = ownerOf(client);
+        const changes = libraryChanges();
+        const known = keptTitle(client, near);
+        const item = known ?? await client.getItem(client.getCurrentUserId(), near);
+        if (selected !== id || ownerOf(client) !== asked || libraryChanges() !== changes) return;
+        if (!known) {
+            shareRead(client, item);
+            keepTitle(client, item, changes, false);
+        }
+        await readAround(client, item, path);
+        if (selected !== id) return;
+    }
+};
+
 /**
  * A change to the user's watched state, progress or favourites (the server sends each item's whole user data) is written into the
  * kept titles, the series episodes and the episodes' files it names, so a kept title is never one whose progress has moved since it was read.
@@ -208,7 +249,7 @@ const select = (target: EventTarget | null) => {
     const path = opensPath(target as Element, card!);
     timer = setTimeout(() => {
         readSelected = () => {
-            preload(client, id, path).catch(() => undefined);
+            preload(client, id, path).then(() => (layoutManager.tv && selected === id ? readNear(client, id, card!) : undefined)).catch(() => undefined);
         };
         readSelected();
     }, SELECTED_MS);

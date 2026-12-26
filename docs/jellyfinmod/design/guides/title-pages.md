@@ -702,6 +702,8 @@ Code: `EpisodeRow`, `SpotCard`, `stripOffset` in `SeriesEpisodes.tsx`; `tvEpisod
   while it moves, it goes on from where it is at full speed. Rows still step at once. Reduced motion jumps. `utils/pageGlide.ts`, called from `scrollManager.js`.
 - **The ratings are never empty.** Until they answer, the pill shows Jellyfin's own rating (the star, one decimal) and the spinner, in the first frame too; a season's or an
   episode's page, whose series' own is not at hand, the spinner. They come with the title's own answer (`JellyfinMod/Title`), not by a second request.
+- **The cards around the one that rests are read ahead too, on the TV (ip.31; built, not accepted):** the eight nearest on the screen, one at a time (`readNear` in `titlePreload.ts`), so an OK the moment another
+  card is reached shows its ratings, Play and episodes with the title.
 - **A page stands where it was built, from before the press to Back (ip.31, 2026-12-26; built, not accepted):** it is built among the app's views, under the page shown, and drawn there at 1 % (the browser draws nothing
   wholly transparent ahead); the press reveals it, and the route's view is that same element (`titleView`), so nothing is moved. On the TV its first screen keeps a layer of its own (`will-change`), or each of these steps drew it all again.
   An opening's drawing jobs went from about 300 to 140, those at the press from 73 to 26. Nothing looks different.

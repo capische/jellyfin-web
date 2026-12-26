@@ -3657,6 +3657,14 @@ fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run:
 
 **ip.29, ratings and episodes with the page, 2026-12-26: built (not accepted), first look on staging.** Five reports from the G2. Ratings: a page built ahead still drew their shape and swapped the values in after 0.2 s (CPU 4x); they are in the first frame now. Episodes: read after 0.2 s and drawn after 0.63 s (6x, OK pressed at once), with the route's work; drawn after 0.25 s now. The picture darkened by up to 30 % as the ratings came: the head's plate widened under them; it keeps its width. A season chosen in the TV's list slides the row to its first episode. Home's More Info had the focus but no ring. Web only. Matrix (Home's opening, the title pages, the season list, Back from six pages): Chromium TV 1920 and 1280, computer, tablet, phone, dark and light, and Chrome TV, computer and phone; it covers ip.27 and ip.28 too. Seen, not new: a movie page is wider than the window at 820 and 1440 px on a computer. Codex review waits.
 
+**ip.31, no freeze after a title opens, 2026-12-26: built (not accepted), first look on staging.** The user: "build all three and put on staging", from Grok's second review (`reviews/grok-1226/answer2.md`). The G2's logs of four openings: the page frozen 0.28 to 0.69 s as it was moved into the route's view.
+
+1. The page is built where it stays, among the views, drawn under Home before the press, and becomes the route's view (`titleView`); its first screen keeps a layer on the TV. Drawing jobs per opening about 300 → 140, at the press 73 → 26 (Chromium).
+2. The eight cards nearest the resting one are read ahead (`readNear`), about 280 KB a rest. OK at once on a card just reached (6x): title, ratings, Play and episodes together at 0.07 to 0.14 s; before, ratings 0.16 to 0.18 and Play 0.26 to 0.29. Approved as a packet from the plugin; done with the reads there are, which need no second shape of a show to keep right. It loses a sweep across a row that never rests.
+3. The start's libraries are one file: 52 scripts of 4.99 MB → 17 of 4.39 MB.
+
+Seen, older, not built: a title opened from another title's row sometimes takes two Backs (two history entries, on ip.30 too).
+
 **ip.30, Grok's eleven speed suggestions, 2026-12-26: built (not accepted), first look on staging.** The user: "Go implement all of suggestions. 11, but keep logs". Grok 4.7 reviewed the web code (workspace `reviews/grok-1226`); each suggestion was checked first.
 
 | # | Suggestion | Done |
