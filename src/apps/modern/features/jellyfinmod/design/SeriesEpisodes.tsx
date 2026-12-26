@@ -12,7 +12,7 @@ import { playbackManager } from 'components/playback/playbackmanager';
 import datetime from 'scripts/datetime';
 import globalize from 'lib/globalize';
 import { useApi } from 'hooks/useApi';
-import { entryDetailQuery, entryIdQuery, getNow, openingNow } from '../hooks/useEntries';
+import { entryDetailQuery, entryIdQuery, getNow, LISTS_KEPT_MS, openingNow } from '../hooks/useEntries';
 import { RELEASES_CAPABILITY, usePluginCapabilities } from '../hooks/useAcquisition';
 import { loadEpisodeList, openReleasePicker } from '../integration/releasePicker';
 import { restoreFocusTo } from '../integration/stockHeaderButton';
@@ -353,7 +353,7 @@ const readEpisodes = async (api: Api, userId: string, seriesId: string, signal: 
 export const seriesEpisodesQuery = (api: Api | undefined, userId: string, seriesId: string) => queryOptions({
     queryKey: ['JellyfinMod', api?.basePath, userId, 'SeriesEpisodes', seriesId],
     queryFn: ({ signal }) => readEpisodes(api!, userId, seriesId, signal),
-    staleTime: EVENTED_MS, retry: false
+    staleTime: EVENTED_MS, retry: false, gcTime: LISTS_KEPT_MS
 });
 
 /** The hidden combined versions the page's own list plays, by its entry (read beside this, `prefetchNativeEntry`); most series have none. */

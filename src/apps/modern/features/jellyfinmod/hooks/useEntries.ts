@@ -66,11 +66,14 @@ export const entryIdQuery = (api: Api, userId: string, jellyfinItemId: string) =
     retry: false
 });
 
+/** How long a show's whole lists (hundreds of KB) are held once no page shows them: an evening's shows stayed for a day (ip.30). */
+export const LISTS_KEPT_MS = 5 * 60_000;
+
 /** An entry's detail: its episodes, seasons, versions and history. */
 export const entryDetailQuery = (api: Api, userId: string, entryId: string) => queryOptions({
     queryKey: ['JellyfinMod', api.basePath, userId, 'EntryDetail', entryId],
     queryFn: ({ signal }) => getEntry(api, entryId, { signal }),
-    retry: false
+    retry: false, gcTime: LISTS_KEPT_MS
 });
 
 /**
@@ -208,8 +211,12 @@ const readTitleEntry = async (api: Api, userId: string, jellyfinItemId: string, 
         () => Promise.resolve({}), own);
     if (entry === undefined) return (await getEntries(api, { jellyfinItemId, limit: 1 }, { signal })).items[0]?.id ?? null;
     if (!entry) return null;
-    const { queryKey } = entryDetailQuery(api, userId, entry.entry.id);
-    if (changes === libraryChanges() && (queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0) <= asked) queryClient.setQueryData(queryKey, entry);
+    const detail = entryDetailQuery(api, userId, entry.entry.id);
+    if (changes === libraryChanges() && (queryClient.getQueryState(detail.queryKey)?.dataUpdatedAt ?? 0) <= asked) {
+        // Made with its own options first: data set for a new query alone would be held for a day.
+        queryClient.getQueryCache().build(queryClient, queryClient.defaultQueryOptions(detail));
+        queryClient.setQueryData(detail.queryKey, entry);
+    }
     return entry.entry.id;
 };
 
