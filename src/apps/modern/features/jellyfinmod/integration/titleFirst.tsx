@@ -73,6 +73,8 @@ interface First extends Tree {
     taken?: boolean;
     /** OK was pressed before there was a button to press. */
     pressed?: boolean;
+    /** The arrow pressed last, which moved nothing yet (the page had no keys, or not the part it leads to): pressed again when that can be. */
+    arrow?: KeyboardEvent;
     /** Back was pressed before the router had its address. */
     leaving?: boolean;
     /** More was pressed: it opens once the page is whole, with the page's own items (ip.17). */
@@ -242,6 +244,28 @@ const backOnceHere = async (tree: First) => {
 /** A dialog one of the head's controls opened (Watched's confirmation): the keys and the focus are its own. */
 const dialogOpen = () => !!document.querySelector('.dialogContainer > .opened');
 
+/** The page has its view, and its row if it gets one: the keys are its own, before its last parts are in (ip.33). */
+const hasKeys = (tree: First) => !!tree.taken && (!!tree.rows || !hasEpisodeRow(tree.type));
+const keepArrow = (tree: First, event: KeyboardEvent) => {
+    if (!event.repeat && getKeyName(event) !== 'Enter') tree.arrow = event;
+};
+/** One the page takes itself is kept only when it has moved nothing. */
+const watchArrow = (tree: First, event: KeyboardEvent) => {
+    const at = document.activeElement;
+    tree.arrow = undefined;
+    setTimeout(() => {
+        if (first === tree && document.activeElement === at) keepArrow(tree, event);
+    });
+};
+const pressAgain = (tree: First) => {
+    const event = tree.arrow;
+    tree.arrow = undefined;
+    const from = document.activeElement;
+    if (!event || !from || !tree.host.contains(from)) return;
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- upstream's key names are found by it on a TV.
+    from.dispatchEvent(new KeyboardEvent('keydown', { key: event.key, code: event.code, keyCode: event.keyCode, bubbles: true, cancelable: true }));
+};
+
 /**
  * The remote until the page is whole: on its head's controls OK presses the focused one (once, not while held) and Left and Right move along
  * them (ip.17); anything else, or before there are controls, would move on the page left behind or open its card again.
@@ -258,6 +282,10 @@ const key = (event: KeyboardEvent) => {
         return;
     }
     if (!['Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(name)) return;
+    if (hasKeys(first)) {
+        watchArrow(first, event);
+        return;
+    }
     // A press on the page plays or opens from the page's own address.
     if (name === 'Enter') letGo();
     const onControls = !!document.activeElement && first.host.contains(document.activeElement) && !!document.activeElement.closest('.actbar');
@@ -265,6 +293,7 @@ const key = (event: KeyboardEvent) => {
     event.preventDefault();
     event.stopImmediatePropagation();
     if (name === 'Enter' && !event.repeat && !first.host.querySelector('.actbar button')) first.pressed = true;
+    keepArrow(first, event);
 };
 
 /** The title's opening under way, for whoever has to end that one and no later one of the same title. */
@@ -287,7 +316,8 @@ export function clearTitleFirst() {
     window.removeEventListener('hashchange', leave);
     document.removeEventListener('viewbeforeshow', leave);
     document.body.classList.remove(ON);
-    if (!ended.taken) fell(ended);
+    if (ended.taken) pressAgain(ended);
+    else fell(ended);
 }
 
 /** The page whose More was pressed before it was whole. */
@@ -335,7 +365,9 @@ export const takeTitleFirst = (view: HTMLElement, type: string, item?: BaseItemD
     const { host, root } = tree;
     giveTitleSlots(host, view);
     view.classList.remove(FRAME);
-    flushSync(() => root.render(page(tree, view)));
+    // It stands already: React draws the rest of it in slices, and a key is served between them (ip.33).
+    startTransition(() => root.render(page(tree, view)));
+    if (hasKeys(tree)) pressAgain(tree);
     return { host, unmount: () => setTimeout(() => root.unmount()) };
 };
 
