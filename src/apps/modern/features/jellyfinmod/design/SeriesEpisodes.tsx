@@ -821,6 +821,37 @@ const useRowFit = (row: React.RefObject<HTMLDivElement>, ready: boolean) => {
 /** How far the strip stands to the left with an episode chosen: that one first, but never past the last card on the right margin. */
 const stripOffset = (index: number, total: number, { pitch, gap, room }: RowFit) => Math.round(Math.min(index * pitch, Math.max(0, total * pitch - gap - room)));
 
+/** Cards drawn past each side of the screen, so one coming in is there before it shows, also when a held key is ahead of the strip. */
+const SPARE = 2;
+
+/** The cards drawn with the strip at `offset`: the first, and the one after the last. */
+const drawnAt = (offset: number, { pitch, room }: RowFit): [number, number] => [Math.max(0, Math.floor(offset / pitch) - SPARE), Math.ceil((offset + room) / pitch) + 1 + SPARE];
+
+/** φ⁻¹ s on `--ease`, as the page glides (`pageGlide.ts`). */
+const SEASON_GLIDE: KeyframeAnimationOptions = { duration: 618, easing: 'cubic-bezier(0.236, 0, 0, 1)' };
+/** The strip on its way to another season: the cards it leaves, moved up to the ones it comes to, and where it and the light set out from. */
+interface SeasonGlide { to: number; cards: SeriesEpisode[]; at: number; strip: number; light: number }
+/** Another season chosen: the strip slides there, past the cards of both ends only, however many seasons lie between (the user, 2026-12-26). */
+const seasonGlide = (episodes: SeriesEpisode[], from: number, to: number, fit: RowFit): SeasonGlide => {
+    const offsets = [from, to].map(index => stripOffset(index, episodes.length, fit));
+    const [[first, end], [nextFirst, nextEnd]] = offsets.map(offset => drawnAt(offset, fit));
+    const last = Math.min(end, episodes.length);
+    const skipped = Math.max(0, nextFirst - last) + Math.min(0, Math.min(nextEnd, episodes.length) - first);
+    return { to, cards: episodes.slice(first, last), at: first + skipped, strip: offsets[0] + Math.round(skipped * fit.pitch), light: Math.round(from * fit.pitch) - offsets[0] };
+};
+/** Slides the strip and the light from where they stood to where the row has placed them. */
+const useSeasonGlide = (row: React.RefObject<HTMLDivElement>, glide: SeasonGlide | undefined, done: () => void) => {
+    useLayoutEffect(() => {
+        const parts = glide ? Array.from(row.current?.querySelectorAll<HTMLElement>('.jfmod-spStrip, .jfmod-spLight') ?? []) : [];
+        const from = [-(glide?.strip ?? 0), glide?.light ?? 0];
+        const moves = parts.map((part, index) => part.animate([{ transform: `translate3d(${from[index]}px, 0, 0)` }, { transform: part.style.transform }], SEASON_GLIDE));
+        if (moves[0]) moves[0].onfinish = done;
+        return () => {
+            for (const move of moves) move.cancel();
+        };
+    }, [row, glide, done]);
+};
+
 const cardOf = (root: HTMLElement | null | undefined, key?: string) => Array.from(root?.querySelectorAll<HTMLElement>('.cell[data-key]') ?? [])
     .find(card => card.dataset.key === key) ?? null;
 
@@ -1024,9 +1055,6 @@ const SpotCardView: FC<{ episode: SeriesEpisode; selected: boolean; left: number
 };
 const SpotCard = memo(SpotCardView);
 
-/** Cards drawn past each side of the screen, so one coming in is there before it shows, also when a held key is ahead of the strip. */
-const SPARE = 2;
-
 /**
  * The TV's episode row, Spotlight (the user, 2026-12-24, "build Spotlight"; workspace reviews/episode-row, title-pages.md): one
  * strip of equal cards slides under a light that stands in the first place, the ring round the chosen card and the page's ground
@@ -1063,23 +1091,30 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         if (card && document.activeElement !== card) focusManager.focus(card);
         moving.current = false;
     }, [focusKey]);
-    // A season from the list: its first episode is chosen, the strip placed there at once and faded in (φ⁻⁴ s).
+    const [chosenSeason, setChosenSeason] = useState<SeasonGlide>();
+    const glided = useCallback(() => setChosenSeason(undefined), []);
+    // Left or Right meanwhile goes on from the season's place at once.
+    const glide = chosenSeason?.to === index ? chosenSeason : undefined;
+    useSeasonGlide(row, glide, glided);
+    // A season from the list: its first episode is chosen, and the strip slides to it.
     const openSeason = (season: number) => {
         close();
         if (series.browse) {
             series.browse.open(season);
             return;
         }
-        const episode = episodes.find(candidate => candidate.season === season);
-        if (!episode) return;
+        const to = episodes.findIndex(candidate => candidate.season === season);
+        if (to < 0 || to === index) return;
         row.current?.removeAttribute(MOTION);
-        select(episode.key);
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) row.current?.animate([{ opacity: 0 }, { opacity: 1 }], 146);
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) setChosenSeason(seasonGlide(episodes, index, to, fit));
+        select(episodes[to].key);
     };
     if (!total) return null;
     const offset = stripOffset(index, total, fit);
-    const first = Math.max(0, Math.floor(offset / fit.pitch) - SPARE);
-    const shown = episodes.slice(first, Math.ceil((offset + fit.room) / fit.pitch) + 1 + SPARE);
+    const [first, end] = drawnAt(offset, fit);
+    const cards = episodes.slice(first, end).map((episode, at) => ({ episode, at: first + at }));
+    // Those it slides away from, until it has.
+    if (glide) cards.push(...glide.cards.map((episode, at) => ({ episode, at: glide.at + at })).filter(card => !cards.some(({ episode }) => episode === card.episode)));
     const { season } = episodes[index];
     const next = episodes.find(episode => episode.airs);
     return <div className='sect plain estrip jfmod-epRow jfmod-epSpot' data-ds-section='episodes'>
@@ -1094,7 +1129,7 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         </Menu>}
         <div ref={row} className='erail' {...heldRow(series)}>
             <div className='jfmod-spStrip' style={{ transform: `translate3d(${-offset}px, 0, 0)` }}>
-                {shown.map((episode, at) => <SpotCard key={episode.key} episode={episode} selected={first + at === index} left={Math.round((first + at) * fit.pitch)}
+                {cards.map(({ episode, at }) => <SpotCard key={episode.key} episode={episode} selected={at === index} left={Math.round(at * fit.pitch)}
                     onSelect={select} download={downloads.get(episode.key)} />)}
             </div>
             <div className='jfmod-spLight' aria-hidden='true' style={{ transform: `translate3d(${Math.round(index * fit.pitch) - offset}px, 0, 0)` }}><i /><i /><b /></div>

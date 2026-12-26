@@ -681,7 +681,7 @@ Every row on a title or browse page (`TitleRow.tsx`) sits on upstream's scroller
 - **Cards:** all one size, the still Bφ⁵·⁵ wide (341 px at 1920), 16:9, Bφ⁻¹ apart; the row's height is unchanged (Bφ⁶ × 9/16). Time and score (B, white) on the still's foot over a shade, clear to black 76.4 %, padding Bφ¹ / Bφ⁻¹ / Bφ⁻². The name under it: B, 700, one line, Bφ⁻² below, cut with an ellipsis. Marks and watch bar as before; no centre disc on the chosen card (a download keeps its corner mark).
 - **The light** stands in the first place: the Bφ⁻³ primary ring round the chosen still (only while the row has the focus) and the page's ground at 38.2 % (φ⁻²) over the cards on either side, from half a gap off it.
 - **Movement:** one strip slides under the light, on `transform`. At the row's end the strip stands and the light moves. One press 0.236 s (φ⁻³ s), `cubic-bezier(0, 0, 0.618, 1)`; held Right 0.090 s (φ⁻⁵ s), held Left 0.056 s (φ⁻⁶ s). Nothing grows or fades. The previous episode's edge shows in the left margin.
-- **The season list** chooses the season's first episode, Play with it; the row is placed at once and fades in over 0.146 s.
+- **The season list** chooses the season's first episode, Play with it, and the strip slides to it (ip.29, the user 2026-12-26: "it switches when I expect to scroll to the first episode"): φ⁻¹ s (0.618 s) on `--ease`, over the cards of both ends only, so a season far away takes as long as the next one. Left or Right meanwhile goes on from the season's place at once; reduced motion places it. `seasonGlide`, `useSeasonGlide`.
 - **Couldn't play · OK to retry** (TVR23) stands in the place of the time and the score, in the dark theme's `#ff7b72` in both themes: the still's foot is dark in both.
 
 Code: `EpisodeRow`, `SpotCard`, `stripOffset` in `SeriesEpisodes.tsx`; `tvEpisodeRow.scss`.
@@ -702,6 +702,10 @@ Code: `EpisodeRow`, `SpotCard`, `stripOffset` in `SeriesEpisodes.tsx`; `tvEpisod
   while it moves, it goes on from where it is at full speed. Rows still step at once. Reduced motion jumps. `utils/pageGlide.ts`, called from `scrollManager.js`.
 - **The ratings are never empty.** Until they answer, the pill shows Jellyfin's own rating (the star, one decimal) and the spinner, in the first frame too; a season's or an
   episode's page, whose series' own is not at hand, the spinner. They come with the title's own answer (`JellyfinMod/Title`), not by a second request.
+- **The same ratings from the first frame to the last (ip.29, the user 2026-12-26: "Before display you know what ratings are - why not show them immediately?"; built, not accepted):** the page draws
+  them itself (`HeadRatings` in `TitlePage.tsx`, every layout) from the title's own answer, with no shape or spinner first when the card had rested; the spinner is left for a title pressed at once and for
+  ratings the plugin is still fetching. The episode row stands in the first frame too, as soon as its episodes are read (`titleFirst.tsx`), not with the route's own work.
+- **The ratings are no part of the head plate's width (ip.29, the user: "I see the background darken a bit"):** counted beside the facts they widened it from 980 to 1294 px at 1920 when they came, over the picture.
 - **The Seasons list** opens and closes at once on the TV (it faded for 0.382 s).
 - **Home shows whole:** behind the spinner until the banner with its picture and ratings, the rows' cards and the pictures on the first screen are in, 4 s at most
   (`drawTogether` in `homeTab.ts`; every layout). The TV's first focus waits for the banner's Play as long as it may still come, 10 s at most.

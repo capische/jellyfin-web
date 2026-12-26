@@ -4,13 +4,15 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useApi } from 'hooks/useApi';
 import React, { type FC, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { queryClient } from 'utils/query/queryClient';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { appHost } from 'components/apphost';
 import globalize from 'lib/globalize';
 import layoutManager from 'components/layoutManager';
 import { AppFeature } from 'constants/appFeature';
 import ResizeObserver from 'resize-observer-polyfill';
-import { hasRatedLink } from '../utils/ratingLinks';
+import { hasRatedLink, nativeRatingTitle } from '../utils/ratingLinks';
+import { entryDetailQuery, entryIdQuery } from '../hooks/useEntries';
+import NativeRatingsLine from '../components/NativeRatingsLine';
 import focusManager from 'components/focusManager';
 import inputManager from 'scripts/inputManager';
 import { useTogglePlayedMutation } from 'apps/modern/features/libraries/hooks/api/useTogglePlayed';
@@ -54,7 +56,7 @@ import { About, Credits, FactsLine, useFlowWindow, useNarrowComputer, useFitLine
 
 const slots = new WeakMap<HTMLElement, Map<string, HTMLDivElement>>();
 /** Keep controller portals and their focus/state alive when head changes structure on a layout switch. `children` stand while it is empty. */
-const Slot: FC<{ view: HTMLElement; name: string; className?: string; children?: React.ReactNode }> = ({ view, name, className, children }) => {
+const slotNode = (view: HTMLElement, name: string) => {
     let own = slots.get(view);
     if (!own) {
         own = new Map();
@@ -66,7 +68,10 @@ const Slot: FC<{ view: HTMLElement; name: string; className?: string; children?:
         node.dataset.dsSlot = name;
         own.set(name, node);
     }
-    const target = node;
+    return node;
+};
+const Slot: FC<{ view: HTMLElement; name: string; className?: string; children?: React.ReactNode }> = ({ view, name, className, children }) => {
+    const target = slotNode(view, name);
     return <div className={className} ref={host => {
         if (!host || target.parentElement === host) return;
         const old = target.closest('.meta');
@@ -938,6 +943,26 @@ const SeriesAbout: FC<{ view: HTMLElement; model: TitleModel; item: BaseItemDto;
 const Screen1: FC<{ redesign: boolean; strip: React.ReactNode; children: React.ReactElement }> = ({ redesign, strip, children }) => (redesign ?
     <div className={'jfmod-screen1' + (strip ? ' jfmod-screenRow' : '')}>{children}{strip}</div> : children);
 
+/**
+ * The ratings in the head's facts line: from the page's first frame to its last the same ones, with their values as soon as the title's
+ * answer is here (ip.29). A redesigned season's and episode's page (`part`) shows its show's (ds.t29).
+ */
+const HeadRatings: FC<{ view: HTMLElement; item: BaseItemDto; part: boolean }> = ({ view, item, part }) => {
+    const { api, user } = useApi();
+    const userId = user?.Id ?? '';
+    const own = part ? { id: item.SeriesId, type: 'Series' } : { id: item.Id, type: item.Type };
+    // The show's ids, for the links: its entry's, which the episode row reads.
+    const keyApi = api ?? ({ basePath: '' } as Api);
+    const entryId = useQuery({ ...entryIdQuery(keyApi, userId, part && own.id || ''), enabled: false }).data;
+    const show = useQuery({ ...entryDetailQuery(keyApi, userId, entryId ?? ''), enabled: false }).data?.entry;
+    const title = useMemo(() => {
+        if (!part) return nativeRatingTitle(item);
+        return show && { title: item.SeriesName ?? '', movie: false, imdbId: show.imdbId, tmdbId: show.tmdbId };
+    }, [part, item, show]);
+    if (!api || !userId || !own.id) return null;
+    return createPortal(<span className='jfmod-ratingsMount'><NativeRatingsLine key={own.id} api={api} userId={userId} itemId={own.id} type={own.type} title={title} /></span>, slotNode(view, 'ratings'));
+};
+
 /** The redesigned head's facts, their shape until the item is read; `children` are the ratings. */
 const HeadFacts: FC<{ item?: BaseItemDto; children: React.ReactNode }> = ({ item, children }) => (item ? <FactsLine item={item}>{children}</FactsLine> :
     <div className='meta jfmod-factsLine'><TextPlaceholder lines={1} />{children}</div>);
@@ -1724,7 +1749,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     useControlsTold(here, known, onControls);
     const cutName = useCutName(ref, words.title, part);
     const rowModel = useRowModel(model, words, episode, item, settled);
-    const lines = redesign ? <HeadFacts item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings'><RatingsPlaceholder item={item} /></Slot></HeadFacts> :
+    const lines = redesign ? <HeadFacts item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings'><RatingsPlaceholder /></Slot></HeadFacts> :
         <TitleLines view={view} model={model} type={environment.type} item={item} />;
     const { commands: listed, anotherQuality, download } = headPill(headCommands, series, rowModel.downloadKind);
     usePillMenuItem(view, anotherQuality, headItem, ANOTHER_QUALITY);
@@ -1749,6 +1774,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
             {!redesign && reading}
             <Slot view={view} name='augment' className={late} />
         </Head></Screen1>
+        {environment.item && <HeadRatings view={view} item={environment.item} part={part && redesign} />}
         <div className={'plain titlefoot' + (footReady ? '' : ' jfmod-footWait')}><Slot view={view} name='sections' />
             <Foot view={view} type={type} waiting={waiting} ready={footReady} redesign={redesign} sections={sections} series={series} model={rowModel} page={environment.item} item={item} /></div>
     </div>;

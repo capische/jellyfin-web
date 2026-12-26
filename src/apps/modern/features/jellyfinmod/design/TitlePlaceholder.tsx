@@ -1,4 +1,3 @@
-import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 import React, { type FC } from 'react';
 
 import { RatingsWaiting } from './Ratings';
@@ -8,7 +7,7 @@ import { RatingsWaiting } from './Ratings';
  * own layout, so it stands where the real part will and nothing moves when that part arrives. Widths are φ steps of B near the
  * usual control's; heights are the control's own.
  */
-export const RatingsPlaceholder: FC<{ item?: BaseItemDto }> = ({ item }) => <span className='rgwrap jfmod-phHold'><i className='jfmod-ph jfmod-phRatings' /><RatingsWaiting rating={item?.Type === 'Movie' || item?.Type === 'Series' ? item.CommunityRating : undefined} /></span>;
+export const RatingsPlaceholder: FC = () => <span className='rgwrap jfmod-phHold'><i className='jfmod-ph jfmod-phRatings' /><RatingsWaiting /></span>;
 
 export const ActionsPlaceholder: FC = () => <div className='actbar jfmod-split jfmod-phActions'><i className='jfmod-ph' /></div>;
 

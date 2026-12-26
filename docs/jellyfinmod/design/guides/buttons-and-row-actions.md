@@ -27,7 +27,7 @@ today, with no time, alone in its glass (Bφ⁻² all round). The text is never 
 so the keys go Play → the next action across the gap.
 **The TV, a tablet and the phone (gate 1 approved by the user 2026-11-28, "approve"; the phone's design "looks good" the same day;
 built, not accepted, gate 2).** The TV has the same row at its own B (24.2 px at 1920 × 1080, 16.13 px at 1280 × 720) in its no-blur
-glass; the D-pad goes Play → trailer (Home: More Info) → ✓ → ♥ → ⋮ and Back works as before. A tablet's page has the computer's
+glass; the D-pad goes Play → trailer (Home: More Info) → ✓ → ♥ → ⋮ and Back works as before. On the TV Home's More Info draws the round buttons' focus ring (Bφ⁻³, primary; ip.29, it had none). A tablet's page has the computer's
 row on its own pill (Play and the round buttons 45 px, the pill's 0.382 em padding, the time at B's Bφ^-0.5); it fits at 768 px,
 and at 1024 px the page is a computer's. **The phone** (mockup `?p=s&layout=phone&pt=inside&pa=2`): the time is inside Play, the
 label then Bφ⁻³ then one small line, *5m left · Ends 11:21 PM* (*40m · Ends …*, *1h 40m · Ends …*), at Bφ^-0.5 (13.7 px) / 400 in
