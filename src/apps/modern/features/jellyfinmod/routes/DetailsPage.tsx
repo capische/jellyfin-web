@@ -91,8 +91,8 @@ const DetailsPage: FC = () => {
         const load = async () => {
             // Both resolved before the view is loaded, because the view manager calls the factory synchronously
             // on `viewinit` and the listeners it registers have to exist before `viewshow` fires.
-            const [controllerFactory, view] = await Promise.all([loadController(), loadTemplate()]);
-            viewManager.loadView(Object.assign(viewOptions, { controllerFactory, view }));
+            const [controllerFactory, view, { titleView }] = await Promise.all([loadController(), loadTemplate(), import('../integration/titleFirst')]);
+            viewManager.loadView(Object.assign(viewOptions, { controllerFactory, view, takeView: (own: HTMLElement) => titleView(own, viewOptions.url) }));
         };
 
         // A mod card is a plain `<a href="#/details…">`, which the browser follows itself, so the router reports a Pop, as for

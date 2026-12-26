@@ -131,7 +131,8 @@ function getFocusableElements(parent, limit, excludeClass) {
             continue;
         }
 
-        if (isCurrentlyFocusableInternal(elem)) {
+        // JellyfinMod (ip.31): nor anything in a page that is only prepared.
+        if (isCurrentlyFocusableInternal(elem) && !elem.closest('[inert]')) {
             focusableElements.push(elem);
 
             if (limit && focusableElements.length >= limit) {
@@ -313,7 +314,7 @@ function nav(activeElement, direction, container, focusableElements) {
             continue;
         }
         // Don't refocus into the same container
-        if (curr === focusableContainer) {
+        if (curr === focusableContainer || curr.closest('[inert]')) {
             continue;
         }
 

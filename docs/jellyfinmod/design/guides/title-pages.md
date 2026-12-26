@@ -702,6 +702,9 @@ Code: `EpisodeRow`, `SpotCard`, `stripOffset` in `SeriesEpisodes.tsx`; `tvEpisod
   while it moves, it goes on from where it is at full speed. Rows still step at once. Reduced motion jumps. `utils/pageGlide.ts`, called from `scrollManager.js`.
 - **The ratings are never empty.** Until they answer, the pill shows Jellyfin's own rating (the star, one decimal) and the spinner, in the first frame too; a season's or an
   episode's page, whose series' own is not at hand, the spinner. They come with the title's own answer (`JellyfinMod/Title`), not by a second request.
+- **A page stands where it was built, from before the press to Back (ip.31, 2026-12-26; built, not accepted):** it is built among the app's views, under the page shown, and drawn there at 1 % (the browser draws nothing
+  wholly transparent ahead); the press reveals it, and the route's view is that same element (`titleView`), so nothing is moved. On the TV its first screen keeps a layer of its own (`will-change`), or each of these steps drew it all again.
+  An opening's drawing jobs went from about 300 to 140, those at the press from 73 to 26. Nothing looks different.
 - **The TV's ground is the backdrop's BlurHash, not a live blur (ip.30, 2026-12-26; built, not accepted):** the same copy that stands in for a late backdrop, at 23.6 % (`.jfmod-heroBlurGround`). The
   live 40 px blur of the whole picture took 45 % of the drawing work of an opening. The dark theme looks the same, the light theme's left edge is a little paler. A title with no Backdrop or no BlurHash, and the computer, keep the live blur.
 - **The rows under the head come after the page (ip.30):** upstream's hidden page builds them once the title page stands, each in an idle moment (`integration/afterTitle.ts`); the rows are the same. A movie's cast, in its first screen, comes with it.

@@ -59,6 +59,10 @@ export function loadView(options) {
             view.innerHTML = newView;
         }
 
+        // JellyfinMod (ip.31): a title page drawn before its view stands in the element that becomes it, which stays where it is.
+        const standing = options.takeView?.(view);
+        if (standing) view = standing;
+
         view.classList.add('mainAnimatedPage');
 
         const mainAnimatedPages = getMainAnimatedPages();
@@ -68,7 +72,9 @@ export function loadView(options) {
             return;
         }
 
-        if (currentPage) {
+        if (standing) {
+            currentPage?.remove();
+        } else if (currentPage) {
             if (newViewInfo.hasScript) {
                 mainAnimatedPages.removeChild(currentPage);
                 view = $(view).appendTo(mainAnimatedPages)[0];
