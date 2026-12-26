@@ -1,8 +1,7 @@
 /**
  * The LG TV app's server list, part two: the list itself (design: workspace `reviews/tv-server-picker/`,
  * guide `docs/jellyfinmod/design/guides/server-list.md`). The mod's paper menu, centred over the
- * scrim, with the mod's prompt and dialog; the stock ones where no mod page is up. It opens at a
- * real start of the app and from Select Server, Change Server and Sign Out (`utils/dashboard.js`
+ * scrim, with the mod's prompt and dialog; the stock ones where no mod page is up. It opens from Select Server, Change Server and Sign Out (`utils/dashboard.js`
  * through `tvServerSeam.ts`), and only inside the TV app (`tvServerHandoff.ts`).
  *
  * The list lives in this server's own `localStorage` and travels to the other server with a switch.
@@ -36,7 +35,7 @@ interface List {
     servers: Server[];
     /** The server a real start of the app loaded. */
     startup?: string;
-    /** The server picked last, the list's starting focus at launch. */
+    /** The server picked last, which the lists of other servers may still open on. */
     last?: string;
     /** When the list was last edited (add, rename, remove; not a pick); the newer copy wins when two meet at a switch. A seed is 0. */
     changed: number;
@@ -47,7 +46,7 @@ interface PublicInfo {
     ServerName?: string;
 }
 
-export type ListMode = 'launch' | 'select' | 'signout';
+export type ListMode = 'select' | 'signout';
 
 const cancelled = () => null;
 const CHECK_MS = 3000;
@@ -158,7 +157,7 @@ async function signedInAs(): Promise<string | null | undefined> {
     return user === undefined ? undefined : user?.Name || null;
 }
 
-async function prepare(mode: ListMode): Promise<List> {
+async function prepare(started: boolean): Promise<List> {
     let list = load();
     let unseeded = false;
     if (!list?.servers.length) {
@@ -174,7 +173,7 @@ async function prepare(mode: ListMode): Promise<List> {
         entry = { address: self, label: own || shown(self), own };
         list.servers.push(entry);
     }
-    if (mode === 'launch') list.startup = self;
+    if (started) list.startup = self;
     // A list made while config.json did not answer is not kept, so the next start seeds it.
     if (!unseeded) save(list);
     return list;
@@ -373,20 +372,18 @@ async function choose(list: List, id: string, focus: string, user: string | null
     return await pick(list, server, user) ? null : server.address;
 }
 
-/** Opens the server list. At launch it opens only when two or more servers are known; `showing()` runs right before each sheet and keeps the list shut when it returns false. */
-export async function showServerList(mode: ListMode, showing: () => boolean = () => true) {
+/** Opens the server list; `started`: this is the server the TV app itself starts on. */
+export async function showServerList(mode: ListMode, started: boolean) {
     if (open) return;
     open = true;
     try {
-        const list = await prepare(mode);
-        if (mode === 'launch' && list.servers.length < 2) return;
+        const list = await prepare(started);
         if (mode === 'signout') await Promise.resolve(navigate('login')).catch(cancelled);
         const self = here();
         const hereLabel = list.servers.find(server => server.address === self)?.label || shown(self);
-        let focus: string | null = mode === 'launch' && list.last ? list.last : self;
+        let focus: string | null = self;
         while (focus) {
             const user = await signedInAs();
-            if (!showing()) return;
             const id = await sheet({
                 title: 'Select Server',
                 text: mode === 'signout' ? `Signed out of ${hereLabel}.` : undefined,
