@@ -702,6 +702,9 @@ Code: `EpisodeRow`, `SpotCard`, `stripOffset` in `SeriesEpisodes.tsx`; `tvEpisod
   while it moves, it goes on from where it is at full speed. Rows still step at once. Reduced motion jumps. `utils/pageGlide.ts`, called from `scrollManager.js`.
 - **The ratings are never empty.** Until they answer, the pill shows Jellyfin's own rating (the star, one decimal) and the spinner, in the first frame too; a season's or an
   episode's page, whose series' own is not at hand, the spinner. They come with the title's own answer (`JellyfinMod/Title`), not by a second request.
+- **The TV's ground is the backdrop's BlurHash, not a live blur (ip.30, 2026-12-26; built, not accepted):** the same copy that stands in for a late backdrop, at 23.6 % (`.jfmod-heroBlurGround`). The
+  live 40 px blur of the whole picture took 45 % of the drawing work of an opening. The dark theme looks the same, the light theme's left edge is a little paler. A title with no Backdrop or no BlurHash, and the computer, keep the live blur.
+- **The rows under the head come after the page (ip.30):** upstream's hidden page builds them once the title page stands, each in an idle moment (`integration/afterTitle.ts`); the rows are the same. A movie's cast, in its first screen, comes with it.
 - **The same ratings from the first frame to the last (ip.29, the user 2026-12-26: "Before display you know what ratings are - why not show them immediately?"; built, not accepted):** the page draws
   them itself (`HeadRatings` in `TitlePage.tsx`, every layout) from the title's own answer, with no shape or spinner first when the card had rested; the spinner is left for a title pressed at once and for
   ratings the plugin is still fetching. The episode row stands in the first frame too, as soon as its episodes are read (`titleFirst.tsx`), not with the route's own work.
