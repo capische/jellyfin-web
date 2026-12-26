@@ -15,9 +15,8 @@ import { TITLE_REFRESH } from '../design/titleModel';
 import { TITLE_FOLLOW } from './followEpisode';
 import { clearTitleFirst, endOpening, firstFrame, openingOf, openMore, titleFirst } from './titleFirst';
 import { libraryChanges } from './libraryChanges';
-import { keepTitle, keptTitle, sameAsKept, shareRead } from './titlePreload';
-import { nativeRatingTitle } from '../utils/ratingLinks';
-import NativeRatingsLine, { prefetchItemRatings } from '../components/NativeRatingsLine';
+import { keepTitle, sameAsKept, shareRead } from './titlePreload';
+import { prefetchItemRatings } from '../components/NativeRatingsLine';
 import TraktIndicator from '../components/TraktIndicator';
 import { TRAKT_ITEM_TYPES } from '../constants/trakt';
 import { observePlaceholderNote } from './placeholderNote';
@@ -75,12 +74,9 @@ export default function initializeNativeEntryDetails(view, params) {
     const stopNote = observePlaceholderNote(view);
     let mount;
     let traktMount;
-    let ratingsMount;
     let unmount;
     let unmountTrakt;
     let undoShuffle;
-    let unmountRatings;
-    let ratingsRowWatch;
     let generation = 0;
     /** What the page shows for its item: the plugin's parts and the Trakt mark. */
     const unmountItem = () => {
@@ -106,59 +102,7 @@ export default function initializeNativeEntryDetails(view, params) {
         unmountItem();
         undoShuffle?.();
         undoShuffle = undefined;
-        ratingsRowWatch?.disconnect();
-        ratingsRowWatch = undefined;
-        unmountRatings?.();
-        unmountRatings = undefined;
-        ratingsMount?.remove();
-        ratingsMount = undefined;
         view.removeAttribute(PLACEHOLDER_ATTRIBUTE);
-    };
-    /**
-     * The ratings group (user decisions 10 and 13, 2026-10-08) lives in upstream's first metadata row, where the stock star and tomato
-     * are. Upstream fills that row when it renders the item — before it focuses Play, which it does asynchronously — and
-     * fills it again on later renders by replacing the row's content, which drops the group. A MutationObserver on the row
-     * puts the same mount (and its React tree) back in place in the same microtask, before paint: the first time, before
-     * Play has focus, so the reserved space is there from the first paint; on a refill, at the same place, giving focus back
-     * to the group if the refill took it away (web review 2026-10-08, P2 2).
-     */
-    const watchRatingsRow = (rated, api, userId, title) => {
-        const row = view.querySelector('[data-ds-slot="ratings"]') ?? view.querySelector('.detailRibbon .itemMiscInfo-primary');
-        if (!row) return;
-        ratingsMount = document.createElement('span');
-        ratingsMount.className = 'jfmod-ratingsMount';
-        const mountNode = ratingsMount;
-        // Whether the group had focus when upstream's refill took it out. Focus moving elsewhere names where it went; a removal
-        // does not, and the refill's MutationObserver (a microtask) runs before the timer that settles an unexplained loss
-        // (a click on nothing, the window losing focus) once the group is back in the page.
-        let focused = false;
-        mountNode.addEventListener('focusin', () => {
-            focused = true;
-        });
-        mountNode.addEventListener('focusout', event => {
-            if (event.relatedTarget) {
-                focused = false;
-                return;
-            }
-            setTimeout(() => {
-                if (mountNode.isConnected && !mountNode.contains(document.activeElement)) focused = false;
-            });
-        });
-        const place = () => {
-            if (!row.firstChild && !row.hasAttribute('data-ds-slot')) return;
-            const before = row.querySelector('.starRatingContainer, .closedCaptionMediaInfoText, .mediaInfoCriticRating, .endsAt');
-            if (mountNode.parentNode === row && (!before || mountNode.nextSibling === before)) return;
-            row.insertBefore(mountNode, before);
-            if (!unmountRatings) {
-                unmountRatings = renderComponent(NativeRatingsLine, { api, userId, itemId: rated.id, knownType: rated.type, title,
-                    itemType: Promise.resolve(rated.type) }, mountNode);
-            } else if (focused && (!document.activeElement || document.activeElement === document.body)) {
-                mountNode.querySelector('[data-jfmod-ratings-group]')?.focus({ preventScroll: true });
-            }
-        };
-        ratingsRowWatch = new MutationObserver(place);
-        ratingsRowWatch.observe(row, { childList: true });
-        place();
     };
     /**
      * Whether the user a read was made for is still the one signed in to its server: a read that answers after a sign-out writes
@@ -307,22 +251,10 @@ export default function initializeNativeEntryDetails(view, params) {
         const fullItem = itemRead(client, userId, params.id).then(item => sameAsKept(client, item));
         // The plugin rates only movies and series (Ratings/Items answers a season, an episode or a person with none): a redesigned
         // season's and episode's page shows its series' ratings (ds.t29), the others read none (Codex Astra's performance review, A1).
-        // The ratings' links take the series' own ids from its item where it is held, else from its entry, which the row reads anyway.
         const partOf = facts => (redesignedPage(facts?.Type) && facts.Type !== 'Series' ? facts.SeriesId : undefined);
         const ratedOf = facts => (partOf(facts) ? { id: facts.SeriesId, type: 'Series' } : { id: params.id, type: facts?.Type ?? null });
         const isRated = facts => ['Movie', 'Series'].includes(ratedOf(facts).type);
         const seriesEntry = part => prefetchNativeEntry(api, userId, part.SeriesId, part.Type === 'Episode' ? params.id : undefined);
-        const seriesTitle = async part => {
-            const series = keptTitle(client, part.SeriesId);
-            if (series) return nativeRatingTitle(series);
-            const entry = (await seriesEntry(part))?.entry;
-            return { title: part.SeriesName, movie: false, imdbId: entry?.imdbId, tmdbId: entry?.tmdbId };
-        };
-        const ratingTitle = fullItem.then(fresh => {
-            if (!isRated(fresh)) return undefined;
-            return partOf(fresh) ? seriesTitle(fresh) : nativeRatingTitle(fresh);
-        });
-        ratingTitle.catch(() => undefined);
         const paint = full => {
             // The movie, series and redesigned pages draw these lines from the item (`titleModel.ts`): upstream's hidden copy, six React
             // roots, is not drawn at all (ip.7). Its controller passes over a page without the block. The same for an episode's More
@@ -353,9 +285,7 @@ export default function initializeNativeEntryDetails(view, params) {
         // Behind its first frame the page waits for the read: what the viewer watched and what is on disk are never an older read's.
         const listed = redesignedPage(opening) ? undefined : known;
         if (listed) read.catch(missing);
-        // The ratings group goes into upstream's first metadata row before upstream fills it, and its data is read beside the
-        // page's own reads (Phase 9). Nothing waits for it: the group reserves its place at its first paint, and the page's own
-        // state (a placeholder's hidden Play, review 2026-10-28 P2 2) is applied as soon as the item is known.
+        // The ratings (`HeadRatings` in TitlePage.tsx) are read beside the page's own reads; nothing waits for them.
         const askRatings = facts => {
             if (isRated(facts)) prefetchItemRatings(api, userId, ratedOf(facts).id).catch(() => undefined);
         };
@@ -378,7 +308,6 @@ export default function initializeNativeEntryDetails(view, params) {
         // while shown, as upstream's controller did for its own buttons.
         if (redesignedPage(item?.Type)) watchUserData();
         if (ratedOf(item).id !== ratedOf(early).id) askRatings(item);
-        watchRatingsRow(ratedOf(item), api, userId, ratingTitle);
         if (item?.SeriesId && (item.Type === 'Season' || partOf(item))) seriesEntry(item);
         if (!partOf(item)) prefetchNativeChildren(api, userId, params.id, item ?? {});
         // Shuffle stays in the header only for shows watched in any order; elsewhere it moves into More (P1.FU12).

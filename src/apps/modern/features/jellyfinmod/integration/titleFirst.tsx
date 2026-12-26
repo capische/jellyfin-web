@@ -177,6 +177,12 @@ const draw = (item?: BaseItemDto) => {
         if (host.isConnected) openingMark(part, id);
     };
     const text = tree.words = nextPaint().then(() => painted(FIRST_TEXT));
+    // Its episode row next, as soon as they are read: not with the route's own work, which is long on a TV (ip.29).
+    void text.then(() => {
+        if (first !== tree || tree.taken || tree.rows || !hasEpisodeRow(tree.type)) return;
+        tree.rows = true;
+        tree.root.render(page(tree));
+    });
     if (!titleArt(client, item)) {
         tree.painted = text;
         return;

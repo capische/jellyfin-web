@@ -169,7 +169,7 @@ const HeroBody: FC<Props> = ({ item, backdrop, overview, details, onPlay, error 
                 {item.OfficialRating && <span className='badge'>{item.OfficialRating}</span>}
                 {/* The ratings take their own line under the words, as on the title head (ds.t13). */}
                 {api && user?.Id && item.Id && <span className='jfmod-metaRatings'><NativeRatingsLine key={item.Id} api={api} userId={user.Id} itemId={item.Id}
-                    title={Promise.resolve(nativeRatingTitle(item))} knownType={item.Type} itemType={Promise.resolve(item.Type ?? undefined)} /></span>}
+                    title={nativeRatingTitle(item)} type={item.Type} /></span>}
             </div>
             {overview && <p>{overview}</p>}
             <ItemsContainer isPlain className={'actbar focuscontainer-x jfmod-split' + (inside ? ' jfmod-inside' : '')}>

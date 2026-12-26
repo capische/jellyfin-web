@@ -254,8 +254,13 @@
     /* The ratings take their own line under the metadata: a card-glass pill, each mark beside its value, a chevron last. */
     .meta > .jfmod-metaRatings {
         order: 1;
-        flex-basis: 100%;
+        flex: none;
         margin: 0;
+
+        /* The line's whole width, but none of the facts': counted beside them, the ratings widened the head's plate over the picture
+           when they came and darkened it (the user, 2026-12-26). */
+        width: 0;
+        min-width: 100%;
     }
 
     .jfmod-metaRatings .rgwrap {
@@ -1889,9 +1894,6 @@ html.ds-pointer .jfds.dev-computer .jfmod-titleTop.jfmod-oneLine .jfmod-pathLink
     background: var(--paper);
     opacity: 0.65;
 }
-
-/* It counts for the shape's width alone, or the head's plate would widen over the picture meanwhile and darken it (ip.23). */
-.jfds .jfmod-titleTop .jfmod-heroFade .rgwrap.jfmod-rwait { margin-right: calc(var(--jfmod-s4) - var(--jfmod-ratingsReserve, 0em)); }
 
 /* As high as Play's glass (the split row above), with no line box's descent under it: it has no text. */
 .jfds .jfmod-titleTop .jfmod-phActions { vertical-align: top; }
