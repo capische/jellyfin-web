@@ -1835,8 +1835,9 @@ html.ds-pointer .jfds.dev-computer .jfmod-titleTop.jfmod-oneLine .jfmod-pathLink
 }
 
 /* The first frame of a movie's, a series', a season's or an episode's page (ip.12, title-pages.md), over the page and under the bar until the page is drawn.
-   Flat shapes: paper at 65 %, the loading cell's look (`.post.sk`), in the page's own layout; no shimmer, blur or animation. */
-.jfmod-titleFirst {
+   Flat shapes: paper at 65 %, the loading cell's look (`.post.sk`), in the page's own layout; no shimmer, blur or animation. It becomes the
+   page's view where it stands (`titleView`), so it holds against that one's own rules until the page is taken in. */
+.jfmod-dsTitle.jfmod-titleFirst.jfmod-titleFirst {
     position: fixed;
     top: 0;
     right: 0;
@@ -1846,7 +1847,7 @@ html.ds-pointer .jfds.dev-computer .jfmod-titleTop.jfmod-oneLine .jfmod-pathLink
     overflow: hidden;
 
     /* The page's own place, under the bar. */
-    .jfmod-dsTitleHost { padding-top: var(--jfmod-barh); }
+    padding-top: var(--jfmod-barh) !important;
 
     .jfds { pointer-events: none; }
 
@@ -1854,16 +1855,14 @@ html.ds-pointer .jfds.dev-computer .jfmod-titleTop.jfmod-oneLine .jfmod-pathLink
     .jfds .actbar { pointer-events: auto; }
 }
 
-/* The selected card's page, laid out in its place, unseen until the press (ip.23). Not by `visibility`, which every part would
-   take over again at the press, each with its own transition. */
-.jfmod-titleAhead {
+/* The selected card's page, laid out and drawn in its place under the page shown, unseen until the press (ip.23, ip.31). Not by `visibility`,
+   which every part would take over again at the press, each with its own transition, nor wholly transparent, which the browser does not
+   draw before the press. */
+.jfmod-dsTitle.jfmod-titleFirst.jfmod-titleAhead {
     z-index: -1;
-    opacity: 0;
+    opacity: 0.01;
     pointer-events: none;
 }
-
-/* The view takes the page in (`takeTitleFirst`): what stands already does not fade in again. */
-.jfmod-dsTitleHost.jfmod-titleMoved .jfds .jfmod-titleTop.jfmod-titleE .jfmod-epRow.estrip[data-ds-section] .erail .cell .capt { animation-duration: 0s; }
 
 /* The ratings' shape, until they take its place. */
 .jfds .jfmod-titleTop .jfmod-metaRatings > [data-ds-slot]:not(:empty) + .rgwrap.jfmod-phHold { display: none; }

@@ -220,6 +220,17 @@ html:not(.jfmod-startingPlayback) .jfds.jfmod-tvResponse.layout-tv.loadingportal
     .jfmod-heroBlur .jfmod-heroPic { background-size: 100% 100%; }
 }
 
+// The first screen and its frame keep layers of their own from before the press to the end, so the TV draws the page once and only shows it
+// (ip.31): as its frame was revealed and then became the page, the whole page was drawn four times over. Over the rows under it, as its
+// lists hang over them.
+.jfmod-dsTitle.jfmod-titleFirst { will-change: opacity; }
+
+.jfds.dev-tv .jfmod-titleTop.jfmod-titleE .jfmod-screen1 {
+    position: relative;
+    z-index: 1;
+    will-change: transform;
+}
+
 // Home's hero draws its text as soon as it is chosen; the backdrop fades in under it once loaded, and
 // the scrim stays, so the text reads the same before and after. In the light theme the room under it is the dark paper, so the
 // white text reads from the first frame (Home hero piece by piece, ip.6).

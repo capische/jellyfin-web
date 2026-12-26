@@ -40,8 +40,13 @@ interface Tree {
     /** The address the page opens at: at the press it is not the window's yet. */
     path: string;
     item?: BaseItemDto;
-    /** Over the page left behind until the view takes the page's own element (`host`) out of it. */
+    /**
+     * Over the page left behind until the route comes, then the page's view itself (`titleView`): nothing of the page moves, or the TV draws
+     * all of it again, 0.3 to 0.7 s with the remote dead (ip.31).
+     */
     frame: HTMLElement;
+    /** It is the route's view. */
+    routed?: boolean;
     host: HTMLElement;
     root: Root;
     /** The same for the page's whole life, so a new draw of it never takes the focus again. */
@@ -78,10 +83,8 @@ let first: First | undefined;
 let ahead: Tree | undefined;
 
 const ON = 'jfmod-titleFirstOn';
+const FRAME = 'jfmod-titleFirst';
 const AHEAD = 'jfmod-titleAhead';
-const MOVED = 'jfmod-titleMoved';
-/** As long as the episode names' own fade (`jfmod-epCaption`), which is over by then. */
-const MOVED_MS = 486;
 /** A press that opened nothing after all gives the page back. */
 const OPENS_MS = 1500;
 /** The longest the rest of the page waits for the picture, and the route for the item, φ⁻³ s. */
@@ -104,14 +107,17 @@ const pictureShown = async (tree: First) => {
 
 const opensHere = (id: string) => window.location.hash.startsWith('#/details') && compactId(new URLSearchParams(window.location.hash.split('?')[1]).get('id')) === id;
 
-/** The page's own classes give it the page's own place under the bar (`_runtime.scss`). */
-const plant = (id: string, type: string, client: ApiClient, path: string): Tree => {
-    const frame = document.createElement('div');
-    frame.className = 'jfmod-titleFirst jfmod-dsTitle';
+/** Where the views stand, so that a page's frame can become one. */
+const amongViews = () => document.querySelector('.mainAnimatedPages') ?? document.body;
+
+/** The page's own classes give it the page's own place under the bar (`_runtime.scss`). In its `view`, when that is there first. */
+const plant = (id: string, type: string, client: ApiClient, path: string, view?: HTMLElement): Tree => {
+    const frame = view ?? document.createElement('div');
+    frame.classList.add(FRAME, 'jfmod-dsTitle');
     const host = document.createElement('div');
     host.className = 'jfmod-dsTitleHost';
     frame.appendChild(host);
-    const tree: Tree = { id: compactId(id), type, client, path, frame, host, root: createRoot(host), calls: {
+    const tree: Tree = { id: compactId(id), type, client, path, frame, host, routed: !!view, root: createRoot(host), calls: {
         onControls: () => {
             tree.controls = true;
             if (tree.ahead) tree.ahead.ms ??= performance.now() - tree.ahead.start;
@@ -130,8 +136,13 @@ const plant = (id: string, type: string, client: ApiClient, path: string): Tree 
 };
 
 /** Not while the page's React, which can be what ends it, is rendering. */
-const fell = ({ frame, root }: Tree) => {
-    frame.remove();
+const fell = ({ frame, host, routed, root }: Tree) => {
+    if (routed) {
+        host.remove();
+        frame.classList.remove(FRAME);
+    } else {
+        frame.remove();
+    }
     setTimeout(() => root.unmount());
 };
 
@@ -302,27 +313,28 @@ const whole = ({ id, host, pressed, more }: First) => {
     openMore();
 };
 
+/** The route's new view for the address `url`: the frame of the page opening there, with what the view was made of, where it stands. */
+export const titleView = (view: HTMLElement, url: string) => {
+    const tree = first;
+    if (!tree || tree.routed || !tree.frame.isConnected || compactId(new URLSearchParams(url.split('?')[1]).get('id')) !== tree.id) return undefined;
+    const { frame } = tree;
+    tree.routed = true;
+    for (const { name, value } of Array.from(view.attributes)) if (name !== 'class') frame.setAttribute(name, value);
+    frame.classList.add(...Array.from(view.classList));
+    frame.append(...Array.from(view.childNodes));
+    return frame;
+};
+
 /** The route's view takes the opening title's page in, as it stands; its own element and how to end it. */
 export const takeTitleFirst = (view: HTMLElement, type: string, item?: BaseItemDto) => {
     const tree = first;
-    if (!tree || tree.taken || !item || compactId(item.Id) !== tree.id) return undefined;
+    if (!tree || tree.taken || tree.frame !== view || !item || compactId(item.Id) !== tree.id) return undefined;
     tree.taken = true;
     tree.type = type;
     tree.item = item;
-    const { host, frame, root } = tree;
-    const focused = document.activeElement;
-    // A moved element starts its animations again: the episodes' names, which stand already, are not faded in twice.
-    host.classList.add(MOVED);
-    setTimeout(() => host.classList.remove(MOVED), MOVED_MS);
+    const { host, root } = tree;
     giveTitleSlots(host, view);
-    // Moving an element also takes its scroll: the computer's episode row stands at the chosen one.
-    const row = host.querySelector('.jfmod-epFrame');
-    const scrolled = row?.scrollLeft;
-    view.appendChild(host);
-    frame.remove();
-    if (row && scrolled) row.scrollLeft = scrolled;
-    // And its focus: back in the same frame, so the ring never leaves the screen.
-    if (focused instanceof HTMLElement && host.contains(focused)) focusManager.focus(focused);
+    view.classList.remove(FRAME);
     flushSync(() => root.render(page(tree, view)));
     return { host, unmount: () => setTimeout(() => root.unmount()) };
 };
@@ -342,7 +354,7 @@ const readAgain = (item: BaseItemDto) => {
     return queryClient.refetchQueries({ type: 'active', stale: true, predicate: own }, { cancelRefetch: false });
 };
 
-const open = (id: string, type: string | null | undefined, client: ApiClient, path = window.location.hash) => {
+const open = (id: string, type: string | null | undefined, client: ApiClient, path = window.location.hash, view?: HTMLElement) => {
     const ready = ahead?.id === compactId(id) && ahead.type === type && ahead.path === path && ahead.client === client ? ahead : undefined;
     if (ready) ahead = undefined;
     endSelection();
@@ -354,7 +366,7 @@ const open = (id: string, type: string | null | undefined, client: ApiClient, pa
     }
     // One whose drawing is still under way is drawn at once instead, the head first.
     if (ready && !ready.host.firstChild) ready.ahead = undefined;
-    const tree = ready ?? plant(id, type!, client, path);
+    const tree = ready ?? plant(id, type!, client, path, view);
     asked = undefined;
     first = Object.assign(tree, { from: document.activeElement, timer: setTimeout(giveBack, OPENS_MS) });
     window.addEventListener('keydown', key, true);
@@ -365,7 +377,7 @@ const open = (id: string, type: string | null | undefined, client: ApiClient, pa
     document.body.classList.add(ON);
     tree.frame.classList.remove(AHEAD);
     tree.frame.removeAttribute('inert');
-    if (!tree.frame.isConnected) document.documentElement.appendChild(tree.frame);
+    if (!tree.frame.isConnected) amongViews().appendChild(tree.frame);
     const kept = keptTitle(client, id);
     openingKept(!!kept);
     openingAhead(tree.ahead && (tree.ahead.ms ?? 0));
@@ -418,16 +430,16 @@ onTitlePressed((id, type, client, read, path, go) => {
 });
 
 /** As the page comes: its first frame stands, unless the press has drawn it already. `type` when it is known before the item. */
-export const titleFirst = (id: string, type: string | null | undefined, client: ApiClient) => {
+export const titleFirst = (id: string, type: string | null | undefined, client: ApiClient, view: HTMLElement) => {
     if (first?.id !== compactId(id)) clearTitleFirst();
-    open(id, type, client);
+    open(id, type, client, undefined, view);
 };
 
 /** The item as read now (`changes` as `asked` in `keepTitle`): the first frame shows it; settled when the rest of the page may be built. */
-export const firstFrame = (client: ApiClient, item: BaseItemDto, changes: number) => {
+export const firstFrame = (client: ApiClient, item: BaseItemDto, changes: number, view: HTMLElement) => {
     if (!item.Id) return undefined;
     shareRead(client, item, changes);
-    titleFirst(item.Id, item.Type, client);
+    titleFirst(item.Id, item.Type, client, view);
     if (first) draw(item);
     return first?.painted;
 };
@@ -446,8 +458,8 @@ const buildRow = (tree: Tree) => {
 
 /**
  * The selected card's page, built out of sight in idle time and laid out in its place, so the press only shows it. One at a time, its
- * head and then its episode row; React draws each in slices a key press is served between. Outside the body, so nothing that looks for the page's controls there (the
- * remote's way from card to card) finds this one's.
+ * head and then its episode row; React draws each in slices a key press is served between. It is inert, so the remote's way from card to card
+ * does not find its controls (`focusManager.js`).
  */
 const build = (client: ApiClient, item: BaseItemDto, path: string) => {
     const id = compactId(item.Id);
@@ -460,7 +472,7 @@ const build = (client: ApiClient, item: BaseItemDto, path: string) => {
         tree.ahead = { start: performance.now() };
         tree.frame.classList.add(AHEAD);
         tree.frame.setAttribute('inert', '');
-        document.documentElement.appendChild(tree.frame);
+        amongViews().appendChild(tree.frame);
         startTransition(() => tree.root.render(page(tree)));
     });
 };

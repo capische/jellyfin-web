@@ -247,7 +247,7 @@ export default function initializeNativeEntryDetails(view, params) {
         // A movie's or a series' page stands at once as its first frame, the text and the picture where they are known (ip.12): the
         // type comes from the page's facts or the card it was opened from, else with the item. The rest is built once it is painted.
         const opening = known?.Type ?? openedType(params.id);
-        titleFirst(params.id, opening, client);
+        titleFirst(params.id, opening, client, view);
         opened = openingOf(params.id);
         const asked = libraryChanges();
         const fullItem = itemRead(client, userId, params.id).then(item => sameAsKept(client, item));
@@ -270,7 +270,7 @@ export default function initializeNativeEntryDetails(view, params) {
         };
         const read = fullItem.then(async fresh => {
             if (currentGeneration === generation && fresh) {
-                const painted = firstFrame(client, fresh, asked);
+                const painted = firstFrame(client, fresh, asked, view);
                 opened = openingOf(params.id);
                 await painted;
             }
