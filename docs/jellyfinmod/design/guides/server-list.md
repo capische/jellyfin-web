@@ -1,13 +1,13 @@
 # Server list (LG TV app)
 
 **Status:** approved by the user 2026-12-12 ("approve, implement and deploy to prod and add staging to the list"; launch-first approved 2026-12-12), with the
-proposal's defaults: the list opens at a real start of the app only (not on resume), and Add Server uses the two stock prompts.
+proposal's defaults; since 2026-12-26 it no longer opens at a start of the app. Add Server uses the two stock prompts.
 Built, not accepted: the C1 check is the acceptance step. Design: workspace `reviews/tv-server-picker/` (proposal, mockup,
 options and the hand-off emulation). The production branch carries the same list in the stock look
 (`components/tvServerList/tvServerList.ts`, `scripts/tvServerHandoff.ts`).
 
-Code: `shell/tvServerHandoff.ts` (first import of `src/jellyfinmod.jsx`: restores the app's shell after a switch, opens the
-list at a start), `shell/tvServerList.ts` (the list), `shell/tvServerSeam.ts` (the seam upstream's `Dashboard.selectServer`
+Code: `shell/tvServerHandoff.ts` (first import of `src/jellyfinmod.jsx`: restores the app's shell after a switch, 
+opens the list), `shell/tvServerList.ts` (the list), `shell/tvServerSeam.ts` (the seam upstream's `Dashboard.selectServer`
 calls), `design/serverList.scss`; the sheet's options `centered`, `focusId`, `className` and the items' `keepCase` and
 `className` in `design/ActionSheet.tsx` (`DesignSheetOptions`); a dialog button's `focus` and the dialog's `narrow` in `design/Dialogs.tsx`; the `dns`,
 `tv` and `plus` paths in `design/menuIcons.ts`.
@@ -16,13 +16,9 @@ calls), `design/serverList.scss`; the sheet's options `centered`, `focusId`, `cl
 
 - Only inside the LG TV app (the app's shell is present and names itself *Jellyfin for WebOS*). Browsers, phones and other
   clients keep upstream's Select Server.
-- At a real start of the app, when two or more servers are known: the list is the first thing seen. The page stays under a
-  dark cover (#101010, the remote inert) while it loads and while the list is open; the cover goes when the list closes
-  (user, 2026-12-12: "It needs to show server selection first"). A fresh install (no list saved yet) is covered too and
-  uncovers at once when the seeds in `config.json` (the bundle's own) and this server make fewer than two, or, when
-  `config.json` does not answer within 3 s, uncovers and goes on without the list for that start. The cover never outlasts 15 s once
-  the list begins to open, 60 s in all, or 3 s after the page loaded outside the TV app; a list that would come later stays
-  shut. Not after a switch, nor on a reload after one. Focus on the server picked last; the check on the server you are on.
+- Not at a start of the app (user, 2026-12-26: "no need to ask to choose a server anymore. Keep change server in the menu"):
+  the app opens the server it is set to start on (*Edit Servers*, *Change Startup Server*). The production branch's own copy
+  still asks at a start.
 - Always from Select Server (user menu), Change Server (sign-in page) and Sign Out, also with one server known; focus on this
   server. After Sign Out the sign-in page is underneath and the line *Signed out of <name>.* sits under the caption.
 

@@ -15,8 +15,6 @@
  * and is cleared as soon as it is read.
  */
 
-import { assetUrl } from 'utils/assetUrl';
-
 import { tvServerList } from './tvServerSeam';
 
 interface ShellData {
@@ -45,6 +43,7 @@ const APP_NAME = 'Jellyfin for WebOS';
 
 const inTvFrame = () => window !== window.top && /web0s|webos/i.test(navigator.userAgent);
 
+/** This page came by a switch (or a reload of one), not by a start of the app. */
 let switched = false;
 
 /*
@@ -182,8 +181,8 @@ export function handOff(address: string, list: unknown) {
     window.location.replace(address + '/web/');
 }
 
-const openList = (mode: 'launch' | 'select' | 'signout', showing?: () => boolean) => import('./tvServerList')
-    .then(module => module.showServerList(mode, showing))
+const openList = (mode: 'select' | 'signout') => import('./tvServerList')
+    .then(module => module.showServerList(mode, !switched))
     .catch(err => console.warn('[tvServerList] the list could not open', err));
 
 // Select Server, Change Server and Sign Out (`Dashboard.selectServer`) open the list inside the TV app.
@@ -192,116 +191,3 @@ tvServerList.open = mode => {
     void openList(mode === 'signout' ? 'signout' : 'select');
     return true;
 };
-
-/** How long a start waits for the list once it begins to open it, and for the app at all. */
-const OPEN_MS = 15000;
-const START_MS = 60000;
-
-/** How many servers `config.json`'s `tvServers` and this one make: the list a fresh install is seeded with.
- * Null when `config.json` did not answer in time. */
-function seededCount(): Promise<number | null> {
-    return new Promise(resolve => {
-        setTimeout(() => resolve(null), 3000);
-        fetch(assetUrl('config.json'), { cache: 'no-store' })
-            .then(response => response.json())
-            .then((config: { tvServers?: { address?: string }[] }) => {
-                const origins = new Set([window.location.origin]);
-                (config.tvServers || []).forEach(seed => {
-                    const typed = String(seed.address || '').trim();
-                    try {
-                        // eslint-disable-next-line sonarjs/no-clear-text-protocols
-                        origins.add(new URL(/^https?:\/\//i.test(typed) ? typed : 'http://' + typed).origin);
-                    } catch {
-                        // Not an address; the list skips it too.
-                    }
-                });
-                resolve(origins.size);
-            })
-            .catch(() => resolve(null));
-    });
-}
-
-/* At a real start of the app the list is the first thing seen: when the list already knows two or
- * more servers, or none is saved yet in the TV app (a fresh install, seeded from `config.json`),
- * the page stays covered (and the remote does nothing under it) until the list is up; the cover
- * goes when the list closes, since the list is a centred menu over the dimmed page, not a full
- * screen. A fresh install uncovers as soon as its seeds
- * make fewer than two servers. The cover never outlasts its deadlines: 15 s once the list begins to
- * open, 60 s in all, 3 s after the page loaded outside the TV app; a list that comes after that stays
- * shut. A page that arrived by a switch (or a reload of one) is not a start. */
-if (!switched && window !== window.top) {
-    let saved = 0;
-    try {
-        saved = (JSON.parse(localStorage.getItem(LIST_KEY) || 'null') as StoredList | null)?.servers?.length || 0;
-    } catch {
-        saved = 0;
-    }
-    const fresh = saved === 0 && inTvFrame();
-    let cover: HTMLElement | null = null;
-    const swallow = (event: KeyboardEvent) => {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-    };
-    const uncover = () => {
-        if (!cover) return;
-        cover.remove();
-        cover = null;
-        window.removeEventListener('keydown', swallow, true);
-    };
-    let listUp = false;
-    let gaveUp = false;
-    const giveUp = () => {
-        if (listUp) return;
-        gaveUp = true;
-        uncover();
-    };
-    if (saved >= 2 || fresh) {
-        cover = document.createElement('div');
-        cover.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:999997;background:#101010';
-        document.documentElement.appendChild(cover);
-        window.addEventListener('keydown', swallow, true);
-    }
-    if (fresh) {
-        void seededCount().then(count => {
-            // Unknown: this start goes on without the list rather than show it late over the page.
-            if (count === null) giveUp();
-            else if (count < 2) uncover();
-        });
-    }
-    setTimeout(giveUp, START_MS);
-    let since = 0;
-    let outside = 0;
-    const tick = () => {
-        if (gaveUp) return;
-        const complete = document.readyState === 'complete';
-        outside = complete && !isTvApp() ? (outside || Date.now()) : 0;
-        const ready = isTvApp() && complete
-            && !!document.activeElement && document.activeElement !== document.body
-            && !document.querySelector('.dialogContainer .opened');
-        since = ready ? (since || Date.now()) : 0;
-        if (outside && Date.now() - outside >= 3000) {
-            giveUp();
-        } else if (since && Date.now() - since >= 600) {
-            // The remote works again once the list is up; the cover goes when the list closes, or when it does not open in time.
-            setTimeout(giveUp, OPEN_MS);
-            const opened = setInterval(() => {
-                // Only the list's own sheet counts: it says so (listUp) right before it shows.
-                if (listUp && document.querySelector('.dialogContainer .opened')) {
-                    clearInterval(opened);
-                    window.removeEventListener('keydown', swallow, true);
-                }
-            }, 50);
-            void openList('launch', () => {
-                if (gaveUp) return false;
-                listUp = true;
-                return true;
-            }).finally(() => {
-                clearInterval(opened);
-                uncover();
-            });
-        } else {
-            setTimeout(tick, 300);
-        }
-    };
-    setTimeout(tick, 300);
-}
