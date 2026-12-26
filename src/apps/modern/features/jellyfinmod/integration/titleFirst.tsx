@@ -20,7 +20,7 @@ import { takeAfter } from '../hooks/useEntries';
 import { rowSeriesId } from '../design/SeriesEpisodes';
 import { giveTitleSlots, TitlePage } from '../design/TitlePage';
 import { knownWithoutFile } from './cardGetRelease';
-import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingAhead, openingKept, openingMark, openingStep, PAGE_LAID_OUT, PAGE_WHOLE } from './openingLog';
+import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingAhead, openingKept, openingMark, openingStep, PAGE_WHOLE, PRESS_DRAWS } from './openingLog';
 import { libraryChanges } from './libraryChanges';
 import { holdStockRead } from './sharedItemRead';
 import { compactId, onTitlePressed } from './titleOpening';
@@ -163,11 +163,7 @@ const draw = (item?: BaseItemDto) => {
         tree.item = item;
         // Asked before the page is built, which takes longer than an answer.
         if (item && !tree.ahead && !tree.painted) void readAround(client, item, tree.path);
-        // The page behind takes its own layout first, so a stall says which of the two it is in (`openingLog.ts`, TV only).
-        if (layoutManager.tv && item && !tree.painted) {
-            host.getBoundingClientRect();
-            openingMark(PAGE_LAID_OUT, id);
-        }
+        if (item && !tree.painted) openingMark(PRESS_DRAWS, id);
         flushSync(() => tree.root.render(page(tree)));
     }
     if (!item || tree.painted) return;

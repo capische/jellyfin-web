@@ -27,6 +27,8 @@ const TITLE_PAGE = 'title page ';
 
 /** A long animation frame (Chromium 123 and later), which names the scripts that held it; not in TypeScript's own types yet. */
 interface LongFrame extends PerformanceEntry {
+    /** When its drawing began, and in that the style and the layout; 0 when it drew nothing. */
+    renderStart: number; styleAndLayoutStart: number;
     scripts: (PerformanceEntry & { invoker: string; sourceURL: string; sourceFunctionName: string; sourceCharPosition: number; forcedStyleAndLayoutDuration: number })[];
 }
 const LONG_FRAME = 'long-animation-frame';
@@ -68,7 +70,7 @@ const TITLE_DRAWN = 'title drawn';
 export const FIRST_TEXT = 'first frame, title and text';
 export const FIRST_PICTURE = 'first frame, picture';
 /** The steps of the press itself, before that frame can be painted. */
-export const PAGE_LAID_OUT = 'press: the page behind laid out';
+export const PRESS_DRAWS = 'press: first frame begun';
 export const FIRST_BUILT = 'press: first frame built and laid out';
 /** The page has all its parts (ip.23: from the press on it is one page, and the last of them come in its place). */
 export const PAGE_WHOLE = 'page whole';
@@ -114,6 +116,19 @@ const requestLines = (start: number, end: number) => {
     return [`Slowest of ${entries.length} requests (${entries.find(entry => entry.nextHopProtocol)?.nextHopProtocol ?? 'cached'})`,
         row(['start', 'queued', 'wait', 'load', 'total']), ...slowest];
 };
+
+/**
+ * What each long frame in a stall went on (ip.30): in scripts, in style, layout and paint, and the rest, in which the main thread waited (for
+ * the drawing of the frame before, say, which the graphics chip does).
+ */
+const frameLines = (frames: LongFrame[], start: number, at: number, length: number) => frames
+    .filter(frame => frame.startTime < at + length && frame.startTime + frame.duration > at)
+    .map(({ startTime, duration, styleAndLayoutStart, scripts }) => {
+        const script = scripts.reduce((sum, { duration: ms }) => sum + ms, 0);
+        const drawn = styleAndLayoutStart ? startTime + duration - styleAndLayoutStart : 0;
+        return row([Math.round(startTime - start), Math.round(duration)])
+            + `  frame: scripts ${Math.round(script)}, style, layout and paint ${Math.round(drawn)}, other ${Math.round(Math.max(0, duration - script - drawn))}`;
+    });
 
 /** The scripts that held the main thread longest during a stall: when, how long, forced layout, and where they are in the bundle. */
 const scriptLines = (frames: LongFrame[], start: number, at: number, length: number) => frames.flatMap(frame => frame.scripts)
@@ -172,7 +187,7 @@ const finish = (why?: string) => {
         ...[...opening.steps].map(([name, [ms, runs]]) => row([Math.round(ms), runs]) + '  ' + name),
         `Main thread stalls over ${STALL_MS} ms${opening.observer ? ', each with its longest scripts (start, length, forced layout)' : ''}`,
         ...(stalls.length ? stalls.flatMap(([at, length]) => [row([Math.round(at - start)]) + `  for ${Math.round(length)} ms`,
-            ...scriptLines(opening.frames, start, at, length)]) : ['   none']),
+            ...frameLines(opening.frames, start, at, length), ...scriptLines(opening.frames, start, at, length)]) : ['   none']),
         ...requestLines(start, end)
     ].join('\n');
     client.ajax({ type: 'POST', url: client.getUrl('ClientLog/Document'), data: text, contentType: 'text/plain' }).catch(() => undefined);
