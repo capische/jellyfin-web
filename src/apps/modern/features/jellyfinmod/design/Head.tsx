@@ -70,12 +70,16 @@ const Hero: FC<{ art?: string; blur?: string; poster?: string; name: ReactNode; 
     const loaded = useLoaded(ground, !!fade);
     const late = useLate(ground, !!fade && !loaded);
     const blurred = late && art && !loaded ? blur : undefined;
+    // On the TV the blurred copy is the ground for good: a live 40 px blur of the whole backdrop costs its graphics chip about as much as
+    // the rest of the page (ip.30). A picture without a BlurHash keeps the live one.
+    const flat = useContext(DesignContext) === 'tv' && art ? blur : undefined;
+    const under = flat ?? blurred;
     let state = fade ? ' jfmod-heroFade' : '';
     if (fade && loaded) state += ' jfmod-heroIn';
     return <div className={'ground onart jfmod-hero' + (art ? '' : ' jfmod-heroPlain') + state}>
         <div className='jfmod-heroArt'>
-            {blurred && <div className='jfmod-heroBlurGround' style={{ backgroundImage: `url("${blurred}")` }} />}
-            <div className='art' style={ground ? { backgroundImage: `url("${ground}")` } : undefined} />
+            {under && <div className='jfmod-heroBlurGround' style={{ backgroundImage: `url("${under}")` }} />}
+            {!flat && <div className='art' style={ground ? { backgroundImage: `url("${ground}")` } : undefined} />}
             {blurred && <div className='jfmod-heroBox jfmod-heroBlur'>
                 <div className='jfmod-heroPic' style={{ backgroundImage: `url("${blurred}")` }} /></div>}
             {art && <div className='jfmod-heroBox'><div className='jfmod-heroPic' style={{ backgroundImage: `url("${art}")` }} /></div>}
