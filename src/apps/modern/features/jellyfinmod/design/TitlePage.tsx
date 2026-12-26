@@ -30,7 +30,7 @@ import { Button } from './Controls';
 import { DownloadMark } from './StateMark';
 import { TitleRow as Section } from './TitleRow';
 import { TrackField, ChooseRow } from './TrackField';
-import { hasEpisodeRow, itemFacts, itemText, readSections, readTitle, runTitleCommand, type TitleCard, type TitleCommand, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
+import { hasEpisodeRow, itemFacts, itemText, readSections, readTitle, runTitleCommand, titleShows, type TitleCard, type TitleCommand, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
 import { itemCommands, shareUserData, shownSource, TITLE_OWN_USERDATA, type OwnUserData, type RowCommands } from './titleCommands';
 import { useViewShown } from '../components/NativeEntryDetails';
 import { followEpisode } from '../integration/followEpisode';
@@ -1244,6 +1244,12 @@ const touchesSections = (records: MutationRecord[]) => records.some(record => {
         .some(node => node instanceof Element && (node.matches(SECTIONS) || !!node.querySelector(SECTIONS)));
 });
 
+/** Whether anything but those rows changed: the head is read again only then (ip.30). */
+const touchesHead = (records: MutationRecord[]) => records.some(record => {
+    const target = record.target instanceof Element ? record.target : record.target.parentElement;
+    return !target?.closest(SECTIONS);
+});
+
 interface FootState {
     dirty: boolean; deferred: boolean; held: boolean; timer: number | undefined;
     /** The rows last read, and the rows the page shows: a transition read but not drawn yet is drawn at once by a key. */
@@ -1469,12 +1475,19 @@ const FileInStep: FC<{ view: HTMLElement; series: SeriesModel }> = ({ view, seri
     const id = useEpisodeSource(series).source?.Id;
     useEffect(() => {
         const select = view.querySelector<HTMLSelectElement>('.selectSource');
-        const option = Array.from(select?.options ?? []).find(candidate => sameItemId(candidate.value, id));
-        if (!select || !option || option.selected) return;
-        select.value = option.value;
-        select.dispatchEvent(new Event('change'));
-    // On every draw of the page: upstream fills its select in its own time.
-    });
+        if (!select) return;
+        const step = () => {
+            const option = Array.from(select.options).find(candidate => sameItemId(candidate.value, id));
+            if (!option || option.selected) return;
+            select.value = option.value;
+            select.dispatchEvent(new Event('change'));
+        };
+        step();
+        // Upstream fills its select in its own time, and again.
+        const filled = new MutationObserver(step);
+        filled.observe(select, { childList: true });
+        return () => filled.disconnect();
+    }, [view, id]);
     return null;
 };
 
@@ -1603,9 +1616,18 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     useLayoutEffect(() => {
         if (!here) return;
         const state = foot.current;
-        const read = (rows: boolean) => {
+        let last = '';
+        // `changed`: the page itself was told of a change, which is drawn whatever the hidden page shows.
+        const readHead = (changed: boolean) => {
+            const next = openingStep('hidden head read', () => readTitle(view, shownItem.current, false));
+            const shows = titleShows(view, next);
+            if (!changed && shows === last) return;
+            last = shows;
+            setModel(next);
+        };
+        const read = (rows: boolean, head = true, changed = true) => {
             state.dirty ||= rows;
-            setModel(readTitle(view, shownItem.current, false));
+            if (head) readHead(changed);
             if (!state.dirty) return;
             if (!state.deferred) {
                 state.dirty = false;
@@ -1618,13 +1640,18 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
         // changed. It read the whole page, every card, and drew the page again on each step (29 times opening a series, ip.14).
         let frame = 0;
         let rows = false;
+        let head = false;
+        let told = false;
         const observer = new MutationObserver(records => {
             rows ||= touchesSections(records);
+            head ||= touchesHead(records);
+            // The view's own marks are read as the page draws, too.
+            told ||= records.some(record => record.target === view);
             frame ||= requestAnimationFrame(() => {
                 frame = 0;
-                const changed = rows;
-                rows = false;
-                read(changed);
+                const [changed, heads, marks] = [rows, head, told];
+                rows = head = told = false;
+                read(changed, heads, marks);
             });
         });
         const source = view.querySelector('.detailPageWrapperContainer');

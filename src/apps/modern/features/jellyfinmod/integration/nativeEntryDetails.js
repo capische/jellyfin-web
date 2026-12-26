@@ -311,7 +311,11 @@ export default function initializeNativeEntryDetails(view, params) {
         if (redesignedPage(item?.Type)) watchUserData();
         if (ratedOf(item).id !== ratedOf(early).id) askRatings(item);
         if (item?.SeriesId && (item.Type === 'Season' || partOf(item))) seriesEntry(item);
-        if (!partOf(item) && !seasonsInRow(view, item ?? {})) prefetchNativeChildren(api, userId, params.id, item ?? {});
+        if (!partOf(item)) {
+            fullItem.then(full => {
+                if (currentGeneration === generation && !seasonsInRow(view, full)) prefetchNativeChildren(api, userId, params.id, item ?? {});
+            }, () => undefined);
+        }
         // Shuffle stays in the header only for shows watched in any order; elsewhere it moves into More (P1.FU12).
         undoShuffle = moveShuffle(view, item, client);
         mountItem(item, user, client, api, target);
