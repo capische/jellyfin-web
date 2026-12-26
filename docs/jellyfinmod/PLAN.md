@@ -3657,6 +3657,24 @@ fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run:
 
 **ip.29, ratings and episodes with the page, 2026-12-26: built (not accepted), first look on staging.** Five reports from the G2. Ratings: a page built ahead still drew their shape and swapped the values in after 0.2 s (CPU 4x); they are in the first frame now. Episodes: read after 0.2 s and drawn after 0.63 s (6x, OK pressed at once), with the route's work; drawn after 0.25 s now. The picture darkened by up to 30 % as the ratings came: the head's plate widened under them; it keeps its width. A season chosen in the TV's list slides the row to its first episode. Home's More Info had the focus but no ring. Web only. Matrix (Home's opening, the title pages, the season list, Back from six pages): Chromium TV 1920 and 1280, computer, tablet, phone, dark and light, and Chrome TV, computer and phone; it covers ip.27 and ip.28 too. Seen, not new: a movie page is wider than the window at 820 and 1440 px on a computer. Codex review waits.
 
+**ip.30, Grok's eleven speed suggestions, 2026-12-26: built (not accepted), first look on staging.** The user: "Go implement all of suggestions. 11, but keep logs". Grok 4.7 reviewed the web code (workspace `reviews/grok-1226`); each suggestion was checked first.
+
+| # | Suggestion | Done |
+|---|---|---|
+| 1 | The hidden page during an opening | Its rows are built after the page stands; season cards not at all. Next Up stays: it is a row of the page |
+| 2 | Re-reading the hidden page | Only when something else than its rows changed, and the same head draws nothing |
+| 3 | The diagnostic layout read | Gone. The TV's log stays, and says what each stall went on: scripts, style with layout and paint, other |
+| 4 | The live blur | The TV's ground is the BlurHash |
+| 5 | The plugin's title answer | Without the overview and credits of the episodes Jellyfin has |
+| 6 | Fifty backdrops | One held; the others in the browser's cache |
+| 7 | The row's light | **No change:** it stands still but at the row's end, where its shades must move with it; `will-change` only while moving would hitch on the first press |
+| 8 | The episode list's fields | Its stills only: 78 → 53 KB for 40 episodes, 586 → 438 KB for 337 |
+| 9 | Home's arrows | **No change:** measured 3 to 15 ms to the focus and 5 to 20 ms of scrolling at 6x; the change proposed would stop the page's glide |
+| 10 | Styles before Home | The dashboard's and Live TV's come after it, about 8 KB of 550: little |
+| 11 | Old lists | Let go after 5 minutes, and not stored: what the start reads back went from 1027 to 255 KB after one show |
+
+Seen, not built: `hls.js` (620 KB) is read at every start though only the player uses it (upstream's `htmlMediaHelper.js`), and the start asks for over a hundred files.
+
 **ip.26, the TV's episode row as Spotlight, 2026-12-24: built (not accepted), gate 2 run; no code review yet.** Web `perf/one-tree`; the user chose it from three designs
 (`reviews/episode-row`). Equal cards slide under a light that stands still; `design/guides/title-pages.md`. About 470 lines of script motion are gone. Bundled Chromium on
 staging's data, 1920 and 1280: single, quick and held presses both ways, the row's end, the season list. At 6× no frame over 34 ms; at 20× the longest gap of a press is

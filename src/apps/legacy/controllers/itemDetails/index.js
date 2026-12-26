@@ -54,6 +54,7 @@ import 'elements/emby-select/emby-select';
 
 import 'styles/scrollstyles.scss';
 import { sharedItemRead } from 'apps/modern/features/jellyfinmod/integration/sharedItemRead';
+import { afterTitle, isOwnTitle, seasonsInRow, titleItem } from 'apps/modern/features/jellyfinmod/integration/afterTitle';
 import { mayHaveLivePrograms, sharedSeasons } from 'apps/modern/features/jellyfinmod/hooks/useEntries';
 
 /** Item types that use a list view for their children. */
@@ -562,6 +563,8 @@ function reloadFromItem(instance, page, params, item, user, keepArtwork) {
 
     libraryMenu.setTitle('');
     unmount(instance);
+    // JellyfinMod (ip.30): the rows under a title page the mod draws are built after it (`afterTitle`).
+    titleItem(page, item);
 
     // JellyfinMod: a version switch keeps the drawn artwork (the versions of a title share it), so the cover does not flicker.
     if (!keepArtwork) {
@@ -853,24 +856,26 @@ function setInitialCollapsibleState(page, item, apiClient, context, user) {
             page.querySelector('#childrenCollapsible').classList.add('hide');
         }
 
-        renderChildren(page, item);
+        if (!seasonsInRow(page, item)) renderChildren(page, item);
     } else {
         page.querySelector('#listChildrenCollapsible').classList.add('hide');
         page.querySelector('#childrenCollapsible').classList.add('hide');
     }
 
     if (item.Type == 'Series') {
-        renderSeriesSchedule(page, item);
-        renderNextUp(page, item, user);
+        afterTitle(page, item, () => {
+            renderSeriesSchedule(page, item);
+            renderNextUp(page, item, user);
+        });
     } else {
         page.querySelector('.nextUpSection').classList.add('hide');
     }
 
-    renderScenes(page, item);
+    afterTitle(page, item, () => renderScenes(page, item));
 
     if (item.SpecialFeatureCount > 0) {
         page.querySelector('#specialsCollapsible').classList.remove('hide');
-        renderSpecials(page, item, user);
+        afterTitle(page, item, () => renderSpecials(page, item, user));
     } else {
         page.querySelector('#specialsCollapsible').classList.add('hide');
     }
@@ -904,12 +909,14 @@ function setInitialCollapsibleState(page, item, apiClient, context, user) {
         }
     });
 
-    renderCast(page, item, cast);
-    renderGuestCast(page, item, guestCast);
+    // A movie's cast is in its first screen.
+    if (item.Type === BaseItemKind.Movie) renderCast(page, item, cast);
+    else afterTitle(page, item, () => renderCast(page, item, cast));
+    afterTitle(page, item, () => renderGuestCast(page, item, guestCast));
 
     if (item.PartCount && item.PartCount > 1) {
         page.querySelector('#additionalPartsCollapsible').classList.remove('hide');
-        renderAdditionalParts(page, item, user);
+        afterTitle(page, item, () => renderAdditionalParts(page, item, user));
     } else {
         page.querySelector('#additionalPartsCollapsible').classList.add('hide');
     }
@@ -953,7 +960,8 @@ function renderOverview(page, item) {
 
                 // Detect if we have overflow of text. Based on this StackOverflow answer
                 // https://stackoverflow.com/a/35157976
-                if (Math.abs(overviewElemnt.scrollHeight - overviewElemnt.offsetHeight) > 2) {
+                // JellyfinMod (ip.30): not of a copy that is never seen, which lays the whole page out.
+                if (!isOwnTitle(page, item) && Math.abs(overviewElemnt.scrollHeight - overviewElemnt.offsetHeight) > 2) {
                     expandButton.classList.remove('hide');
                 } else {
                     expandButton.classList.add('hide');
@@ -1041,8 +1049,10 @@ function renderDetails(page, instance, item, apiClient, context) {
         }
     }
 
-    renderItemCollections(page, item, apiClient, context);
-    renderSimilarItems(page, item, context);
+    afterTitle(page, item, () => {
+        renderItemCollections(page, item, apiClient, context);
+        renderSimilarItems(page, item, context);
+    });
     renderMoreFromSeason(page, item, apiClient);
     renderMoreFromArtist(page, item, apiClient);
     renderChannelGuide(page, apiClient, item);

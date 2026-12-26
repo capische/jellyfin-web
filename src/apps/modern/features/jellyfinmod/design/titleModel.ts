@@ -334,6 +334,11 @@ export const readTitle = (view: HTMLElement, item?: BaseItemDto, withSections = 
         sections: withSections ? readSections(view) : [] };
 };
 
+/** What a title model shows, and the files its hidden selects hold: the same again changes nothing on the page. */
+export const titleShows = (view: HTMLElement, model: ReturnType<typeof readTitle>) => JSON.stringify([model,
+    Array.from(view.querySelectorAll<HTMLSelectElement>('.trackSelections select')).map(select => [select.value, select.options.length])],
+(_, value: unknown) => (value instanceof HTMLElement ? commandKey(value) : value));
+
 /** Native handlers receive the real painted opener; custom-element toggles keep their original element/state. */
 export const runTitleCommand = (view: HTMLElement, command: TitleCommand, opener: HTMLElement) => {
     if (command.disabled) return;

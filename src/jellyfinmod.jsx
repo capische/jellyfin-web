@@ -67,9 +67,6 @@ import '@/scripts/screensavermanager';
 
 // Import site styles
 import '@/styles/site.scss';
-import '@/styles/livetv.scss';
-import '@/styles/dashboard.scss';
-import '@/styles/detailtable.scss';
 import '@/styles/librarybrowser.scss';
 
 let root;
@@ -161,6 +158,13 @@ build: ${__JF_BUILD_VERSION__}`);
     // Enable navigation controls
     keyboardNavigation.enable();
     autoFocuser.enable();
+
+    // The dashboard's and Live TV's styles, which nothing of Home's uses, once it is under way (index.ts has them before it; ip.30)
+    await Promise.all([
+        import('@/styles/livetv.scss'),
+        import('@/styles/dashboard.scss'),
+        import('@/styles/detailtable.scss')
+    ]);
 }
 
 async function loadFonts() {

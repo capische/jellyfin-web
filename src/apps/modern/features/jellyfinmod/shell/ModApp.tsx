@@ -1,4 +1,5 @@
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
+import { defaultShouldDehydrateQuery, type Query } from '@tanstack/react-query';
 import { PersistQueryClientProvider, type PersistedClient, type Persister } from '@tanstack/react-query-persist-client';
 import { createStore } from 'idb-keyval';
 import React from 'react';
@@ -150,6 +151,14 @@ const quietPersister: Persister = {
     }
 };
 
+/**
+ * Whole shows are not stored with the rest: the TV read them all back as the app started, before Home (0.64 s of its start on the G2), and
+ * a card at rest reads its show again anyway (ip.30).
+ */
+const NOT_STORED = ['SeriesEpisodes', 'EntryDetail', 'CoveredEpisodeFiles', 'EpisodeItem'];
+const storedAcrossStarts = (query: Query) => defaultShouldDehydrateQuery(query)
+    && !(query.queryKey[0] === 'JellyfinMod' && NOT_STORED.includes(query.queryKey[3] as string));
+
 window.addEventListener('keydown', () => {
     lastKey = performance.now();
 }, true);
@@ -163,7 +172,8 @@ const ModApp = () => (
         client={queryClient}
         persistOptions={{
             buster: __JF_BUILD_VERSION__,
-            persister: quietPersister
+            persister: quietPersister,
+            dehydrateOptions: { shouldDehydrateQuery: storedAcrossStarts }
         }}
     >
         <ApiProvider>

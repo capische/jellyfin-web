@@ -869,8 +869,9 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
             <LibraryUndo entryId={entry.id} view={view} />
             <SeriesSection detail={detail.data} />
             <SeasonTotal view={view} entryId={detail.data.entry.id} season={null} />
-            <MissingSeasonCards api={api} userId={userId} serverId={serverId} view={view} seriesItemId={itemId} detail={detail.data}
-                canAcquire={canAcquire} onChanged={refreshAfterPlayed} />
+            {/* None beside the row of its episodes, whose list has the seasons (ds.t14). */}
+            {!detail.data.episodes.length && <MissingSeasonCards api={api} userId={userId} serverId={serverId} view={view} seriesItemId={itemId} detail={detail.data}
+                canAcquire={canAcquire} onChanged={refreshAfterPlayed} />}
         </>;
     }
 

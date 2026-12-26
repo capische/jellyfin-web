@@ -34,9 +34,9 @@ const SELECTED_MS = 382;
 /** How long until its page is built from that: φ⁻¹ s, more than a steady step from card to card, which the building would hold up. */
 const BUILD_MS = 618;
 
-/** The image element holds the picture's compressed bytes in the browser's memory; it is decoded only where it is drawn. */
-interface Kept { item: BaseItemDto; picture?: HTMLImageElement }
-const kept = new Map<string, Kept>();
+const kept = new Map<string, { item: BaseItemDto }>();
+/** The backdrop of the title last selected or opened, ready to draw. The others' stay in the browser's own cache (ip.30). */
+let picture: HTMLImageElement | undefined;
 let owner = '';
 
 const ownerOf = (client: ApiClient) => client.serverId() + '|' + client.getCurrentUserId();
@@ -44,6 +44,7 @@ const ownerOf = (client: ApiClient) => client.serverId() + '|' + client.getCurre
 const own = (client: ApiClient) => {
     if (ownerOf(client) === owner) return;
     kept.clear();
+    picture = undefined;
     owner = ownerOf(client);
 };
 
@@ -57,14 +58,13 @@ export const keepTitle = (client: ApiClient, item: BaseItemDto, asked = libraryC
     own(client);
     const id = compactId(item.Id);
     const art = titleArt(client, item);
-    let picture = kept.get(id)?.picture;
     if (art && picture?.src !== art) {
         picture = new Image();
         picture.src = art;
     }
     // Last in the map is the most recent.
     kept.delete(id);
-    kept.set(id, { item, picture: art ? picture : undefined });
+    kept.set(id, { item });
     if (kept.size > LIMIT) kept.delete(kept.keys().next().value!);
     // The head's words and the backdrop's blurred copy, so the press does neither work.
     itemText(item);
@@ -123,7 +123,7 @@ const buildAhead = async (client: ApiClient, id: string, path: string) => {
     const rested = new Promise(resolve => {
         setTimeout(resolve, selectedAt + BUILD_MS - performance.now());
     });
-    await Promise.all([readAround(client, item, path), rested, kept.get(compactId(id))?.picture?.decode().catch(() => undefined)]);
+    await Promise.all([readAround(client, item, path), rested, titleArt(client, item) && picture?.decode().catch(() => undefined)]);
     // None when the library has changed meanwhile: the title is read again, and built from that.
     const now = keptTitle(client, id);
     if (selected === id && now) page?.build(client, now, path);
