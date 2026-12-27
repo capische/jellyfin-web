@@ -322,7 +322,9 @@ const useRowLayout = (box: React.RefObject<HTMLElement>, row: () => Element | nu
         if (layout.gone && node.contains(document.activeElement)) return;
         rowNode.current = target;
         stopWatch.current?.();
-        const before = target?.getBoundingClientRect().height ?? 0;
+        // The focus of another page (Home, under a title page being built) is moved by nothing here.
+        const guarded = !!previous && !!target?.closest('.jfds, .page')?.contains(document.activeElement) && focusIsPast(target);
+        const before = guarded ? target?.getBoundingClientRect().height ?? 0 : 0;
         const put = (next: RowLayout) => {
             node.style.minWidth = next.minWidth;
             node.style.setProperty('--jfmod-ratingsReserve', next.minWidth);
@@ -335,7 +337,7 @@ const useRowLayout = (box: React.RefObject<HTMLElement>, row: () => Element | nu
         };
         const moved = () => Math.abs((target?.getBoundingClientRect().height ?? 0) - before) > 0.5;
         put(layout);
-        if (previous && target && focusIsPast(target) && moved()) {
+        if (guarded && target && moved()) {
             // Refused while focus sits below. With nothing to show (an empty or failed answer, ratings turned off) the group is
             // gone (nothing left to focus) and the row keeps the height it had: the stock marks come back at once and Play does
             // not move. Otherwise the layout on screen stays. Either way what is on screen is recorded, so a later change
@@ -411,12 +413,16 @@ interface Reserve {
  * never give way. A change of the ticked sources (the user's own choice, read after the server's default) decides again only
  * while focus is not past the row or on the group, so nothing is decided again under a focused control.
  */
+/** The TV's rows are all as wide, so the first title's measure is every title's: each one laid the whole page out again. */
+const tvReserves = new Map<string, Reserve>();
+
 const useReserve = (box: React.RefObject<HTMLElement>, row: () => Element | null, sources: RatingSource[], ownStar: boolean) => {
     const inlineTicked = STAND_IN.filter(rating => sources.includes(rating.source));
     const fallback = !inlineTicked.length && sources.length > 0;
     const standInList = fallback ? FALLBACK_STAND_INS.filter(rating => sources.includes(rating.source)) : inlineTicked;
     const standInKey = fallback ? FALLBACK_KEY : standInList.map(rating => rating.source).join(',');
-    const [reserved, setReserved] = useState<Reserve | null>(null);
+    const tvKey = layoutManager.tv && !ownStar ? standInKey + '|' + window.innerWidth : undefined;
+    const [reserved, setReserved] = useState<Reserve | null>(() => (tvKey && tvReserves.get(tvKey)) || null);
     const measuring = reserved === null || (reserved.ticked !== standInKey && !focusIsPast(box.current) && !box.current?.contains(document.activeElement));
     useLayoutEffect(() => {
         const node = box.current;
@@ -446,10 +452,13 @@ const useReserve = (box: React.RefObject<HTMLElement>, row: () => Element | null
         node.style.minWidth = was.minWidth;
         node.style.display = was.display;
         if (!ownStar) markRow(target, was.star, was.critic);
-        setReserved({ ticked: standInKey, sources: fits.sources, em: fits.em, fullEm });
+        const now = { ticked: standInKey, sources: fits.sources, em: fits.em, fullEm };
+        // A group on a line of its own, in the font it stays in.
+        if (tvKey && node.closest('.jfmod-metaRatings') && document.fonts.status === 'loaded') tvReserves.set(tvKey, now);
+        setReserved(now);
     // `row` reads the current node.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [box, measuring, standInKey, ownStar]);
+    }, [box, measuring, standInKey, ownStar, tvKey]);
     const settled = reserved !== null && !measuring ? reserved : null;
     return {
         // While measuring, every ticked stand-in; after, only those the row has room for.
@@ -550,7 +559,8 @@ const RatingsGroup: FC<RatingsGroupProps> = ({ ratings, sources, ready, wanted, 
     const standIn = measuring || !inline.length;
     const label = inline.length ? 'Ratings: ' + inline.map(ratingName).join(', ') + '. More ratings' : undefined;
     const { open, enter, leave } = popup;
-    const popupWidth = popupWidthOf(box.current, reserved, standInKey);
+    // The TV's popup has its own width: asking for the font's size here would lay the page out in the middle of drawing it.
+    const popupWidth = tv ? null : popupWidthOf(box.current, reserved, standInKey);
     if (design) {
         return <DesignRatings href={href} onClick={onClick} resolvedSources={resolvedSources} tv={tv} fullWidth={popupWidth ?? undefined} box={box} button={button} popup={popup} standIn={standIn} stack={standInKey === FALLBACK_KEY} label={label} id={popupId}
             standInList={standInList} inline={inline} enabled={enabled} onBlur={onBlur} fetching={!!fetching && !standIn} waiting={wanted === true && shown === null} own={title?.communityRating} />;

@@ -37,6 +37,8 @@ interface StoredList {
 
 const PREFIX = 'jellyfinTvServerList:';
 const SHELL_KEY = 'tvServerList.shell';
+/** The app's shell as it was at the last start, in this server's own localStorage. */
+const LAST_SHELL_KEY = 'tvServerList.lastShell';
 /** This server's copy of the list, in its own localStorage. */
 export const LIST_KEY = 'tvServerList';
 const APP_NAME = 'Jellyfin for WebOS';
@@ -172,6 +174,34 @@ if (inTvFrame()) {
 export function isTvApp() {
     const win = window as unknown as { AppInfo?: { appName?: string } };
     return !!window.NativeShell && !!win.AppInfo && win.AppInfo.appName === APP_NAME;
+}
+
+/**
+ * The app injects its shell only once the page has been parsed, after the page's own scripts have run: started on this server, the page
+ * called itself Jellyfin Web, without the TV's screen and sound abilities, Select Server or Exit (2026-12-26). So each start keeps the
+ * shell and the next one begins with it; the app's own takes its place when it comes. The first start of all begins again once.
+ */
+if (inTvFrame()) {
+    const began = !!window.NativeShell;
+    let kept: string | null = null;
+    try {
+        kept = localStorage.getItem(LAST_SHELL_KEY);
+        if (kept && !began) restore(JSON.parse(kept) as ShellData);
+    } catch (err) {
+        console.warn('[tvServerList] the last shell could not be restored', err);
+    }
+    window.addEventListener('load', () => setTimeout(() => {
+        if (!isTvApp()) return;
+        const { AppInfo, DeviceInfo } = window as unknown as ShellData;
+        const now = JSON.stringify({ AppInfo, DeviceInfo });
+        if (now === kept) return;
+        try {
+            localStorage.setItem(LAST_SHELL_KEY, now);
+        } catch {
+            return;
+        }
+        if (!began && !kept) window.location.reload();
+    }));
 }
 
 /** Leaves for another server (an origin, no trailing slash), carrying the app's shell and the list. Never carries a token. */

@@ -96,9 +96,10 @@ const useTightRow = (trigger: React.RefObject<HTMLElement>, active: boolean) => 
         const boxes = segs().map(seg => seg.getBoundingClientRect());
         row.classList.toggle('jfmod-tight', boxes.some(box => box.top >= boxes[0].bottom - 1));
     };
-    fit();
-    // eslint-disable-next-line compat/compat -- Chromium 79 supports ResizeObserver; older engines keep the resize fallback.
+    // Its first call comes before the paint and after the frame's own layout, so nothing is laid out for it alone (`afterLayout.ts`).
+    // eslint-disable-next-line compat/compat -- Chromium 79 supports ResizeObserver; older engines measure now and on resize.
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    if (!observer) fit();
     for (const node of [row, ...segs()]) observer?.observe(node);
     window.addEventListener('resize', fit);
     return () => {

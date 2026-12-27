@@ -61,6 +61,14 @@ html.jfmod-chrome.jfmod-chromePlayer.layout-tv .skip-button { margin-right: $b2;
 
     .tline .startTimeText { flex: 1 1 auto; }
 
+    // Their line is there before the first time is: the bar moved up as it came.
+    .tline .tt.hide {
+        display: block !important;
+        visibility: hidden;
+    }
+
+    .tline .tt:empty::before { content: '\00a0'; }
+
     .tline .track {
         order: -1;
         flex: 1 1 100%;

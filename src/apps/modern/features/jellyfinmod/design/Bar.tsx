@@ -7,6 +7,7 @@ import { SyncPlayUserAccessType } from '@jellyfin/sdk/lib/generated-client/model
 import { useApi } from 'hooks/useApi';
 import { useUserViews } from 'hooks/api/useUserViews';
 import { useWebConfig } from 'hooks/useWebConfig';
+import layoutManager from 'components/layoutManager';
 import { appRouter } from 'components/router/appRouter';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { pluginManager } from 'components/pluginManager';
@@ -197,8 +198,9 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
         layout.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
         const scroll = (event: Event) => {
             const target = event.target;
-            // A row or strip scrolled sideways (its scrollTop stays 0) says nothing about the page, so only what can scroll down counts.
-            if (target instanceof Element && (target.scrollHeight <= target.clientHeight || target.closest('.pmenu, .rowx, .MuiPopover-root, .vlist'))) return;
+            // A row or strip scrolled sideways (its scrollTop stays 0) says nothing about the page, so only what can scroll down counts. On the
+            // TV the window alone scrolls a page, and asking a row there would lay the page out on every press.
+            if (target instanceof Element && (layoutManager.tv || target.scrollHeight <= target.clientHeight || target.closest('.pmenu, .rowx, .MuiPopover-root, .vlist'))) return;
             setScrolled((target instanceof Element ? target.scrollTop : window.scrollY) > 0);
         };
         document.addEventListener('scroll', scroll, true);

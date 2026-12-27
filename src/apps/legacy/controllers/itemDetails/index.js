@@ -1304,7 +1304,7 @@ function renderSimilarItems(page, item, context) {
             const similarContent = similarCollapsible.querySelector('.similarContent');
             similarContent.innerHTML = html;
             imageLoader.lazyChildren(similarContent);
-        });
+        }).finally(() => similarCollapsible.setAttribute('data-jfmod-answered', '')); // JellyfinMod: About waits for it.
     }
 }
 

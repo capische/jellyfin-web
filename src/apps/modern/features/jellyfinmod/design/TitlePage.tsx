@@ -9,7 +9,6 @@ import { appHost } from 'components/apphost';
 import globalize from 'lib/globalize';
 import layoutManager from 'components/layoutManager';
 import { AppFeature } from 'constants/appFeature';
-import ResizeObserver from 'resize-observer-polyfill';
 import { hasRatedLink, nativeRatingTitle } from '../utils/ratingLinks';
 import { entryDetailQuery, entryIdQuery } from '../hooks/useEntries';
 import NativeRatingsLine from '../components/NativeRatingsLine';
@@ -45,6 +44,7 @@ import { formatBytes } from '../constants/queue';
 import { rememberCommandOpener } from '../integration/commandOpener';
 import { deviceMediaSource } from '../integration/deviceSource';
 import { openingStep } from '../integration/openingLog';
+import { afterLayout } from '../utils/afterLayout';
 import { PLAYBACK_FAILED, type PlaybackFailure } from '../integration/playbackStart';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
 import { titleStands } from '../integration/afterTitle';
@@ -131,12 +131,11 @@ export const Clamp: FC<{ lines: number; className?: string; computer?: boolean; 
     useLayoutEffect(() => {
         const node = text.current;
         if (!clamps || open || !node) return;
-        const measure = () => setCut(node.scrollHeight > node.clientHeight + 1);
-        openingStep('more', measure);
-        const observer = new ResizeObserver(measure);
-        observer.observe(node);
-        return () => observer.disconnect();
-    }, [clamps, open, children]);
+        return afterLayout(node, () => {
+            const now = openingStep('more', () => node.scrollHeight > node.clientHeight + 1);
+            if (now !== cut) flushSync(() => setCut(now));
+        });
+    }, [clamps, open, children, cut]);
     // An open text folds again when the window's width or its words change (a rotated tablet, new metadata), so it is measured
     // afresh and a text that now fits loses "less" too (Codex review of ds.t14, P3). The window's width, not the text's, so the
     // page scrollbar that opening may bring does not fold it straight back.
@@ -1550,12 +1549,23 @@ const TrackLine: FC<TrackLineProps> = ({ view, type, item, model, series, shapes
     </div>}
 </>;
 
+/** Something of it was watched: Trakt has very likely told of it, and its line under the buttons is kept from the start on the TV. */
+const traktClass = (late?: string, item?: BaseItemDto) => {
+    const { Played, PlayCount, PlayedPercentage, LastPlayedDate } = item?.UserData ?? {};
+    return [late, (Played || PlayCount || PlayedPercentage || LastPlayedDate) && 'jfmod-traktHold'].filter(Boolean).join(' ') || undefined;
+};
+
+/** On the TV About comes with More Like This, whose place it had at the foot of the screen until that answered. */
+const lastRowIn = (view: HTMLElement, type: string) => !layoutManager.tv || !['Movie', 'Series'].includes(type)
+    || view.querySelector('#similarCollapsible')?.hasAttribute('data-jfmod-answered') !== false;
+
 /** The rows under the head, or a movie's cast's shapes until the page is whole. */
 const Foot: FC<{ view: HTMLElement; type: string; waiting: boolean; ready: boolean; redesign: boolean; sections: Sections; series: SeriesModel; model: TitleModel; page?: BaseItemDto; item?: BaseItemDto }> = ({ view, type, waiting, ready, redesign, sections, series, model, page, item }) => {
-    if (waiting && !hasEpisodeRow(type)) return <CastPlaceholder />;
+    // Before the title's words are known their height is not either, and the shapes would move down with them.
+    if (waiting && !hasEpisodeRow(type)) return item ? <CastPlaceholder /> : null;
     if (!ready) return null;
     return <><FootRows view={view} sections={sections} series={series} item={page} strip={!redesign} />
-        {redesign && item && <AboutFoot view={view} model={model} item={item} series={series} />}</>;
+        {redesign && item && lastRowIn(view, type) && <AboutFoot view={view} model={model} item={item} series={series} />}</>;
 };
 
 /** An episode Jellyfin has no item for has no actions, but its main button, as any (Play of a combined file, Download, its air date). */
@@ -1807,7 +1817,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
                 downloading={!!underWayWord(series, episode, rowModel.downloadKind)}>{episode && settled && <FileInStep view={view} series={series} />}</TrackLine>
             <Slot view={view} name='download' className={late} />
             {!redesign && reading}
-            <Slot view={view} name='augment' className={late} />
+            <Slot view={view} name='augment' className={traktClass(late, environment.item)} />
         </Head></Screen1>
         {environment.item && <HeadRatings view={view} item={environment.item} part={part && redesign} />}
         <div className={'plain titlefoot' + (footReady ? '' : ' jfmod-footWait')}><Slot view={view} name='sections' />

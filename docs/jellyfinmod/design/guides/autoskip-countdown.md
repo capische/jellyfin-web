@@ -8,7 +8,7 @@ should be the same or used golden ratio", chose "Same as controls"), then Small 
 Upstream's per-user *Settings › Playback › Media Segment Actions* keeps its three choices; **Skip** now counts down 5 s before
 it skips, **Ask to Skip** is the plain [Skip button](skip-button.md) as before, **None** is off. Intro, Recap (pr.8, the user
 2026-12-16: TheIntroDB's recap times, which the plugin stores as Recap segments) and Outro default to Skip (a saved choice
-stands); a recap counts down as *Skipping Recap* and a cancel leaves *Skip Recap*. When the episode's English (or untagged)
+stands; kept under the mod's own key since ip.36, so choices the stock interface saved at the same address do not count); a recap counts down as *Skipping Recap* and a cancel leaves *Skip Recap*. When the episode's English (or untagged)
 text subtitles say "Previously on" from 15 s before the recap to its end, it reads *Skipping Previously On* and a cancel leaves
 *Skip Previously On* (idb.r1, the user 2026-12-18: "show what it says, 'Previously on' or 'Recap'"; built, not accepted). The
 plugin answers that on demand (`/JellyfinMod/IntroDb/Items/{id}/Recap`); a recap's countdown waits up to 1.5 s for it and

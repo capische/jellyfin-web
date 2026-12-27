@@ -1,6 +1,7 @@
 import type { MediaSegmentDto } from '@jellyfin/sdk/lib/generated-client/models/media-segment-dto';
 import { MediaSegmentType } from '@jellyfin/sdk/lib/generated-client/models/media-segment-type';
 import { MediaType } from '@jellyfin/sdk/lib/generated-client/models/media-type';
+import { isPastSegment } from 'apps/legacy/features/playback/utils/mediaSegments';
 
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
@@ -71,9 +72,10 @@ let card: { segment: MediaSegmentDto; slot: HTMLElement; stop: () => void; count
 interface Offer {
     segment: MediaSegmentDto;
     inside: () => boolean;
+    passed: () => boolean;
     label: () => string;
     skip: () => void;
-    /** Skipped: not offered again until playback has left the segment, which the seek takes a moment to do. */
+    /** Skipped: not offered again until playback goes on past the segment, or before it. A TV reports the place it left once more after the seek. */
     leaving: boolean;
 }
 const offers = new Map<MediaSegmentDto, Offer>();
@@ -152,8 +154,8 @@ const addSkipButton = (slot: HTMLElement, offer: Offer) => {
 const dueOffer = () => {
     let due: Offer | undefined;
     offers.forEach(offer => {
-        if (!offer.inside()) offer.leaving = false;
-        else if (!offer.leaving) due ??= offer;
+        if (offer.leaving && offer.passed()) offer.leaving = false;
+        if (!offer.leaving && offer.inside()) due ??= offer;
     });
     return card?.counting ? undefined : due;
 };
@@ -442,6 +444,7 @@ export function countDownToSkip(playbackManager: PlaybackManager, player: Player
     const offer: Offer = offers.get(segment) ?? {
         segment,
         inside,
+        passed: () => isPastSegment(segment, playbackManager.currentTime(player) * TICKS_PER_MILLISECOND),
         label: () => globalize.translate('MediaSegmentSkipPrompt', segmentName(segment)),
         skip: () => {
             offer.leaving = true;
