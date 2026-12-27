@@ -75,6 +75,8 @@ interface First extends Tree {
     pressed?: boolean;
     /** The arrow pressed last, which moved nothing yet (the page had no keys, or not the part it leads to): pressed again when that can be. */
     arrow?: KeyboardEvent;
+    /** The page takes the keys itself (`hasKeys`), from then on. */
+    keyed?: boolean;
     /** Back was pressed before the router had its address. */
     leaving?: boolean;
     /** More was pressed: it opens once the page is whole, with the page's own items (ip.17). */
@@ -141,7 +143,8 @@ const plant = (id: string, type: string, client: ApiClient, path: string, view?:
 const fell = ({ frame, host, routed, root }: Tree) => {
     if (routed) {
         host.remove();
-        frame.classList.remove(FRAME);
+        // The view's own words show again: a title that is gone says so there.
+        frame.classList.remove(FRAME, 'jfmod-dsTitle');
     } else {
         frame.remove();
     }
@@ -244,24 +247,46 @@ const backOnceHere = async (tree: First) => {
 /** A dialog one of the head's controls opened (Watched's confirmation): the keys and the focus are its own. */
 const dialogOpen = () => !!document.querySelector('.dialogContainer > .opened');
 
-/** The page has its view, and its row if it gets one: the keys are its own, before its last parts are in (ip.33). */
-const hasKeys = (tree: First) => !!tree.taken && (!!tree.rows || !hasEpisodeRow(tree.type));
+/**
+ * The page has its view, its buttons and its row's cards if it gets one, and the focus: the keys are its own from then on, before its
+ * last parts are in (ip.33). Asked of the page itself: what React was told to draw may not be there yet.
+ */
+const hasKeys = (tree: First) => {
+    const { host } = tree;
+    tree.keyed ||= !!tree.taken && !!host.querySelector('.actbar button') && host.contains(document.activeElement)
+        && (!hasEpisodeRow(tree.type) || !!host.querySelector('.jfmod-epRow .cell[data-key]'));
+    return tree.keyed;
+};
+/** A kept arrow is pressed again in the frame the page can take it. */
+const pressWhenKeyed = (tree: First) => {
+    if (first !== tree || !tree.arrow) return;
+    if (hasKeys(tree)) pressAgain(tree);
+    else requestAnimationFrame(() => pressWhenKeyed(tree));
+};
 const keepArrow = (tree: First, event: KeyboardEvent) => {
-    if (!event.repeat && getKeyName(event) !== 'Enter') tree.arrow = event;
+    if (event.repeat || getKeyName(event) === 'Enter') return;
+    const waiting = !!tree.arrow;
+    tree.arrow = event;
+    if (!waiting) pressWhenKeyed(tree);
 };
 /** One the page takes itself is kept only when it has moved nothing. */
 const watchArrow = (tree: First, event: KeyboardEvent) => {
     const at = document.activeElement;
     tree.arrow = undefined;
     setTimeout(() => {
-        if (first === tree && document.activeElement === at) keepArrow(tree, event);
+        if (first === tree && document.activeElement === at && !event.repeat && getKeyName(event) !== 'Enter') tree.arrow = event;
     });
 };
-const pressAgain = (tree: First) => {
+/** An arrow is pressed again on what has the focus. A page that has not placed its focus yet is given the time an opening gets, unless another key comes first. */
+const pressAgain = (tree: First, until = performance.now() + OPENS_MS) => {
     const event = tree.arrow;
-    tree.arrow = undefined;
     const from = document.activeElement;
-    if (!event || !from || !tree.host.contains(from)) return;
+    if (!event || !from || !opensHere(tree.id)) return;
+    if (!tree.host.contains(from)) {
+        if (from === document.body && performance.now() < until) requestAnimationFrame(() => pressAgain(tree, until));
+        return;
+    }
+    tree.arrow = undefined;
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- upstream's key names are found by it on a TV.
     from.dispatchEvent(new KeyboardEvent('keydown', { key: event.key, code: event.code, keyCode: event.keyCode, bubbles: true, cancelable: true }));
 };
@@ -316,8 +341,14 @@ export function clearTitleFirst() {
     window.removeEventListener('hashchange', leave);
     document.removeEventListener('viewbeforeshow', leave);
     document.body.classList.remove(ON);
-    if (ended.taken) pressAgain(ended);
-    else fell(ended);
+    if (!ended.taken) {
+        fell(ended);
+    } else if (ended.arrow) {
+        window.addEventListener('keydown', () => {
+            ended.arrow = undefined;
+        }, { capture: true, once: true });
+        pressAgain(ended);
+    }
 }
 
 /** The page whose More was pressed before it was whole. */
@@ -367,7 +398,6 @@ export const takeTitleFirst = (view: HTMLElement, type: string, item?: BaseItemD
     view.classList.remove(FRAME);
     // It stands already: React draws the rest of it in slices, and a key is served between them (ip.33).
     startTransition(() => root.render(page(tree, view)));
-    if (hasKeys(tree)) pressAgain(tree);
     return { host, unmount: () => setTimeout(() => root.unmount()) };
 };
 

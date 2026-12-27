@@ -18,7 +18,12 @@ const titles = new WeakMap<HTMLElement, Title>();
 const whenIdle = (run: () => void) => (window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 500 }) : window.setTimeout(run));
 
 /** A visit of a title page begins in this view (`nativeEntryDetails.js`): the stock interface's pages have none, and wait for nothing. */
-export const titleBegins = (view: HTMLElement) => titles.set(view, { stands: false, waiting: [] });
+export const titleBegins = (view: HTMLElement) => {
+    const title = titles.get(view);
+    // Back to a page left before it stood: the rows upstream has left to build are still to come.
+    if (title) title.stands = false;
+    else titles.set(view, { stands: false, waiting: [] });
+};
 
 export const titleStands = (view: HTMLElement) => {
     const title = titles.get(view);
