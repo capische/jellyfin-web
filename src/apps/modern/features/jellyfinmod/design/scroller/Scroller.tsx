@@ -10,6 +10,7 @@ import dom from 'utils/dom';
 import browser from 'scripts/browser';
 import focusManager from 'components/focusManager';
 import ScrollerFactory from 'lib/scroller';
+import { rowGlide } from '../../utils/rowGlide';
 import ScrollButtons from './ScrollButtons';
 import 'elements/emby-scroller/emby-scroller.scss';
 
@@ -131,11 +132,11 @@ const Scroller: FC<PropsWithChildren<ScrollerProps>> = ({
         });
     }, [getScrollPosition, getScrollSize, getScrollWidth]);
 
-    const initCenterFocus = useCallback((elem: HTMLElement, scrollerInstance: ScrollerFactory) => {
+    const initCenterFocus = useCallback((elem: HTMLElement, center: (card: HTMLElement) => void) => {
         dom.addEventListener(elem, 'focus', function (e: FocusEvent) {
             const focused = focusManager.focusableParent(e.target);
             if (focused) {
-                scrollerInstance.toCenter(focused, false);
+                center(focused);
             }
         }, {
             capture: true,
@@ -191,13 +192,18 @@ const Scroller: FC<PropsWithChildren<ScrollerProps>> = ({
         scrollerFactoryRef.current.init();
         scrollerFactoryRef.current.reload();
         // JellyfinMod: the legacy element's position methods on the frame, so Home can put a row back where it was on Back.
+        // On the TV a row slides on the compositor (rowGlide.ts); its position is still the frame's own scrolling.
+        const glide = layoutManager.tv && isCenterFocusEnabled && isHorizontalEnabled ? rowGlide(frame, getScrollSlider()) : undefined;
         Object.assign(frame, {
             getScrollPosition: () => scrollerFactoryRef.current?.getScrollPosition() ?? 0,
-            scrollToPosition: (pos: number, immediate?: boolean) => scrollerFactoryRef.current?.slideTo(pos, immediate, undefined)
+            scrollToPosition: (pos: number, immediate?: boolean) => {
+                glide?.stop();
+                scrollerFactoryRef.current?.slideTo(pos, immediate, undefined);
+            }
         });
 
         if (layoutManager.tv && isCenterFocusEnabled) {
-            initCenterFocus(frame, scrollerFactoryRef.current);
+            initCenterFocus(frame, glide?.center ?? (card => scrollerFactoryRef.current?.toCenter(card, false)));
         }
 
         let sliderObserver: MutationObserver | undefined;
@@ -218,6 +224,7 @@ const Scroller: FC<PropsWithChildren<ScrollerProps>> = ({
 
         return () => {
             sliderObserver?.disconnect();
+            glide?.destroy();
 
             if (scrollerFactoryRef.current) {
                 scrollerFactoryRef.current.destroy();
