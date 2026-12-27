@@ -1,4 +1,5 @@
 import type { BaseItemDto, UserItemDataDto } from '@jellyfin/sdk/lib/generated-client';
+import type { Api } from '@jellyfin/sdk/lib/api';
 import type { ApiClient } from 'jellyfin-apiclient';
 import layoutManager from 'components/layoutManager';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -12,7 +13,7 @@ import { queryClient } from 'utils/query/queryClient';
 import { prefetchNativeEntry } from '../hooks/useEntries';
 import { sameItemId } from '../constants/versions';
 import { redesignedPage } from '../design/Root';
-import { episodeItemQuery, prefetchSeries, rowSeriesId } from '../design/SeriesEpisodes';
+import { episodeItemQuery, firstStills, prefetchSeries, rowSeriesId } from '../design/SeriesEpisodes';
 import { languageNamesQuery } from '../design/TitlePage';
 import { backdropBlur } from '../design/imageReveal';
 import { shownSource } from '../design/titleCommands';
@@ -44,6 +45,7 @@ const ownerOf = (client: ApiClient) => client.serverId() + '|' + client.getCurre
 const own = (client: ApiClient) => {
     if (ownerOf(client) === owner) return;
     kept.clear();
+    readyTitles.clear();
     picture = undefined;
     owner = ownerOf(client);
 };
@@ -123,6 +125,11 @@ export const onTitleSelected = (build: NonNullable<typeof page>['build'], drop: 
 const buildAhead = async (client: ApiClient, id: string, path: string) => {
     const item = keptTitle(client, id);
     if (!item) return;
+    // The TV builds none: laying out and drawing a page under Home held the next press up, 0.2 to 0.8 s on the G2 (2026-12-27).
+    if (layoutManager.tv) {
+        await readAround(client, item, path);
+        return;
+    }
     const rested = new Promise(resolve => {
         setTimeout(resolve, selectedAt + BUILD_MS - performance.now());
     });
@@ -149,41 +156,83 @@ const preload = async (client: ApiClient, id: string, path: string) => {
     if (selected === id) await buildAhead(client, id, path);
 };
 
-/** How many titles near the selected card are read after it: about a row of posters. */
-const NEAR = 8;
-
-/** The other titles on the screen, nearest first, each with the address its card opens. */
-const nearTo = (card: HTMLElement) => {
-    const from = card.getBoundingClientRect();
+/**
+ * The titles on the screen and on the next one, to the right and below, each with the address its card opens: the screen's first, then by
+ * how far they are from the focus.
+ */
+const titlesAround = (origin: HTMLElement) => {
+    const from = origin.getBoundingClientRect();
+    const { innerWidth: width, innerHeight: height } = window;
     const found = new Map<string, { path: string; far: number }>();
-    for (const other of card.closest('.page')?.querySelectorAll<HTMLElement>('[data-id][data-type]') ?? []) {
-        const box = other.getBoundingClientRect();
-        const seen = box.width && box.right > 0 && box.left < window.innerWidth && box.bottom > 0 && box.top < window.innerHeight;
-        const id = seen && ['Movie', 'Series', 'Season', 'Episode'].includes(other.getAttribute('data-type')!) ? opensTitle(other, other) : null;
-        const far = Math.hypot(box.left - from.left, box.top - from.top);
-        if (id && id !== selected && far < (found.get(id)?.far ?? Infinity)) found.set(id, { path: opensPath(other, other), far });
+    for (const card of origin.closest('.page')?.querySelectorAll<HTMLElement>('[data-id][data-type]') ?? []) {
+        const box = card.getBoundingClientRect();
+        const near = box.width && box.right > 0 && box.left < 2 * width && box.bottom > 0 && box.top < 2 * height;
+        const id = near && ['Movie', 'Series', 'Season', 'Episode'].includes(card.getAttribute('data-type')!) ? opensTitle(card, card) : null;
+        const screens = box.left >= width || box.top >= height ? width + height : 0;
+        const far = screens + Math.hypot(box.left - from.left, box.top - from.top);
+        if (id && far < (found.get(id)?.far ?? Infinity)) found.set(id, { path: opensPath(card, card), far });
     }
-    return [...found].sort(([, a], [, b]) => a.far - b.far).slice(0, NEAR);
+    return [...found].sort(([, a], [, b]) => a.far - b.far);
 };
 
+const idle = () => new Promise<void>(resolve => {
+    if (window.requestIdleCallback) window.requestIdleCallback(() => resolve());
+    else setTimeout(resolve);
+});
+
+/** A backdrop into the browser's own cache, not decoded; given up when the remote moves. */
+const fetchPicture = (src: string, signal: AbortSignal) => new Promise<void>(resolve => {
+    const image = new Image();
+    const end = () => {
+        image.onload = image.onerror = null;
+        if (signal.aborted) image.src = '';
+        resolve();
+    };
+    image.onload = image.onerror = end;
+    signal.addEventListener('abort', end, { once: true });
+    image.src = src;
+});
+
+/** What a kept title's page needs besides its item, its picture and its row's first stills. */
+const readTitle = async (client: ApiClient, api: Api, id: string, path: string, signal: AbortSignal) => {
+    const item = keptTitle(client, id);
+    if (!item) return;
+    await readAround(client, item, path);
+    await idle();
+    const stills = item.Type === 'Movie' ? [] : firstStills(api, client.getCurrentUserId(), item, path);
+    for (const src of [titleArt(client, item), ...stills]) if (src && !signal.aborted) await fetchPicture(src, signal);
+};
+
+/** What was read around a title, by id and address, since the library last changed: not asked again. */
+const readyTitles = new Set<string>();
+
 /**
- * The titles around the card that rests (ip.31), one at a time, so an OK pressed the moment another is reached draws its page from what is
- * held, its ratings and episodes with it. Ends when the remote moves on: the next card that rests goes on from there. What is held already
- * is not read again, and events keep it current as they do the selected one's.
+ * Reads the titles on the screen and the next one ahead (ip.37, the user 2026-12-27: "You know what will be show and you can load what's on
+ * the screen, during scrolling you preload the next page always but TV should not jitter, cancel request if moving too fast"). One title
+ * at a time, each step when the browser is idle, so a press is never behind them; the next move ends it, and the next rest goes on. Data
+ * only: nothing is built or drawn. What is held is kept current by events (`watchChanges`).
  */
-const readNear = async (client: ApiClient, id: string, card: HTMLElement) => {
-    for (const [near, { path }] of nearTo(card)) {
-        const asked = ownerOf(client);
-        const changes = libraryChanges();
-        const known = keptTitle(client, near);
-        const item = known ?? await client.getItem(client.getCurrentUserId(), near);
-        if (selected !== id || ownerOf(client) !== asked || libraryChanges() !== changes) return;
-        if (!known) {
-            shareRead(client, item);
-            keepTitle(client, item, changes, false);
+const readScreen = async (client: ApiClient, origin: HTMLElement, signal: AbortSignal) => {
+    const api = ServerConnections.getApi(client.serverId());
+    if (!api) return;
+    const userId = client.getCurrentUserId();
+    const asked = ownerOf(client);
+    const changes = libraryChanges();
+    const over = () => signal.aborted || document.activeElement !== origin || ownerOf(client) !== asked || libraryChanges() !== changes;
+    for (const [id, { path }] of titlesAround(origin)) {
+        if (readyTitles.has(id + path)) continue;
+        await idle();
+        if (over()) return;
+        if (!keptTitle(client, id)) {
+            const { data } = await api.axiosInstance.get<BaseItemDto>(`${api.basePath}/Users/${userId}/Items/${id}`, { signal, headers: { Authorization: api.authorizationHeader } });
+            await idle();
+            if (over()) return;
+            shareRead(client, data);
+            keepTitle(client, data, changes, false);
         }
-        await readAround(client, item, path);
-        if (selected !== id) return;
+        await readTitle(client, api, id, path, signal);
+        if (over()) return;
+        readyTitles.add(id + path);
     }
 };
 
@@ -193,10 +242,25 @@ const readNear = async (client: ApiClient, id: string, card: HTMLElement) => {
  */
 let watching = '';
 let unwatch: (() => void) | undefined;
-type Changed = Map<string, UserItemDataDto>;
+type Changed = Map<string, (own?: UserItemDataDto) => UserItemDataDto>;
 const withUserData = (item: BaseItemDto, changed: Changed) => {
-    const userData = changed.get(compactId(item.Id));
-    return userData ? { ...item, UserData: userData } : item;
+    const change = changed.get(compactId(item.Id));
+    return change ? { ...item, UserData: change(item.UserData) } : item;
+};
+/** Written into everything held of these titles: the kept ones, the series episodes and the episodes' files. This server's and this user's only. */
+const writeUserData = (api: Api, userId: string, changed: Changed) => {
+    for (const [id, entry] of kept) if (changed.has(id)) entry.item = withUserData(entry.item, changed);
+    const mine = ['JellyfinMod', api.basePath, userId];
+    const lists = ['SeriesEpisodes', 'CoveredEpisodeFiles'].flatMap(surface => queryClient.getQueryCache().findAll({ queryKey: [...mine, surface] }));
+    for (const query of lists) {
+        const episodes = query.state.data as BaseItemDto[] | undefined;
+        if (episodes?.some(episode => changed.has(compactId(episode.Id)))) queryClient.setQueryData(query.queryKey, episodes.map(episode => withUserData(episode, changed)));
+    }
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: [...mine, 'EpisodeItem'],
+        predicate: candidate => changed.has(compactId(String(candidate.queryKey[4]))) })) {
+        const episode = query.state.data as BaseItemDto | undefined;
+        if (episode) queryClient.setQueryData(query.queryKey, withUserData(episode, changed));
+    }
 };
 function watchChanges(client: ApiClient) {
     if (watching === owner) return;
@@ -205,31 +269,39 @@ function watchChanges(client: ApiClient) {
     const api = ServerConnections.getApi(client.serverId());
     unwatch = api?.subscribe([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
         if (compactId(Data?.UserId) !== compactId(client.getCurrentUserId())) return;
-        const changed: Changed = new Map((Data?.UserDataList ?? []).map(userData => [compactId(userData.ItemId), userData]));
-        for (const [id, entry] of kept) if (changed.has(id)) entry.item = withUserData(entry.item, changed);
-        // This server's and this user's only: another's answers stay their own.
-        const mine = ['JellyfinMod', api.basePath, client.getCurrentUserId()];
-        const lists = ['SeriesEpisodes', 'CoveredEpisodeFiles'].flatMap(surface => queryClient.getQueryCache().findAll({ queryKey: [...mine, surface] }));
-        for (const query of lists) {
-            const episodes = query.state.data as BaseItemDto[] | undefined;
-            if (episodes?.some(episode => changed.has(compactId(episode.Id)))) queryClient.setQueryData(query.queryKey, episodes.map(episode => withUserData(episode, changed)));
-        }
-        for (const query of queryClient.getQueryCache().findAll({ queryKey: [...mine, 'EpisodeItem'],
-            predicate: candidate => changed.has(compactId(String(candidate.queryKey[4]))) })) {
-            const episode = query.state.data as BaseItemDto | undefined;
-            if (episode) queryClient.setQueryData(query.queryKey, withUserData(episode, changed));
-        }
+        writeUserData(api, client.getCurrentUserId(), new Map((Data?.UserDataList ?? []).map(userData => [compactId(userData.ItemId), () => userData])));
     });
 }
+
+/**
+ * Where playback stopped, before the server has it: Back shows Home, and the title's page, with that position in the first frame (ip.37). The
+ * server's own answer comes after it and is what stays. Returns whether there was a position to write.
+ */
+export const writePlayed = (api: Api, userId: string, item?: { Id?: string | null; RunTimeTicks?: number | null } | null, ticks?: number | null) => {
+    if (!item?.Id || !item.RunTimeTicks || !ticks) return false;
+    const id = compactId(item.Id);
+    const changed: Changed = new Map([[id, before => ({ ...before, PlaybackPositionTicks: ticks, PlayedPercentage: 100 * ticks / item.RunTimeTicks!,
+        LastPlayedDate: new Date().toISOString() } as UserItemDataDto)]]);
+    writeUserData(api, userId, changed);
+    // The row is newest first.
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: ['JellyfinMod', api.basePath, userId, 'ContinueWatching', 'Server'] })) {
+        const row = query.state.data as BaseItemDto[] | undefined;
+        const played = row?.find(entry => compactId(entry.Id) === id);
+        if (row && played) queryClient.setQueryData(query.queryKey, [withUserData(played, changed), ...row.filter(entry => entry !== played)]);
+    }
+    return true;
+};
 
 let selected: string | null = null;
 /** Reads the selected title ahead, once its card has rested. */
 let readSelected: (() => void) | undefined;
 let selectedAt = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let screen: AbortController | undefined;
 /** Nothing is selected any more, or the press has come: the page reads for itself. */
 export const endSelection = () => {
     clearTimeout(timer);
+    screen?.abort();
     selected = null;
     readSelected = undefined;
     page?.drop();
@@ -239,17 +311,21 @@ const select = (target: EventTarget | null) => {
     const card = target instanceof Element ? target.closest<HTMLElement>('[data-id][data-type]') : null;
     // The title a press on this card would open; a person's page has no first frame.
     const id = card && card.getAttribute('data-type') !== 'Person' ? opensTitle(target as Element, card) ?? opensTitle(card, card) : null;
-    if (id === selected) return;
+    if (id && id === selected) return;
     endSelection();
     const serverId = card?.getAttribute('data-serverid');
     const client = serverId ? ServerConnections.getApiClient(serverId) : ServerConnections.currentApiClient();
-    if (!id || !client?.getCurrentUserId()) return;
+    // On the TV a rest anywhere on Home, its hero's buttons too, reads the screen ahead.
+    const origin = layoutManager.tv && target instanceof HTMLElement && (id || target.closest('.homePage')) ? target : undefined;
+    if (!(id || origin) || !client?.getCurrentUserId()) return;
     selected = id;
     selectedAt = performance.now();
-    const path = opensPath(target as Element, card!);
+    const path = id ? opensPath(target as Element, card!) : '';
+    // eslint-disable-next-line compat/compat -- the TV only: webOS 6 is Chromium 79, which has it.
+    const { signal } = screen = new AbortController();
     timer = setTimeout(() => {
         readSelected = () => {
-            preload(client, id, path).then(() => (layoutManager.tv && selected === id ? readNear(client, id, card!) : undefined)).catch(() => undefined);
+            (id ? preload(client, id, path) : Promise.resolve()).then(() => (origin && !signal.aborted ? readScreen(client, origin, signal) : undefined)).catch(() => undefined);
         };
         readSelected();
     }, SELECTED_MS);
@@ -259,6 +335,7 @@ const select = (target: EventTarget | null) => {
 // selected is read again.
 onLibraryChange(() => {
     kept.clear();
+    readyTitles.clear();
     page?.drop();
     readSelected?.();
 });

@@ -17,7 +17,7 @@ import { queryClient } from 'utils/query/queryClient';
 import { redesignedPage } from '../design/Root';
 import { hasEpisodeRow } from '../design/titleModel';
 import { takeAfter } from '../hooks/useEntries';
-import { rowSeriesId } from '../design/SeriesEpisodes';
+import { rowSeriesId, seriesHeld } from '../design/SeriesEpisodes';
 import { giveTitleSlots, TitlePage } from '../design/TitlePage';
 import { afterLayout } from '../utils/afterLayout';
 import { knownWithoutFile } from './cardGetRelease';
@@ -190,6 +190,8 @@ const draw = (item?: BaseItemDto) => {
         // Asked before the page is built, which takes longer than an answer.
         if (item && !tree.ahead && !tree.painted) void readAround(client, item, tree.path);
         if (item && !tree.painted) openingMark(PRESS_DRAWS, id);
+        const api = ServerConnections.getApi(client.serverId());
+        tree.rows ||= !!item && !!api && hasEpisodeRow(tree.type) && seriesHeld(api, client.getCurrentUserId(), item);
         flushSync(() => tree.root.render(page(tree)));
     }
     if (!item || tree.painted) return;

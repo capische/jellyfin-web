@@ -403,6 +403,18 @@ export const prefetchSeries = (api: Api, userId: string, page: BaseItemDto, path
     }).catch(() => undefined);
 };
 
+/** The stills its page's first screen shows, from the episodes held: as many as fit beside the selected one, and one more. */
+export const firstStills = (api: Api, userId: string, page: BaseItemDto, path: string) => {
+    const items = queryClient.getQueryData<BaseItemDto[]>(seriesEpisodesQuery(api, userId, rowSeriesId(page)).queryKey);
+    const episodes = mergeEpisodes(api.basePath, items ?? [], undefined);
+    const { chosen, inSeason } = openedOn(page, path);
+    const start = Math.max(0, startIndex(episodes, chosen, inSeason));
+    return episodes.slice(start, start + Math.ceil(window.innerWidth / stillWidth()) + 1).map(episode => episode.image).filter((image): image is string => !!image);
+};
+
+/** The episodes its page starts with are held: its first frame has the whole row. */
+export const seriesHeld = (api: Api, userId: string, page: BaseItemDto) => !!queryClient.getQueryData(seriesEpisodesQuery(api, userId, rowSeriesId(page)).queryKey);
+
 /**
  * A TMDB title's season on its page before it is added (ds.t26): its episodes, every season for the pill's list, and the season
  * the list opens (a read of that season's episodes).
