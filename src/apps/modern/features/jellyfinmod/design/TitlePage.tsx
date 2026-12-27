@@ -1276,8 +1276,11 @@ const buildLater = (view: HTMLElement, state: FootState, set: (sections: Section
  * More Like This, chapters, extras and About, all below the fold, are built after it is shown, in a later task.
  * Their place below the fold is held meanwhile (`jfmod-footWait`), so nothing moves and the page keeps its scrollbar; a key
  * pressed before they are in builds them at once, so Down still finds Cast. Every other page draws its rows with its head.
+ * The TV reads and builds none of them, upstream's hidden ones neither, until Down, the wheel, or a second without a key (ip.38): Left, Right
+ * and OK do not need them, and paid for them all.
  * Returns whether the rows may draw before their first build (no rows yet is not the same as rows on their way).
  */
+const REST_MS = 1000;
 interface FootRowsOptions {
     root: React.RefObject<HTMLDivElement>; view: HTMLElement; state: FootState; placeheld: boolean; type: string; drawn: boolean;
     built: Sections | null; set: (sections: Sections) => void;
@@ -1285,19 +1288,43 @@ interface FootRowsOptions {
 const useFootRows = ({ root, view, state, placeheld, type, drawn, built, set }: FootRowsOptions) => {
     // The rows of a page with an episode row sit under it, below the fold; a movie's first row is in its first screen and comes with the head.
     const deferred = placeheld && hasEpisodeRow(type);
+    const tv = useContext(DesignContext) === 'tv';
+    const [wanted, setWanted] = useState(false);
+    const due = drawn && (wanted || !tv || !deferred);
     state.deferred = deferred;
-    state.held = deferred && !drawn;
+    state.held = deferred && !due;
     useLayoutEffect(() => {
         state.committed = built;
     }, [state, built]);
     useEffect(() => {
-        if (deferred && drawn && state.dirty) buildLater(view, state, set);
-    }, [view, state, deferred, drawn, set]);
+        if (deferred && due && state.dirty) buildLater(view, state, set);
+    }, [view, state, deferred, due, set]);
+    useEffect(() => {
+        const node = root.current;
+        if (!node || !tv || !deferred || !drawn || wanted) return;
+        const want = () => setWanted(true);
+        let rest = setTimeout(want, REST_MS);
+        const onKey = (event: KeyboardEvent) => {
+            clearTimeout(rest);
+            if (event.key === 'ArrowDown') want();
+            else rest = setTimeout(want, REST_MS);
+        };
+        node.addEventListener('keydown', onKey, true);
+        node.addEventListener('wheel', want, { passive: true });
+        return () => {
+            clearTimeout(rest);
+            node.removeEventListener('keydown', onKey, true);
+            node.removeEventListener('wheel', want);
+        };
+    }, [root, tv, deferred, drawn, wanted]);
     useEffect(() => {
         const node = root.current;
         if (!node || !deferred) return;
-        const now = () => {
-            if (state.held) return;
+        const now = (event: KeyboardEvent) => {
+            // On the TV only Down from the episode row goes to them.
+            if (tv && !(drawn && event.key === 'ArrowDown' && (event.target as Element).closest('.jfmod-epRow .erail'))) return;
+            if (tv && state.held) titleStands(view, true);
+            else if (state.held) return;
             clearTimeout(state.timer);
             state.timer = undefined;
             const next = state.dirty ? readSections(view) : state.next;
@@ -1309,8 +1336,8 @@ const useFootRows = ({ root, view, state, placeheld, type, drawn, built, set }: 
         // Before the page's own keys and the app's navigation, which then find the rows in place.
         node.addEventListener('keydown', now, true);
         return () => node.removeEventListener('keydown', now, true);
-    }, [root, view, state, deferred, set]);
-    return !deferred;
+    }, [root, view, state, deferred, drawn, tv, set]);
+    return { ready: !deferred, due };
 };
 
 interface TitlePageProps {
@@ -1714,7 +1741,8 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     const drawn = useDrawn(whole, redesign ? undefined : headArt, here, redesign);
     const trackWait = useTrackWait(view, here, redesign, item);
     useEffect(() => setShown(drawn), [drawn]);
-    const footReady = useFootRows({ root: ref, view, state: foot.current, placeheld: redesign, type: environment.type, drawn, built, set: setBuilt }) || built !== null;
+    const { ready: footStands, due: footDue } = useFootRows({ root: ref, view, state: foot.current, placeheld: redesign, type: environment.type, drawn, built, set: setBuilt });
+    const footReady = footStands || built !== null;
     useEffect(() => {
         // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
         if (device !== 'tv' || !drawn || !focusOwnership.current?.owned()
@@ -1779,8 +1807,10 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     useLayoutEffect(() => {
         if (!drawn) return;
         onDrawn();
-        titleStands(view);
     }, [drawn, onDrawn, view]);
+    useLayoutEffect(() => {
+        if (footDue) titleStands(view);
+    }, [footDue, onDrawn, view]);
     const waiting = redesign && !drawn;
     const known = headKnown(type, item, series, noFile);
     const shapes = waiting && !known;

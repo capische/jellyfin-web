@@ -25,10 +25,15 @@ export const titleBegins = (view: HTMLElement) => {
     else titles.set(view, { stands: false, waiting: [] });
 };
 
-export const titleStands = (view: HTMLElement) => {
+/** `now`: Down is leaving the episode row, and has to find them. */
+export const titleStands = (view: HTMLElement, now = false) => {
     const title = titles.get(view);
     if (!title || title.stands) return;
     title.stands = true;
+    if (now) {
+        for (const run of title.waiting.splice(0)) run();
+        return;
+    }
     // Each in an idle moment of its own, so a key is served between them.
     for (const run of title.waiting.splice(0)) whenIdle(run);
 };

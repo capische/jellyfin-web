@@ -3,6 +3,7 @@
  * @module components/scrollManager
  */
 
+import { afterLayout } from 'apps/modern/features/jellyfinmod/utils/afterLayout';
 import { glidePage, pageGlides } from 'apps/modern/features/jellyfinmod/utils/pageGlide';
 import dom from '../utils/dom';
 import appSettings from 'scripts/settings/appSettings';
@@ -588,6 +589,14 @@ export function scrollToElement(element, smooth) {
 
 if (isEnabled()) {
     dom.addEventListener(window, 'focusin', function(e) {
+        // JellyfinMod (ip.38): along a row the page keeps its height, so its place is checked in the frame's own layout, not in one more.
+        if (e.relatedTarget?.closest?.('.scrollSlider')?.contains(e.target)) {
+            const done = afterLayout(document.body, function() {
+                done();
+                if (document.activeElement === e.target) scrollToElement(e.target, useSmoothScroll());
+            });
+            return;
+        }
         setTimeout(function() {
             scrollToElement(e.target, useSmoothScroll());
         }, 0);

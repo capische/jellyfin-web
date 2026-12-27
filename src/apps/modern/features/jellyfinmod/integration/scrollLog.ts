@@ -110,7 +110,7 @@ const watch = (event: KeyboardEvent) => {
     const from = document.activeElement;
     let first: number | undefined;
     let last = 0;
-    const press: Press = { row: rowName(slider), card: (from as HTMLElement).offsetWidth, key: event.key, distance: 0, frames: 0, slowFrames: 0, longest: 0, longTasks: 0, held: [] };
+    const press: Press = { row: rowName(slider), card: 0, key: event.key, distance: 0, frames: 0, slowFrames: 0, longest: 0, longTasks: 0, held: [] };
     let previous = start;
     // Asked once a frame is drawn, when its layout is known, and no more once the row rests: asked before that, it laid out the title page
     // being built for the resting card, frame after frame, and held up the next press (ip.36).
@@ -119,6 +119,7 @@ const watch = (event: KeyboardEvent) => {
         const here = position(slider);
         if (first === undefined) {
             first = last = here;
+            press.card = (from as HTMLElement).offsetWidth;
         } else if (here !== last) {
             press.start ??= Math.round(now - start);
             press.end = Math.round(now - start);
