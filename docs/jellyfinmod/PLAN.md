@@ -3665,6 +3665,17 @@ fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run:
 - **The Trakt line** is gone from the title pages, with its request (the user: "remove it, I don't care about it"). Settings, Trakt keeps the activity list.
 - **Checked**: Chrome filmed at 1x, 4x, 12x and 20x (first frame whole, stills one frame later); Back from the player, with the reports refused, shows the new position, the title first in its row and in the hero, where ip.36 showed the old one; Home reads about 20 titles in its first 6 s, none during quick presses; matrix TV 1920 and 1280, light, computer, phone, Chrome TV and computer. Not run: the G2, tablet, Codex review.
 
+**ip.41, a page waits for its title on the TV, 2026-12-27: built (not accepted).** The user: "the pages as templates to be prebuilt? And only data
+pushed in them?", then "Can you put the template idea on staging?". While the remote rests, one page of a movie's and one of a series' shape is built
+out of sight from any title already read (`titleFirst.tsx` `spares`); OK fills it with the title pressed and React changes only what differs, the
+episode cards too (`useCardPlaces`). A page is filled once, before anyone has used it, and the next is built 1.6 s after it stands, so nothing of
+an earlier visit is in it. A title not all read, a season's and an episode's page open as before. Not over a video (`.transparentDocument`).
+
+Bundled Chromium, four openings from Home, first frame: at 20x 360, 202, 237, 256 → 255, 205, 205, 195 ms; at 6x 100, 56, 55, 52 → 66, 55, 51, 51.
+Moves along Home as before. The first frame of six titles, both shapes, equals the page 4 s later. The saving on the G2, where layout and paint cost more, is for its
+log to say ("built ahead: in N ms"). Seen, not built: upstream's `webcomponents.js` walks every element added to the page, about a third of
+the press's script in a profile at 12x.
+
 **ip.40, Home is steady when it is first seen, 2026-12-27: built (not accepted).** The user: "I also see a little bot of jitter on the home
 page too. So I'd expect it to be prebuilt before showing". The G2 (ip.38): Home drawn at 5.4 s, then frames of 142 and 180 ms: what waits for
 Home (the bell's count, the marks, the next pages' code) ran as it was first seen. On the TV the start's logo now stays until 236 ms of frames under

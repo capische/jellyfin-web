@@ -493,7 +493,8 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
     const seriesId = rowSeriesId(page);
     // The page as it was opened: an episode's page moves along with its row, and its row does not start again for it.
     const openedPage = useRef(page);
-    if (rowSeriesId(openedPage.current) !== seriesId) openedPage.current = page;
+    // Before it has opened, the page is whatever it was last filled with (ip.41).
+    if (!open || rowSeriesId(openedPage.current) !== seriesId) openedPage.current = page;
     const opened = openedPage.current;
     const enabled = !!api && !!userId && !!seriesId;
     const natives = useNatives(api, userId, seriesId, enabled);
@@ -641,7 +642,7 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
     const seasonList = useMemo(() => (opened?.Type === 'Season' ? { seasons: seasonCounts(all), open: (season: number) => {
         window.location.hash = seasonPath(opened, all, season);
     } } : undefined), [opened, all]);
-    return { episodes, selected, selectedIndex, select, live, play, download, canAcquire, active: episodes.length > 0, loading,
+    return { seriesId, episodes, selected, selectedIndex, select, live, play, download, canAcquire, active: episodes.length > 0, loading,
         showsPlay: !!selected?.hasFile, tracks, setTracks, pending, failed, playWhenKnown, pressedOn, browse: browse ?? seasonList,
         /** The selected episode's own item, which its page is: the version the page was opened by, where it was. */
         itemId: versionOpened(baseSelected, start.chosen) ?? baseSelected?.native?.Id ?? '',
@@ -1057,7 +1058,7 @@ const SpotCardView: FC<{ episode: SeriesEpisode; selected: boolean; left: number
     return <div role='button' tabIndex={0} aria-pressed={selected} data-season={episode.season} data-key={episode.key} style={{ left }}
         aria-label={`S${episode.season}:E${episode.number ?? ''} ${episode.title}`} className={'cell w focusable ecard' + (selected ? ' sel' : '')}
         onClick={() => onSelect(episode.key)} onKeyDown={event => { if (event.key === 'Enter') onSelect(episode.key); }}>
-        <Poster src={episode.image} blur={episode.blur} icon='tv' decoding='async'>
+        <Poster key={episode.image} src={episode.image} blur={episode.blur} icon='tv' decoding='async'>
             {(episode.hasFile || runtime || !!episode.rating) && <span className='jfmod-spFoot'>{runtime && <span>{runtime}</span>}{runtime && !!episode.rating && <span className='bullet' aria-hidden='true'>•</span>}
                 {!!episode.rating && <><Icon name='star' />{episode.rating.toFixed(1)}</>}</span>}
             <CardCorner episode={episode} download={download} />
@@ -1067,6 +1068,20 @@ const SpotCardView: FC<{ episode: SeriesEpisode; selected: boolean; left: number
     </div>;
 };
 const SpotCard = memo(SpotCardView);
+
+/**
+ * A card's React key: its number in the order the row first drew them, so a row filled with another series (ip.41) goes on with the cards it
+ * has, and an episode keeps its card while the row moves.
+ */
+const useCardPlaces = (seriesId: string) => {
+    const known = useRef({ seriesId, places: new Map<string, number>() });
+    if (known.current.seriesId !== seriesId) known.current = { seriesId, places: new Map() };
+    const { places } = known.current;
+    return (keys: string[]) => {
+        for (const key of keys) if (!places.has(key)) places.set(key, places.size);
+        return (key: string) => places.get(key);
+    };
+};
 
 /**
  * The TV's episode row, Spotlight (the user, 2026-12-24, "build Spotlight"; workspace reviews/episode-row, title-pages.md): one
@@ -1087,6 +1102,7 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
     const index = Math.max(0, liveIndex >= 0 ? liveIndex : series.selectedIndex);
     const moving = useRef(false);
     const downloads = useEpisodeDownloads(episodes);
+    const places = useCardPlaces(series.seriesId);
     const total = episodes.length;
     const fit = useRowFit(row, total > 0);
     const seasons = useMemo(() => series.browse?.seasons ?? seasonCounts(episodes), [series.browse?.seasons, episodes]);
@@ -1136,6 +1152,7 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
     if (glide) cards.push(...glide.cards.map((episode, at) => ({ episode, at: glide.at + at })).filter(card => !cards.some(({ episode }) => episode === card.episode)));
     const { season } = episodes[index];
     const next = episodes.find(episode => episode.airs);
+    const placeOf = places(cards.map(({ episode }) => episode.key));
     return <div className='sect plain estrip jfmod-epRow jfmod-epSpot' data-ds-section='episodes'>
         <div className='etop'>
             <button ref={pill} type='button' className='spill glassy focusable' aria-haspopup='menu' aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -1148,7 +1165,7 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         </Menu>}
         <div ref={row} className='erail' {...heldRow(series)}>
             <div className='jfmod-spStrip' style={{ transform: `translate3d(${-offset}px, 0, 0)` }}>
-                {cards.map(({ episode, at }) => <SpotCard key={episode.key} episode={episode} selected={at === index} left={Math.round(at * fit.pitch)}
+                {cards.map(({ episode, at }) => <SpotCard key={placeOf(episode.key)} episode={episode} selected={at === index} left={Math.round(at * fit.pitch)}
                     onSelect={select} download={downloads.get(episode.key)} />)}
             </div>
             <div className='jfmod-spLight' aria-hidden='true' style={{ transform: `translate3d(${Math.round(index * fit.pitch) - offset}px, 0, 0)` }}><i /><i /><b /></div>

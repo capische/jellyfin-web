@@ -12,6 +12,7 @@ import { ApiProvider } from 'hooks/useApi';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { history } from 'RootAppRouter';
 import { getKeyName } from 'scripts/keyboardNavigation';
+import Events from 'utils/events';
 import { queryClient } from 'utils/query/queryClient';
 
 import { redesignedPage } from '../design/Root';
@@ -20,12 +21,13 @@ import { takeAfter } from '../hooks/useEntries';
 import { rowSeriesId, seriesHeld } from '../design/SeriesEpisodes';
 import { giveTitleSlots, TitlePage } from '../design/TitlePage';
 import { afterLayout } from '../utils/afterLayout';
+import { betweenKeys } from '../utils/betweenKeys';
 import { knownWithoutFile } from './cardGetRelease';
 import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingAhead, openingKept, openingMark, openingStep, PAGE_WHOLE, PRESS_DRAWS } from './openingLog';
 import { libraryChanges } from './libraryChanges';
 import { holdStockRead } from './sharedItemRead';
 import { compactId, onTitlePressed } from './titleOpening';
-import { endSelection, keepTitle, keptTitle, onTitleSelected, readAround, readPressed, sameAsKept, shareRead, titleArt } from './titlePreload';
+import { endSelection, keepTitle, keptTitle, onTitleRead, onTitleSelected, readAround, readPressed, sameAsKept, shareRead, titleArt } from './titlePreload';
 
 /**
  * A redesigned title page (a movie's, a series', a season's or an episode's on the computer and the TV) is one React tree (ip.23), from
@@ -86,6 +88,14 @@ interface First extends Tree {
 }
 let first: First | undefined;
 let ahead: Tree | undefined;
+/**
+ * On the TV: one page of a movie's and one of a series' shape, built out of sight while the remote rests, which the next press fills with its
+ * own title (ip.41; the user, 2026-12-27: "the pages as templates to be prebuilt? And only data pushed in them?"). Used once and never by a
+ * viewer before, so nothing of an earlier visit is in it; the next one is built after.
+ */
+const spares = new Map<string, Tree>();
+/** Still out of sight. */
+const waits = (tree: Tree) => ahead === tree || spares.get(tree.type) === tree;
 
 const ON = 'jfmod-titleFirstOn';
 const FRAME = 'jfmod-titleFirst';
@@ -126,7 +136,7 @@ const plant = (id: string, type: string, client: ApiClient, path: string, view?:
         onControls: () => {
             tree.controls = true;
             if (tree.ahead) tree.ahead.ms ??= performance.now() - tree.ahead.start;
-            if (ahead === tree) buildRow(tree);
+            if (waits(tree)) buildRow(tree);
             if (first?.host === host) toControls();
         },
         // Its menu holds items only the whole page adds (Play from Start, versions, ratings), so it opens then.
@@ -379,6 +389,7 @@ export const openMore = () => {
  */
 const whole = ({ id, host, pressed, more }: First) => {
     openingMark(PAGE_WHOLE, id);
+    if (first) replaceSpare(first);
     clearTitleFirst();
     if (!opensHere(id)) return;
     if (pressed) host.querySelector<HTMLElement>('.actbar button.play:not(.mainb):not(.off)')?.click();
@@ -440,7 +451,7 @@ const open = (id: string, type: string | null | undefined, client: ApiClient, pa
     }
     // One whose drawing is still under way is drawn at once instead, the head first.
     if (ready && !ready.host.firstChild) ready.ahead = undefined;
-    const tree = ready ?? plant(id, type!, client, path, view);
+    const tree = ready ?? (view ? undefined : takeSpare(id, type, client, path)) ?? plant(id, type!, client, path, view);
     asked = undefined;
     first = Object.assign(tree, { from: document.activeElement, timer: setTimeout(giveBack, OPENS_MS) });
     window.addEventListener('keydown', key, true);
@@ -523,9 +534,21 @@ const whenIdle = (run: () => void) => (window.requestIdleCallback ? window.reque
 
 const buildRow = (tree: Tree) => {
     if (tree.rows || !hasEpisodeRow(tree.type)) return;
-    whenIdle(() => {
-        if (ahead !== tree) return;
+    betweenKeys(() => {
+        if (!waits(tree)) return;
         tree.rows = true;
+        startTransition(() => tree.root.render(page(tree)));
+    });
+};
+
+/** Builds a page out of sight, laid out in its place, between two keys. */
+const buildUnseen = (tree: Tree) => {
+    betweenKeys(() => {
+        if (!waits(tree)) return;
+        tree.ahead = { start: performance.now() };
+        tree.frame.classList.add(AHEAD);
+        tree.frame.setAttribute('inert', '');
+        amongViews().appendChild(tree.frame);
         startTransition(() => tree.root.render(page(tree)));
     });
 };
@@ -541,15 +564,40 @@ const build = (client: ApiClient, item: BaseItemDto, path: string) => {
     drop();
     const tree = ahead = plant(id, item.Type!, client, path);
     tree.item = item;
-    whenIdle(() => {
-        if (ahead !== tree) return;
-        tree.ahead = { start: performance.now() };
-        tree.frame.classList.add(AHEAD);
-        tree.frame.setAttribute('inert', '');
-        amongViews().appendChild(tree.frame);
-        startTransition(() => tree.root.render(page(tree)));
-    });
+    buildUnseen(tree);
 };
+/** The page of `item` as the next one of its shape, when there is none. */
+const buildSpare = (client: ApiClient, item: BaseItemDto, path: string) => {
+    const type = item.Type ?? '';
+    if (!['Movie', 'Series'].includes(type) || spares.has(type) || !redesignedPage(type)) return;
+    const tree = plant(item.Id!, type, client, path);
+    tree.item = item;
+    spares.set(type, tree);
+    buildUnseen(tree);
+};
+/** The spare page filled with the title that opens: only where all its first frame shows is known, as it was for the one it was built from. */
+const takeSpare = (id: string, type: string | null | undefined, client: ApiClient, path: string) => {
+    const tree = spares.get(type ?? '');
+    const item = keptTitle(client, id);
+    const api = ServerConnections.getApi(client.serverId());
+    if (!tree?.controls || tree.client !== client || !item || !api) return undefined;
+    if (hasEpisodeRow(tree.type) && !(tree.rows && seriesHeld(api, client.getCurrentUserId(), item))) return undefined;
+    spares.delete(tree.type);
+    // Without its item, so that it is drawn with this one (`draw`).
+    return Object.assign(tree, { id: compactId(id), path, item: undefined });
+};
+/** The next one is built on the page that took the last, once its own rows have had their turn: φ s. */
+const SPARE_AFTER_MS = 1618;
+const replaceSpare = ({ client, item, path }: Tree) => {
+    if (layoutManager.tv && item) setTimeout(() => buildSpare(client, item, path), SPARE_AFTER_MS);
+};
+const dropSpares = () => {
+    const trees = [...spares.values()];
+    spares.clear();
+    trees.forEach(fell);
+};
+Events.on(ServerConnections, 'localusersignedout', dropSpares);
+onTitleRead(buildSpare);
 /** Another card is selected, or none: at the next quiet moment, so the key press that moved is not held up. */
 const drop = () => {
     const tree = ahead;

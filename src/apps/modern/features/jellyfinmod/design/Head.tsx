@@ -21,6 +21,12 @@ const isHeld = (url: string) => {
 export const useLoaded = (url: string | undefined, on: boolean) => {
     // A picture the browser holds already (the preload's, or the first frame's) shows with the first paint.
     const [loaded, setLoaded] = useState(() => (on && url && isHeld(url) ? url : undefined));
+    // Another title's in the same page (ip.41).
+    const [asked, setAsked] = useState(url);
+    if (asked !== url) {
+        setAsked(url);
+        if (on && url && isHeld(url)) setLoaded(url);
+    }
     useEffect(() => {
         if (!on || !url) return;
         const image = new Image();

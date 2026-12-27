@@ -131,12 +131,22 @@ let page: { build: (client: ApiClient, item: BaseItemDto, path: string) => void;
 export const onTitleSelected = (build: NonNullable<typeof page>['build'], drop: () => void) => {
     page = { build, drop };
 };
+/** The TV's page for the next title, built from any title that is all read (`titleFirst.tsx`, ip.41). */
+let titleRead: ((client: ApiClient, item: BaseItemDto, path: string) => void) | undefined;
+export const onTitleRead = (spare: NonNullable<typeof titleRead>) => {
+    titleRead = spare;
+};
+const tellRead = (client: ApiClient, id: string, path: string) => {
+    const item = keptTitle(client, id);
+    if (item) titleRead?.(client, item, path);
+};
 const buildAhead = async (client: ApiClient, id: string, path: string) => {
     const item = keptTitle(client, id);
     if (!item) return;
     // The TV builds none: laying out and drawing a page under Home held the next press up, 0.2 to 0.8 s on the G2 (2026-12-27).
     if (layoutManager.tv) {
         await readAround(client, item, path);
+        tellRead(client, id, path);
         return;
     }
     const rested = new Promise(resolve => {
@@ -233,7 +243,10 @@ const readScreen = async (client: ApiClient, origin: HTMLElement, signal: AbortS
     const changes = libraryChanges();
     const over = () => signal.aborted || document.activeElement !== origin || ownerOf(client) !== asked || libraryChanges() !== changes;
     for (const [id, { path }] of titlesAround(origin)) {
-        if (readyTitles.has(id + path)) continue;
+        if (readyTitles.has(id + path)) {
+            tellRead(client, id, path);
+            continue;
+        }
         await idle();
         if (over()) return;
         if (!keptTitle(client, id)) {
@@ -246,6 +259,7 @@ const readScreen = async (client: ApiClient, origin: HTMLElement, signal: AbortS
         await readTitle(client, api, id, path, signal);
         if (over()) return;
         readyTitles.add(id + path);
+        tellRead(client, id, path);
     }
 };
 

@@ -42,8 +42,14 @@ export const useFlowWindow = () => useMedia('(max-aspect-ratio: 3999/3000)');
  * TV alike; a window too short even for one line scrolls. `drawn` fits once more in the commit that shows the page, before its paint: the
  * observer may not have reported the last change yet (ip.19).
  */
-export const useFitLines = (base: number, text: React.RefObject<HTMLElement>, enabled: boolean, drawn?: boolean) => {
+export const useFitLines = (base: number, text: React.RefObject<HTMLElement>, enabled: boolean, drawn?: boolean, of?: string) => {
     const [lines, setLines] = useState(base);
+    // Another title's text in the same page (ip.41) is measured afresh.
+    const [linesOf, setLinesOf] = useState(of);
+    if (linesOf !== of) {
+        setLinesOf(of);
+        setLines(base);
+    }
     // The lines the page is measured with: a measure counts from these, never from a later one's answer (ip.19).
     const measured = useRef(lines);
     useLayoutEffect(() => {
@@ -79,7 +85,7 @@ export const useFitLines = (base: number, text: React.RefObject<HTMLElement>, en
             stop();
             window.removeEventListener('resize', fit);
         };
-    }, [base, text, enabled, drawn]);
+    }, [base, text, enabled, drawn, of]);
     return enabled ? lines : base;
 };
 
