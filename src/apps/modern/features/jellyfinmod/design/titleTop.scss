@@ -1869,6 +1869,12 @@ html.ds-pointer .jfds.dev-computer .jfmod-titleTop.jfmod-oneLine .jfmod-pathLink
 
 .jfmod-titleFirstOn .jfds.loadingportal { display: none; }
 
+/* The TV's bar scrolls away with Home, and came back only with the page's address: it is there from the title's first frame. */
+.layout-tv .jfmod-titleFirstOn .jfmod-dsLegacyBar { position: fixed; }
+
+/* The ground reaches up under the bar too, where the page left behind showed through. */
+.jfmod-dsTitle.jfmod-titleFirst .jfmod-dsTitleHost > .jfds { box-shadow: 0 calc(-1 * var(--jfmod-barh)) 0 var(--ground); }
+
 .jfds .jfmod-titleTop .jfmod-ph {
     display: block;
     border-radius: 999em;

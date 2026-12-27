@@ -1549,12 +1549,6 @@ const TrackLine: FC<TrackLineProps> = ({ view, type, item, model, series, shapes
     </div>}
 </>;
 
-/** Something of it was watched: Trakt has very likely told of it, and its line under the buttons is kept from the start on the TV. */
-const traktClass = (late?: string, item?: BaseItemDto) => {
-    const { Played, PlayCount, PlayedPercentage, LastPlayedDate } = item?.UserData ?? {};
-    return [late, (Played || PlayCount || PlayedPercentage || LastPlayedDate) && 'jfmod-traktHold'].filter(Boolean).join(' ') || undefined;
-};
-
 /** On the TV About comes with More Like This, whose place it had at the foot of the screen until that answered. */
 const lastRowIn = (view: HTMLElement, type: string) => !layoutManager.tv || !['Movie', 'Series'].includes(type)
     || view.querySelector('#similarCollapsible')?.hasAttribute('data-jfmod-answered') !== false;
@@ -1817,7 +1811,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
                 downloading={!!underWayWord(series, episode, rowModel.downloadKind)}>{episode && settled && <FileInStep view={view} series={series} />}</TrackLine>
             <Slot view={view} name='download' className={late} />
             {!redesign && reading}
-            <Slot view={view} name='augment' className={traktClass(late, environment.item)} />
+            <Slot view={view} name='augment' className={late} />
         </Head></Screen1>
         {environment.item && <HeadRatings view={view} item={environment.item} part={part && redesign} />}
         <div className={'plain titlefoot' + (footReady ? '' : ' jfmod-footWait')}><Slot view={view} name='sections' />

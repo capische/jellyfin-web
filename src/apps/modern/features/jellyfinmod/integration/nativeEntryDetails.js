@@ -18,8 +18,6 @@ import { libraryChanges } from './libraryChanges';
 import { keepTitle, sameAsKept, shareRead } from './titlePreload';
 import { seasonsInRow, titleBegins } from './afterTitle';
 import { prefetchItemRatings } from '../components/NativeRatingsLine';
-import TraktIndicator from '../components/TraktIndicator';
-import { TRAKT_ITEM_TYPES } from '../constants/trakt';
 import { observePlaceholderNote } from './placeholderNote';
 import { moveShuffle } from './shuffleMenu';
 import { holdTitleTemplate, openedType, TITLE_STOCK } from './titleOpening';
@@ -74,19 +72,13 @@ export default function initializeNativeEntryDetails(view, params) {
     // The plugin's note for native apps never shows here: the page has its own marks (P1.FU31).
     const stopNote = observePlaceholderNote(view);
     let mount;
-    let traktMount;
     let unmount;
-    let unmountTrakt;
     let undoShuffle;
     let generation = 0;
-    /** What the page shows for its item: the plugin's parts and the Trakt mark. */
+    /** What the page shows for its item: the plugin's parts. */
     const unmountItem = () => {
         unmount?.();
         unmount = undefined;
-        unmountTrakt?.();
-        unmountTrakt = undefined;
-        traktMount?.remove();
-        traktMount = undefined;
         mount?.remove();
         mount = undefined;
     };
@@ -331,21 +323,6 @@ export default function initializeNativeEntryDetails(view, params) {
         (view.querySelector('[data-ds-slot="augment"]') ?? target).appendChild(mount);
         // The file chooser, the header icon, the Played badge and the More-menu item are placed by the component itself, inside
         // upstream's Video row, header row and Played button (0.1.0.0 detail page design fix, 2026-10-07; UX §1.1).
-        // The Trakt indicator has its own mount, so it shows on a title that has no catalog entry too (P7.Q16). It
-        // leads the content section: below the button row a TV's focus starts on, so arriving never moves what is
-        // focused, and an empty mount takes no space.
-        // Only the four types Trakt history can belong to get the mount.
-        if (TRAKT_ITEM_TYPES.includes(item?.Type)) {
-            traktMount = document.createElement('div');
-            traktMount.className = 'jfmod-traktMount';
-            const traktTarget = view.querySelector('[data-ds-slot="augment"]') ?? target;
-            traktTarget.insertBefore(traktMount, traktTarget.firstChild);
-            unmountTrakt = renderComponent(TraktIndicator, {
-                api,
-                userId: client.getCurrentUserId(),
-                itemId: params.id
-            }, traktMount);
-        }
         unmount = renderComponent(NativeEntryDetails, {
             api,
             userId: client.getCurrentUserId(),

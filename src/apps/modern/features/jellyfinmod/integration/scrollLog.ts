@@ -32,7 +32,11 @@ interface Press {
     slowFrames: number;
     longest: number;
     longTasks: number;
+    /** The frames over 100 ms: what held them (Chromium 123 and later). */
+    held: string[];
 }
+
+interface LongScript { duration: number; invoker: string; sourceURL: string; sourceCharPosition: number }
 
 let presses: Press[] = [];
 let restTimer: ReturnType<typeof setTimeout> | undefined;
@@ -71,7 +75,7 @@ const send = () => {
         'ms from the key: focus moved, row started and stopped moving; px moved; frames; frames over ' + SLOW_FRAME_MS + ' ms; longest frame; long tasks',
         pad(['focus', 'start', 'stop', 'px', 'frames', 'slow', 'longest', 'tasks']) + '  key, card px, row',
         ...presses.map(press => pad([press.focus, press.start, press.end, press.distance, press.frames, press.slowFrames, press.longest, press.longTasks])
-            + `  ${press.key.replace('Arrow', '')}, ${press.card}, ${press.row}`)
+            + `  ${press.key.replace('Arrow', '')}, ${press.card}, ${press.row}` + press.held.map(frame => '\n          ' + frame).join(''))
     ].join('\n');
     presses = [];
     client.ajax({ type: 'POST', url: client.getUrl('ClientLog/Document'), data: text, contentType: 'text/plain' }).catch(() => undefined);
@@ -85,12 +89,20 @@ const watch = (event: KeyboardEvent) => {
     // The long tasks of this press only, from an observer that lives as long as it is watched.
     let longTasks = 0;
     const count = (entries: PerformanceEntryList) => {
-        for (const entry of entries) if (entry.startTime >= start) longTasks++;
+        for (const entry of entries as (PerformanceEntry & { styleAndLayoutStart?: number; scripts?: LongScript[] })[]) {
+            if (entry.entryType === 'longtask') {
+                if (entry.startTime >= start) longTasks++;
+            } else if (entry.duration > 100 && entry.startTime + entry.duration >= start) {
+                const scripts = [...entry.scripts ?? []].sort((a, b) => b.duration - a.duration).slice(0, 3)
+                    .map(script => `${Math.round(script.duration)} ${script.invoker} ${script.sourceURL.split('/').pop()?.split('?')[0]}:${script.sourceCharPosition}`);
+                press.held.push(`at ${Math.round(entry.startTime - start)} for ${Math.round(entry.duration)}, drawing ${Math.round(entry.styleAndLayoutStart ? entry.startTime + entry.duration - entry.styleAndLayoutStart : 0)}: ${scripts.join('; ')}`);
+            }
+        }
     };
     let observer: PerformanceObserver | undefined;
     try {
         observer = new PerformanceObserver(list => count(list.getEntries()));
-        observer.observe({ entryTypes: ['longtask'] });
+        observer.observe({ entryTypes: ['longtask', 'long-animation-frame'] });
     } catch {
         // No long tasks in this browser: the frames still tell.
         observer = undefined;
@@ -98,7 +110,7 @@ const watch = (event: KeyboardEvent) => {
     const from = document.activeElement;
     let first: number | undefined;
     let last = 0;
-    const press: Press = { row: rowName(slider), card: (from as HTMLElement).offsetWidth, key: event.key, distance: 0, frames: 0, slowFrames: 0, longest: 0, longTasks: 0 };
+    const press: Press = { row: rowName(slider), card: (from as HTMLElement).offsetWidth, key: event.key, distance: 0, frames: 0, slowFrames: 0, longest: 0, longTasks: 0, held: [] };
     let previous = start;
     // Asked once a frame is drawn, when its layout is known, and no more once the row rests: asked before that, it laid out the title page
     // being built for the resting card, frame after frame, and held up the next press (ip.36).

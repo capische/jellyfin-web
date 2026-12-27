@@ -8,10 +8,12 @@ import { useCallback, useEffect, useRef, type FC } from 'react';
 import { playbackManager } from 'components/playback/playbackmanager';
 import { EventType } from 'constants/eventType';
 import { useApi } from 'hooks/useApi';
+import type { PlayerState } from 'types/playbackStopInfo';
 import Events from 'utils/events';
 
 import { invalidateCatalog } from './invalidateCatalog';
 import { libraryChanged } from './libraryChanges';
+import { writePlayed } from './titlePreload';
 import { useEntryFallbackPoll } from '../hooks/useEntryFallbackPoll';
 import { useQueuePush } from '../hooks/useQueue';
 import type { QueueList } from '../types/queue';
@@ -34,14 +36,15 @@ const JellyfinModQueryClientEventHandler: FC = () => {
     // Set while a change arrived during playback: the kept pages (Home on the TV, a title page in the view cache) read again when it ends.
     const pendingAfterPlayback = useRef(false);
 
-    const invalidateUserDataQueries = useCallback((ended = false) => {
+    // `written`: the position is in what is shown already, and a read now could come before the server has it. Its own word brings the rest.
+    const invalidateUserDataQueries = useCallback((ended = false, written = false) => {
         if (!user?.Id) return;
         // While something plays, the queries are only marked stale: a kept page's observers must not compete with the stream's start
         // (Instant pages, ip.4). Playback's end reads them again. Continue Watching alone is read at once, also with no Home on
         // screen, so Back shows the title that played first in the row and in the hero, in its first frame (ip.7).
         const playing = !ended && playbackManager.isPlaying();
         if (playing) pendingAfterPlayback.current = true;
-        const refetchType = playing ? 'none' : 'active';
+        const refetchType = playing || written ? 'none' : 'active';
 
         void queryClient.invalidateQueries({ queryKey: ['User', user.Id, 'Items'], refetchType });
         // Continue Watching is drawn from these: an episode finished on another device moves it on.
@@ -66,16 +69,17 @@ const JellyfinModQueryClientEventHandler: FC = () => {
     }, [api, queryClient, user?.Id]);
 
     useEffect(() => {
-        const stopped = () => {
+        const stopped = (_event: unknown, { state }: { state?: PlayerState } = {}) => {
+            const written = !!api && !!user?.Id && writePlayed(api, user.Id, state?.NowPlayingItem, state?.PlayState?.PositionTicks);
             if (!pendingAfterPlayback.current) return;
             pendingAfterPlayback.current = false;
-            invalidateUserDataQueries(true);
+            invalidateUserDataQueries(true, written);
         };
         Events.on(playbackManager, 'playbackstop', stopped);
         return () => {
             Events.off(playbackManager, 'playbackstop', stopped);
         };
-    }, [invalidateUserDataQueries]);
+    }, [api, invalidateUserDataQueries, user?.Id]);
 
     const onUserDataChanged = useCallback(({ Data }: { Data?: UserDataChangeInfo }) => {
         const changedUserId = Data?.UserId?.replace(/-/g, '').toLowerCase();

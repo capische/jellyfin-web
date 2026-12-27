@@ -1017,7 +1017,6 @@ html:not(.jfmod-barShown) .jfds.barroot {
 
 /* Controller mounts carry no typography: source components choose their font themselves (Inter since ds.t13). */
 .jfds .jfmod-nativeEntryDetails,
-.jfds .jfmod-traktMount,
 .jfds .jfmod-ratingsMount {
     font-family: inherit;
     -webkit-font-smoothing: inherit;
