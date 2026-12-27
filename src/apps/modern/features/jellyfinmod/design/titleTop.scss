@@ -1864,6 +1864,9 @@ html.ds-pointer .jfds.dev-computer .jfmod-titleTop.jfmod-oneLine .jfmod-pathLink
     pointer-events: none;
 }
 
+/* The player's page is see-through. */
+.transparentDocument .jfmod-titleAhead { display: none; }
+
 /* The ratings' shape, until they take its place. */
 .jfds .jfmod-titleTop .jfmod-metaRatings > [data-ds-slot]:not(:empty) + .rgwrap.jfmod-phHold { display: none; }
 

@@ -892,7 +892,7 @@ const TitleReading: FC<{ type: string; model: TitleText; item?: BaseItemDto; red
     // The TV cuts the description at 2 lines (round 6c) and keeps its tagline; round 7d's fit cuts further on a series page,
     // except in a window narrower than 4:3, where the page flows.
     const fit = fitOf(redesign, type, { tv, narrow, flow });
-    const lines = useFitLines(fit.base, overview, fit.fits && model.overview.length > 0, drawn);
+    const lines = useFitLines(fit.base, overview, fit.fits && model.overview.length > 0, drawn, item?.Id);
     return <div className='jfmod-titleReading'>
         {model.originalTitle && <div className='tags'>{model.originalTitle}</div>}
         <div className='jfmod-titleText'>{name && <p className='jfmod-tagline'>{name}</p>}{tagline && <p className='jfmod-tagline'>{model.tagline}</p>}{model.overview.length > 0 && <div ref={overview} className='overview'>
@@ -1614,13 +1614,25 @@ const nameOf = (words: TitleText, awaited: boolean) => (awaited ? <TextPlacehold
 const withMore = (commands: TitleCommand[], waiting: boolean, onMore?: () => void) => (waiting && onMore ?
     commands.map(command => (command.key === 'btnMoreCommands' ? { ...command, run: onMore } : command)) : commands);
 
+/** What the page reads of upstream's hidden one. */
+const useModel = (view: HTMLElement, item: BaseItemDto | undefined, here: boolean) => {
+    const model = useState(() => readTitle(view, item, false));
+    // A page not opened yet is filled with another title (ip.41): what was read from the first one goes.
+    const [of, setOf] = useState(item);
+    if (!here && of !== item) {
+        setOf(item);
+        model[1](readTitle(view, item, false));
+    }
+    return model;
+};
+
 const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, view: page, host, type: openedAs, art: openedArt = '', item: openedItem, path, noFile, rows: rowReady, onControls, onMore, onDrawn }) => {
     const here = !!page;
     const view = page ?? host;
     // What the page was opened with, until its view tells of a change (`titlePage.ts`).
     const [updated, setUpdated] = useState<{ type: string; art: string; item?: BaseItemDto }>();
     const environment = useMemo(() => updated ?? { type: openedAs, art: openedArt, item: openedItem }, [updated, openedAs, openedArt, openedItem]);
-    const [model, setModel] = useState(() => readTitle(view, openedItem, false));
+    const [model, setModel] = useModel(view, openedItem, here);
     // The rows under the head, read apart from it: null until first built (`useFootRows`).
     const [built, setBuilt] = useState<Sections | null>(null);
     const foot = useRef<FootState>({ dirty: true, deferred: false, held: true, cancel: undefined, next: null, committed: null });
@@ -1699,7 +1711,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
             view.removeEventListener('ds-title-update', update);
             view.removeEventListener('change', change, true);
         };
-    }, [view, here]);
+    }, [view, here, setModel]);
     const { type } = environment;
     const part = openedPart || isPart(type);
     const series = useSeriesEpisodes(type === 'Series' || part || redesignedPage(type) ? environment.item : undefined, undefined, path, here);
