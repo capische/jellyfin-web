@@ -81,10 +81,12 @@ const TITLE: Record<string, Look> = {
     [EPISODES_DRAWN]: has('[data-ds-section="episodes"]:not(.jfmod-epLoading) .erail .cell'),
     [PICTURE]: pictureLoaded
 };
+const LOGO_GONE = 'start logo gone';
 const HOME: Record<string, Look> = {
     [TITLE_DRAWN]: has('#jfmod-homeHero-title'),
     'first row drawn': has('.sections .card, .sections .cell:not(.jfmod-loadingCell)'),
-    [PICTURE]: pictureLoaded
+    [PICTURE]: pictureLoaded,
+    [LOGO_GONE]: () => !document.getElementById('jfmodStart')
 };
 /** Every part is there. A page with no episodes row under way a second after its title stands has none to wait for. */
 const complete = ({ parts, marks, view }: Opening, now: number) => Object.keys(parts).every(part => marks.has(part)
