@@ -192,6 +192,8 @@ const castCards = (cards: TitleCard[]) => {
     return actors.length ? actors : cards;
 };
 type Sections = ReturnType<typeof readSections>;
+/** Scenes of the episode the page has left: each plays from its own, until upstream has built the new one's. */
+const otherScenes = ({ key, cards }: Sections[number], item?: BaseItemDto) => key === 'scenesCollapsible' && cards.some(card => !sameItemId(card.attributes['data-id'], item?.Id));
 /** Beside an episode row: no seasons, and a season's and an episode's guests are the chosen episode's (`GuestStars`). */
 const inRow = (section: Sections[number], type: string) => section.cards.some(isSeasonCard) || (type !== 'Series' && sectionRank(section.key) === 1);
 const footSections = (sections: Sections, seriesMain: boolean, type: string) => sections.filter(section => !(seriesMain && inRow(section, type)))
@@ -958,8 +960,10 @@ const HeadRatings: FC<{ view: HTMLElement; item: BaseItemDto; part: boolean }> =
     const show = useQuery({ ...entryDetailQuery(keyApi, userId, entryId ?? ''), enabled: false }).data?.entry;
     const title = useMemo(() => {
         if (!part) return nativeRatingTitle(item);
-        return show && { title: item.SeriesName ?? '', movie: false, imdbId: show.imdbId, tmdbId: show.tmdbId };
-    }, [part, item, show]);
+        // Null: the plugin has no entry for it, so there are no ids to come.
+        if (!show && entryId !== null) return undefined;
+        return { title: item.SeriesName ?? '', movie: false, imdbId: show?.imdbId, tmdbId: show?.tmdbId };
+    }, [part, item, show, entryId]);
     if (!api || !userId || !own.id) return null;
     return createPortal(<span className='jfmod-ratingsMount'><NativeRatingsLine key={own.id} api={api} userId={userId} itemId={own.id} type={own.type} title={title} /></span>, slotNode(view, 'ratings'));
 };
@@ -1788,7 +1792,8 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
         redesign={redesign} download={download} state={rowModel} />;
     // A series' seasons are the slider's now: no season row (ds.t14). The last episode's rows go when the row moves (they play it), its
     // cast stays until the new one's comes.
-    const sections = footSections(built ?? [], seriesPage, type).filter(section => settled || sectionRank(section.key) === 0);
+    const sections = footSections(built ?? [], seriesPage, type)
+        .filter(section => sectionRank(section.key) === 0 || (settled && !otherScenes(section, environment.item)));
     const reading = <Reading type={environment.type} model={words} item={item} redesign={redesign} drawn={drawn} name={cutName}
         facts={<TitleFacts view={view} type={environment.type} model={model} />} />;
     const strip = seriesPage && <Strip series={series} ready={here || !!rowReady} />;

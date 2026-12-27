@@ -1,4 +1,5 @@
 import { showDesignLoading, hideDesignLoading } from 'apps/modern/features/jellyfinmod/design/Spinner';
+import { pageLoaded } from 'apps/modern/features/jellyfinmod/utils/startPage';
 import './loading.scss';
 
 let loader: HTMLDivElement | undefined;
@@ -28,6 +29,7 @@ export function show() {
 }
 
 export function hide() {
+    pageLoaded();
     hideDesignLoading();
     if (loader) {
         loader.classList.remove('mdlSpinnerActive');

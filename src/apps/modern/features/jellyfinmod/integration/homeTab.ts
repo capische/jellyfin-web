@@ -14,6 +14,7 @@ import { renderComponent } from 'utils/reactUtils';
 import HomeHero from '../components/HomeHero';
 import { heroHeight } from '../design/Hero';
 import { composeHomeSections, unmountHomeRows } from './homeSections';
+import { getKeyName } from 'scripts/keyboardNavigation';
 import { holdHome, homeHeld, showBarWithHome } from '../utils/homeHold';
 import { createFocusOwnership, takeNavigationFocus, topBarFocus, type FocusOwnership } from '../utils/focusOwnership';
 
@@ -22,6 +23,7 @@ const HERO_FOCUS_WAIT_MS = 3000;
 const HOME_FOCUS_LIMIT_MS = 10000;
 /** How long a starting Home may stay behind the spinner for what is not in yet. */
 const HOME_HOLD_MS = 4000;
+const KEYS_HELD = ['Enter', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 const HOLD_CLASS = 'jfmod-homeHold';
 /** Sent by the bar's logo and Home while Home is on screen (design/Bar.tsx). */
 const HOME_TOP_EVENT = 'jfmod-home-top';
@@ -428,11 +430,15 @@ export default class ModHomeTab {
     }
 
     private autoFocusWhenReady(generation: number, memory: FocusMemory | null, started = Date.now(), ownership = this.focusOwnership) {
-        if (generation !== this.generation) return;
+        if (generation !== this.generation || !ownership?.owned()) return;
         const waited = Date.now() - started;
-        if (!ownership?.owned()) return;
         const active = document.activeElement;
         if (active && active !== document.body && this.view.contains(active)) return;
+        // Nothing behind the spinner takes the focus: OK would play what is not shown yet.
+        if (this.heroMount?.classList.contains(HOLD_CLASS)) {
+            requestAnimationFrame(() => this.autoFocusWhenReady(generation, memory, started, ownership));
+            return;
+        }
         // A remembered card given up for the logo or the bar's Home: the new visit's target instead.
         const remembered = this.topped ? null : memory;
         let target: HTMLElement | null | undefined;
@@ -536,8 +542,17 @@ export default class ModHomeTab {
             part.classList.add(HOLD_CLASS);
         });
         loading.show();
+        // Keys for a page nobody sees yet go nowhere, and leave its first focus to it.
+        const onKey = (event: KeyboardEvent) => {
+            const active = document.activeElement;
+            if (!KEYS_HELD.includes(getKeyName(event) ?? '') || (active && active !== document.body && !parts.some(part => part.contains(active)))) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        };
+        if (layoutManager.tv) window.addEventListener('keydown', onKey, true);
         let frame = 0;
         const show = () => {
+            window.removeEventListener('keydown', onKey, true);
             parts.forEach(part => {
                 part.classList.remove(HOLD_CLASS);
             });

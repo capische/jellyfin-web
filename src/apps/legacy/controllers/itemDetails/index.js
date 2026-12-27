@@ -1953,12 +1953,17 @@ export default function (view, params) {
         return params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
     }
 
+    // JellyfinMod: counts the visits, so an answer for one that has ended draws nothing over the next page.
+    let visit = 0;
+
     function reload(instance, page, pageParams) {
+        const started = visit;
         loading.show();
 
         const apiClient = getApiClient();
 
         Promise.all([getPromise(apiClient, pageParams), apiClient.getCurrentUser()]).then(([item, user]) => {
+            if (started !== visit) return;
             currentItem = item;
             reloadFromItem(instance, page, pageParams, item, user);
         }).catch((error) => {
@@ -2192,13 +2197,12 @@ export default function (view, params) {
 
             libraryMenu.setTransparentMenu(!layoutManager.mobile);
 
-            if (e.detail.isRestored) {
-                if (currentItem) {
-                    libraryMenu.setTitle('');
-                    renderTrackSelections(page, self, currentItem, true);
-                    renderBackdrop(page, currentItem);
-                    refreshSelectedVersion();
-                }
+            // JellyfinMod: a page left before its item was read is read now.
+            if (e.detail.isRestored && currentItem) {
+                libraryMenu.setTitle('');
+                renderTrackSelections(page, self, currentItem, true);
+                renderBackdrop(page, currentItem);
+                refreshSelectedVersion();
             } else {
                 reload(self, page, params);
             }
@@ -2212,6 +2216,7 @@ export default function (view, params) {
             itemShortcuts.on(view.querySelector('.nameContainer'));
         });
         view.addEventListener('viewbeforehide', function () {
+            visit++;
             itemShortcuts.off(view.querySelector('.nameContainer'));
             self._unsubscribeUserData?.();
             self._unsubscribeUserData = null;

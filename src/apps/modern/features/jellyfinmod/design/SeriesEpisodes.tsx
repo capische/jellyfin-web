@@ -1065,7 +1065,8 @@ const SpotCard = memo(SpotCardView);
  * those two move, on `transform`; nothing grows or fades.
  */
 const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
-    const [focusKey, setFocusKey] = useState<string>();
+    // One per move, so a move to the card it named last, after another season was chosen, places the focus too.
+    const [focus, setFocus] = useState<{ key: string }>();
     const row = useRef<HTMLDivElement>(null);
     const pill = useRef<HTMLButtonElement>(null);
     const [open, setOpen] = useState(false);
@@ -1087,14 +1088,19 @@ const EpisodeRow: FC<{ series: SeriesModel }> = ({ series }) => {
         if (current) focusManager.focus(current);
     }, [open]);
     useTvScreen(row, total > 0, selected?.key, true, select, moving);
+    const [chosenSeason, setChosenSeason] = useState<SeasonGlide>();
+    const setFocusKey = useCallback((key: string) => {
+        setFocus({ key });
+        // A season's slide it interrupts is over: it would play again when the row is back at its first episode.
+        setChosenSeason(undefined);
+    }, []);
     useTvKeys(row, total > 0, { series, setFocusKey, moving });
     // Place focus before paint once the chosen card is rendered; held repeats must never paint an unfocused frame.
     useLayoutEffect(() => {
-        const card = focusKey ? cardOf(row.current, focusKey) : null;
+        const card = focus ? cardOf(row.current, focus.key) : null;
         if (card && document.activeElement !== card) focusManager.focus(card);
         moving.current = false;
-    }, [focusKey]);
-    const [chosenSeason, setChosenSeason] = useState<SeasonGlide>();
+    }, [focus]);
     const glided = useCallback(() => setChosenSeason(undefined), []);
     // Left or Right meanwhile goes on from the season's place at once.
     const glide = chosenSeason?.to === index ? chosenSeason : undefined;

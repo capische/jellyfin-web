@@ -300,7 +300,11 @@ const handler = async (request, response) => {
         }
         let items;
         switch (route) {
-            case '/sync/watched/shows': items = watchedShows(); break;
+            // As the real Trakt since 2026-12: no seasons unless they are asked for.
+            case '/sync/watched/shows':
+                items = watchedShows();
+                if (url.searchParams.get('extended') !== 'progress') items = items.map(({ seasons, ...show }) => show);
+                break;
             case '/sync/watched/episodes': items = watchedEpisodes(); break;
             case '/sync/watched/movies': items = watchedMovies(); break;
             case '/sync/collection/movies': items = state.collection.movies; break;

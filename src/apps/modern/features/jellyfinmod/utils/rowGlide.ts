@@ -22,7 +22,16 @@ export const rowGlide = (frame: HTMLElement, slider: HTMLElement) => {
     /** How far from its place the row is drawn now. */
     const shift = () => (slide?.playState === 'running' ? Number(getComputedStyle(slider).transform.split(',')[4]) || 0 : 0);
 
+    /** The remote's wheel takes over: the row stays where it is drawn, before the wheel moves it. */
+    const onWheel = () => {
+        const drawn = shift();
+        if (!drawn) return;
+        stop();
+        frame.scrollTo({ left: frame.scrollLeft - drawn, behavior: 'instant' });
+    };
+
     frame.addEventListener('keydown', onKey, true);
+    frame.addEventListener('wheel', onWheel, { capture: true, passive: true });
     slider.style.willChange = 'transform';
     return {
         center: (card: Element) => {
@@ -45,6 +54,7 @@ export const rowGlide = (frame: HTMLElement, slider: HTMLElement) => {
         destroy: () => {
             stop();
             frame.removeEventListener('keydown', onKey, true);
+            frame.removeEventListener('wheel', onWheel, true);
         }
     };
 };

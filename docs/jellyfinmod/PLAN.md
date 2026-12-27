@@ -3657,6 +3657,22 @@ fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run:
 
 **ip.29, ratings and episodes with the page, 2026-12-26: built (not accepted), first look on staging.** Five reports from the G2. Ratings: a page built ahead still drew their shape and swapped the values in after 0.2 s (CPU 4x); they are in the first frame now. Episodes: read after 0.2 s and drawn after 0.63 s (6x, OK pressed at once), with the route's work; drawn after 0.25 s now. The picture darkened by up to 30 % as the ratings came: the head's plate widened under them; it keeps its width. A season chosen in the TV's list slides the row to its first episode. Home's More Info had the focus but no ring. Web only. Matrix (Home's opening, the title pages, the season list, Back from six pages): Chromium TV 1920 and 1280, computer, tablet, phone, dark and light, and Chrome TV, computer and phone; it covers ip.27 and ip.28 too. Seen, not new: a movie page is wider than the window at 820 and 1440 px on a computer. Codex review waits.
 
+**ip.35, the reviews' findings and the startup page, 2026-12-27: built (not accepted), first look on the everyday server (8096).** Astra 6.3 and Grok 4.7 reviewed ip.24 to ip.34 (workspace `reviews/review-1226`); the user: "Go with B and the rest".
+
+1. The episode row: every move places the focus, also on the card it named last (OK played S5:E1 under the ring on S5:E2); a season's slide that was interrupted does not play again.
+2. Scenes of the episode just left are not shown.
+3. A title that is gone says so again (the page was blank).
+4. An arrow pressed on a title whose parts are still coming is kept until the page has its focus.
+5. Home behind its spinner takes no focus and no key (OK started a video).
+6. An item page left before its item was read draws nothing over the next page, and is read again on Forward.
+7. Ratings end their wait for a show the plugin has no entry for.
+8. The remote's wheel during a row's slide goes on from where the row is drawn.
+9. Startup page B (`reviews/startup`, guide `startup-page.md`): the approved logo and a moving line in the page itself, from the first paint until Home is drawn.
+
+Reproduced before and gone after: 1, 3, 5 and 4's earliest press; 2, 8 and the wheel checked on the new build; 6 and 7 by the code only.
+
+**p14.f2, Trakt's watched episodes, 2026-12-26: built, on the everyday server since 2026-12-27.** Trakt lists a show's episodes in `/sync/watched/shows` only with `extended=progress`; without it the import marked no episode and the sync sent every watched one again (962 plays; Trakt drops those it has at the same time). `TraktClient.GetWatchedAsync` asks for them and takes an answer without them as unread. The stand-in answers as Trakt does now. Local E2E on charlie: the import of an episode and a placeholder failed before and passes now, sending, removal and errors pass; two resume checks need an episode longer than that environment's 6 s clip.
+
 **ip.34, the TV's rows slide as smoothly as the page, 2026-12-26: built (not accepted), first look on staging.** The user: "It feels vertical is much smoother than horizontal", then "Yes and deploy". Grok's third review: workspace `reviews/grok-1226/answer3.md`. Rows used the browser's smooth scroll, which eases in from rest on every press: 458 px in 0.35 s, and a press during it fell from 13 to 2 px a frame. Now `utils/rowGlide.ts` puts the scroll position in its place at once and slides the row there on the compositor, with the episode row's times and curve (0.236 s, held 0.09 s); a press during a slide goes on from what is drawn. TV only, every row of `design/Section.tsx` (Home and Search). Left: the row's first cards still do not move it, as centring stops at its start; the scroll log stays.
 
 **ip.33, no long script after a title opens, and newer code, 2026-12-26: built (not accepted), first look on staging.** The user: "Yes, fix the script freeze and try the newer format". After ip.31 the G2 still showed 0.8 to 1.1 s of blocked time per opening, now mostly scripts, and Up and Down were refused until the page was whole.
