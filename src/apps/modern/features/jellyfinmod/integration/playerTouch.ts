@@ -45,7 +45,7 @@ const lengths = () => ({
 
 /** The touch skin: iOS on an iPhone or iPad (upstream knows iPadOS by its touch points), Android on an Android phone or tablet.
  * Keyed on the platform, not the width: a tablet held sideways is wider than the computer's 900 px. */
-const touchSkin = () => {
+export const touchSkin = () => {
     if (layoutManager.tv) return undefined;
     if (browser.iOS) return 'ios';
     return browser.android ? 'android' : undefined;

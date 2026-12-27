@@ -7,7 +7,9 @@
 
 $ease: cubic-bezier(0.236, 0, 0, 1);
 $t: '.page.jfds.jfmod-dsPlayer.plat-touch';
-$t-html: 'html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch)';
+// Told on <html> by playerDesign.ts, never asked there with :has(): once the browser has looked for something in the whole document,
+// every later change to any page is looked at again, long after the player is gone (ip.38).
+$t-html: 'html.jfmod-chrome.jfmod-chromePlayer[data-jfmod-touch-skin][data-jfmod-touch-size]';
 
 // The steps in px, for the rules outside `.jfds` (the Skip button sits on <body>): phone B 17.4, tablet B 18.
 $p: 17.4px;
@@ -41,15 +43,15 @@ $b2: $b * 2.6180339887;
     --jfmod-pcBlock: calc(var(--jfmod-pcSab) + #{$p-1 + 2 * 44px + 1.2 * $p-h});
 }
 
-html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch.plat-android.dev-phone) {
+html.jfmod-chrome.jfmod-chromePlayer[data-jfmod-touch-skin='android'][data-jfmod-touch-size='phone'] {
     --jfmod-pcBlock: calc(var(--jfmod-pcSab) + #{$p-1 + 2 * 48px});
 }
 
-html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch.plat-ios:not(.dev-phone)) {
+html.jfmod-chrome.jfmod-chromePlayer[data-jfmod-touch-skin='ios'][data-jfmod-touch-size='tablet'] {
     --jfmod-pcBlock: calc(var(--jfmod-pcSab) + #{$b-1 + 44px + 1.2 * $b-h + $b2});
 }
 
-html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch.plat-android:not(.dev-phone)) {
+html.jfmod-chrome.jfmod-chromePlayer[data-jfmod-touch-skin='android'][data-jfmod-touch-size='tablet'] {
     --jfmod-pcBlock: calc(var(--jfmod-pcSab) + #{$b-1 + 2 * 48px + 1.2 * $b-h});
 }
 
@@ -59,8 +61,8 @@ html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch.plat-android
 // Skip Intro (Ask to Skip) at the countdown's place: s-1 above the bottom block, its right edge on the gutter.
 #{$t-html} .skip-button-container { bottom: calc(var(--jfmod-pcBlock) + #{$p-1}); }
 #{$t-html} .skip-button { margin-right: calc(var(--jfmod-pcSar) + #{$p}); }
-html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch:not(.dev-phone)) .skip-button-container { bottom: calc(var(--jfmod-pcBlock) + #{$b-1}); }
-html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch:not(.dev-phone)) .skip-button { margin-right: calc(var(--jfmod-pcSar) + #{$b1}); }
+html.jfmod-chrome.jfmod-chromePlayer[data-jfmod-touch-skin][data-jfmod-touch-size='tablet'] .skip-button-container { bottom: calc(var(--jfmod-pcBlock) + #{$b-1}); }
+html.jfmod-chrome.jfmod-chromePlayer[data-jfmod-touch-skin][data-jfmod-touch-size='tablet'] .skip-button { margin-right: calc(var(--jfmod-pcSar) + #{$b1}); }
 
 /* The title is the top row's, fitted on one line with "…" (playerTouch.ts): the phone rule that pads it clear of Skip and drops
    the episode's name (sharedChrome.scss) has no place here. */
@@ -515,7 +517,7 @@ html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch:not(.dev-pho
 
 @media (orientation: landscape) {
     // A phone held sideways, iOS: one line of times and tools under the bar, as the Android phone (approved 2026-12-07).
-    html.jfmod-chrome.jfmod-chromePlayer:has(.jfmod-dsPlayer.plat-touch.plat-ios.dev-phone) {
+    html.jfmod-chrome.jfmod-chromePlayer[data-jfmod-touch-skin='ios'][data-jfmod-touch-size='phone'] {
         --jfmod-pcBlock: calc(var(--jfmod-pcSab) + #{$p-1 + 2 * 44px});
     }
 

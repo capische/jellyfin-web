@@ -3665,6 +3665,19 @@ fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run:
 - **The Trakt line** is gone from the title pages, with its request (the user: "remove it, I don't care about it"). Settings, Trakt keeps the activity list.
 - **Checked**: Chrome filmed at 1x, 4x, 12x and 20x (first frame whole, stills one frame later); Back from the player, with the reports refused, shows the new position, the title first in its row and in the hero, where ip.36 showed the old one; Home reads about 20 titles in its first 6 s, none during quick presses; matrix TV 1920 and 1280, light, computer, phone, Chrome TV and computer. Not run: the G2, tablet, Codex review.
 
+**ip.38, moving without measuring, 2026-12-27: built (not accepted).** The user, on five options from Fable and Grok
+(`reviews/tv-nav-1227`): "Go implement 1 and 2 and probably 5".
+- **1, the rows under the fold.** A page with an episode row on the TV reads and builds Cast, Guest Stars, More Like This and About on Down, the wheel, or
+  a second without a key, upstream's hidden ones too. Before, any key built them all inside its press.
+- **2, the player.** webOS: `load()` after the source is cleared, as LG's guide says. Whether it helps is not known.
+- **5, Left and Right.** The next card is the row's next element, and its place is read in the frame's own layout (`utils/rowGlide.ts`). With each forced layout
+  made to cost 200 ms, a press was drawn after about 416 ms before, 11 to 20 ms now.
+- **Found on the way: the player's style sheets.** Rules on `<html>` with `:has()` (the touch player's, and the black behind the video) made every later change
+  to any page restyle hundreds of elements from the first video until the app restarted (690 and 489 against 201 on Home in Chrome). The root is
+  told by attributes and a class instead. The likely cause of the G2's layouts being five times as dear after a video; its log will say.
+- **Log.** `integration/playbackLog.ts` times the same small script and layout before a video and for a minute after.
+- Left: the phone's title rule beside Skip (`sharedChrome.scss`) still asks `:has()` on `<html>`, on the phone layout only.
+
 **ip.36, faults on the G2 after ip.35, 2026-12-27: built (not accepted), not deployed.** The user: "if I rest on boys and go right on the next show there is delay", "delay on opening", "Title page some jumps during loading", "a little of movement of player bar on start", "No skip recap on boys", "Skip intro if selected, it jumps and I see for a second still the button".
 
 - **Slow presses and openings**: the G2's log has all three slow openings within 20 s of playback stopping; each layout a script forced took about 0.2 s (the facts line 195-243 ms, against 36-42 ms the same day before playback) while the scripts themselves were as fast as ever. The cause in the TV is not known and Chrome does not show it. The press and a page built ahead now force none: the facts line, "more", the description's lines, the track row, the ratings and the episode row are measured in the frame's own layout (`utils/afterLayout.ts`), and the ratings' reserve is measured once on the TV. The scroll log itself asked for the row's place in every frame for 1.2 s after a press, and so laid out the page being built ahead each time; it asks after the frame now, and only while the row moves. The TV log tells what the page holds.

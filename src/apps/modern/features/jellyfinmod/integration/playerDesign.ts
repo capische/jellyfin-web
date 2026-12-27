@@ -1,7 +1,7 @@
 import { playbackManager } from 'components/playback/playbackmanager';
 import { readEnvironment } from '../design/Root';
 import { icons } from '../design/icons';
-import { paintFittedTitle, paintTouchControls } from './playerTouch';
+import { paintFittedTitle, paintTouchControls, touchSkin } from './playerTouch';
 import { paintSegmentMarks } from './segmentMarks';
 import { mainVideoStream } from '../constants/videoRange';
 
@@ -28,6 +28,9 @@ export const paintPlayer = (view: HTMLElement) => {
         const { device, layout, noBlur } = readEnvironment();
         view.className = view.className.replace(/\b(dev-\S+|layout-\S+|no-bf)\b/g, '').trim() + ` jfds jfmod-dsPlayer dev-${device} layout-${layout}${noBlur ? ' no-bf' : ''}`;
         view.dataset.theme = 'dark';
+        // The touch player's rules outside this page (`playerTouch.scss`), which count only while the player is on screen.
+        const skin = touchSkin();
+        if (skin) Object.assign(document.documentElement.dataset, { jfmodTouchSkin: skin, jfmodTouchSize: device === 'phone' ? 'phone' : 'tablet' });
     };
     update();
     const environment = new MutationObserver(update);

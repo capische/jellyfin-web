@@ -8,6 +8,8 @@ export const useChromeScope = (enabled: boolean, art: boolean, player: boolean) 
         root.classList.add('jfmod-chrome');
         root.classList.toggle('jfmod-chromeArt', art);
         root.classList.toggle('jfmod-chromePlayer', player);
+        // The browser's own video, not a native player's: asked once here, as `:has()` on <html> would ask at every change from then on (ip.38).
+        root.classList.toggle('jfmod-chromePageVideo', player && !!document.querySelector('.videoPlayerContainer'));
 
         // Some upstream menus express selection only with an icon, rather than aria-selected.
         // Keep that source of truth; add the presentation hook without changing their controls.
@@ -23,7 +25,7 @@ export const useChromeScope = (enabled: boolean, art: boolean, player: boolean) 
         observer.observe(document.body, { childList: true, subtree: true });
         return () => {
             observer.disconnect();
-            root.classList.remove('jfmod-chrome', 'jfmod-chromeArt', 'jfmod-chromePlayer');
+            root.classList.remove('jfmod-chrome', 'jfmod-chromeArt', 'jfmod-chromePlayer', 'jfmod-chromePageVideo');
             document.querySelectorAll('.jfmod-currentChoice').forEach(row => {
                 row.classList.remove('jfmod-currentChoice');
             });

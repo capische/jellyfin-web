@@ -102,7 +102,7 @@ const memory = () => {
 };
 
 /** What a layout goes over: an opening after playback cost five times as much in forced layouts (2026-12-26). */
-const pageState = () => `${document.getElementsByTagName('*').length} elements, ${document.querySelectorAll('.page').length} pages, `
+export const pageState = () => `${document.getElementsByTagName('*').length} elements, ${document.querySelectorAll('.page').length} pages, `
     + `${document.querySelectorAll('video').length} videos, ${document.styleSheets.length} style sheets, fonts ${document.fonts.status}`;
 
 const row = (cells: (string | number)[]) => cells.map(cell => String(cell).padStart(7)).join('');

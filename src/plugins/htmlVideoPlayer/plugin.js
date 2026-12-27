@@ -1243,6 +1243,8 @@ export class HtmlVideoPlayer {
             videoElement.removeEventListener('error', this.onError); // bound in htmlMediaHelper
 
             resetSrc(videoElement);
+            // JellyfinMod (ip.38): without this webOS may keep its video pipeline after the element is gone (LG's "Changing video source").
+            if (browser.web0s) videoElement.load();
 
             videoElement.parentNode.removeChild(videoElement);
         }
