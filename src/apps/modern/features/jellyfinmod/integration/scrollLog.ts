@@ -96,25 +96,33 @@ const watch = (event: KeyboardEvent) => {
         observer = undefined;
     }
     const from = document.activeElement;
-    const first = position(slider);
+    let first: number | undefined;
+    let last = 0;
     const press: Press = { row: rowName(slider), card: (from as HTMLElement).offsetWidth, key: event.key, distance: 0, frames: 0, slowFrames: 0, longest: 0, longTasks: 0 };
-    let last = position(slider);
     let previous = start;
-    const frame = (now: number) => {
+    // Asked once a frame is drawn, when its layout is known, and no more once the row rests: asked before that, it laid out the title page
+    // being built for the resting card, frame after frame, and held up the next press (ip.36).
+    const read = (now: number) => {
         if (ended) return;
-        if (press.focus === undefined && document.activeElement !== from) press.focus = Math.round(now - start);
         const here = position(slider);
-        if (here !== last) {
-            if (press.start === undefined) press.start = Math.round(now - start);
+        if (first === undefined) {
+            first = last = here;
+        } else if (here !== last) {
+            press.start ??= Math.round(now - start);
             press.end = Math.round(now - start);
             last = here;
         }
+    };
+    const frame = (now: number) => {
+        if (ended) return;
+        if (press.focus === undefined && document.activeElement !== from) press.focus = Math.round(now - start);
         // Frames only while the row moves, or until it starts: a resting page draws none.
         if (press.end === undefined || now - start <= (press.end ?? 0) + SLOW_FRAME_MS) {
             const gap = now - previous;
             press.frames++;
             if (gap > SLOW_FRAME_MS) press.slowFrames++;
             press.longest = Math.max(press.longest, Math.round(gap));
+            setTimeout(read, 0, now);
         }
         previous = now;
         if (now - start < WATCH_MS) {
@@ -133,7 +141,7 @@ const watch = (event: KeyboardEvent) => {
             observer.disconnect();
         }
         if (!keep) return;
-        press.distance = Math.round(last - first);
+        press.distance = Math.round(last - (first ?? last));
         press.longTasks = longTasks;
         presses.push(press);
         if (presses.length >= BATCH) {

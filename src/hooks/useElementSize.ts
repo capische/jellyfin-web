@@ -2,6 +2,8 @@ import { MutableRefObject, useLayoutEffect, useRef, useState } from 'react';
 import useResizeObserver from '@react-hook/resize-observer';
 import ResizeObserver from 'resize-observer-polyfill';
 
+import layoutManager from 'components/layoutManager';
+
 interface Size {
     width: number;
     height: number;
@@ -17,7 +19,8 @@ export default function useElementSize<
     });
 
     useLayoutEffect(() => {
-        target.current && setSize(target.current.getBoundingClientRect());
+        // JellyfinMod: the observer's first call has it in the same frame; asking here lays a TV's whole page out for each row.
+        if (!layoutManager.tv) target.current && setSize(target.current.getBoundingClientRect());
     }, [target]);
 
     useResizeObserver(

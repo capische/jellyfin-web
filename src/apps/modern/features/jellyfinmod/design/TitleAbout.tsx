@@ -1,9 +1,10 @@
 import type { BaseItemDto, MediaSourceInfo, MediaStream } from '@jellyfin/sdk/lib/generated-client';
 import React, { type FC, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { openingStep } from '../integration/openingLog';
+import { afterLayout } from '../utils/afterLayout';
 import { DesignContext } from './Root';
 import datetime from 'scripts/datetime';
-import ResizeObserver from 'resize-observer-polyfill';
 import { linesOfSize, sameItemId, spatialAudio } from '../constants/versions';
 import { formatBytes } from '../constants/queue';
 import { watchedDate, watchedLabel } from '../utils/watched';
@@ -69,14 +70,13 @@ export const useFitLines = (base: number, text: React.RefObject<HTMLElement>, en
             // Cut from the lines shown (a text shorter than its allowance shows fewer), give back from the allowance.
             const shown = Math.max(1, Math.round(node.getBoundingClientRect().height / pitch));
             const next = over > 0.5 ? Math.min(measured.current, shown) - Math.ceil(over / pitch) : measured.current + Math.floor(room / pitch);
-            setLines(Math.min(base, Math.max(1, next)));
+            const now = Math.min(base, Math.max(1, next));
+            if (now !== measured.current) flushSync(() => setLines(now));
         };
-        openingStep('description lines', fit);
-        const observer = new ResizeObserver(fit);
-        observer.observe(top);
+        const stop = afterLayout(top, () => openingStep('description lines', fit));
         window.addEventListener('resize', fit);
         return () => {
-            observer.disconnect();
+            stop();
             window.removeEventListener('resize', fit);
         };
     }, [base, text, enabled, drawn]);
@@ -142,14 +142,17 @@ const TitleFactsLine: FC<{ item: BaseItemDto; children: ReactNode }> = ({ item, 
         return () => window.removeEventListener('resize', resize);
     }, []);
     useLayoutEffect(() => {
-        const spans = Array.from(line.current?.children ?? []).filter(node => !node.classList.contains('jfmod-metaRatings')) as HTMLElement[];
-        const wraps = openingStep('facts line', () => spans.length > 1 && spans[spans.length - 1].offsetTop > spans[0].offsetTop + 1);
-        setFit(current => {
-            const base = current.key === key ? current : { key, short: false, count: total };
-            if (wraps && !base.short && sciFi) return { ...base, short: true };
-            if (wraps && base.count > 1) return { ...base, count: base.count - 1 };
-            return base;
-        });
+        const node = line.current;
+        return node ? afterLayout(node, () => {
+            const spans = Array.from(node.children).filter(child => !child.classList.contains('jfmod-metaRatings')) as HTMLElement[];
+            const wraps = () => openingStep('facts line', () => spans.length > 1 && spans[spans.length - 1].offsetTop > spans[0].offsetTop + 1);
+            let next = { key, short: shown.short, count: shown.count };
+            while (((sciFi && !next.short) || next.count > 1) && wraps()) {
+                next = sciFi && !next.short ? { ...next, short: true } : { ...next, count: next.count - 1 };
+                const now = next;
+                flushSync(() => setFit(now));
+            }
+        }) : undefined;
     }, [key, total, sciFi, shown.short, shown.count]);
     const status = item.Type === 'Series' && ['Ended', 'Continuing'].includes(item.Status ?? '') ? item.Status : '';
     const words = [item.ProductionYear ? String(item.ProductionYear) : '', genres.slice(0, shown.count).map(genre => (shown.short ? shortGenre(genre) : genre)).join(', '),

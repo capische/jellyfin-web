@@ -820,6 +820,9 @@ html:not(.jfmod-barShown) .jfds.barroot {
     --spin-track: rgba(255, 255, 255, 0.3);
 }
 
+/* The player's template is in the page a frame before its controller gives it the mod's look (`playerDesign.ts`). */
+#videoOsdPage:not(.jfmod-dsPlayer) > .player { visibility: hidden; }
+
 /* dsD: the native surface owns paint; the legacy template is a private controller host. */
 .page.jfmod-dsTitle { padding-top: 0 !important; }
 .jfmod-dsTitle > :not(.jfmod-dsTitleHost):not(.jfmod-entryDetailsRoot) { display: none; }

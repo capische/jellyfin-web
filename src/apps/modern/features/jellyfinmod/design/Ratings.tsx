@@ -123,7 +123,9 @@ const useGlide = (button: RefObject<HTMLButtonElement>, shape: string, arriving:
     const was = useRef<{ width: number; at: Map<string, number> } | null>(null);
     useLayoutEffect(() => {
         const node = button.current;
-        if (!node) return;
+        // Nothing glides: nothing is measured, which would lay the page out once more.
+        if (off) was.current = null;
+        if (!node || off) return;
         // What stays on screen (the marks that do not arrive now, and the chevron), by key.
         const movers = Array.from(node.querySelectorAll<HTMLElement>('.ritem:not(.in0), .jfmod-rchev'));
         const keyOf = (element: HTMLElement) => element.getAttribute('data-jfmod-rating') ?? 'chevron';
@@ -134,8 +136,8 @@ const useGlide = (button: RefObject<HTMLButtonElement>, shape: string, arriving:
         const now = { width: box.width, at: new Map(movers.map(mover => [keyOf(mover), mover.getBoundingClientRect().left - box.left])) };
         const before = was.current;
         // The space kept for the first answer is no width to glide from.
-        was.current = off ? null : now;
-        if (off || !before || reducedMotion() || Math.abs(before.width - now.width) < 0.5) return;
+        was.current = now;
+        if (!before || reducedMotion() || Math.abs(before.width - now.width) < 0.5) return;
         const ms = now.width > before.width ? ARRIVE_MS + Math.max(0, arriving - 1) * STAGGER_MS : LEAVE_MS;
         const moved = movers.filter(mover => before.at.has(keyOf(mover)));
         node.style.transition = 'none';

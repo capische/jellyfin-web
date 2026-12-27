@@ -101,6 +101,10 @@ const memory = () => {
     return heap ? `script memory ${Math.round(heap.usedJSHeapSize / 1e6)} of ${Math.round(heap.jsHeapSizeLimit / 1e6)} MB` : 'script memory unknown';
 };
 
+/** What a layout goes over: an opening after playback cost five times as much in forced layouts (2026-12-26). */
+const pageState = () => `${document.getElementsByTagName('*').length} elements, ${document.querySelectorAll('.page').length} pages, `
+    + `${document.querySelectorAll('video').length} videos, ${document.styleSheets.length} style sheets, fonts ${document.fonts.status}`;
+
 const row = (cells: (string | number)[]) => cells.map(cell => String(cell).padStart(7)).join('');
 
 /** The requests of this opening, slowest first: what each waited for, and its path, without host, query or token. */
@@ -180,6 +184,7 @@ const finish = (why?: string) => {
         `${new Date().toISOString()}, ${window.innerWidth}x${window.innerHeight}, Chromium ${chromium}`,
         `${Math.round(end - start)} ms from ${from} to the last part${note}`,
         `opened by ${opening.by}${readAhead}, ${Math.round(start / 1000)} s after the app's start, ${memory()}`,
+        pageState(),
         ...firstFrame,
         ...[...marks].sort((a, b) => a[1] - b[1]).map(([part, at]) => row([Math.round(at - start)]) + '  ' + part),
         ...Object.keys(opening.parts).filter(part => !marks.has(part)).map(part => row(['-']) + '  ' + part),

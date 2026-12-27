@@ -3,7 +3,7 @@ import { TICKS_PER_MILLISECOND, TICKS_PER_SECOND } from 'constants/time';
 import type { MediaSegmentDto } from '@jellyfin/sdk/lib/generated-client/models/media-segment-dto';
 import type { PlaybackStopInfo } from 'types/playbackStopInfo';
 import { PlaybackSubscriber } from 'apps/legacy/features/playback/utils/playbackSubscriber';
-import { isInSegment } from 'apps/legacy/features/playback/utils/mediaSegments';
+import { isInSegment, isPastSegment } from 'apps/legacy/features/playback/utils/mediaSegments';
 import Events, { type Event } from 'utils/events';
 import { EventType } from 'constants/eventType';
 import './skipbutton.scss';
@@ -37,6 +37,8 @@ function onHideComplete(this: HTMLButtonElement) {
 class SkipSegment extends PlaybackSubscriber {
     private skipElement: HTMLButtonElement | null;
     private currentSegment: MediaSegmentDto | null | undefined;
+    /** JellyfinMod: just skipped, not offered again until playback is past it. */
+    private skippedSegment: MediaSegmentDto | null = null;
     private hideTimeout: ReturnType<typeof setTimeout> | null | undefined;
     private animationFrame: number | null = null;
 
@@ -62,7 +64,10 @@ class SkipSegment extends PlaybackSubscriber {
                     const time = this.playbackManager.currentTime() * TICKS_PER_MILLISECOND;
                     if (this.currentSegment?.EndTicks) {
                         if (time < this.currentSegment.EndTicks - TICKS_PER_SECOND) {
+                            this.skippedSegment = this.currentSegment;
                             this.playbackManager.seek(this.currentSegment.EndTicks);
+                            this.currentSegment = null;
+                            this.hideSkipButton();
                         } else {
                             this.hideSkipButton();
                         }
@@ -173,7 +178,7 @@ class SkipSegment extends PlaybackSubscriber {
             // Don't display button when UpNextDialog is expected.
             return;
         }
-        if (!this.currentSegment) {
+        if (!this.currentSegment && segment !== this.skippedSegment) {
             this.currentSegment = segment;
 
             this.createSkipElement();
@@ -188,6 +193,9 @@ class SkipSegment extends PlaybackSubscriber {
     }
 
     onPlayerTimeUpdate() {
+        if (this.skippedSegment && isPastSegment(this.skippedSegment, this.playbackManager.currentTime(this.player) * TICKS_PER_MILLISECOND)) {
+            this.skippedSegment = null;
+        }
         if (this.currentSegment) {
             const time = this.playbackManager.currentTime(this.player) * TICKS_PER_MILLISECOND;
 
@@ -207,6 +215,7 @@ class SkipSegment extends PlaybackSubscriber {
 
     onPlaybackStop(_e: Event, playbackStopInfo: PlaybackStopInfo) {
         this.currentSegment = null;
+        this.skippedSegment = null;
         this.clearHideTimeout();
         this.hideSkipButton();
         if (!playbackStopInfo.nextItem) {

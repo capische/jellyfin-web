@@ -231,6 +231,15 @@ html:not(.jfmod-startingPlayback) .jfds.jfmod-tvResponse.layout-tv.loadingportal
     will-change: transform;
 }
 
+// The Trakt line comes after the page: its place is there from the first frame, so the description does not move down for it.
+.jfds.dev-tv .jfmod-traktHold > :empty::before,
+.jfds.dev-tv .jfmod-traktHold .jfmod-traktMount:empty::before {
+    display: block;
+    content: '\00a0';
+    margin-top: 0.618em;
+    font-size: 0.92em;
+}
+
 // Home's hero draws its text as soon as it is chosen; the backdrop fades in under it once loaded, and
 // the scrim stays, so the text reads the same before and after. In the light theme the room under it is the dark paper, so the
 // white text reads from the first frame (Home hero piece by piece, ip.6).

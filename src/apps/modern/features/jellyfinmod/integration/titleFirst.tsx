@@ -19,6 +19,7 @@ import { hasEpisodeRow } from '../design/titleModel';
 import { takeAfter } from '../hooks/useEntries';
 import { rowSeriesId } from '../design/SeriesEpisodes';
 import { giveTitleSlots, TitlePage } from '../design/TitlePage';
+import { afterLayout } from '../utils/afterLayout';
 import { knownWithoutFile } from './cardGetRelease';
 import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingAhead, openingKept, openingMark, openingStep, PAGE_WHOLE, PRESS_DRAWS } from './openingLog';
 import { libraryChanges } from './libraryChanges';
@@ -161,6 +162,15 @@ const page = (tree: Tree, view?: HTMLElement) => {
 
 /** The remote goes to the head's main button. An OK pressed before there was one is what it would have pressed now. */
 const toControls = () => {
+    const tree = first;
+    if (!tree) return;
+    // In the frame that draws them, after its own layout: the ring is painted with them.
+    const stop = afterLayout(tree.host, () => {
+        stop();
+        if (first === tree) placeOnControls();
+    });
+};
+const placeOnControls = () => {
     if (!first || first.taken || !layoutManager.tv || dialogOpen()) return;
     const main = first.host.querySelector<HTMLElement>('.actbar button.play') ?? first.host.querySelector<HTMLElement>('.actbar button');
     if (!main) return;
