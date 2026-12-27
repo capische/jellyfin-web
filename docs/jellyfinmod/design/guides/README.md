@@ -13,6 +13,7 @@ The design rulebook, how the components fit together: [GUIDELINES.md](../GUIDELI
 
 | Guide | Component | Used by |
 | --- | --- | --- |
+| [startup-page.md](startup-page.md) | the logo and the moving line shown while the app starts | the first screen of every layout |
 | [title-pages.md](title-pages.md) | art-ground title head (golden scale tokens of `design/_golden.scss`, ds.t10), stable poster/still boxes, action pill, person facts and Add/Undo notice | movie, series, season, episode, person and TMDB browse pages |
 | [shared-chrome.md](shared-chrome.md) | scoped type, colour, dialogs, switches, existing settings/list rows, motion and focus | signed-in mod shell, excluding admin and wizard |
 | [menus.md](menus.md) | glass menus (2026-12-16), anchored lists and scrolling phone sheets | More, user, library and player menus |

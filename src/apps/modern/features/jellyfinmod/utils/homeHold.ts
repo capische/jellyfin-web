@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 
+import { endStartPage } from './startPage';
+
 /**
  * Home is drawn in one go (the user, 2026-11-25: "everything is supposed to be in place with no moving"): the hero arrives after
  * the rows and used to push them down. The Home tab holds the page hidden (`homeTab.ts`) until
@@ -24,4 +26,7 @@ export const useHomePart = (part: string, pending: boolean) => {
 };
 
 /** On `html` from the first page the app shows: until then the bar waits, so an app that opens on Home shows both in one frame (ip.28). */
-export const showBarWithHome = () => document.documentElement.classList.add('jfmod-barShown');
+export const showBarWithHome = () => {
+    document.documentElement.classList.add('jfmod-barShown');
+    endStartPage();
+};

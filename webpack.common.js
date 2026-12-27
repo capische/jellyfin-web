@@ -10,6 +10,7 @@ const packageJson = require('./package.json');
 const JellyfinModBootGuardPlugin = require('./scripts/jellyfinmod-build/bootGuard');
 const JellyfinModBundleManifestPlugin = require('./scripts/jellyfinmod-build/bundleManifest');
 const JellyfinModPatchSurfacePlugin = require('./scripts/jellyfinmod-build/patchSurface');
+const JellyfinModStartPagePlugin = require('./scripts/jellyfinmod-build/startPage');
 
 const Assets = [
     'native-promise-only/npo.js',
@@ -117,6 +118,7 @@ const config = {
                 'serviceworker'
             ]
         }),
+        new JellyfinModStartPagePlugin(),
         new CopyPlugin({
             patterns: [
                 {
