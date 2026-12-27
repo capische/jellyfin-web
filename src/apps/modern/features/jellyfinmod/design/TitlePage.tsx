@@ -48,6 +48,7 @@ import { afterLayout } from '../utils/afterLayout';
 import { PLAYBACK_FAILED, type PlaybackFailure } from '../integration/playbackStart';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
 import { titleStands } from '../integration/afterTitle';
+import { betweenKeys } from '../utils/betweenKeys';
 import { titleVisit } from '../integration/titleVisit';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { createFocusOwnership, type FocusOwnership } from '../utils/focusOwnership';
@@ -987,12 +988,16 @@ const AboutFoot: FC<{ view: HTMLElement; model: TitleModel; item: BaseItemDto; s
 /** The rows under the head: the series' episodes first, then Cast, Guest Stars (a series' selected episode's), the rest, More Like This. */
 const FootRows: FC<{ view: HTMLElement; sections: Sections; series: SeriesModel; item?: BaseItemDto; strip: boolean }> = ({ view, sections, series, item, strip }) => {
     const guestsAfter = sections.filter(section => sectionRank(section.key) < 2).pop();
-    const guests = series.active && <GuestStars series={series} serverId={item?.ServerId} />;
-    return <>{strip && (series.active || series.loading) && <EpisodeStrip series={series} />}{!guestsAfter && guests}
-        {sections.map(section => <React.Fragment key={section.key}>{section.cards.some(card => card.row) ?
-            <div className='eps plain' data-ds-section={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} />)}</div> :
-            <Section title={sectionRank(section.key) === 0 ? 'Cast' : section.title} name={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} blur={personBlur(item?.People, card)} />)}</Section>}
-        {section === guestsAfter && guests}</React.Fragment>)}</>;
+    const guests = series.active && <GuestStars key='guests' series={series} serverId={item?.ServerId} />;
+    // Guest Stars keeps its place in the list by its key: the cast coming before it does not build it again, or take its focus (ip.39).
+    const rows: React.ReactNode[] = guestsAfter ? [] : [guests];
+    for (const section of sections) {
+        rows.push(section.cards.some(card => card.row) ?
+            <div key={section.key} className='eps plain' data-ds-section={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} />)}</div> :
+            <Section key={section.key} title={sectionRank(section.key) === 0 ? 'Cast' : section.title} name={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} blur={personBlur(item?.People, card)} />)}</Section>);
+        if (section === guestsAfter) rows.push(guests);
+    }
+    return <>{strip && (series.active || series.loading) && <EpisodeStrip series={series} />}{rows}</>;
 };
 
 /** The parents or credit line and the metadata under the title (every page but a computer's series and movie, ds.t20). */
@@ -1254,15 +1259,15 @@ const touchesHead = (records: MutationRecord[]) => records.some(record => {
 });
 
 interface FootState {
-    dirty: boolean; deferred: boolean; held: boolean; timer: number | undefined;
+    dirty: boolean; deferred: boolean; held: boolean; cancel: (() => void) | undefined;
     /** The rows last read, and the rows the page shows: a transition read but not drawn yet is drawn at once by a key. */
     next: Sections | null; committed: Sections | null;
 }
-/** The rows read and drawn in a task of their own, a transition React can interrupt, so a key press is served first. */
+/** The rows read and drawn between two keys, in a transition React can interrupt, so a key press is served first. */
 const buildLater = (view: HTMLElement, state: FootState, set: (sections: Sections) => void) => {
-    if (state.timer !== undefined) return;
-    state.timer = window.setTimeout(() => {
-        state.timer = undefined;
+    if (state.cancel) return;
+    state.cancel = betweenKeys(() => {
+        state.cancel = undefined;
         if (!state.dirty) return;
         state.dirty = false;
         const next = readSections(view);
@@ -1276,11 +1281,10 @@ const buildLater = (view: HTMLElement, state: FootState, set: (sections: Section
  * More Like This, chapters, extras and About, all below the fold, are built after it is shown, in a later task.
  * Their place below the fold is held meanwhile (`jfmod-footWait`), so nothing moves and the page keeps its scrollbar; a key
  * pressed before they are in builds them at once, so Down still finds Cast. Every other page draws its rows with its head.
- * The TV reads and builds none of them, upstream's hidden ones neither, until Down, the wheel, or a second without a key (ip.38): Left, Right
- * and OK do not need them, and paid for them all.
+ * The TV builds them, upstream's hidden ones too, one row at a time and only between keys (ip.39): Left, Right and OK do not need them and paid
+ * for them all. Down from the episode row before the cast is in builds that alone, which it goes to.
  * Returns whether the rows may draw before their first build (no rows yet is not the same as rows on their way).
  */
-const REST_MS = 1000;
 interface FootRowsOptions {
     root: React.RefObject<HTMLDivElement>; view: HTMLElement; state: FootState; placeheld: boolean; type: string; drawn: boolean;
     built: Sections | null; set: (sections: Sections) => void;
@@ -1289,44 +1293,29 @@ const useFootRows = ({ root, view, state, placeheld, type, drawn, built, set }: 
     // The rows of a page with an episode row sit under it, below the fold; a movie's first row is in its first screen and comes with the head.
     const deferred = placeheld && hasEpisodeRow(type);
     const tv = useContext(DesignContext) === 'tv';
-    const [wanted, setWanted] = useState(false);
-    const due = drawn && (wanted || !tv || !deferred);
     state.deferred = deferred;
-    state.held = deferred && !due;
+    state.held = deferred && !drawn;
     useLayoutEffect(() => {
         state.committed = built;
     }, [state, built]);
     useEffect(() => {
-        if (deferred && due && state.dirty) buildLater(view, state, set);
-    }, [view, state, deferred, due, set]);
-    useEffect(() => {
-        const node = root.current;
-        if (!node || !tv || !deferred || !drawn || wanted) return;
-        const want = () => setWanted(true);
-        let rest = setTimeout(want, REST_MS);
-        const onKey = (event: KeyboardEvent) => {
-            clearTimeout(rest);
-            if (event.key === 'ArrowDown') want();
-            else rest = setTimeout(want, REST_MS);
-        };
-        node.addEventListener('keydown', onKey, true);
-        node.addEventListener('wheel', want, { passive: true });
-        return () => {
-            clearTimeout(rest);
-            node.removeEventListener('keydown', onKey, true);
-            node.removeEventListener('wheel', want);
-        };
-    }, [root, tv, deferred, drawn, wanted]);
+        if (deferred && drawn && state.dirty) buildLater(view, state, set);
+    }, [view, state, deferred, drawn, set]);
     useEffect(() => {
         const node = root.current;
         if (!node || !deferred) return;
         const now = (event: KeyboardEvent) => {
             // On the TV only Down from the episode row goes to them.
             if (tv && !(drawn && event.key === 'ArrowDown' && (event.target as Element).closest('.jfmod-epRow .erail'))) return;
-            if (tv && state.held) titleStands(view, true);
-            else if (state.held) return;
-            clearTimeout(state.timer);
-            state.timer = undefined;
+            if (tv) {
+                if (state.committed?.some(section => sectionRank(section.key) === 0)) return;
+                // Built just now, it is not in what was last read.
+                if (titleStands(view, true)) state.dirty = true;
+            } else if (state.held) {
+                return;
+            }
+            state.cancel?.();
+            state.cancel = undefined;
             const next = state.dirty ? readSections(view) : state.next;
             state.dirty = false;
             if (!next || next === state.committed) return;
@@ -1337,7 +1326,7 @@ const useFootRows = ({ root, view, state, placeheld, type, drawn, built, set }: 
         node.addEventListener('keydown', now, true);
         return () => node.removeEventListener('keydown', now, true);
     }, [root, view, state, deferred, drawn, tv, set]);
-    return { ready: !deferred, due };
+    return !deferred;
 };
 
 interface TitlePageProps {
@@ -1634,7 +1623,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     const [model, setModel] = useState(() => readTitle(view, openedItem, false));
     // The rows under the head, read apart from it: null until first built (`useFootRows`).
     const [built, setBuilt] = useState<Sections | null>(null);
-    const foot = useRef<FootState>({ dirty: true, deferred: false, held: true, timer: undefined, next: null, committed: null });
+    const foot = useRef<FootState>({ dirty: true, deferred: false, held: true, cancel: undefined, next: null, committed: null });
     const shownItem = useRef(openedItem);
     shownItem.current = environment.item;
     const ref = useRef<HTMLDivElement>(null);
@@ -1705,7 +1694,8 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
         return () => {
             observer.disconnect();
             cancelAnimationFrame(frame);
-            clearTimeout(state.timer);
+            state.cancel?.();
+            state.cancel = undefined;
             view.removeEventListener('ds-title-update', update);
             view.removeEventListener('change', change, true);
         };
@@ -1741,7 +1731,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     const drawn = useDrawn(whole, redesign ? undefined : headArt, here, redesign);
     const trackWait = useTrackWait(view, here, redesign, item);
     useEffect(() => setShown(drawn), [drawn]);
-    const { ready: footStands, due: footDue } = useFootRows({ root: ref, view, state: foot.current, placeheld: redesign, type: environment.type, drawn, built, set: setBuilt });
+    const footStands = useFootRows({ root: ref, view, state: foot.current, placeheld: redesign, type: environment.type, drawn, built, set: setBuilt });
     const footReady = footStands || built !== null;
     useEffect(() => {
         // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
@@ -1809,8 +1799,8 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
         onDrawn();
     }, [drawn, onDrawn, view]);
     useLayoutEffect(() => {
-        if (footDue) titleStands(view);
-    }, [footDue, onDrawn, view]);
+        if (drawn) titleStands(view);
+    }, [drawn, onDrawn, view]);
     const waiting = redesign && !drawn;
     const known = headKnown(type, item, series, noFile);
     const shapes = waiting && !known;

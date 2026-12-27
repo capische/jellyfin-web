@@ -36,8 +36,16 @@ const SELECTED_MS = 382;
 const BUILD_MS = 618;
 
 const kept = new Map<string, { item: BaseItemDto }>();
-/** The backdrop of the title last selected or opened, ready to draw. The others' stay in the browser's own cache (ip.30). */
-let picture: HTMLImageElement | undefined;
+/**
+ * The backdrops of the same number of titles, by address, compressed as they came (about 170 KB each): a page draws one of these in its
+ * first frame, and one only in the browser's own cache had come up to a second later on the G2 (ip.39). The least recent goes first.
+ */
+const pictures = new Map<string, HTMLImageElement>();
+const keepPicture = (image: HTMLImageElement) => {
+    pictures.delete(image.src);
+    pictures.set(image.src, image);
+    if (pictures.size > LIMIT) pictures.delete(pictures.keys().next().value!);
+};
 let owner = '';
 
 const ownerOf = (client: ApiClient) => client.serverId() + '|' + client.getCurrentUserId();
@@ -46,7 +54,7 @@ const own = (client: ApiClient) => {
     if (ownerOf(client) === owner) return;
     kept.clear();
     readyTitles.clear();
-    picture = undefined;
+    pictures.clear();
     owner = ownerOf(client);
 };
 
@@ -63,9 +71,10 @@ export const keepTitle = (client: ApiClient, item: BaseItemDto, asked = libraryC
     own(client);
     const id = compactId(item.Id);
     const art = ready && titleArt(client, item);
-    if (art && picture?.src !== art) {
-        picture = new Image();
-        picture.src = art;
+    if (art) {
+        const image = pictures.get(art) ?? new Image();
+        if (!image.src) image.src = art;
+        keepPicture(image);
     }
     // Last in the map is the most recent.
     kept.delete(id);
@@ -133,7 +142,7 @@ const buildAhead = async (client: ApiClient, id: string, path: string) => {
     const rested = new Promise(resolve => {
         setTimeout(resolve, selectedAt + BUILD_MS - performance.now());
     });
-    await Promise.all([readAround(client, item, path), rested, titleArt(client, item) && picture?.decode().catch(() => undefined)]);
+    await Promise.all([readAround(client, item, path), rested, pictures.get(titleArt(client, item) ?? '')?.decode().catch(() => undefined)]);
     // None when the library has changed meanwhile: the title is read again, and built from that.
     const now = keptTitle(client, id);
     if (selected === id && now) page?.build(client, now, path);
@@ -180,12 +189,15 @@ const idle = () => new Promise<void>(resolve => {
     else setTimeout(resolve);
 });
 
-/** A backdrop into the browser's own cache, not decoded; given up when the remote moves. */
-const fetchPicture = (src: string, signal: AbortSignal) => new Promise<void>(resolve => {
+/** A picture into the browser's own cache, not decoded; given up when the remote moves. A backdrop is kept (`keepPicture`). */
+const fetchPicture = (src: string, signal: AbortSignal, backdrop: boolean) => new Promise<void>(resolve => {
     const image = new Image();
     const end = () => {
         image.onload = image.onerror = null;
+        // A move after it has come does not empty a kept one.
+        signal.removeEventListener('abort', end);
         if (signal.aborted) image.src = '';
+        else if (backdrop && image.naturalWidth) keepPicture(image);
         resolve();
     };
     image.onload = image.onerror = end;
@@ -200,7 +212,8 @@ const readTitle = async (client: ApiClient, api: Api, id: string, path: string, 
     await readAround(client, item, path);
     await idle();
     const stills = item.Type === 'Movie' ? [] : firstStills(api, client.getCurrentUserId(), item, path);
-    for (const src of [titleArt(client, item), ...stills]) if (src && !signal.aborted) await fetchPicture(src, signal);
+    const art = titleArt(client, item);
+    for (const src of [art, ...stills]) if (src && !signal.aborted && !pictures.has(src)) await fetchPicture(src, signal, src === art);
 };
 
 /** What was read around a title, by id and address, since the library last changed: not asked again. */
