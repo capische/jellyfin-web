@@ -911,7 +911,7 @@ function setInitialCollapsibleState(page, item, apiClient, context, user) {
 
     // A movie's cast is in its first screen.
     if (item.Type === BaseItemKind.Movie) renderCast(page, item, cast);
-    else afterTitle(page, item, () => renderCast(page, item, cast));
+    else afterTitle(page, item, () => renderCast(page, item, cast), true);
     afterTitle(page, item, () => renderGuestCast(page, item, guestCast));
 
     if (item.PartCount && item.PartCount > 1) {

@@ -3665,6 +3665,18 @@ fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run:
 - **The Trakt line** is gone from the title pages, with its request (the user: "remove it, I don't care about it"). Settings, Trakt keeps the activity list.
 - **Checked**: Chrome filmed at 1x, 4x, 12x and 20x (first frame whole, stills one frame later); Back from the player, with the reports refused, shows the new position, the title first in its row and in the hero, where ip.36 showed the old one; Home reads about 20 titles in its first 6 s, none during quick presses; matrix TV 1920 and 1280, light, computer, phone, Chrome TV and computer. Not run: the G2, tablet, Codex review.
 
+**ip.39, the rows below come between key presses, and backdrops stay ready, 2026-12-27: built (not accepted).** The user, on the G2: "background
+isn't always on when selected", and "when I use down it moves jitter for a bit cast is loaded and everything is fine afterwards".
+
+1. The rows under the episode row (upstream's hidden ones and the page's) are built one at a time, the cast first, in an idle moment and on the
+   TV never within 382 ms of a key (`utils/betweenKeys.ts`), from when the page stands. Down no longer builds them all; Down from the episode
+   row before the cast is in builds the cast alone. Guest Stars keeps its place as the cast comes before it, so it is not built twice.
+2. The backdrops read ahead are kept for the same 50 titles as their data (about 170 KB each, compressed; ip.30 had cut them to one). ip.37 read
+   them ahead but emptied every one at the next move: the listener that gives up a download outlived the download.
+
+Bundled Chromium: at 12x three titles opened from Home had the picture in the title's own frame (two of them 0.23 and 0.38 s after it before). At 20x seven Downs from the
+opening: longest gap between frames 98 ms, at the press that reached the cast none over 50.
+
 **ip.38, moving without measuring, 2026-12-27: built (not accepted).** The user, on five options from Fable and Grok
 (`reviews/tv-nav-1227`): "Go implement 1 and 2 and probably 5".
 - **1, the rows under the fold.** A page with an episode row on the TV reads and builds Cast, Guest Stars, More Like This and About on Down, the wheel, or
