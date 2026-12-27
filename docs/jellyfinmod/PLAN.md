@@ -3665,6 +3665,12 @@ fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run:
 - **The Trakt line** is gone from the title pages, with its request (the user: "remove it, I don't care about it"). Settings, Trakt keeps the activity list.
 - **Checked**: Chrome filmed at 1x, 4x, 12x and 20x (first frame whole, stills one frame later); Back from the player, with the reports refused, shows the new position, the title first in its row and in the hero, where ip.36 showed the old one; Home reads about 20 titles in its first 6 s, none during quick presses; matrix TV 1920 and 1280, light, computer, phone, Chrome TV and computer. Not run: the G2, tablet, Codex review.
 
+**ip.40, Home is steady when it is first seen, 2026-12-27: built (not accepted).** The user: "I also see a little bot of jitter on the home
+page too. So I'd expect it to be prebuilt before showing". The G2 (ip.38): Home drawn at 5.4 s, then frames of 142 and 180 ms: what waits for
+Home (the bell's count, the marks, the next pages' code) ran as it was first seen. On the TV the start's logo now stays until 236 ms of frames under
+50 ms have passed, 1.6 s at most (`utils/startPage.ts`), and the TV's log says when it went. After playback the G2 is as fast as before it since
+ip.38: the fixed layout 7 to 12 ms for a minute (18 before the video).
+
 **ip.39, the rows below come between key presses, and backdrops stay ready, 2026-12-27: built (not accepted).** The user, on the G2: "background
 isn't always on when selected", and "when I use down it moves jitter for a bit cast is loaded and everything is fine afterwards".
 

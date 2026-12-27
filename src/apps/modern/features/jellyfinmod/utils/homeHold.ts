@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 
-import { endStartPage } from './startPage';
+import layoutManager from 'components/layoutManager';
+
+import { endStartPage, endStartPageSteady } from './startPage';
 
 /**
  * Home is drawn in one go (the user, 2026-11-25: "everything is supposed to be in place with no moving"): the hero arrives after
@@ -25,8 +27,10 @@ export const useHomePart = (part: string, pending: boolean) => {
     }, [part, pending]);
 };
 
-/** On `html` from the first page the app shows: until then the bar waits, so an app that opens on Home shows both in one frame (ip.28). */
-export const showBarWithHome = () => {
+/** On `html` from the first page the app shows: until then the bar waits, so an app that opens on Home shows both in one frame (ip.28).
+ * `home`: Home itself is drawn. */
+export const showBarWithHome = (home = false) => {
     document.documentElement.classList.add('jfmod-barShown');
-    endStartPage();
+    if (home && layoutManager.tv) endStartPageSteady();
+    else endStartPage();
 };

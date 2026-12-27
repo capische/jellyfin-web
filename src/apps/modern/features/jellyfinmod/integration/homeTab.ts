@@ -556,7 +556,7 @@ export default class ModHomeTab {
             parts.forEach(part => {
                 part.classList.remove(HOLD_CLASS);
             });
-            showBarWithHome();
+            showBarWithHome(true);
             loading.hide();
         };
         const stop = () => {
