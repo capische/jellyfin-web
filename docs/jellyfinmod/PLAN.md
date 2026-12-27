@@ -3667,7 +3667,7 @@ fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run:
 6. An item page left before its item was read draws nothing over the next page, and is read again on Forward.
 7. Ratings end their wait for a show the plugin has no entry for.
 8. The remote's wheel during a row's slide goes on from where the row is drawn.
-9. Startup page B (`reviews/startup`, guide `startup-page.md`): the approved logo and a moving line in the page itself, from the first paint until Home is drawn.
+9. Startup page A (`reviews/startup`, guide `startup-page.md`; B, a line under a still logo, was built first and replaced the next day at the user's word): the approved logo with its arrow turning, in the page itself, from the first paint until Home is drawn.
 
 Reproduced before and gone after: 1, 3, 5 and 4's earliest press; 2, 8 and the wheel checked on the new build; 6 and 7 by the code only.
 
