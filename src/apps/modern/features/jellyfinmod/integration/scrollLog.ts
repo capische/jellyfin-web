@@ -6,7 +6,8 @@ import { ServerConnections } from 'lib/jellyfin-apiclient';
  * Diagnostic (ip.16, the user 2026-12-20: "Scrolling is slow with one item scroll, not hold"; "add the scroll timing log"), to be
  * removed once the cause is found. For each single Left or Right press in a row it times, on the TV itself, when the focus moved,
  * when the row started and stopped moving, and the frames that took too long; a held key is left out, the press it began with
- * too. The presses go to the server's log folder in one text through Jellyfin's client log, as `openingLog.ts` does, once enough
+ * too. On a title's page Up and Down are timed as well, by the page's own scroll (ip.46, the user 2026-12-27: "I still see a small
+ * jitter when scrolling the first time to cast"). The presses go to the server's log folder in one text through Jellyfin's client log, as `openingLog.ts` does, once enough
  * are gathered or the remote rests. TV layout only; nothing runs between presses, long tasks are observed only while a press is
  * watched (Astra re-review of the web, P2 7 and P3 9).
  */
@@ -14,14 +15,19 @@ import { ServerConnections } from 'lib/jellyfin-apiclient';
 /** How long one press is watched: a slide is about 270 ms. */
 const WATCH_MS = 1200;
 const SLOW_FRAME_MS = 50;
+/** Longer than one frame of a 60 Hz screen: a step the eye may see while the page moves. */
+const LATE_FRAME_MS = 25;
 /** One text per this many presses, or after the remote rests this long with any gathered. */
 const BATCH = 12;
 const REST_MS = 20_000;
 const ROW_SELECTOR = '.scrollSlider.focuscontainer-x';
-const KEYS = ['ArrowLeft', 'ArrowRight'];
+const TITLE_SELECTOR = '.jfmod-dsTitleHost';
+const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 
 interface Press {
     row: string;
+    /** The time of day, to find the page's opening in its own log. */
+    time: string;
     card: number;
     key: string;
     focus?: number;
@@ -32,7 +38,9 @@ interface Press {
     slowFrames: number;
     longest: number;
     longTasks: number;
-    /** The frames over 100 ms: what held them (Chromium 123 and later). */
+    /** The late frames while it moved: when, and how long. */
+    late: string[];
+    /** The frames over 50 ms: what held them (Chromium 123 and later). */
     held: string[];
 }
 
@@ -73,16 +81,17 @@ const send = () => {
         'JellyfinMod row scrolling (TV diagnostic)',
         `${new Date().toISOString()}, ${window.innerWidth}x${window.innerHeight}, Chromium ${chromium}`,
         'ms from the key: focus moved, row started and stopped moving; px moved; frames; frames over ' + SLOW_FRAME_MS + ' ms; longest frame; long tasks',
-        pad(['focus', 'start', 'stop', 'px', 'frames', 'slow', 'longest', 'tasks']) + '  key, card px, row',
+        pad(['focus', 'start', 'stop', 'px', 'frames', 'slow', 'longest', 'tasks']) + '  key, card px, row, time; late: frames over ' + LATE_FRAME_MS + ' ms, at + length',
         ...presses.map(press => pad([press.focus, press.start, press.end, press.distance, press.frames, press.slowFrames, press.longest, press.longTasks])
-            + `  ${press.key.replace('Arrow', '')}, ${press.card}, ${press.row}` + press.held.map(frame => '\n          ' + frame).join(''))
+            + `  ${press.key.replace('Arrow', '')}, ${press.card}, ${press.row}, ${press.time}` + (press.late.length ? '\n          late: ' + press.late.join(', ') : '') + press.held.map(frame => '\n          ' + frame).join(''))
     ].join('\n');
     presses = [];
     client.ajax({ type: 'POST', url: client.getUrl('ClientLog/Document'), data: text, contentType: 'text/plain' }).catch(() => undefined);
 };
 
 const watch = (event: KeyboardEvent) => {
-    const slider = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(ROW_SELECTOR);
+    const upDown = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+    const slider = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(upDown ? TITLE_SELECTOR : ROW_SELECTOR);
     if (!slider) return;
     endCurrent?.(true);
     const start = event.timeStamp;
@@ -92,7 +101,7 @@ const watch = (event: KeyboardEvent) => {
         for (const entry of entries as (PerformanceEntry & { styleAndLayoutStart?: number; scripts?: LongScript[] })[]) {
             if (entry.entryType === 'longtask') {
                 if (entry.startTime >= start) longTasks++;
-            } else if (entry.duration > 100 && entry.startTime + entry.duration >= start) {
+            } else if (entry.duration > SLOW_FRAME_MS && entry.startTime + entry.duration >= start) {
                 const scripts = [...entry.scripts ?? []].sort((a, b) => b.duration - a.duration).slice(0, 3)
                     .map(script => `${Math.round(script.duration)} ${script.invoker} ${script.sourceURL.split('/').pop()?.split('?')[0]}:${script.sourceCharPosition}`);
                 press.held.push(`at ${Math.round(entry.startTime - start)} for ${Math.round(entry.duration)}, drawing ${Math.round(entry.styleAndLayoutStart ? entry.startTime + entry.duration - entry.styleAndLayoutStart : 0)}: ${scripts.join('; ')}`);
@@ -110,13 +119,13 @@ const watch = (event: KeyboardEvent) => {
     const from = document.activeElement;
     let first: number | undefined;
     let last = 0;
-    const press: Press = { row: rowName(slider), card: 0, key: event.key, distance: 0, frames: 0, slowFrames: 0, longest: 0, longTasks: 0, held: [] };
+    const press: Press = { row: upDown ? '' : rowName(slider), time: new Date(performance.timeOrigin + start).toISOString().slice(11, 23), card: 0, key: event.key, distance: 0, frames: 0, slowFrames: 0, longest: 0, longTasks: 0, late: [], held: [] };
     let previous = start;
     // Asked once a frame is drawn, when its layout is known, and no more once the row rests: asked before that, it laid out the title page
     // being built for the resting card, frame after frame, and held up the next press (ip.36).
     const read = (now: number) => {
         if (ended) return;
-        const here = position(slider);
+        const here = upDown ? window.scrollY : position(slider);
         if (first === undefined) {
             first = last = here;
             press.card = (from as HTMLElement).offsetWidth;
@@ -134,6 +143,7 @@ const watch = (event: KeyboardEvent) => {
             const gap = now - previous;
             press.frames++;
             if (gap > SLOW_FRAME_MS) press.slowFrames++;
+            if (gap > LATE_FRAME_MS) press.late.push(`${Math.round(previous - start)}+${Math.round(gap)}`);
             press.longest = Math.max(press.longest, Math.round(gap));
             setTimeout(read, 0, now);
         }
@@ -156,6 +166,8 @@ const watch = (event: KeyboardEvent) => {
         if (!keep) return;
         press.distance = Math.round(last - (first ?? last));
         press.longTasks = longTasks;
+        // The row it came to.
+        if (upDown) press.row = document.activeElement?.closest<HTMLElement>('[data-ds-section]')?.dataset.dsSection ?? 'head';
         presses.push(press);
         if (presses.length >= BATCH) {
             send();
