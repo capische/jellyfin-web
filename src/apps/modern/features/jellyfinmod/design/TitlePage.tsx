@@ -29,7 +29,7 @@ import { Button } from './Controls';
 import { DownloadMark } from './StateMark';
 import { TitleRow as Section } from './TitleRow';
 import { TrackField, ChooseRow } from './TrackField';
-import { hasEpisodeRow, itemFacts, itemText, readSections, readTitle, runTitleCommand, titleShows, type TitleCard, type TitleCommand, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
+import { hasEpisodeRow, itemFacts, itemText, readSections, readTitle, readTracks, runTitleCommand, titleShows, type TitleCard, type TitleCommand, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
 import { itemCommands, shareUserData, shownSource, TITLE_OWN_USERDATA, type OwnUserData, type RowCommands } from './titleCommands';
 import { useViewShown } from '../components/NativeEntryDetails';
 import { followEpisode } from '../integration/followEpisode';
@@ -50,30 +50,15 @@ import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
 import { titleStands } from '../integration/afterTitle';
 import { betweenKeys } from '../utils/betweenKeys';
 import { titleVisit } from '../integration/titleVisit';
+import { chooseFile, setTitleState, titleSlot, useTitleState } from '../integration/titleState';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { createFocusOwnership, type FocusOwnership } from '../utils/focusOwnership';
 import { useSeriesEpisodes, useLiveEpisode, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, LoadingRow, episodePath, inFlight, GuestStars, episodeWords, episodeLabel, episodeItemQuery, glideMs, type SeriesEpisode, type SeriesModel } from './SeriesEpisodes';
 import { useInsideFit, PlayFill, PlaySmall, PlayTime, PillLines, usePlayTime, runtimeText, partWay, playPercent, playWord, resumeTicks } from './playParts';
 import { About, Credits, FactsLine, useFlowWindow, useNarrowComputer, useFitLines, type AboutFile } from './TitleAbout';
 
-const slots = new WeakMap<HTMLElement, Map<string, HTMLDivElement>>();
-/** Keep controller portals and their focus/state alive when head changes structure on a layout switch. `children` stand while it is empty. */
-const slotNode = (view: HTMLElement, name: string) => {
-    let own = slots.get(view);
-    if (!own) {
-        own = new Map();
-        slots.set(view, own);
-    }
-    let node = own.get(name);
-    if (!node) {
-        node = document.createElement('div');
-        node.dataset.dsSlot = name;
-        own.set(name, node);
-    }
-    return node;
-};
 const Slot: FC<{ view: HTMLElement; name: string; className?: string; children?: React.ReactNode }> = ({ view, name, className, children }) => {
-    const target = slotNode(view, name);
+    const target = titleSlot(view, name);
     return <div className={className} ref={host => {
         if (!host || target.parentElement === host) return;
         const old = target.closest('.meta');
@@ -247,14 +232,15 @@ const useTitleCommand = (view: HTMLElement, item?: PlayedItem) => {
             void runPlayed({ ...target, UserData: { Played: isPlayed } }, async () => {
                 if (!itemId || !live() || !here()) return;
                 const state = await played.mutateAsync({ itemId, isPlayed });
-                // Native header controls own their state; card controls refresh through their query keys. A page that draws
-                // upstream's Watched from the item still sets upstream's hidden one, whose change the retention countdown follows
+                // A card's own control holds its state; the head's is the page's, whose change the retention countdown follows
                 // (`usePlayedRefresh`).
-                const button = (command.run ? view.querySelector<HTMLElement>('.mainDetailButtons > .btnPlaystate') : command.node) as
-                    (HTMLElement & { setItem?: (value: PlayedItem & { ServerId?: string }) => void }) | null;
-                button?.setItem?.({ Id: itemId, ServerId: button.dataset.serverid ?? (item as { ServerId?: string | null } | undefined)?.ServerId ?? undefined,
-                    Type: target.Type, UserData: { Played: state } });
-                if (command.run) shareUserData(opener, { itemId, userData: { Played: state } });
+                if (command.run) {
+                    setTitleState(view, { played: state });
+                    shareUserData(opener, { itemId, userData: { Played: state } });
+                } else {
+                    const button = command.node as HTMLElement & { setItem?: (value: PlayedItem & { ServerId?: string }) => void };
+                    button.setItem?.({ Id: itemId, ServerId: button.dataset.serverid, Type: target.Type, UserData: { Played: state } });
+                }
                 Events.trigger(document, EventType.REFRESH_NEEDED);
             }, here).catch(console.error);
         } else {
@@ -921,13 +907,7 @@ const aboutFacts = (model: TitleModel, item: BaseItemDto) => {
 /** The selected file for About: a movie's Video control, or the series' selected episode and its chosen file. */
 const MovieAbout: FC<{ view: HTMLElement; model: TitleModel; item: BaseItemDto }> = ({ view, model, item }) => {
     const names = useLanguageNames();
-    // The controller's own file select, which the head's Video control drives (TrackDropdown): About reads and sets it the same way.
-    const select = view.querySelector<HTMLSelectElement>('.selectSource');
-    const file: AboutFile = { sources: item.MediaSources ?? [], selected: select?.value ?? model.tracks.find(track => track.kind === 'v')?.value, names, onSelect: source => {
-        if (!select || !source.Id || select.value === source.Id) return;
-        select.value = source.Id;
-        select.dispatchEvent(new Event('change', { bubbles: false, cancelable: true }));
-    } };
+    const file: AboutFile = { sources: item.MediaSources ?? [], selected: useTitleState(view).choice?.source, names, onSelect: source => chooseFile(view, source.Id) };
     return <About title={model.title} facts={aboutFacts(model, item)} links={<TitleLinks view={view} type={item.Type ?? ''} links={model.links} />} file={file} />;
 };
 
@@ -965,7 +945,7 @@ const HeadRatings: FC<{ view: HTMLElement; item: BaseItemDto; part: boolean }> =
         return { title: item.SeriesName ?? '', movie: false, imdbId: show?.imdbId, tmdbId: show?.tmdbId };
     }, [part, item, show, entryId]);
     if (!api || !userId || !own.id) return null;
-    return createPortal(<span className='jfmod-ratingsMount'><NativeRatingsLine key={own.id} api={api} userId={userId} itemId={own.id} type={own.type} title={title} /></span>, slotNode(view, 'ratings'));
+    return createPortal(<span className='jfmod-ratingsMount'><NativeRatingsLine key={own.id} api={api} userId={userId} itemId={own.id} type={own.type} title={title} /></span>, titleSlot(view, 'ratings'));
 };
 
 /** The redesigned head's facts, their shape until the item is read; `children` are the ratings. */
@@ -1389,23 +1369,21 @@ const useVersion = (root: React.RefObject<HTMLElement>, item: BaseItemDto | unde
 };
 
 /**
- * A movie's head commands and those of a page with an episode row are the page's own, from the item (ip.17; a season's and an episode's
- * on the redesigned head, `redesign`); the mod's own buttons in upstream's row (Download), a season's Shuffle and the retention
- * countdown on Watched still come from it. An episode's page asks nothing of upstream's row but the countdown (`row`): that row is
- * the last episode's for a moment. Every other page keeps upstream's buttons.
+ * The head's commands of a movie, a series, a season and an episode are the page's own, from the item (ip.17, ip.45), with the
+ * plugin's (Download) and the retention countdown on Watched. An episode row's page has its own Download (`row`), and no countdown
+ * while the page has not followed the row (`settled`). Every other page keeps upstream's buttons.
  */
-const useHeadCommands = (view: HTMLElement | undefined, item: BaseItemDto | undefined, type: string, redesign: boolean,
-    model: Partial<Pick<TitleModel, 'commands' | 'modCommands' | 'playedBadge'>>, { version, unread }: ReturnType<typeof useVersion>, row?: RowCommands) => {
-    const mine = type === 'Movie' || type === 'Series' || (redesign && hasEpisodeRow(type));
-    const own = useMemo(() => (item && mine ? itemCommands(item, view, version, row, unread) : undefined), [item, mine, view, version, row, unread]);
-    const badge = model.playedBadge;
-    const listed = model.commands;
-    const mod = row ? undefined : model.modCommands;
+const useHeadCommands = (view: HTMLElement, item: BaseItemDto | undefined, type: string, listed: TitleCommand[], settled: boolean,
+    { version, unread }: ReturnType<typeof useVersion>, row?: RowCommands) => {
+    const mine = type === 'Movie' || hasEpisodeRow(type);
+    const { commands: mod, badge, shuffles, player } = useTitleState(view);
+    // What it asks of the player (`canPlay`, trailers) and a season's Shuffle are asked again as those change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const own = useMemo(() => (item && mine ? itemCommands(item, view, version, row, unread) : undefined), [item, mine, view, version, row, unread, shuffles, player]);
     return useMemo(() => {
-        if (!own) return listed ?? [];
-        const shuffle = type === 'Season' ? (listed ?? []).filter(command => command.icon === 'shuffle') : [];
-        return [...shuffle, ...own.map(command => (badge && command.icon === 'check' ? { ...command, badge } : command)), ...(mod ?? [])];
-    }, [own, badge, mod, listed, type]);
+        if (!own) return listed;
+        return [...own.map(command => (badge && settled && command.icon === 'check' ? { ...command, badge } : command)), ...(row || !settled ? [] : mod)];
+    }, [own, badge, mod, listed, settled, row]);
 };
 
 /**
@@ -1491,31 +1469,20 @@ const useRowEpisode = (view: HTMLElement, root: React.RefObject<HTMLElement>, se
     return { episode, item, settled, row, late: settled ? undefined : 'jfmod-behind' };
 };
 
-/** Upstream's hidden file select holds the file the row's Video control shows: the version menu (File History, Keep, Remove) acts on it. */
+/** The page's file is the one the row's Video control shows: the version menu (File History, Keep, Remove) acts on it. */
 const FileInStep: FC<{ view: HTMLElement; series: SeriesModel }> = ({ view, series }) => {
     const id = useEpisodeSource(series).source?.Id;
+    const { choice } = useTitleState(view);
     useEffect(() => {
-        const select = view.querySelector<HTMLSelectElement>('.selectSource');
-        if (!select) return;
-        const step = () => {
-            const option = Array.from(select.options).find(candidate => sameItemId(candidate.value, id));
-            if (!option || option.selected) return;
-            select.value = option.value;
-            select.dispatchEvent(new Event('change'));
-        };
-        step();
-        // Upstream fills its select in its own time, and again.
-        const filled = new MutationObserver(step);
-        filled.observe(select, { childList: true });
-        return () => filled.disconnect();
-    }, [view, id]);
+        chooseFile(view, id);
+    }, [view, id, choice?.source]);
     return null;
 };
 
-/** The file the head shows: a movie's in upstream's select (until that is there, the one Play starts), an episode's page's in its row's own controls. */
-const chosenFile = (view: HTMLElement, type: string, item: BaseItemDto | undefined, whole: boolean, row?: RowCommands) => {
-    if (type !== 'Movie') return row?.version;
-    return view.querySelector<HTMLSelectElement>('.selectSource')?.value || (item && !whole ? shownSource(item)?.Id : undefined);
+/** The file the head shows: an episode row's own, else the one chosen (until the page holds one, the one Play starts). */
+const chosenFile = (chosen: string | undefined, series: SeriesModel, item: BaseItemDto | undefined, whole: boolean, row?: RowCommands) => {
+    if (series.active) return row?.version;
+    return chosen || (item && !whole ? shownSource(item)?.Id : undefined);
 };
 
 /** A redesigned season's and episode's page: its words are always the item's, on one line each (ds.t29). */
@@ -1543,26 +1510,24 @@ const firstScreenIn = ({ type, item, words, model, series, built, art, redesign 
 };
 
 interface TrackLineProps {
-    view: HTMLElement; type: string; item?: BaseItemDto; model: TitleModel; series: SeriesModel;
+    view: HTMLElement; type: string; item?: BaseItemDto; tracks: TitleTrack[]; series: SeriesModel;
     /** Its shapes: the page is not whole, and which file it shows is not known. */
     shapes: boolean;
     noFile?: boolean;
     waiting: boolean; still: boolean; tracksFinal: boolean; downloading: boolean; children?: React.ReactNode;
 }
-/** The head's track line: a series' selected episode's, a movie's own, or upstream's plain one until the mod's takes its place. */
-const TrackLine: FC<TrackLineProps> = ({ view, type, item, model, series, shapes, noFile, waiting, still, tracksFinal, downloading, children }) => <>
+/** The head's track line: a series' selected episode's, a movie's own, or the plain one until the plugin's takes its place. */
+const TrackLine: FC<TrackLineProps> = ({ view, type, item, tracks, series, shapes, noFile, waiting, still, tracksFinal, downloading, children }) => <>
     {still && item && <MovieTracks item={item} />}{shapes && !noFile && (!item || hasEpisodeRow(type)) && <TrackPlaceholder />}
     <Slot view={view} name='tracks' />
     {series.active && !shapes && !downloading && <EpisodeTrackFields series={series} placeholder={waiting ? <TrackPlaceholder /> : undefined} inert={waiting} />}
     {children}
-    {!series.active && !waiting && model.tracks.length > 0 && <div className='gpk'>
-        {model.tracks.map(track => <TrackField key={track.name} kind={track.kind} name={track.name}
+    {!series.active && !waiting && tracks.length > 0 && <div className='gpk'>
+        {tracks.map(track => <TrackField key={track.name} kind={track.kind} name={track.name}
             value={<TrackValue closed option={track.options.find(option => option.value === track.value) ?? track.options[0]} />}
-            enabled={track.enabled && track.options.length > 1} stacked={false} waiting={!tracksFinal}>
-            {track.options.map(option => <ChooseRow key={option.value} selected={option.value === track.value} onChoose={() => {
-                track.select.value = option.value;
-                track.select.dispatchEvent(new Event('change', { bubbles: true, cancelable: true }));
-            }}><TrackValue option={option} /></ChooseRow>)}
+            enabled={track.options.length > 1} stacked={false} waiting={!tracksFinal}>
+            {track.options.map(option => <ChooseRow key={option.value} selected={option.value === track.value}
+                onChoose={() => track.choose(option.value)}><TrackValue option={option} /></ChooseRow>)}
         </TrackField>)}
     </div>}
 </>;
@@ -1646,7 +1611,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
         // `changed`: the page itself was told of a change, which is drawn whatever the hidden page shows.
         const readHead = (changed: boolean) => {
             const next = openingStep('hidden head read', () => readTitle(view, shownItem.current, false));
-            const shows = titleShows(view, next);
+            const shows = titleShows(next);
             if (!changed && shows === last) return;
             last = shows;
             setModel(next);
@@ -1682,16 +1647,14 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
         });
         const source = view.querySelector('.detailPageWrapperContainer');
         if (source) observer.observe(source, { childList: true, subtree: true, attributes: true, characterData: true });
-        observer.observe(view, { attributes: true, attributeFilter: ['class', 'data-jfmod-placeholder', 'data-ds-tracks-mounted', 'data-jfmod-download-state', 'data-jfmod-no-download'] });
+        observer.observe(view, { attributes: true, attributeFilter: ['class', 'data-jfmod-download-state', 'data-jfmod-no-download'] });
         const update = (event: Event) => {
             const { detail } = event as CustomEvent<{ type: string; art: string; item?: BaseItemDto }>;
             shownItem.current = detail.item;
             setUpdated(detail);
             read(true);
         };
-        const change = () => read(false);
         view.addEventListener('ds-title-update', update);
-        view.addEventListener('change', change, true);
         read(true);
         return () => {
             observer.disconnect();
@@ -1699,7 +1662,6 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
             state.cancel?.();
             state.cancel = undefined;
             view.removeEventListener('ds-title-update', update);
-            view.removeEventListener('change', change, true);
         };
     }, [view, here]);
     const { type } = environment;
@@ -1714,15 +1676,19 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     // (REVIEW.md rounds 6 to 6c; the TV's row below the head with the glide, the user 2026-11-17; a season's and an episode's, ds.t29).
     // Such a page stands from the press (ip.23): its shapes until each part is known, and nothing of it is ever hidden.
     const redesign = (part || redesignedPage(type)) && (!here || !!environment.item);
-    // The file chosen in the head's Video list, which draws the page again (`change` above); an episode row's page knows its own.
-    const version = useVersion(ref, item, chosenFile(view, type, item, shown, row), row?.unsure);
+    // The file chosen in the head's Video list; an episode row's page knows its own.
+    const state = useTitleState(view);
+    const { choice } = state;
+    const version = useVersion(ref, item, chosenFile(choice?.source, series, item, shown, row), row?.unsure);
     const headItem = version.version ?? item;
-    // Upstream's plain track line stands only until the page's own takes its place: a list opened on it would close by itself (ip.7).
-    const tracksFinal = useTracksFinal(view, model.tracks.length > 0);
+    // The plain track line stands only until the page's own takes its place: a list opened on it would close by itself (ip.7).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- what the line is made of
+    const tracks = useMemo(() => readTracks(view), [view, state]);
+    const tracksFinal = useTracksFinal(view, tracks.length > 0);
     // Laid out as a series' while its episodes are on their way, so nothing moves when they arrive (the pill keeps upstream's Play).
     const awaited = redesign && !item;
     const seriesPage = hasRow(series, awaited, type);
-    const headCommands = useHeadCommands(view, item, type, redesign, settled ? model : {}, version, row);
+    const headCommands = useHeadCommands(view, item, type, model.commands, settled, version, row);
     useDpad(ref, redesign, device === 'tv');
     const headArt = headArtOf(environment, redesign, model);
     // The redesigned head's facts line holds its ratings' room; the older head (season, episode, person) gives it back.
@@ -1829,7 +1795,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
         <Screen1 redesign={redesign} strip={strip}><Head titleTop={titleTop} title={nameOf(words, awaited)} poster={model.image} posterBlur={model.blur} art={headArt} blur={backdropBlur(environment.item)} lines={lines} pill={pill} wide={environment.type === 'Episode'} icon={environment.type === 'Person' ? 'person' : undefined}
             hero={redesign} reading={redesign && reading} fade={redesign}>
             <Slot view={view} name='notice' className={late} />
-            <TrackLine view={view} type={type} item={item} model={model} series={series} shapes={shapes} noFile={noFile} waiting={waiting} still={trackWait} tracksFinal={tracksFinal}
+            <TrackLine view={view} type={type} item={item} tracks={tracks} series={series} shapes={shapes} noFile={noFile} waiting={waiting} still={trackWait} tracksFinal={tracksFinal}
                 downloading={!!underWayWord(series, episode, rowModel.downloadKind)}>{episode && settled && <FileInStep view={view} series={series} />}</TrackLine>
             <Slot view={view} name='download' className={late} />
             {!redesign && reading}
@@ -1844,12 +1810,4 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
 export const TitlePage: FC<TitlePageProps> = props => {
     const [part] = useState(() => isPart(props.type));
     return <Root tabletAsComputer keepDevice={part}><Content {...props} openedPart={part} /></Root>;
-};
-
-export const clearTitleSlots = (view: HTMLElement) => slots.delete(view);
-/** The page's slots are its view's once that is there. */
-export const giveTitleSlots = (host: HTMLElement, view: HTMLElement) => {
-    const own = slots.get(host);
-    if (own) slots.set(view, own);
-    slots.delete(host);
 };

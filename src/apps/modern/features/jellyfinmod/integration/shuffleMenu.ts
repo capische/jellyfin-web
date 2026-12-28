@@ -1,17 +1,16 @@
+import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
+
+import { playbackManager } from 'components/playback/playbackmanager';
+
 import { registerMoreMenuItem } from './moreMenuItem';
+import { setTitleState, titleState } from './titleState';
 import { sameItemId } from '../constants/versions';
 
-import './shuffleMenu.scss';
-
 /**
- * Shuffle only where it makes sense (P1.FU12, user 2026-10-12): upstream's header Shuffle stays on a series or season page
+ * Shuffle only where it makes sense (P1.FU12, user 2026-10-12): Shuffle stands in the head of a series or season page
  * whose show is one that is watched in any order — Jellyfin genres naming comedy (sitcoms), animation, reality, talk or game
  * shows, documentaries, kids or news, matched case-insensitively within the genre's name. Any other show (a drama, a
- * fantasy) has the header button hidden by a page class, and a Shuffle item in the stock More menu clicks that hidden button,
- * so playback stays exactly upstream's. Movies and every other page are untouched. A season page reads its show's genres.
- *
- * Parity check on every upstream merge: the detail page still has one `.btnShuffle` in `.mainDetailButtons`, still shown
- * with upstream's `hide` class removed, and its click still shuffles the page's item.
+ * fantasy) has it in More. A season page reads its show's genres.
  */
 
 const ANY_ORDER = ['comedy', 'sitcom', 'animation', 'reality', 'talk', 'game', 'documentary', 'kids', 'news'];
@@ -19,20 +18,21 @@ const ANY_ORDER = ['comedy', 'sitcom', 'animation', 'reality', 'talk', 'game', '
 export const shufflesInHeader = (genres: string[]) =>
     genres.some(genre => ANY_ORDER.some(word => genre.toLowerCase().includes(word)));
 
-interface PageItem {
-    Id?: string | null;
-    Type?: string | null;
-    SeriesId?: string | null;
-    Genres?: string[] | null;
-}
-
 interface Client {
-    getItem: (userId: string, itemId: string) => Promise<PageItem>;
+    getItem: (userId: string, itemId: string) => Promise<BaseItemDto>;
     getCurrentUserId: () => string;
 }
 
+/** Whether a menu opens from this page's own More. */
+export const isHeadMore = (view: HTMLElement, button?: Element | null) => !!button && view.contains(button)
+    && !!button.getAttribute('data-ds-command')?.split(' ').includes('btnMoreCommands') && !!button.closest('.jfmod-dsTitleHost .actbar');
+
+export const shuffle = (item: BaseItemDto) => {
+    Promise.resolve(playbackManager.shuffle(item)).catch(() => undefined);
+};
+
 /** Applies the rule to a native detail page; the returned function undoes it (the page hides or shows another item). */
-export const moveShuffle = (view: HTMLElement, item: PageItem | undefined, client: Client): (() => void) => {
+export const moveShuffle = (view: HTMLElement, item: BaseItemDto | undefined, client: Client): (() => void) => {
     const isSeason = item?.Type === 'Season';
     if (!item?.Id || (item.Type !== 'Series' && !isSeason) || (isSeason && !item.SeriesId)) return () => undefined;
     let done = false;
@@ -40,27 +40,23 @@ export const moveShuffle = (view: HTMLElement, item: PageItem | undefined, clien
     const genres = isSeason ? client.getItem(client.getCurrentUserId(), item.SeriesId ?? '').then(series => series.Genres ?? []) :
         Promise.resolve(item.Genres ?? []);
     genres.then(list => {
-        if (done || shufflesInHeader(list)) return;
-        view.classList.add('jfmod-shuffleInMore');
+        if (done) return;
+        if (shufflesInHeader(list)) {
+            if (isSeason) setTitleState(view, { shuffles: true });
+            return;
+        }
         unregister = registerMoreMenuItem({
             id: 'jfmod-more-shuffle',
             name: 'Shuffle',
             icon: 'shuffle',
-            // This page's own header More, for its own item, while upstream offers Shuffle for it.
-            matches: options => {
-                const button = options.positionTo;
-                const header = view.querySelector('.mainDetailButtons');
-                const shuffle = header?.querySelector('.btnShuffle');
-                return !!button && !!header && !!shuffle && !shuffle.classList.contains('hide') && document.body.contains(view)
-                    && (button.classList.contains('btnMoreCommands') || !!button.getAttribute('data-ds-command')?.split(' ').includes('btnMoreCommands'))
-                    && (header.contains(button) || !!button.closest('.jfmod-dsTitleHost .actbar')) && sameItemId(options.item?.Id, item.Id);
-            },
-            run: () => view.querySelector<HTMLButtonElement>('.mainDetailButtons .btnShuffle')?.click()
+            // This page's own More, for its own item.
+            matches: options => isHeadMore(view, options.positionTo) && sameItemId(options.item?.Id, item.Id) && playbackManager.canPlay(item),
+            // The whole item: the one asked with may be a few facts of it.
+            run: () => shuffle(titleState(view).item ?? item)
         });
     }).catch(() => undefined);
     return () => {
         done = true;
         unregister?.();
-        view.classList.remove('jfmod-shuffleInMore');
     };
 };

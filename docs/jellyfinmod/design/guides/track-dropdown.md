@@ -1,5 +1,9 @@
 # Track strip and dropdown (the custom dropdown)
 
+**The choice is the page's (ip.45, 2026-12-27; built, not accepted; nothing looks different).** The chosen file and tracks are held per page in
+`integration/titleState.ts`; the lists read and set them there, and Play, More and the file chooser follow. Upstream's selects are no longer on the page: where a
+section below speaks of a stock select or its `change`, read this state.
+
 **The open list is whole on an episode's page (ss.5, a bug; the user, 2026-12-18: "fix the cut-off list"; built, not
 accepted, gate 1):** the ground clips its blurred art, and cut the list off above Cast. While a list is open the ground shows what
 overflows it and the art clips itself to the same box. Code: `jfmod-listOpen` in `design/titleTop.scss`.
@@ -129,7 +133,7 @@ the Dolby lockup 10 px (a named exception, its words at their own 12 units so th
 - **Behaviour:** a click opens the chooser under the controls with the focus on the current row; a click on another control
   (or Left / Right on a row) closes this field's list and opens that field's; a click on the open control closes it; the focus
   leaving the control and its chooser (Tab to another control) closes it, so two choosers are never open; Up from the first row
-  returns to the open control; picking a row sets the stock select as before (Play, audio and subtitles follow upstream's code),
+  returns to the open control; picking a row sets the page's choice (`titleState.ts`), which Play takes,
   updates the control and closes the chooser; Escape or a click outside leave without a change, Escape returning the focus to the
   control. Opening and walking rows reveal them inside `.clist` only, without scrolling the page or
   the clipped title artwork; list scrolling leaves the navigation bar's page-scroll state alone. Each field keeps its own rows,
@@ -383,7 +387,7 @@ three fields are **one strip** of three segments; the Predefined picker keeps it
   (`display block`) cut with an ellipsis at the cell's edge; no extra words, the caption alone. No line is added, so the cell
   keeps its height. The caption stays `aria-hidden`; every row and the cell keep upstream's option text as their tooltip and
   the button's label.
-- One entry per option of the hidden stock select, in its order; Subtitles start with *Off*. The entry's tooltip is
+- One entry per track of the file, in its order; Subtitles start with *Off*. The entry's tooltip is
   upstream's option text.
 - Keys: opens on the current entry; arrows move, Enter picks, Escape closes; focus returns to the segment. On the TV
   `shell/dpadModals` drives the menus and Back closes them. **In the open Video list the TV's Right and Left walk a file's row
@@ -393,8 +397,7 @@ three fields are **one strip** of three segments; the Predefined picker keeps it
 
 ## Behaviour
 
-- Choosing an entry sets the hidden stock select's value and dispatches the `change` it would dispatch, so Play, audio and
-  subtitles follow upstream's own code.
+- Choosing an entry sets the page's choice (`chooseTrack`, `chooseFile`), which Play sends.
 - The Audio and Subtitles segments mount only once their data is read (media sources, language names); until then upstream's
   rows show under the strip.
 - **TV:** Down from the action row lands on Video, Right walks Audio and Subtitles, Down from the strip reaches the pending

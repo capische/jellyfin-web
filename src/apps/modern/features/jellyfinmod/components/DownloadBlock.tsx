@@ -20,6 +20,7 @@ import { DownloadMark } from '../design/StateMark';
 import { DesignMediaMarks } from '../design/MediaMarks';
 import { Cloud, Clock, Icon } from '../design/Icon';
 import { DlBlock } from '../design/DlBlock';
+import { titleSlot } from '../integration/titleState';
 
 /**
  * The download block of a missing episode's page (P1.FU20, user-approved design 2026-10-13, `design/missing-episode-page-
@@ -38,6 +39,8 @@ type BlockKind = DownloadProgress['kind'] | 'none' | 'unaired';
 export type DownloadTarget = Pick<EntryEpisode, 'state' | 'progress' | 'availability' | 'airDate'> & { id: string | null };
 
 interface DownloadBlockProps {
+    /** The title's page. */
+    view: HTMLElement;
     entryId: string;
     episode: DownloadTarget;
     isAdmin: boolean;
@@ -178,21 +181,19 @@ const PackLine: FC<{ row: QueueRow; episodeId: string | null }> = ({ row, episod
     </div>;
 };
 
-/** Where the block goes: its own node in upstream's detail section, before the (hidden) track selectors. */
-const useSlot = (anchor: Element | null) => {
+/** Where the block goes: its own node in the head's place for it. */
+const useSlot = (view: HTMLElement) => {
     const [node, setNode] = useState<HTMLElement | null>(null);
     useLayoutEffect(() => {
-        const section = anchor?.closest('.page')?.querySelector('[data-ds-slot="download"]') ?? anchor?.closest('.detailSection');
-        if (!anchor || !section) return;
         const slot = document.createElement('div');
         slot.className = 'jfmod-dlblockSlot';
-        section.insertBefore(slot, section.hasAttribute('data-ds-slot') ? null : section.querySelector('.trackSelections') ?? section.firstChild);
+        titleSlot(view, 'download').appendChild(slot);
         setNode(slot);
         return () => {
             slot.remove();
             setNode(null);
         };
-    }, [anchor]);
+    }, [view]);
     return node;
 };
 
@@ -275,10 +276,10 @@ const StateLine: FC<{ kind: BlockState['kind']; figure: ReturnType<typeof downlo
     {figure && (kind === 'downloading' ? <b aria-label={'Downloading ' + figure.text}>{figure.text}</b> : <span className={kind === 'failed' ? 'figs fail' : 'q'}>{figure.text}</span>)}
 </>;
 
-const DownloadBlock: FC<DownloadBlockProps & { anchor: Element | null }> = ({ anchor, entryId, episode, isAdmin, canAcquire,
+const DownloadBlock: FC<DownloadBlockProps> = ({ view: page, entryId, episode, isAdmin, canAcquire,
     onGetRelease, onChanged }) => {
     const { api } = useApi();
-    const slot = useSlot(anchor);
+    const slot = useSlot(page);
     const inFlight = episode.state === FileState.Grabbed || episode.state === FileState.Downloading;
     // A download seen during this visit: the queue is read every 3 s, and its end opens Jellyfin's page.
     const [live, setLive] = useState(false);
@@ -288,9 +289,7 @@ const DownloadBlock: FC<DownloadBlockProps & { anchor: Element | null }> = ({ an
     if (view && view.state !== 'unknown') last.current = view;
     const [removing, setRemoving] = useState(false);
     const state = blockState(row, view, last.current, live, episode);
-    const page = anchor?.closest<HTMLElement>('.page');
     useLayoutEffect(() => {
-        if (!page) return;
         page.dataset.jfmodDownloadState = state.kind;
         return () => {
             delete page.dataset.jfmodDownloadState;

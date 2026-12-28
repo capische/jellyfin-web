@@ -2,12 +2,14 @@ import type { Api } from '@jellyfin/sdk/lib/api';
 import type { MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client/models/media-source-info';
 import type { MediaStream } from '@jellyfin/sdk/lib/generated-client/models/media-stream';
 import { useQuery } from '@tanstack/react-query';
-import React, { type FC, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import React, { type FC, type ReactNode, useContext, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 
 import { getLanguageNames } from '../api/modApi';
 import { TRACK_ROLE_NAME, trackExtraWords, trackModifier, trackRole, type TrackRole } from '../constants/tracks';
 import { findSource, streamMarks, subtitleFormat } from '../constants/versions';
+import globalize from 'lib/globalize';
+import { chooseTrack, tracksOf, useTitleState } from '../integration/titleState';
 import { type StripHosts } from './FileChooser';
 import { AudioTrackMarks, audioQuiet, QuietTrack } from '../design/MediaMarks';
 import { DesignContext, quietLook } from '../design/Root';
@@ -18,17 +20,16 @@ import { TrackField, ChooseRow } from '../design/TrackField';
 /**
  * The Audio and Subtitles rows as dropdowns drawn like the Video one (P7.FU6, user-approved design 2026-10-17, UX §11.2): the
  * same field, chevron and paper list, the current entry marked by a blue left bar. Each entry is the track's language, the
- * release picker's media marks read from its stream, and its flags. Upstream's select stays in the DOM, hidden, and stays the
- * source of truth: the entries are its options, and choosing one sets its value and dispatches the `change` its own picker
- * dispatches, so Play sends exactly the stream index upstream would. A select upstream disables (one audio track) is drawn as
- * the same field without a chevron, not a focus stop.
+ * release picker's media marks read from its stream, and its flags. The entries are the chosen file's tracks in upstream's order;
+ * the choice is the page's (`titleState.ts`), which Play sends. One audio track is drawn as the same field without a chevron, not
+ * a focus stop.
  */
 
 interface Entry {
     /** The title's extra words (a dub's studio, a commentary's speakers): the row's second line in the list, never in the cell. */
     extra?: string;
     value: string;
-    /** Upstream's option text, as the entry's tooltip. */
+    /** The track's own title, as the entry's tooltip. */
     title: string;
     content: ReactNode;
     /** The closed value on a computer, which has no caption to name the field: `Subtitles Off`, `No Audio`. */
@@ -36,59 +37,6 @@ interface Entry {
     /** The closed control's value, where it differs from the row's (the TV's quiet control over its own list). */
     closed?: ReactNode;
 }
-
-interface NativeSelect {
-    options: { value: string; text: string }[];
-    value: string;
-    disabled: boolean;
-    hidden: boolean;
-    /** The stock `.selectSource` value the options belong to. */
-    sourceId: string;
-}
-
-/**
- * Reads upstream's track row and its select: its options, value, whether it is enabled and whether upstream shows the row, again
- * whenever upstream rewrites it (a version change) or it changes. The row steps aside by a mod class while its segment is drawn
- * in the strip (`useTrackStrip`).
- */
-const useTrackHost = (view: HTMLElement, selector: string) => {
-    const [state, setState] = useState<NativeSelect | null>(null);
-    const [select, setSelect] = useState<HTMLSelectElement | null>(null);
-    useEffect(() => {
-        const container = view.querySelector<HTMLElement>(selector);
-        const native = container?.querySelector<HTMLSelectElement>('select');
-        if (!container || !native) return;
-        container.classList.add('jfmod-trackHost');
-        const read = () => setState({
-            options: Array.from(native.options).map(option => ({ value: option.value, text: option.textContent ?? '' })),
-            value: native.value,
-            disabled: native.disabled,
-            // Upstream hides the row when the file has no such track (no subtitles); the segment then reads None (D131).
-            hidden: container.classList.contains('hide'),
-            sourceId: view.querySelector<HTMLSelectElement>('.selectSource')?.value ?? ''
-        });
-        read();
-        setSelect(native);
-        native.addEventListener('change', read);
-        const observer = new MutationObserver(read);
-        observer.observe(native, { childList: true, attributes: true, attributeFilter: ['disabled'] });
-        observer.observe(container, { attributes: true, attributeFilter: ['class'] });
-        return () => {
-            observer.disconnect();
-            native.removeEventListener('change', read);
-            container.classList.remove('jfmod-trackHost');
-            setSelect(null);
-            setState(null);
-        };
-    }, [view, selector]);
-    const choose = useCallback((value: string) => {
-        if (!select || select.value === value) return;
-        select.value = value;
-        // What emby-select's own picker dispatches after a choice.
-        select.dispatchEvent(new Event('change', { bubbles: false, cancelable: true }));
-    }, [select]);
-    return { state, choose };
-};
 
 /** The commentary glyph (D61): a speech bubble, someone talking over the film. */
 const CommentaryGlyph: FC = () => <svg viewBox='0 0 16 14' aria-hidden='true' focusable='false'>
@@ -147,13 +95,12 @@ interface TrackDropdownProps {
     onChoose: (value: string) => void;
 }
 
-/** The list mutates the same upstream select; only the source seg/vlist/vrow draw it. */
-const TrackDropdown: FC<TrackDropdownProps & { stacked: boolean }> = ({ name, entries, value, enabled, onChoose, stacked }) => {
+const TrackDropdown: FC<TrackDropdownProps> = ({ name, entries, value, enabled, onChoose }) => {
     const current = entries.find(entry => entry.value === value) ?? entries[0];
     // The quiet controls' rows carry the extra words in their details (`TrackText`).
     const quiet = quietLook(useContext(DesignContext));
     if (!current) return null;
-    return <TrackField kind={name === 'Audio' ? 'a' : 's'} name={name} value={current.closed ?? current.content} quietValue={current.quiet} title={current.title} extra={current.extra} enabled={enabled && entries.length > 1} stacked={stacked}>
+    return <TrackField kind={name === 'Audio' ? 'a' : 's'} name={name} value={current.closed ?? current.content} quietValue={current.quiet} title={current.title} extra={current.extra} enabled={enabled && entries.length > 1} stacked={false}>
         {entries.map(entry => <ChooseRow key={entry.value} trackValue={entry.value} selected={entry === current} title={entry.title} onChoose={() => onChoose(entry.value)}>
             {entry.content}{entry.extra && !quiet && <span className='trackextra'>{entry.extra}</span>}
         </ChooseRow>)}
@@ -162,47 +109,38 @@ const TrackDropdown: FC<TrackDropdownProps & { stacked: boolean }> = ({ name, en
 
 interface TrackRowProps {
     view: HTMLElement;
-    /** The strip's segment it draws into. */
+    /** The strip it draws into. */
     host: HTMLElement;
-    selector: string;
-    name: string;
     type: 'Audio' | 'Subtitle';
-    sources: MediaSourceInfo[];
+    sources: MediaSourceInfo[] | undefined;
     names: Record<string, string> | undefined;
-    stacked: boolean;
 }
 
-/** One of upstream's track rows with its dropdown, its entries built from the select's options and the selected file's streams. */
-const TrackRow: FC<TrackRowProps> = ({ view, host, selector, name, type, sources, names, stacked }) => {
-    const { state, choose } = useTrackHost(view, selector);
-    if (!state) return null;
+/** The chosen file's audio or subtitle tracks as a dropdown. */
+const TrackRow: FC<TrackRowProps> = ({ view, host, type, sources, names }) => {
+    const { item, choice } = useTitleState(view);
+    if (!choice) return null;
+    const name = type === 'Audio' ? 'Audio' : 'Subtitles';
+    const streams = tracksOf(findSource(sources ?? item?.MediaSources, choice.source)?.MediaStreams, type);
+    const choose = (value: string) => chooseTrack(view, type === 'Audio' ? { audio: value } : { subtitle: value });
     // A file without such tracks keeps its cell, at its fixed width, reading None, so switching the file never resizes the
     // strip or its lists (user, 2026-10-29; D131, replacing D30's hidden segment).
-    if (state.hidden) {
+    if (!streams.length) {
         const none = [{ value: '', title: `No ${name.toLowerCase()}`, content: <TrackLanguage language='None' />, extra: undefined,
             quiet: <TrackLanguage language={'No ' + name} /> }];
-        return createPortal(<TrackDropdown stacked={stacked} name={name} entries={none} value='' enabled={false} onChoose={choose} />, host);
+        return createPortal(<TrackDropdown name={name} entries={none} value='' enabled={false} onChoose={choose} />, host);
     }
-    const streams = (findSource(sources, state.sourceId) ?? sources[0])?.MediaStreams ?? [];
-    const entries = state.options.map(option => {
-        const stream = streams.find(candidate => candidate.Type === type && String(candidate.Index) === option.value);
-        let content: ReactNode = <TrackLanguage language={option.text} />;
-        let quiet: ReactNode;
-        let closed: ReactNode;
-        if (stream) {
-            content = <TrackText stream={stream} names={names} />;
-            closed = <TrackText stream={stream} names={names} closed />;
-        } else if (type === 'Subtitle' && option.value === '-1') {
-            content = <TrackLanguage language='Off' />;
-            quiet = <TrackLanguage language='Subtitles Off' />;
-        }
-        return { value: option.value, title: option.text, content, quiet, closed, extra: stream ? trackExtraWords(stream) || undefined : undefined };
-    });
-    return createPortal(<TrackDropdown stacked={stacked} name={name} entries={entries} value={state.value} enabled={!state.disabled} onChoose={choose} />,
-        host);
+    const entries: Entry[] = streams.map(stream => ({ value: String(stream.Index), title: stream.DisplayTitle ?? '',
+        content: <TrackText stream={stream} names={names} />, closed: <TrackText stream={stream} names={names} closed />,
+        extra: trackExtraWords(stream) || undefined }));
+    if (type === 'Subtitle') {
+        entries.unshift({ value: '-1', title: globalize.translate('Off'), content: <TrackLanguage language='Off' />, quiet: <TrackLanguage language='Subtitles Off' /> });
+    }
+    return createPortal(<TrackDropdown name={name} entries={entries} value={type === 'Audio' ? choice.audio : choice.subtitle}
+        enabled={type === 'Subtitle' || streams.length > 1} onChoose={choose} />, host);
 };
 
-/** The Audio and Subtitles dropdowns, once the page item's streams and the language names are read; until then upstream's selects show. */
+/** The Audio and Subtitles dropdowns, with the language names once those are read. */
 interface TrackDropdownsProps {
     api: Api;
     view: HTMLElement;
@@ -226,12 +164,9 @@ const TrackDropdowns: FC<TrackDropdownsProps> = ({ api, view, sources, strip }) 
         view.setAttribute(TRACKS_FINAL, '');
         return () => view.removeAttribute(TRACKS_FINAL);
     }, [final, view]);
-    // Native option text remains usable while stream facts/names load, and after a failed names read.
     return <>
-        <TrackRow view={view} host={strip.audio} selector='.selectAudioContainer' name='Audio' type='Audio' sources={sources ?? []}
-            names={languages.data} stacked={strip.stacked} />
-        <TrackRow view={view} host={strip.subtitles} selector='.selectSubtitlesContainer' name='Subtitles' type='Subtitle'
-            sources={sources ?? []} names={languages.data} stacked={strip.stacked} />
+        <TrackRow view={view} host={strip.row} type='Audio' sources={sources} names={languages.data} />
+        <TrackRow view={view} host={strip.row} type='Subtitle' sources={sources} names={languages.data} />
     </>;
 };
 

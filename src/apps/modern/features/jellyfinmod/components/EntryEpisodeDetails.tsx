@@ -256,7 +256,7 @@ const EntryEpisodeDetails: FC<EntryEpisodeDetailsProps> = ({ api, userId, server
                     </div>
                 </div>
             </div>, node, String(index)))}
-        {episode && <DownloadBlock anchor={view.querySelector('.trackSelections')} entryId={entry.id} episode={episode} isAdmin={isAdmin}
+        {episode && <DownloadBlock view={view} entryId={entry.id} episode={episode} isAdmin={isAdmin}
             canAcquire={canAcquire} onGetRelease={openPicker} onChanged={reload} />}
         {genres.length > 0 && mount('.itemGenres', <span className='jfmod-episodeGenres'>{genres.join(', ')}</span>)}
         {episode?.overview && mount('.overview', episode.overview)}

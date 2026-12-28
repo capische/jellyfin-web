@@ -18,13 +18,14 @@ import { redesignedPage } from '../design/Root';
 import { hasEpisodeRow } from '../design/titleModel';
 import { takeAfter } from '../hooks/useEntries';
 import { rowSeriesId, seriesHeld } from '../design/SeriesEpisodes';
-import { giveTitleSlots, TitlePage } from '../design/TitlePage';
+import { TitlePage } from '../design/TitlePage';
 import { afterLayout } from '../utils/afterLayout';
 import { knownWithoutFile } from './cardGetRelease';
 import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingAhead, openingKept, openingMark, openingStep, PAGE_WHOLE, PRESS_DRAWS } from './openingLog';
 import { libraryChanges } from './libraryChanges';
 import { holdStockRead } from './sharedItemRead';
 import { compactId, onTitlePressed } from './titleOpening';
+import { giveTitleSlots } from './titleState';
 import { endSelection, keepTitle, keptTitle, onTitleSelected, readAround, readPressed, sameAsKept, shareRead, titleArt } from './titlePreload';
 
 /**

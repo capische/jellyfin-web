@@ -1,7 +1,7 @@
 import DOMPurify from 'dompurify';
 import globalize from 'lib/globalize';
 import itemHelper from 'components/itemHelper';
-import type { BaseItemDto, MediaSourceInfo, MediaStream, NameGuidPair } from '@jellyfin/sdk/lib/generated-client';
+import type { BaseItemDto, MediaStream, NameGuidPair } from '@jellyfin/sdk/lib/generated-client';
 import markdownIt from 'markdown-it';
 import { appRouter } from 'components/router/appRouter';
 import { titleCase } from './titleCase';
@@ -11,6 +11,7 @@ import { findSource, linesOfSize } from '../constants/versions';
 import { mainVideoStream } from '../constants/videoRange';
 import { rememberCommandOpener } from '../integration/commandOpener';
 import { PLACEHOLDER_NOTE } from '../integration/placeholderNote';
+import { chooseFile, chooseTrack, titleFiles, titleState, tracksOf } from '../integration/titleState';
 
 /** A title page's event asking its visit to read the item again in place (`nativeEntryDetails.js`), after its More changed it. */
 export const TITLE_REFRESH = 'ds-title-refresh';
@@ -74,14 +75,11 @@ const commandKey = (node: HTMLElement) => {
     return key;
 };
 export const commandOf = (node: HTMLElement): TitleCommand => {
-    const badge = node.querySelector<HTMLElement>('.jfmod-playedBadge');
     return { node, key: commandKey(node), label: titleCase(node.title || node.getAttribute('aria-label') || text(node)), icon: iconOf(node),
         play: node.classList.contains('btnPlay'),
         pressed: node.classList.contains('playstatebutton-played') || node.classList.contains('ratingbutton-withrating') || node.getAttribute('aria-pressed') === 'true',
-        disabled: node.hasAttribute('disabled') || node.getAttribute('aria-disabled') === 'true',
-        badge: badge ? { text: text(badge), title: badge.title, kept: badge.classList.contains('jfmod-playedBadge--kept') } : undefined };
+        disabled: node.hasAttribute('disabled') || node.getAttribute('aria-disabled') === 'true' };
 };
-const playedBadgeOf = (node: HTMLElement | null | undefined) => (node ? commandOf(node).badge : undefined);
 const imageOf = (node: Element | null): string | undefined => {
     const img = node?.querySelector<HTMLImageElement>('img');
     if (img) return img.getAttribute('data-src') || img.getAttribute('src') || undefined;
@@ -152,31 +150,30 @@ export const cardOf = (node: HTMLElement, index: number): TitleCard => {
 export interface TitleTrack {
     name: string;
     kind: 'v' | 'a' | 's';
-    select: HTMLSelectElement;
     options: { value: string; text: string; video?: MediaStream; size?: number | null }[];
     value: string;
-    enabled: boolean;
+    choose: (value: string) => void;
 }
-const titleSources = new WeakMap<HTMLElement, MediaSourceInfo[]>();
-/** Use the item's already-read streams, also when the plugin has no catalog entry for it. */
-export const setTitleSources = (view: HTMLElement, sources: MediaSourceInfo[]) => titleSources.set(view, sources);
-const readTracks = (view: HTMLElement, host: Element | null): TitleTrack[] => {
-    const form = host?.querySelector('.trackSelections');
-    if (!form || form.classList.contains('hide') || view.hasAttribute('data-ds-tracks-mounted') || view.hasAttribute('data-jfmod-placeholder')) return [];
-    return ([['Video', 'v', '.selectSource'], ['Audio', 'a', '.selectAudio'], ['Subtitles', 's', '.selectSubtitles']] as const).flatMap(([name, kind, selector]) => {
-        const select = form.querySelector<HTMLSelectElement>(selector);
-        if (!select) return [];
-        const options = Array.from(select.options).map((option, index) => {
-            if (kind !== 'v') return { value: option.value, text: option.textContent ?? '' };
-            const source = findSource(titleSources.get(view), option.value);
-            const video = mainVideoStream(source?.MediaStreams);
+/** The page's plain track line: the files of a title the plugin lists none of, and the tracks of the chosen one. */
+export const readTracks = (view: HTMLElement): TitleTrack[] => {
+    const { item, choice, strip } = titleState(view);
+    if (!choice || strip) return [];
+    const files = titleFiles(item);
+    const streams = findSource(files, choice.source)?.MediaStreams;
+    const named = (stream: MediaStream) => ({ value: String(stream.Index), text: stream.DisplayTitle ?? '' });
+    const none = [{ value: '', text: globalize.translate('None') }];
+    const audio = tracksOf(streams, 'Audio').map(named);
+    return [
+        { name: 'Video', kind: 'v', value: choice.source, choose: value => chooseFile(view, value), options: files.map((file, index) => {
+            const video = mainVideoStream(file.MediaStreams);
             const lines = video && linesOfSize(video.Width, video.Height);
             // A source's Name can include its audio. Only its video stream describes this list (D105).
-            return { value: option.value, text: lines ? lines + 'p' : globalize.translate('Video') + ' ' + (index + 1), video, size: source?.Size };
-        });
-        return [{ name, kind, select, value: select.value, enabled: !select.disabled,
-            options: options.length ? options : [{ value: '', text: globalize.translate('None') }] }];
-    });
+            return { value: file.Id ?? '', text: lines ? lines + 'p' : globalize.translate('Video') + ' ' + (index + 1), video, size: file.Size };
+        }) },
+        { name: 'Audio', kind: 'a', value: choice.audio, choose: value => chooseTrack(view, { audio: value }), options: audio.length ? audio : none },
+        { name: 'Subtitles', kind: 's', value: choice.subtitle, choose: value => chooseTrack(view, { subtitle: value }),
+            options: [{ value: '-1', text: globalize.translate('Off') }, ...tracksOf(streams, 'Subtitle').map(named)] }
+    ];
 };
 
 export interface InlinePart {
@@ -317,7 +314,7 @@ export const readTitle = (view: HTMLElement, item?: BaseItemDto, withSections = 
     // Where upstream's hidden copy of the details left the page (`nativeEntryDetails.js`, ip.7) they come from the item.
     const details = item && !host?.querySelector('.itemDetailsGroup') ? itemDetails(item) : Array.from(host?.querySelectorAll('.detailsGroupItem') ?? []).map(inlineOf);
     const { line, by, byWords } = byLine(details, item);
-    return { downloadKind: view.dataset.jfmodDownloadState, noDownload: view.hasAttribute('data-jfmod-no-download'), title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by, byWords, tracks: readTracks(view, host ?? null), image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
+    return { downloadKind: view.dataset.jfmodDownloadState, noDownload: view.hasAttribute('data-jfmod-no-download'), title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by, byWords, image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
         blur: blurOf(host?.querySelector('.detailImageContainer') ?? null),
         overview: inlineOf(host?.querySelector('.overview')), genres: inlineOf(host?.querySelector('.itemGenres')),
         tagline: text(host?.querySelector('.tagline')),
@@ -325,17 +322,11 @@ export const readTitle = (view: HTMLElement, item?: BaseItemDto, withSections = 
         details: [...details.filter(parts => parts !== line), ...Array.from(host?.querySelectorAll('#seriesAirTime:not(.hide), .itemMiscInfo-secondary:not(.hide)') ?? []).map(inlineOf)].filter(parts => parts.length),
         links: Array.from(host?.querySelectorAll<HTMLAnchorElement>('.itemExternalLinks a') ?? []).map(node => ({ label: text(node), href: node.getAttribute('href')!, command: node.classList.contains('itemAction') ? node : undefined })),
         commands: Array.from(host?.querySelectorAll<HTMLElement>('.mainDetailButtons > button') ?? []).filter(shown).map(commandOf),
-        // The mod's own buttons in that row (Download, `useStockHeaderButton`) and the retention countdown on its Watched, for a
-        // page that draws upstream's buttons from the item (ip.17).
-        modCommands: Array.from(host?.querySelectorAll<HTMLElement>('.mainDetailButtons > button[class*="jfmod-"]') ?? []).filter(shown).map(commandOf),
-        playedBadge: playedBadgeOf(host?.querySelector<HTMLElement>('.mainDetailButtons > .btnPlaystate')),
         sections: withSections ? readSections(view) : [] };
 };
 
-/** What a title model shows, and the files its hidden selects hold: the same again changes nothing on the page. */
-export const titleShows = (view: HTMLElement, model: ReturnType<typeof readTitle>) => JSON.stringify([model,
-    Array.from(view.querySelectorAll<HTMLSelectElement>('.trackSelections select')).map(select => [select.value, select.options.length])],
-(_, value: unknown) => (value instanceof HTMLElement ? commandKey(value) : value));
+/** What a title model shows: the same again changes nothing on the page. */
+export const titleShows = (model: ReturnType<typeof readTitle>) => JSON.stringify(model, (_, value: unknown) => (value instanceof HTMLElement ? commandKey(value) : value));
 
 /** Native handlers receive the real painted opener; custom-element toggles keep their original element/state. */
 export const runTitleCommand = (view: HTMLElement, command: TitleCommand, opener: HTMLElement) => {

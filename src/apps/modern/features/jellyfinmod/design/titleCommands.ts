@@ -1,4 +1,6 @@
 import type { BaseItemDto, UserItemDataDto } from '@jellyfin/sdk/lib/generated-client';
+import { useLayoutEffect, useRef } from 'react';
+
 import globalize from 'lib/globalize';
 import itemHelper from 'components/itemHelper';
 import itemContextMenu from 'components/itemContextMenu';
@@ -9,7 +11,8 @@ import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { fileSources, sameItemId } from '../constants/versions';
 import { deviceMediaSource } from '../integration/deviceSource';
 import { reportPlaybackFailure } from '../integration/playbackStart';
-import { shufflesInHeader } from '../integration/shuffleMenu';
+import { shuffle, shufflesInHeader } from '../integration/shuffleMenu';
+import { setTitleState, titleState } from '../integration/titleState';
 import { titleVisit } from '../integration/titleVisit';
 import { commandOf, TITLE_REFRESH, type TitleCommand } from './titleModel';
 
@@ -30,12 +33,12 @@ export const shareUserData = (from: Element, detail: OwnUserData) => (from.isCon
     ?.dispatchEvent(new CustomEvent(TITLE_OWN_USERDATA, { bubbles: true, detail }));
 
 /**
- * The file and tracks chosen on the page, as upstream's own hidden selects hold them; in a first frame, which has none, the ones its
- * track line shows (`MovieTracks` in `TitlePage.tsx`): the file this device starts and that file's default tracks, as those selects start.
+ * The file and tracks chosen on the page (`titleState.ts`); in a first frame, which holds none, the ones its track line shows
+ * (`MovieTracks` in `TitlePage.tsx`): the file this device starts and that file's default tracks.
  */
 const choiceIn = (item: BaseItemDto, view?: HTMLElement) => {
-    const select = (name: string) => view?.querySelector<HTMLSelectElement>(name)?.value || undefined;
-    if (select('.selectSource')) return { mediaSourceId: select('.selectSource'), audioStreamIndex: select('.selectAudio'), subtitleStreamIndex: select('.selectSubtitles') };
+    const chosen = view && titleState(view).choice;
+    if (chosen) return { mediaSourceId: chosen.source, audioStreamIndex: chosen.audio || undefined, subtitleStreamIndex: chosen.subtitle };
     const source = shownSource(item);
     if (!source) return {};
     return { mediaSourceId: source.Id ?? undefined, audioStreamIndex: source.DefaultAudioStreamIndex ?? undefined,
@@ -46,6 +49,19 @@ const choiceIn = (item: BaseItemDto, view?: HTMLElement) => {
 export const shownSource = (item: BaseItemDto) => {
     const sources = fileSources(item.MediaSources ?? []);
     return deviceMediaSource(sources, null, { startPosition: item.UserData?.PlaybackPositionTicks ?? 0 }) ?? sources[0];
+};
+
+/** A command of the plugin's own in the head of a title's page, while `enabled`. */
+export const useHeadCommand = (view: HTMLElement, enabled: boolean, name: string, label: string, run: (opener: HTMLElement) => void) => {
+    const latest = useRef(run);
+    latest.current = run;
+    // A layout effect: the button is there in the same frame as what enabled it (P1.FU23).
+    useLayoutEffect(() => {
+        if (!enabled) return;
+        const command = make(name, label, opener => latest.current(opener));
+        setTitleState(view, { commands: [...titleState(view).commands, command] });
+        return () => setTitleState(view, { commands: titleState(view).commands.filter(other => other !== command) });
+    }, [view, enabled, name, label]);
 };
 
 const make = (name: string, label: string, run: (opener: HTMLElement) => void, pressed?: boolean): TitleCommand => {
@@ -164,10 +180,8 @@ export const itemCommands = (item: BaseItemDto, view?: HTMLElement, version?: Ba
         }));
     }
     // Any other show has Shuffle in More (P1.FU12, `shuffleMenu.ts`).
-    if (commands.length && item.IsFolder && shufflesInHeader(item.Genres ?? [])) {
-        commands.push(make('btnShuffle', globalize.translate('Shuffle'), () => {
-            Promise.resolve(playbackManager.shuffle(item)).catch(() => undefined);
-        }));
+    if (commands.length && item.IsFolder && (view && titleState(view).shuffles || shufflesInHeader(item.Genres ?? []))) {
+        commands.push(make('btnShuffle', globalize.translate('Shuffle'), () => shuffle(item)));
     }
     // The item whose state the head shows; none when another file of a movie has been chosen since it was drawn.
     const state = version ?? item;

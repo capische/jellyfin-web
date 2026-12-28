@@ -1,11 +1,11 @@
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import Events from 'utils/events';
 import { renderComponent } from 'utils/reactUtils';
-import { TitlePage, clearTitleSlots } from '../design/TitlePage';
-import { setTitleSources } from '../design/titleModel';
+import { TitlePage } from '../design/TitlePage';
+import { clearTitle, setTitleItem } from './titleState';
 import { endOpening, openingOf, takeTitleFirst } from './titleFirst';
 import { TITLE_STOCK, TITLE_TYPES } from './titleOpening';
-import type { BaseItemDto, MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client';
+import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 
 const visits = new WeakMap<HTMLElement, { type: string; art: string; item?: BaseItemDto; host: HTMLElement; unmount: () => void; cleanup?: () => void }>();
 
@@ -18,12 +18,12 @@ const drawPage = (view: HTMLElement, type: string, art?: string, item?: BaseItem
 };
 
 /** Keep the legacy template as the controller's private state; React owns the painted page. */
-export const titlePage = (view: HTMLElement, type: string, image?: string, sources?: MediaSourceInfo[], item?: BaseItemDto) => {
+export const titlePage = (view: HTMLElement, type: string, image?: string, item?: BaseItemDto) => {
     if (!TITLE_TYPES.includes(type)) {
         view.classList.add(TITLE_STOCK);
         return;
     }
-    if (sources) setTitleSources(view, sources);
+    if (item) setTitleItem(view, item);
     view.classList.add('jfmod-titlePage', 'jfmod-dsTitle', 'jfmod-dsPage');
     // The bar lights the library this title belongs to.
     let library = '';
@@ -43,7 +43,7 @@ export const titlePage = (view: HTMLElement, type: string, image?: string, sourc
     // Kept while the page is hidden: the controller that drew it ends it (`clearTitlePage`) on a new visit or when the view cache
     // drops the view (Instant pages, ip.4: Back shows the page as it was left).
     const hide = () => {
-        clearTitleSlots(view);
+        clearTitle(view);
         unmount();
         host.remove();
         visits.delete(view);

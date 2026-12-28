@@ -23,12 +23,13 @@ import { useVersionRemoval } from '../hooks/useVersionRemoval';
 import { type MoreMenuItem, registerDeleteReturn, registerMoreMenuItem } from '../integration/moreMenuItem';
 import { usePlayedBadge, usePlayedRefresh } from '../integration/playedBadge';
 import { openReleasePicker, useEpisodeListLoad } from '../integration/releasePicker';
-import { restoreFocusTo, useStockHeaderButton } from '../integration/stockHeaderButton';
+import { restoreFocusTo } from '../integration/stockHeaderButton';
+import { titleFiles, titleSlot, titleState } from '../integration/titleState';
 import { type EntryEpisode, FileState } from '../types/entry';
 import type { VersionDto } from '../types/versions';
 import DownloadBlock, { type DownloadTarget } from './DownloadBlock';
 import EpisodeWindowDialog, { windowDays } from './EpisodeWindowDialog';
-import FileChooser, { currentVersion, type PinState, useStockSourceIds, useTrackStrip } from './FileChooser';
+import FileChooser, { currentVersion, type PinState, useSourceIds, useTrackStrip } from './FileChooser';
 import FileHistoryPopover from './FileHistoryPopover';
 import LibraryUndo from './LibraryUndo';
 import { MissingEpisodeRows, MissingSeasonCards } from './MissingChildren';
@@ -40,6 +41,8 @@ import RetentionStatus from './RetentionStatus';
 import SeasonTotal from './SeasonTotal';
 import TrackDropdowns, { TRACKS_FINAL } from './TrackDropdown';
 import { DesignEnvironment } from '../design/Root';
+import { useHeadCommand } from '../design/titleCommands';
+import { isHeadMore } from '../integration/shuffleMenu';
 
 interface NativeEntryDetailsProps {
     api: Api;
@@ -55,7 +58,7 @@ interface NativeEntryDetailsProps {
     isAdmin: boolean;
     /** The page has its own episode row (ds.t29): its tracks, and a season's episodes, are the row's. */
     ownRow?: boolean;
-    /** The native detail view: its header row, Played button and track selections carry the mod's inserts. */
+    /** The title's page, whose head and tracks take the plugin's parts (`titleState.ts`). */
     view: HTMLElement;
 }
 
@@ -158,8 +161,7 @@ const showVersionPage = (serverId: string, itemId: string, target: string) => {
 };
 
 /**
- * Where the page goes after Remove this version: upstream's page still holds the removed copy in its select and its
- * playback sources. With a copy left, the remaining main copy's page loads afresh; with none left, the catalog entry
+ * Where the page goes after Remove this version: the page still holds the removed copy among its files. With a copy left, the remaining main copy's page loads afresh; with none left, the catalog entry
  * (a movie is Not downloaded; an episode's entry opens its series). `jfmodRefresh` makes the address differ when the
  * main copy is this very page, so the route loads a new view instead of keeping the old one.
  */
@@ -177,12 +179,10 @@ const leaveAfterRemove = (serverId: string, itemId: string, fresh: EntryDetail |
     showVersionPage(serverId, itemId, next.jellyfinItemId);
 };
 
-/** Whether the plugin's files and upstream's Version select (its playback sources) name different copies. */
+/** Whether the plugin's files and the page's own (its item's) name different copies. */
 const sourcesDiffer = (view: HTMLElement, listed: VersionDto[]) => {
-    const select = view.querySelector<HTMLSelectElement>('.selectSource');
-    if (!select) return false;
-    const stock = Array.from(select.options, option => option.value);
-    return listed.length !== stock.length || listed.some(version => !stock.some(id => sameItemId(id, version.mediaSourceId)));
+    const own = titleFiles(titleState(view).item).map(source => source.Id);
+    return listed.length !== own.length || listed.some(version => !own.some(id => sameItemId(id, version.mediaSourceId)));
 };
 
 /** The page an address opens: its route and item (`#/details?id=…`), whatever else the address carries. */
@@ -194,7 +194,7 @@ const pageOf = (href: string) => {
 
 /**
  * When the pending download ends, however it ends (Codex review of the upgrade status, P2 1, and its re-reviews): the entry is
- * read again, and when its files are no longer the ones upstream's Version select and playback sources hold (an import added
+ * read again, and when its files are no longer the ones the page's item holds (an import added
  * one, a Replace removed one) the page loads afresh on the title's main copy, as after Remove this version. A cancelled download
  * changes no file and reloads nothing. Only for the visit it belongs to: the page the controller was opened on (its item id),
  * checked against the address before the read and after it, so a navigation already under way (its destination still loading, this page
@@ -284,12 +284,8 @@ interface PageMenuItem {
  * True when a More menu is this page's own header More button, for this page's own item (or one of its files): a card's menu
  * elsewhere on the page (Next Up, More Like This) is another item's menu.
  */
-const isOwnHeaderMore = (view: HTMLElement, own: string[], options: { item?: { Id?: string } | null; positionTo?: Element | null }) => {
-    const button = options.positionTo;
-    const header = view.querySelector('.mainDetailButtons');
-    return !!button && !!header && document.body.contains(view) && (button.classList.contains('btnMoreCommands') || !!button.getAttribute('data-ds-command')?.split(' ').includes('btnMoreCommands'))
-        && (header.contains(button) || !!button.closest('.jfmod-dsTitleHost .actbar')) && own.some(id => sameItemId(id, options.item?.Id));
-};
+const isOwnHeaderMore = (view: HTMLElement, own: string[], options: { item?: { Id?: string } | null; positionTo?: Element | null }) =>
+    isHeadMore(view, options.positionTo) && own.some(id => sameItemId(id, options.item?.Id));
 
 /**
  * A mod item in the page's stock More menu, registered while the page shows: "Remove after watching…" on an episode page
@@ -684,7 +680,7 @@ interface PlaceholderSectionProps {
 /** A placeholder's page: the download block in the track selectors' place (P1.FU27); it has no file to list. */
 const PlaceholderSection: FC<PlaceholderSectionProps> = ({ view, entryId, episodeId, target, isAdmin, canAcquire, onGetRelease, onChanged }) =>
     <section aria-label='JellyfinMod' data-jfmod-entry-id={entryId} data-jfmod-episode-id={episodeId}>
-        <DownloadBlock anchor={view.querySelector('.trackSelections')} entryId={entryId} episode={target} isAdmin={isAdmin}
+        <DownloadBlock view={view} entryId={entryId} episode={target} isAdmin={isAdmin}
             canAcquire={canAcquire} onGetRelease={onGetRelease} onChanged={onChanged} />
     </section>;
 
@@ -714,11 +710,11 @@ const usePlaceholderSeries = (view: HTMLElement, data: EntryDetail | null | unde
 
 /** A page with its own episode row has no track strip: another version on its way stands under the row's tracks instead (ds.t29). */
 const UnderTracks: FC<{ view: HTMLElement; ownRow?: boolean; files: boolean; children: ReactNode }> = ({ view, ownRow, files, children }) => {
-    const place = ownRow && files && view.querySelector('[data-ds-slot="download"]');
+    const place = ownRow && files && titleSlot(view, 'download');
     return place ? createPortal(<DesignEnvironment>{children}</DesignEnvironment>, place) : null;
 };
 
-/** Add catalog controls to upstream's own detail page without replacing native playback, seasons or track controls. */
+/** The plugin's parts of a title's page: its tracks and files, Download, the retention, the page's own items of More. */
 const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId, itemId, itemType, seriesId, seasonNumber, isAdmin,
     ownRow, view }) => {
     const [busy, setBusy] = useState(false);
@@ -746,14 +742,13 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
     useEpisodeListLoad(api, isSeriesPage || isSeasonPage ? data : null, loaded => {
         queryClient.setQueryData(detailKey, loaded);
     });
-    const stockIds = useStockSourceIds(view);
+    const sourceIds = useSourceIds(view);
     // Only files Jellyfin still lists for this item: a binding left on an item Jellyfin re-created is not a file here.
     const versions = useMemo(() => {
         const listed = data && isFilePage ? pageVersions(data, episode, capabilities) : [];
-        if (stockIds === null) return listed;
-        const ids = stockIds.split(',');
+        const ids = sourceIds.split(',');
         return listed.filter(version => ids.some(id => sameItemId(id, version.mediaSourceId)));
-    }, [capabilities, data, episode, isFilePage, stockIds]);
+    }, [capabilities, data, episode, isFilePage, sourceIds]);
     const change = useCallback(async (action: () => Promise<unknown>, done: string) => {
         if (busy) return false;
         setBusy(true);
@@ -783,7 +778,7 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
             episodeListLoaded: data.episodeListLoaded, onChanged: reload
         }).then(() => restoreFocusTo(opener), () => restoreFocusTo(opener));
     }, [api, data, episode?.id, isSeasonPage, refetch, seasonOf]);
-    // Design step 1: the stock-styled header icon; with a file on the page it gets another quality. A series page and a season
+    // Design step 1: the head's Download; with a file on the page it gets another quality. A series page and a season
     // page have it too (user, 2026-10-12); a season is searched as a pack, so its page needs the plugin's pack search.
     const openRelease = useCallback((button: HTMLElement) => openPicker(button, versions.length > 0 ? 'addVersion' : undefined),
         [openPicker, versions.length]);
@@ -791,14 +786,8 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
     const noEntry = hasNoEntry(entryLookup, detail);
     const getRelease = useOpenWhenRead(!!data, noEntry, openRelease);
     const seasonSearch = isSeasonPage && capabilities.includes(PACKS_CAPABILITY) && !!seasonOf;
-    useStockHeaderButton(view, {
-        enabled: canAcquire && (isFilePage || isSeriesPage || seasonSearch || expectsRelease(!!data || noEntry, itemType, capabilities, seasonOf)),
-        icon: 'cloud_download',
-        title: 'Download',
-        className: 'jfmod-getRelease',
-        onClick: getRelease,
-        before: ['jfmod-seasonTotal']
-    });
+    useHeadCommand(view, canAcquire && (isFilePage || isSeriesPage || seasonSearch || expectsRelease(!!data || noEntry, itemType, capabilities, seasonOf)),
+        'jfmod-getRelease', 'Download', getRelease);
     usePageDeleteWarning(view, data, versions, capabilities);
     const sources = useMediaSources(api, userId, itemId, versions.length > 0);
     const preferred = usePreferredVersion(versions, capabilities, sources);
@@ -826,11 +815,11 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
         busy, change });
     useKeepSeriesItem(api, view, onlyWhen(isAdmin && isSeriesPage, data), itemId, change);
     useRefreshRatingsItem({ api, userId, view, itemId, data, isAdmin, isSeriesPage, versions });
-    useDeleteReturn(api, userId, view, itemId, itemType, [itemId, ...(stockIds?.split(',') ?? []),
+    useDeleteReturn(api, userId, view, itemId, itemType, [itemId, ...sourceIds.split(','),
         ...versions.flatMap(version => [version.jellyfinItemId, version.mediaSourceId])].filter((id): id is string => !!id));
     // Video, Audio and Subtitles as one strip with the pending download under it (D4–D9), on a page that lists files.
     const strip = useTrackStrip(view, versions.length > 0 && !ownRow);
-    useVersionMenu(view, versions.length > 0, [itemId, ...(stockIds?.split(',') ?? []),
+    useVersionMenu(view, versions.length > 0, [itemId, ...sourceIds.split(','),
         ...versions.flatMap(version => [version.jellyfinItemId, version.mediaSourceId])].filter((id): id is string => !!id), {
         versions, busy, history: capabilities.includes(HISTORY_FILES_CAPABILITY), pin, onPin, canRemove, onRemove: remove, onHistory: showHistory
     });
@@ -843,15 +832,14 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
         view.setAttribute('data-jfmod-no-download', '');
         return () => view.removeAttribute('data-jfmod-no-download');
     }, [noDownload, view]);
-    // No strip will come (no entry, or no file of it listed): upstream's own track line is the final one (Instant pages, ip.5;
+    // No strip will come (no entry, or no file of it listed): the page's plain track line is the final one (Instant pages, ip.5;
     // `TitlePage.tsx` holds the line's room until it is final). With a strip, its dropdowns say so (`TrackDropdown.tsx`).
-    // Not before upstream has listed the item's files: until then every file looks gone (ip.7).
-    const stockTracksFinal = noEntry || (!!detail.data && versions.length === 0 && stockIds !== '');
+    const plainTracks = noEntry || (!!detail.data && versions.length === 0);
     useEffect(() => {
-        if (!stockTracksFinal) return;
+        if (!plainTracks) return;
         view.setAttribute(TRACKS_FINAL, '');
         return () => view.removeAttribute(TRACKS_FINAL);
-    }, [stockTracksFinal, view]);
+    }, [plainTracks, view]);
 
     if (!detail.data) return null;
     // A season page shows only the header icon and, beside upstream's rows, the episodes Jellyfin has no item for (P1.FU11).

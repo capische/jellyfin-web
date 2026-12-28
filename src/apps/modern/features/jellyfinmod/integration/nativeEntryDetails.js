@@ -22,6 +22,9 @@ import { observePlaceholderNote } from './placeholderNote';
 import { moveShuffle } from './shuffleMenu';
 import { holdTitleTemplate, openedType, TITLE_STOCK } from './titleOpening';
 import { titlePage, clearTitlePage } from './titlePage';
+import { playerChanged, resetTracks, titleSlot, titleState } from './titleState';
+import { playbackManager } from 'components/playback/playbackmanager';
+import Events from 'utils/events';
 import { getItemBackdropImageUrl } from 'lib/jellyfin-apiclient/utils/backdropImage';
 import { clearBackdrop } from 'components/backdrop/backdrop';
 
@@ -131,7 +134,7 @@ export default function initializeNativeEntryDetails(view, params) {
             if (visit !== generation || !fresh || !stillSignedIn(client, userId) || changesOf(params.id) !== routeChanges) return;
             remember(client, userId, fresh, asked);
             shareRead(client, fresh, asked);
-            titlePage(view, fresh.Type, getItemBackdropImageUrl(client, fresh, { maxWidth: window.innerWidth }) ?? '', fresh.MediaSources, fresh);
+            titlePage(view, fresh.Type, getItemBackdropImageUrl(client, fresh, { maxWidth: window.innerWidth }) ?? '', fresh);
             // A series page's episodes hold each one's position and watched mark, which its Resume sends (Codex Astra review of the
             // web, P1 2): they are read again too, in place, keeping the selected episode.
             // So are those of a season's and an episode's page.
@@ -151,7 +154,7 @@ export default function initializeNativeEntryDetails(view, params) {
                 if (item?.UserData) view.dispatchEvent(new CustomEvent('ds-title-userdata', { detail: { itemId: item.Id, userData: item.UserData } }));
             };
             handOver(fresh);
-            const chosen = view.querySelector('.selectSource')?.value;
+            const chosen = titleState(view).choice?.source;
             if (chosen && compactId(chosen) !== compactId(fresh.Id)) {
                 const chosenChanges = changesOf(chosen);
                 client.getItem(userId, chosen).then(version => {
@@ -188,7 +191,9 @@ export default function initializeNativeEntryDetails(view, params) {
     const noteFocus = event => {
         lastFocused = event.target;
     };
+    const onPlayer = () => playerChanged(view);
     const leave = () => {
+        Events.off(playbackManager, 'playerchange', onPlayer);
         leftOn = lastFocused;
         generation++;
         endOpening(opened);
@@ -201,18 +206,20 @@ export default function initializeNativeEntryDetails(view, params) {
         if (event?.detail?.isRestored && mount) {
             clearTitleFirst();
             if (layoutManager.tv && leftOn?.isConnected && document.activeElement !== leftOn) focusManager.focus(leftOn);
+            resetTracks(view);
             refresh();
             watchUserData();
+            Events.on(playbackManager, 'playerchange', onPlayer);
             return;
         }
         hide();
+        Events.on(playbackManager, 'playerchange', onPlayer);
         titleBegins(view);
         holdTitleTemplate(view);
         const currentGeneration = generation;
         const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
         const api = client && ServerConnections.getApi(client.serverId());
-        const target = view.querySelector('.detailSectionContent');
-        if (!api || !target || !params.id) return;
+        if (!api || !params.id) return;
         const userId = client.getCurrentUserId();
         // The page's entry is read from the moment the route is known, beside upstream's own loading, not after the reads
         // below (P1.FU16). A season's own id finds no entry; its series' is read once its series is known.
@@ -258,7 +265,7 @@ export default function initializeNativeEntryDetails(view, params) {
             if (own && partOf(full)) laidOut = full.Type;
             if (own) view.querySelector('.moreFromSeasonSection')?.remove();
             if (own && full.Type === 'Season') view.querySelector('#listChildrenCollapsible')?.remove();
-            titlePage(view, full.Type, getItemBackdropImageUrl(client, full, { maxWidth: window.innerWidth }) ?? '', full.MediaSources, full);
+            titlePage(view, full.Type, getItemBackdropImageUrl(client, full, { maxWidth: window.innerWidth }) ?? '', full);
         };
         const read = fullItem.then(async fresh => {
             if (currentGeneration === generation && fresh) {
@@ -313,16 +320,15 @@ export default function initializeNativeEntryDetails(view, params) {
         // Apart from the page's own drawing and upstream's, so a key is served between them (ip.33).
         await breath();
         if (currentGeneration !== generation) return;
-        mountItem(item, user, client, api, target);
+        mountItem(item, user, client, api);
     };
     /** The plugin's parts for the page's item, in the head's slots. */
-    function mountItem(item, user, client, api, target) {
+    function mountItem(item, user, client, api) {
         view.toggleAttribute(PLACEHOLDER_ATTRIBUTE, !!item?.IsPlaceHolder);
         mount = document.createElement('div');
         mount.className = 'jfmod-nativeEntryDetails';
-        (view.querySelector('[data-ds-slot="augment"]') ?? target).appendChild(mount);
-        // The file chooser, the header icon, the Played badge and the More-menu item are placed by the component itself, inside
-        // upstream's Video row, header row and Played button (0.1.0.0 detail page design fix, 2026-10-07; UX §1.1).
+        titleSlot(view, 'augment').appendChild(mount);
+        // The file chooser, Download, the retention countdown and the items of More are placed by the component itself (`titleState.ts`).
         unmount = renderComponent(NativeEntryDetails, {
             api,
             userId: client.getCurrentUserId(),
@@ -345,8 +351,7 @@ export default function initializeNativeEntryDetails(view, params) {
     const follow = async ({ detail: item }) => {
         const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
         const api = client && ServerConnections.getApi(client.serverId());
-        const target = view.querySelector('.detailSectionContent');
-        if (!api || !target) return;
+        if (!api) return;
         generation++;
         const visit = generation;
         unmountItem();
@@ -356,9 +361,9 @@ export default function initializeNativeEntryDetails(view, params) {
         queryClient.setQueryData(nativeItemKey(api, userId, item.Id), nativeItemFacts(item));
         if (item.MediaSources) queryClient.setQueryData(mediaSourcesKey(api, userId, item.Id), item.MediaSources);
         remember(client, userId, item);
-        titlePage(view, item.Type, getItemBackdropImageUrl(client, item, { maxWidth: window.innerWidth }) ?? '', item.MediaSources, item);
+        titlePage(view, item.Type, getItemBackdropImageUrl(client, item, { maxWidth: window.innerWidth }) ?? '', item);
         const user = await client.getCurrentUser();
-        if (visit === generation) mountItem(item, user, client, api, target);
+        if (visit === generation) mountItem(item, user, client, api);
     };
     const destroy = () => {
         leave();

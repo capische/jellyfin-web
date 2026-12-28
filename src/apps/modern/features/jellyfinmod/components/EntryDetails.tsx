@@ -251,7 +251,7 @@ const EntryDetails: FC<EntryDetailsProps> = ({ api, detail, view, isAdmin, serve
         {view.querySelector('[data-ds-slot="ratings"]') && createPortal(<DesignEnvironment><RatingsGroup ratings={ratingsPreferences.enabled ? ratings : []} sources={ratingsPreferences.sources} ready={ratingsPreferences.loaded}
             title={{ title: entry.title, movie: isMovie, imdbId: entry.imdbId, tmdbId: entry.tmdbId }}
             wanted={ratingsPreferences.loaded ? ratingsPreferences.enabled : undefined} ownStar onHidesStar={setGroupHidesStar} fetching={!!live.ratingsFetching} /></DesignEnvironment>, view.querySelector('[data-ds-slot="ratings"]')!)}
-        {isMovie && <DownloadBlock anchor={view.querySelector('.trackSelections')} entryId={entry.id}
+        {isMovie && <DownloadBlock view={view} entryId={entry.id}
             episode={{ id: null, state: entry.state, progress: entry.progress, availability: 'missing', airDate: null }} isAdmin={isAdmin}
             canAcquire={canAcquire} onGetRelease={openPicker} onChanged={reload} />}
         <LibraryUndo entryId={entry.id} view={view} />
