@@ -6,9 +6,11 @@ import type { DiskSpace } from '../types/diskSpace';
 /** How full a disk is, as a hairline bar (`className` sets its size); with `queue`, paler, what the queue will still fill. */
 export const DiskBar: FC<{ disk: DiskSpace; className: string; queue?: boolean }> = ({ disk, className, queue }) => {
     const used = (disk.totalBytes - disk.freeBytes) / disk.totalBytes * 100;
+    // More than fits is drawn as a full bar.
+    const coming = Math.min(disk.toDownloadBytes / disk.totalBytes * 100, 100 - used);
     return <span className={className} role='meter' aria-label='Disk used' aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)}>
         <i style={{ width: used + '%' }} />
-        {queue && <i className='q' style={{ width: disk.toDownloadBytes / disk.totalBytes * 100 + '%' }} />}
+        {queue && <i className='q' style={{ width: coming + '%' }} />}
     </span>;
 };
 

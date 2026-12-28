@@ -72,8 +72,10 @@ const withRows = (list: DiskSpaceTitles, fresh: DiskSpaceTitle[]): DiskSpaceTitl
 const GONE_NOW = 'It is not on this disk any more. The list was read before it went.';
 
 /** The row after its torrent turned out not to be deletable, which the list cannot always tell: the next press leaves it alone. */
-const withoutEnding = (title: DiskSpaceTitle): DiskSpaceTitle =>
-    ({ ...title, files: title.files.map(file => (file.seeding === 'ends' ? { ...file, seeding: 'stays' as const } : file)) });
+const withoutEnding = (title: DiskSpaceTitle): DiskSpaceTitle => ({
+    ...title, files: title.files.map(file => (file.seeding === 'ends' ? { ...file, seeding: 'stays' as const } : file)),
+    watched: title.watched && withoutEnding(title.watched)
+});
 
 /** The question's word on the torrent that seeds the files: that it goes too, or why its pack stays. */
 const seedingWords = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
@@ -111,21 +113,24 @@ const askRemoval = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
     return confirm({ title: heading, text: `<b>${escapeHtml(question)}</b><br><br>${escapeHtml(text)}`, confirmText: label, primary: 'delete', card: true });
 };
 
+interface Choice { files: DiskSpaceFile[]; watchedOnly: boolean }
 /** What the user has removed of the row's files: all of them, only the watched episodes of a season, or none. */
-const chooseFiles = async (title: DiskSpaceTitle, files: DiskSpaceFile[]): Promise<DiskSpaceFile[]> => {
-    if (!title.watched) return askRemoval(title, files).then(() => files, () => []);
-    const answer = await askSeason(title, files, title.watched);
-    if (answer === 'watched') return title.watched.files;
-    return answer ? files : [];
+const chooseFiles = async (title: DiskSpaceTitle, files: DiskSpaceFile[]): Promise<Choice> => {
+    // Of the watched ones only what is still there to go.
+    const seen = title.watched?.files.filter(file => files.some(({ bindingId }) => bindingId === file.bindingId)) ?? [];
+    if (!title.watched || !seen.length) return askRemoval(title, files).then(() => ({ files, watchedOnly: false }), () => ({ files: [], watchedOnly: false }));
+    const answer = await askSeason(title, files, { ...title.watched, files: seen });
+    if (answer === 'watched') return { files: seen, watchedOnly: true };
+    return { files: answer ? files : [], watchedOnly: false };
 };
 
 /** The refusals about the row as a whole. */
 const BEFORE_ANY = new Set(['client_unreachable', 'seeding_copy_stays', 'confirmation_changed']);
 
 /** Deletes the files for good through the guarded removal, which stops at the first that is not removed. */
-const removeFiles = async (api: Api, title: DiskSpaceTitle, files: DiskSpaceFile[], before: Outcome): Promise<[Outcome, DiskSpace | null | undefined]> => {
+const removeFiles = async (api: Api, title: DiskSpaceTitle, { files, watchedOnly }: Choice, before: Outcome): Promise<[Outcome, DiskSpace | null | undefined]> => {
     try {
-        const { files: done, reason, disk, seedingBytesReleased, seedingReason } = await deleteVersions(api, title.entryId, files);
+        const { files: done, reason, disk, seedingBytesReleased, seedingReason } = await deleteVersions(api, title.entryId, files, watchedOnly);
         const removed = done.map((result, index) => ({
             // Freed only when the plugin says the file itself is deleted.
             file: files[index], freed: (result.deleted && result.physicalBytesReleased) || 0, waits: !result.deleted && !files[index].linked
@@ -360,10 +365,11 @@ const FreeUpSpacePage: FC = () => {
         pending.current = true;
         about.current = key;
         const report = (outcome: Outcome) => setOutcomes(current => ({ ...current, [key]: outcome }));
-        chooseFiles(title, all).then(async files => {
+        chooseFiles(title, all).then(async choice => {
+            const { files } = choice;
             if (!files.length) return;
             report({ ...before, running: files.length });
-            const [outcome, disk] = await removeFiles(api, title, files, before);
+            const [outcome, disk] = await removeFiles(api, title, choice, before);
             report(outcome);
             setDiskNow(disk?.downloads ? disk : null);
             // It stopped, a part of the row stays, or its pack is another row's too: the rows are read again before anything more is asked,
@@ -374,8 +380,8 @@ const FreeUpSpacePage: FC = () => {
             if (!now?.disk.downloads) return;
             const fresh = outcome.stopped === refusedWords('seeding_copy_stays') ? now.items.map(item => (keyOf(item) === key ? withoutEnding(item) : item)) : now.items;
             setList(current => current && withRows(current, fresh));
-            const whole = files.length === outcome.gone.length - before.gone.length;
-            if (outcome.stopped && !whole && !fresh.some(item => keyOf(item) === key)) report({ ...outcome, stopped: GONE_NOW, stale: true });
+            const whole = all.length === outcome.gone.length - before.gone.length;
+            if (!whole && !fresh.some(item => keyOf(item) === key)) report({ ...outcome, stopped: GONE_NOW, stale: true });
         }).catch(() => undefined).finally(() => {
             pending.current = false;
         });

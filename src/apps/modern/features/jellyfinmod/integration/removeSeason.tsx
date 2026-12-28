@@ -5,6 +5,8 @@ import { Button, DialogContent } from '../design/Controls';
 import type { DiskSpaceFile, DiskSpaceTitle } from '../types/diskSpace';
 import { askCard } from './askCard';
 
+/** How many episodes these files are: one can have several versions. */
+const codesOf = (files: DiskSpaceFile[]) => new Set(files.map(file => file.episode));
 const episodes = (count: number, kind = '') => `${count} ${kind}${count === 1 ? 'Episode' : 'Episodes'}`;
 
 /** What becomes of the copy in the download folder: a torrent that goes too, before its goal, or a copy that stays. */
@@ -42,14 +44,16 @@ const Answer: FC<AnswerProps> = ({ name, files, notes, first, choice, onClick })
 export const askSeason = (title: DiskSpaceTitle, files: DiskSpaceFile[], watched: DiskSpaceTitle): Promise<'watched' | 'all' | undefined> => {
     const offered = freesOf(watched.files) > 0;
     const kept = title.files.length - files.length;
+    const seen = codesOf(watched.files);
+    const others = [...codesOf(title.files)].filter(code => !seen.has(code)).length;
     return askCard<'watched' | 'all'>(choose => <DialogContent title={'Remove ' + seasonName(title)} narrow close={choose()} className='jfmod-spaceDialog'>
         <p className='jfmod-spaceAsk'>{title.title} · {formatDisk(sizeOf(files))}</p>
-        <p className='jfmod-spaceFact'>Files are deleted for good. Episodes stay in the library, not monitored.
+        <p className='jfmod-spaceFact'>Files are deleted for good. An episode with no file left stays in the library, not monitored.
             {!offered && ' Removing only the watched ones frees nothing: their copy in the download folder stays.'}</p>
-        {offered && <Answer first choice='watched' name={'Remove ' + episodes(watched.files.length, 'Watched ')} files={watched.files} onClick={choose('watched')}
-            notes={[`Keeps the other ${title.files.length - watched.files.length}`, watched.notFinishedBy.length ? 'Not all watched by ' + listWords(watched.notFinishedBy) : '',
+        {offered && <Answer first choice='watched' name={'Remove ' + episodes(seen.size, 'Watched ')} files={watched.files} onClick={choose('watched')}
+            notes={[`Keeps the other ${others}`, watched.notFinishedBy.length ? 'Not all watched by ' + listWords(watched.notFinishedBy) : '',
                 copyNote(watched, watched.files)]} />}
-        <Answer first={!offered} choice='all' name={'Remove All ' + episodes(files.length)} files={files} onClick={choose('all')}
+        <Answer first={!offered} choice='all' name={'Remove All ' + episodes(codesOf(files).size)} files={files} onClick={choose('all')}
             notes={[kept ? `Keeps ${kept} pinned` : '', copyNote(title, files)]} />
         <Button initialFocus className='wide-btn' data-choice='cancel' onClick={choose()}>Cancel</Button>
     </DialogContent>);

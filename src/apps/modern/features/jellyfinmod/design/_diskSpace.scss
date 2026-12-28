@@ -106,6 +106,7 @@
 
     > i {
         display: block;
+        flex: none;
         height: 100%;
         background: var(--text);
         transition: width 0.382s cubic-bezier(0.236, 0, 0, 1);
