@@ -12,7 +12,7 @@ import { nativeItemFacts, nativeItemKey, prefetchNativeEntry, prefetchSeasonEpis
 import NativeEntryDetails, { mediaSourcesKey } from '../components/NativeEntryDetails';
 import { redesignedPage } from '../design/Root';
 import { TITLE_REFRESH } from '../design/titleModel';
-import { backdropSize } from '../utils/backdropSize';
+import { backdropSize } from '../utils/preparedSizes';
 import { TITLE_FOLLOW } from './followEpisode';
 import { clearTitleFirst, endOpening, firstFrame, openingOf, openMore, titleFirst } from './titleFirst';
 import { libraryChanges } from './libraryChanges';

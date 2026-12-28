@@ -23,7 +23,7 @@ import type { ItemDto } from 'types/base/models/item-dto';
 import { useContinueWatching } from '../hooks/useContinueWatching';
 import { useRatingsPreferences } from '../hooks/useRatingsPreferences';
 import { Hero } from '../design/Hero';
-import { backdropSize } from '../utils/backdropSize';
+import { backdropSize } from '../utils/preparedSizes';
 import { useHomePart } from '../utils/homeHold';
 import { seriesEpisodePath } from '../utils/entryLinks';
 

@@ -17,7 +17,7 @@ import { episodeItemQuery, firstStills, prefetchSeries, rowSeriesId } from '../d
 import { languageNamesQuery } from '../design/TitlePage';
 import { backdropBlur } from '../design/imageReveal';
 import { itemText } from '../design/titleModel';
-import { backdropSize } from '../utils/backdropSize';
+import { backdropSize } from '../utils/preparedSizes';
 import { libraryChanges, onLibraryChange } from './libraryChanges';
 import { onUserDataWritten, withUserData, writeUserData } from './playedWrites';
 import { compactId, opensPath, opensTitle } from './titleOpening';

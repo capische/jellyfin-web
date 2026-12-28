@@ -11,6 +11,58 @@
     justify-content: space-between;
 }
 
+/* The computer's: the title and its messages in one half, the disk in the other. */
+.jfmod-qhalves {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--jfmod-s2);
+    padding-top: var(--jfmod-s1);
+}
+
+.qwrap .jfmod-qhalves .ptitle { padding-top: 0; }
+
+.jfmod-diskPanel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: var(--jfmod-s0) var(--jfmod-s1);
+    border-radius: var(--jfmod-s-1);
+    color: var(--text-70);
+    background: var(--paper);
+    font-variant-numeric: tabular-nums;
+
+    .top,
+    .fig {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+    }
+
+    .top b {
+        color: var(--text);
+        font-size: var(--jfmod-s1);
+        font-weight: 600;
+        line-height: 1.35;
+    }
+
+    .jfmod-gbar {
+        height: var(--jfmod-s-1);
+        margin: var(--jfmod-s-1) 0;
+    }
+
+    .fig {
+        font-size: calc(var(--jfmod-base) * 0.7861513778);
+        line-height: 1.35;
+    }
+
+    .fig b {
+        color: var(--text);
+        font-weight: 600;
+    }
+
+    .lnk { text-decoration: none; }
+}
+
 .jfmod-disk {
     display: flex;
     align-items: center;
@@ -49,7 +101,7 @@
 
 .jfmod-dbar,
 .jfmod-gbar {
-    display: block;
+    display: flex;
     flex: none;
     overflow: hidden;
     background: var(--ring-track);
@@ -65,7 +117,6 @@
 }
 
 .jfmod-dbar {
-    display: flex;
     width: var(--jfmod-s5);
     height: var(--jfmod-s-3);
     border-radius: var(--jfmod-s-3);
@@ -512,5 +563,6 @@
 /* The primary as text is too pale on the light page; its darker shade there is the picker's status line's. */
 &:not(html)[data-theme='light'] {
     .jfmod-disk .lnk,
+    .jfmod-diskPanel .lnk,
     .jfmod-crow .kept { color: #0277bd; }
 }

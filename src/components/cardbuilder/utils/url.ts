@@ -2,6 +2,7 @@ import { Api } from '@jellyfin/sdk';
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import { getImageApi } from '@jellyfin/sdk/lib/utils/api/image-api';
 
+import { posterSize } from 'apps/modern/features/jellyfinmod/utils/preparedSizes';
 import { ItemDto } from 'types/base/models/item-dto';
 import { CardOptions } from 'types/cardOptions';
 
@@ -162,8 +163,10 @@ export function getCardImageUrl({
             imgType,
             {
                 // Dimensions must be rounded or the API will reject the request
-                fillHeight: height ? Math.ceil(height * dpr) : undefined,
-                fillWidth: width ? Math.ceil(width * dpr) : undefined,
+                ...(imgType === ImageType.Primary && width && uiAspect && uiAspect < 1 ? posterSize(width * dpr) : {
+                    fillHeight: height ? Math.ceil(height * dpr) : undefined,
+                    fillWidth: width ? Math.ceil(width * dpr) : undefined
+                }),
                 quality: 96,
                 tag: imgTag
             }

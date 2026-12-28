@@ -92,6 +92,21 @@
     margin: 0 calc(var(--jfmod-s-2) - var(--jfmod-s0) * 0.1) 0 calc(var(--jfmod-s0) * -0.1);
 }
 
+/* Favorites is its heart alone at every width (the user, 2026-12-28), a stop as round as the others, its name the tooltip. */
+.bar .nav .ico {
+    position: relative;
+
+    > span {
+        justify-content: center;
+        width: var(--jfmod-s2);
+        padding: 0;
+    }
+
+    svg { margin: 0; }
+}
+
+.bar .nav .ico[data-tip]::after { display: block; }
+
 .bar.fold .nav .lbl { display: none; }
 
 .bar.fold .nav a {
@@ -1003,7 +1018,7 @@
         line-height: 1.618;
     }
 
-    .queue > .tags {
+    .jfmod-qnotes > .tags {
         margin: var(--jfmod-s-1) 0 0;
         font-size: var(--jfmod-s0);
         line-height: 1.618;

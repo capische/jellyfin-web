@@ -21,6 +21,16 @@ export const DiskLine: FC<{ disk: DiskSpace; isAdmin: boolean; onOpen: () => voi
         {isAdmin && disk.downloads && <a className='lnk focusable' href={'#' + spacePath()} onClick={onOpen}>Free Up Space</a>}
     </div>;
 
+/** The Queue page's right half on the computer (approved by the user 2026-12-28): the same facts as its line, with a bar to read them from. */
+export const DiskPanel: FC<{ disk: DiskSpace; isAdmin: boolean; onOpen: () => void }> = ({ disk, isAdmin, onOpen }) =>
+    <div className='jfmod-diskPanel' title={disk.libraries.length ? 'The disk that holds ' + listWords(disk.libraries) : undefined}>
+        <div className='top'><b>{formatDisk(disk.freeBytes)} free</b>
+            {isAdmin && disk.downloads && <a className='lnk focusable' href={'#' + spacePath()} onClick={onOpen}>Free Up Space</a>}</div>
+        <DiskBar disk={disk} className='jfmod-gbar' queue />
+        <div className='fig'><span><b>{formatDisk(disk.totalBytes - disk.freeBytes)}</b> used of {formatDisk(disk.totalBytes)}</span>
+            {disk.toDownloadBytes > 0 && <span>{formatDisk(disk.toDownloadBytes)} to download</span>}</div>
+    </div>;
+
 /** The release picker's disk line, at its status line's end (approved by the user 2026-12-28): what a new download may take. */
 export const PickerDisk: FC<{ disk: DiskSpace; onOpen: () => void }> = ({ disk, onOpen }) => <div className='jfmod-disk'>
     <DiskBar disk={disk} className='jfmod-dbar' queue />

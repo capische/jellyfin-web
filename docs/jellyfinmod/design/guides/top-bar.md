@@ -17,6 +17,9 @@ avatar ([title-pages.md](title-pages.md), Home hero on a phone held sideways). U
 JellyfinMod logo (`design/logo.svg`, the startup page's paths in whole units) stands in place of the disc and the wordmark, Bφ² like the
 bar's other stops, inline so it needs no request.
 
+**Favorites is an icon (ip.49; the user, 2026-12-28: "make favorites just an icon"), built, not accepted:** the heart alone in a Bφ² round stop, its name as
+the tooltip. Shows and Movies keep their names while there is room.
+
 **The bar on B (ds.t13), approved by the user 2026-11-07 ("Keep the wordmark, fold the labels first", "Looks good for me"; workspace
 `reviews/golden-pages/`), built, not accepted.** Every layout draws the bar on the golden scale (`design/_golden.scss`), so
 `--jfmod-scale` zooms it: one row of Bφ² controls with Bφ⁻² above and below (`--jfmod-bar`, 60.9 px at the computer's and tablet's
@@ -25,7 +28,7 @@ and TV Bφ², tablet Bφ¹, phone B), its own font B. Computer: the logo Bφ² (
 and Movies Bφ⁻¹ after that as Bφ²-high pills padded Bφ⁻² (glyph box 1.2 B, which draws the mockup's tight B icon; label B 600,
 current one primary); the field Bφ⁷ wide (at most 42 %), Bφ² high, half-height corners, padding 0 B 0 Bφ⁻¹, Bφ¹ glyph Bφ⁻²
 before the words, typed ring 0.135 B (TV Bφ⁻³); SyncPlay, Cast and the avatar Bφ² circles with Bφ¹ glyphs, Bφ⁻³ apart. **When
-room runs short the labels fold:** `Bar.tsx` measures the bar's width against its own font and adds `fold` below 78 B (1404 px at
+room runs short the labels fold:** `Bar.tsx` measures the bar's width against its own font and adds `fold` below 70 B (1260 px at
 18 px; Bφ² round stops, Bφ¹ glyphs, the name as tooltip), which keeps at least B between the links and the field, measured with the
 English labels. The tablet always folds them, its field filling the gap with Bφ¹ either side. The
 phone's menu, SyncPlay, Cast, Search and avatar are Bφ² stops. The TV's back, home, Favorites, Shows and Movies are Bφ² stops,

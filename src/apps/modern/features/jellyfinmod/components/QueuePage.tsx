@@ -25,7 +25,7 @@ import type { QueueList, QueueRow } from '../types/queue';
 import { getEntryPath, getTmdbImage } from '../utils/entryLinks';
 
 import { DesignContext, Root } from '../design/Root';
-import { DiskLine } from '../design/DiskLine';
+import { DiskLine, DiskPanel } from '../design/DiskLine';
 import { Icon } from '../design/Icon';
 import { QueueHead, QueueRowView } from '../design/Queue';
 
@@ -239,12 +239,34 @@ interface ContentProps {
     /** The library links are final, so first focus cannot land on a link that is about to be replaced. */
     viewsReady: boolean;
     refetch: () => void;
-    /** The last refresh failed: the rows are the last ones read, at `updatedAt` (whole-review chunk 4a, P3 6). */
     refreshFailed: boolean;
-    updatedAt: number;
 }
 
-const QueueContent: FC<ContentProps> = ({ api, list, layout, isAdmin, serverId, views, viewsReady, refetch, refreshFailed, updatedAt }) => {
+/** What the page says of itself: the state it could not read, and what is paused or turned off. */
+const QueueNotes: FC<{ list: QueueList; isAdmin: boolean; refreshFailed: boolean; updatedAt: number }> = ({ list, isAdmin, refreshFailed, updatedAt }) => {
+    const seeding = list.items.some(row => row.state === 'seeding');
+    // Administrators only; an older plugin sends no automation block and the line stays away (P6.M8).
+    const automation = isAdmin ? automationPausedText(list.automation?.pausedReasons) : null;
+    return <div className='jfmod-qnotes'>
+        {refreshFailed && <p className='banner' role='status' data-jfmod-queue-refresh-failed=''>
+            The queue could not be refreshed. Showing the state from {new Date(updatedAt).toLocaleTimeString()}; trying again.
+        </p>}
+        {!refreshFailed && !list.clientStatus.reachable && <p className='banner' role='status'>
+            The download client cannot be reached. Showing the last known state.
+        </p>}
+        {automation && <p className={automation.quiet ? 'tags' : 'banner'} role='status'>
+            {automation.text}
+        </p>}
+        {isAdmin && !list.importEnabled && <p className='tags'>
+            Importing is turned off. Finished downloads wait here until it is turned on.
+        </p>}
+        {isAdmin && seeding && !list.seedReleaseEnabled && <p className='tags'>
+            Automatic release of seeding copies is off.
+        </p>}
+    </div>;
+};
+
+const QueueContent: FC<ContentProps> = ({ api, list, layout, isAdmin, serverId, views, viewsReady, refetch, refreshFailed }) => {
     const container = useRef<HTMLDivElement>(null);
     const removal = useRef<{ id: string; index: number } | null>(null);
     // The row that last had focus, so focus can move to its neighbour when a poll removes it (whole-review chunk 4a, P3 7).
@@ -304,10 +326,6 @@ const QueueContent: FC<ContentProps> = ({ api, list, layout, isAdmin, serverId, 
         if (target) focusManager.focus(target);
     }, [layout, returned, rows.length, viewsReady]);
 
-    const seeding = rows.some(row => row.state === 'seeding');
-    // Administrators only; an older plugin sends no automation block and the line stays away (P6.M8).
-    const automation = isAdmin ? automationPausedText(list.automation?.pausedReasons) : null;
-
     let body: React.ReactNode;
     if (!rows.length) {
         // No clean deep link applies the File filter, so this opens Movies itself (P5.I8 report).
@@ -336,21 +354,6 @@ const QueueContent: FC<ContentProps> = ({ api, list, layout, isAdmin, serverId, 
     }
 
     return <div className='queue' ref={container} onFocus={onFocus} onBlur={onBlur}>
-        {refreshFailed && <p className='banner' role='status' data-jfmod-queue-refresh-failed=''>
-            The queue could not be refreshed. Showing the state from {new Date(updatedAt).toLocaleTimeString()}; trying again.
-        </p>}
-        {!refreshFailed && !list.clientStatus.reachable && <p className='banner' role='status'>
-            The download client cannot be reached. Showing the last known state.
-        </p>}
-        {automation && <p className={automation.quiet ? 'tags' : 'banner'} role='status'>
-            {automation.text}
-        </p>}
-        {isAdmin && !list.importEnabled && <p className='tags'>
-            Importing is turned off. Finished downloads wait here until it is turned on.
-        </p>}
-        {isAdmin && seeding && !list.seedReleaseEnabled && <p className='tags'>
-            Automatic release of seeding copies is off.
-        </p>}
         {body}
         {layout === 'mobile' && <InfoPopover anchor={infoDisc ? info?.anchor ?? null : null} title={infoDisc?.tip.title ?? ''}
             message={infoDisc ? popoverLines(infoDisc.tip) : []} link={infoDisc?.link} onClose={closeInfo}
@@ -407,19 +410,31 @@ const QueuePage: FC = () => {
     } else if (queue.data && api) {
         content = <QueueContent api={api} list={queue.data} layout={layout} isAdmin={isAdmin}
             serverId={serverId} views={views} viewsReady={viewsReady} refetch={refresh}
-            refreshFailed={queue.isError} updatedAt={queue.dataUpdatedAt} />;
+            refreshFailed={queue.isError} />;
     } else if (queue.isError) {
         content = <p className='jfmod-queueStatus' role='status'>The queue could not be loaded. Trying again every few seconds.</p>;
     } else {
         content = <p className='jfmod-queueStatus' role='status'>Loading the queue…</p>;
     }
 
+    const list = capability.available && !queue.adminOnly ? queue.data : undefined;
+    const disk = list?.disk;
+    const notes = list && <QueueNotes list={list} isAdmin={isAdmin} refreshFailed={queue.isError} updatedAt={queue.dataUpdatedAt} />;
+    // On the computer the title and what it says take one half, the disk the other (the user, 2026-12-28).
+    const halves = layout === 'desktop' && !!disk;
+
     return <Page id='jfmodQueuePage' title='Queue' className='mainAnimatedPage libraryPage allLibraryPage noSecondaryNavPage'>
         <div className='qwrap plain'>
-            <div className='jfmod-qtop'>
-                <h1 className='ptitle'>Queue</h1>
-                {queue.data?.disk && !queue.adminOnly && <DiskLine disk={queue.data.disk} isAdmin={isAdmin} onOpen={openedSpace} />}
-            </div>
+            {halves ? <div className='jfmod-qhalves'>
+                <div><h1 className='ptitle'>Queue</h1>{notes}</div>
+                {disk && <DiskPanel disk={disk} isAdmin={isAdmin} onOpen={openedSpace} />}
+            </div> : <>
+                <div className='jfmod-qtop'>
+                    <h1 className='ptitle'>Queue</h1>
+                    {disk && <DiskLine disk={disk} isAdmin={isAdmin} onOpen={openedSpace} />}
+                </div>
+                {notes}
+            </>}
             {content}
         </div>
     </Page>;

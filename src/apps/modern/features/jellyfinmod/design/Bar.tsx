@@ -41,7 +41,7 @@ const pageTitles = new Map([['/tv', 'Shows'], ['/movies', 'Movies'], ['/catalog/
     ['/mypreferencescontrols', 'Controls'], ['/userprofile', 'Profile'], ['/quickconnect', 'Quick Connect']]);
 
 /** Below this many B the computer's link labels fold into icons, which keeps at least B between the links and the centred field. */
-const FOLD_LABELS = 78;
+const FOLD_LABELS = 70;
 
 const activate = (event: KeyboardEvent<HTMLElement>) => {
     if (getKeyName(event.nativeEvent) !== 'Enter') return;
@@ -116,7 +116,7 @@ const ComputerNavigation: FC = () => {
     return <>
         <a href='#/home' className='logo focusable' aria-label='Home' onClick={onHome} dangerouslySetInnerHTML={{ __html: logo }} />
         <span className='nav'>
-            <a href='#/home?tab=1' data-tip='Favorites'><span className={favorites ? 'on' : ''}><Icon name='heart' /><span className='lbl'>Favorites</span></span></a>
+            <a href='#/home?tab=1' className='ico' aria-label='Favorites' data-tip='Favorites'><span className={favorites ? 'on' : ''}><Icon name='heart' /></span></a>
             {primary.map(view => {
                 const viewPath = view.CollectionType === 'tvshows' ? '/tv' : '/movies';
                 return <a key={view.Id} href={appRouter.getRouteUrl(view, { context: view.CollectionType })} data-tip={view.Name ?? undefined}>
