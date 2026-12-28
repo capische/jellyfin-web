@@ -1521,9 +1521,9 @@ const chosenFile = (view: HTMLElement, type: string, item: BaseItemDto | undefin
 /** A redesigned season's and episode's page: its words are always the item's, on one line each (ds.t29). */
 const isPart = (type: string) => type !== 'Movie' && type !== 'Series' && redesignedPage(type);
 
-/** The head's and About's words: a part's and, until upstream's hidden page is filled (ip.19, ip.23), a movie's and a series' are the item's. */
+/** The head's and About's words: the item's on every page the mod draws from one (ip.44), else what upstream's page says. */
 const wordsOf = (model: TitleModel, part: boolean, item: BaseItemDto | undefined, stands: boolean): TitleText =>
-    (item && (part || (!model.title && stands)) ? itemText(item) : model);
+    (item && (part || stands) ? itemText(item) : model);
 
 /** What About says of the row's episode, and its download's state: upstream's hidden page may still be the last episode's. */
 const useRowModel = (model: TitleModel, words: TitleText, episode: SeriesEpisode | undefined, item: BaseItemDto | undefined, settled: boolean): TitleModel => useMemo(() => {

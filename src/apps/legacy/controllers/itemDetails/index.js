@@ -703,6 +703,9 @@ function logoImageUrl(item, apiClient, options) {
 }
 
 function renderLogo(page, item, apiClient) {
+    // JellyfinMod (ip.44): not in a copy that is never seen, which fetched the picture for nothing.
+    if (isOwnTitle(page, item)) return;
+
     const detailLogo = page.querySelector('.detailLogo');
 
     const url = logoImageUrl(item, apiClient, {});
@@ -942,6 +945,9 @@ function toggleLineClamp(clampTarget, e) {
 }
 
 function renderOverview(page, item) {
+    // JellyfinMod (ip.44): a page the mod draws has the item's own text (`itemText`), not this copy's.
+    if (isOwnTitle(page, item)) return;
+
     // JellyfinMod: only the template's own <p>; the page the mod paints has a div.overview as well.
     const overviewElements = page.querySelectorAll('p.overview');
 
@@ -960,8 +966,7 @@ function renderOverview(page, item) {
 
                 // Detect if we have overflow of text. Based on this StackOverflow answer
                 // https://stackoverflow.com/a/35157976
-                // JellyfinMod (ip.30): not of a copy that is never seen, which lays the whole page out.
-                if (!isOwnTitle(page, item) && Math.abs(overviewElemnt.scrollHeight - overviewElemnt.offsetHeight) > 2) {
+                if (Math.abs(overviewElemnt.scrollHeight - overviewElemnt.offsetHeight) > 2) {
                     expandButton.classList.remove('hide');
                 } else {
                     expandButton.classList.add('hide');
