@@ -11,7 +11,7 @@ import { menuIcons } from './menuIcons';
 import { mountDialog } from './dialogHost';
 import { menuPosition } from './menuPosition';
 import { Icon } from './Icon';
-import { titleCase } from './titleModel';
+import { titleCase } from './titleCase';
 import type { MoreMenuSection } from '../integration/moreMenuItem';
 import { createDraft, secondSubtitles, type SubtitleProfile } from '../integration/subtitleStyle';
 import { SubtitleMenu, wholeRows, type SubtitleMenuHooks } from './SubtitleStyle';

@@ -4,6 +4,7 @@ import itemHelper from 'components/itemHelper';
 import type { BaseItemDto, MediaSourceInfo, MediaStream, NameGuidPair } from '@jellyfin/sdk/lib/generated-client';
 import markdownIt from 'markdown-it';
 import { appRouter } from 'components/router/appRouter';
+import { titleCase } from './titleCase';
 import type { IconName } from './Icon';
 import { describeDownload, type DownloadProgress } from '../constants/queue';
 import { findSource, linesOfSize } from '../constants/versions';
@@ -72,9 +73,6 @@ const commandKey = (node: HTMLElement) => {
     }
     return key;
 };
-/** The rulebook's Title Case for a label; upstream's strings ("Mark played") are sentence case. */
-export const titleCase = (words: string) => words.replace(/(^|\s)([a-z])(\w*)/g, (all, gap: string, first: string, rest: string) => (
-    /^(a|an|and|at|by|for|from|in|of|on|or|the|to|with)$/.test(first + rest) && gap ? all : gap + first.toUpperCase() + rest));
 export const commandOf = (node: HTMLElement): TitleCommand => {
     const badge = node.querySelector<HTMLElement>('.jfmod-playedBadge');
     return { node, key: commandKey(node), label: titleCase(node.title || node.getAttribute('aria-label') || text(node)), icon: iconOf(node),

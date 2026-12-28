@@ -2,7 +2,7 @@ import escapeHtml from 'escape-html';
 import focusManager from 'components/focusManager';
 import globalize from 'lib/globalize';
 import keyboardnavigation from 'scripts/keyboardNavigation';
-import { titleCase } from 'apps/modern/features/jellyfinmod/design/titleModel';
+import { titleCase } from 'apps/modern/features/jellyfinmod/design/titleCase';
 import {
     BACKGROUNDS, COLOURS, FONTS, POSITIONS, SHADOWS, SIZES, WEIGHTS,
     choiceName, createDraft, isRemoteFocus
