@@ -3665,6 +3665,22 @@ fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run:
 - **The Trakt line** is gone from the title pages, with its request (the user: "remove it, I don't care about it"). Settings, Trakt keeps the activity list.
 - **Checked**: Chrome filmed at 1x, 4x, 12x and 20x (first frame whole, stills one frame later); Back from the player, with the reports refused, shows the new position, the title first in its row and in the hero, where ip.36 showed the old one; Home reads about 20 titles in its first 6 s, none during quick presses; matrix TV 1920 and 1280, light, computer, phone, Chrome TV and computer. Not run: the G2, tablet, Codex review.
 
+**ip.44, Jellyfin's own code, the first steps, 2026-12-27: built (not accepted).** The user: "Ask fable and astra how we can rewrite jellyfin code to make it
+faster?", then "Go ahead with all findings fix them and deploy and rebase". Both, asked apart, say the same: do not rewrite upstream, stop running its hidden
+title page. Reports: workspace `reviews/upstream-1227/`.
+
+- **Play.** The player gets the episode the page has read (one request fewer), and its page's code comes once Home stands, not in the first Play's press. The queue
+  read before every episode (0.46 s for South Park, 0.43 s for Suits on the Pi: 100 episodes built in full, 13 and 12 kept) is the plugin's to shorten (`PlaceholderFilter`).
+- **Start.** Markdown (about 120 KB) came with a two-line helper for menus (`design/titleCase.ts`); Home's code comes with the start, which ip.43 could not do because
+  upstream's `maintabsmanager.js` looks for the header as it loads (now asked for when needed); the only server address is asked at once, not after 100 ms;
+  fonts and plugins are fetched beside the dictionary. The start's scripts: 2.89 → 2.84 MB with Home's in them. Home at 8x on the Mac: no difference outside
+  the noise (2.55 and 2.60 s, seven starts each); what the TV gains is not known.
+- **Title page.** The hidden page gets no text and no logo picture; the words are the item's.
+
+Left: Back's second focus (6 ms, the same card), a shorter list of old browsers' helpers (10 to 15 ms, webOS 6 at risk), an own app shell (both advise against it).
+Next, on staging first: the hidden title page itself, in steps: the cast, then the head's facts and tracks, then the other rows, then no controller for movies, series,
+seasons and episodes. A CPU profile from the TV should come before the large step.
+
 **ip.43, the review by Astra and Fable, web part, 2026-12-27: built (not accepted).** The user: "can you review the code for performance changes
 related to JS and also if there is any bloating? Use Astra and Fable", then "Go fix all of them, deploy to prod and rebase staging". Reports: workspace
 `reviews/perf-1227/`. The server's part is the plugin's.
