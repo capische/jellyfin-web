@@ -220,6 +220,12 @@ filtered to `Type == "Actor"` gives them. A title with no cast is `""`; a title 
 titles' people in one query instead of building whole items: about 0.36 s for 100 titles on the Pi against 1.3–1.8 s for the
 People read (ds.t22, 2026-11-25).
 
+## Items without files (ip.43)
+
+`GET /JellyfinMod/Items/WithoutFiles` (capability `items.withoutFiles`): for the signed-in user, `{"ids": ["<32 lower-case hex>", …]}`: every placeholder
+episode and movie, and every series and season that holds only placeholders or nothing, in the libraries and within the restrictions of that user. No
+parameters; 401 without a user.
+
 ## Home: New Releases (nr.t2)
 
 `GET /JellyfinMod/Home/NewReleases?limit=20&upcoming=false`, `[Authorize]`, read-only ([NEW-RELEASES.md](NEW-RELEASES.md) §2–§3).

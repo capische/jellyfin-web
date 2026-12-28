@@ -3683,7 +3683,7 @@ seasons and episodes. A CPU profile from the TV should come before the large ste
 
 **ip.43, the review by Astra and Fable, web part, 2026-12-27: built (not accepted).** The user: "can you review the code for performance changes
 related to JS and also if there is any bloating? Use Astra and Fable", then "Go fix all of them, deploy to prod and rebase staging". Reports: workspace
-`reviews/perf-1227/`. The server's part is the plugin's.
+`reviews/perf-1227/`. The server's part is below.
 
 - **Start.** hls.js (621 KB) comes with the player only (`htmlMediaHelper.js`); the title page, the episode row and the release picker are out of the
   start again (`integration/playedWrites.ts` apart from `titlePreload.ts`). The start's scripts: 3.97 → 2.89 MB, 19 files → 16. Home at 8x: 2.9 to 3.3 s →
@@ -3694,6 +3694,12 @@ related to JS and also if there is any bloating? Use Astra and Fable", then "Go 
 - **Watchers.** Download marks look at the cards that changed, and at none while only seeding copies are in the queue; the menus' tick, the hover icon, the watched
   hint and the Preferences painter watch only where they are of use; no queue read at a page change while the socket keeps it current; pop-ups are looked for among `body`'s children.
 - **Gone.** The benchmark after each video (its question is answered: ip.38 worked), 8 files and 9 exports nothing used.
+
+**The plugin's part** (13 commits, `b96a78d` to `af92d28`; one migration, `ItemLookupIndexes`, three indexes). On the Pi: South Park's title answer 0.22 → 0.08 s,
+Suits 0.14 → 0.07 s; the queue read before an episode plays 0.40 to 0.55 → 0.07 to 0.20 s (South Park), 0.42 to 0.48 → 0.06 to 0.19 s (Suits), the same list. On the Mac: a page of
+Shows for a user with a rating limit 122 → 36 ms (administrators: no change, every title is still built for each page); Home's rows are ready 0.15 s after a stop; the
+bell's checks run in the background; idle database commands 46 → 26 a minute. 904 recorded answers are the same before and after; the suites pass, but the IntroDb and
+Takeover ones were not run.
 
 Measured and left: compression is on already (brotli, 2.58 → 0.94 MB); Calendar's data is 4 KB of Home's answer; copying the query cache is 4 to 7 ms of an opening at 12x,
 and its writer guards against lost data. Tried and taken out: loading Home's code with the start, which upstream's header must come before.
