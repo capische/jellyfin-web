@@ -8,7 +8,7 @@ Code: `design/SignIn.tsx`, `routes/SignInPage.tsx`, `integration/signInActions.j
 `signin.onart > art` with `signbox` or `users`. The source glass sheet is 29.03em, max-width 90%, padding
 1.618em/2.618em/2.618em (phone 1.618em); 1.618em corners. Native text/password inputs replace decorative `.v` spans
 inside `.fld > .box`, retaining label, focus, invalid outline and help. Remember Me is the source switch with a real checkbox.
-The source stacked buttons share the widest label's width. Root sizes and themes come from the live app markers.
+The JellyfinMod logo (`design/logo.svg`, the top bar's) stands over *Sign In* at 2.618em in place of the gradient disc (ip.50; the user, 2026-12-28), built, not accepted. The source stacked buttons share the widest label's width. Root sizes and themes come from the live app markers.
 
 Wrong password retains User, clears Password, displays the original translated error under it and returns focus there.
 The public-user list draws `usr > avatar2 + b`, lazy real avatars and the source person/plus glyphs; a failed avatar keeps the

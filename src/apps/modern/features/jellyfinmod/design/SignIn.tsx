@@ -10,6 +10,7 @@ import globalize from 'lib/globalize';
 import { authenticateUserByName, authenticateQuickConnect, sanitizeSignInDisclaimer } from '../integration/signInActions';
 import { DesignContext, Root } from './Root';
 import { Icon } from './Icon';
+import logo from './logo.svg?raw';
 
 const UserAvatar: FC<{ src?: string }> = ({ src }) => {
     const [failed, setFailed] = useState<string>();
@@ -143,7 +144,7 @@ const SignInBody = () => {
             event.preventDefault();
             signIn();
         }}>
-            <div className='logo2' /><h1>Sign In</h1>
+            <div className='logo2' dangerouslySetInnerHTML={{ __html: logo }} /><h1>Sign In</h1>
             <Field id='txtManualName' label='User' value={username} onChange={setUsername} />
             <Field id='txtManualPassword' label='Password' password value={password} onChange={setPassword} bad={!!wrong} />
             {wrong && <div className='help' id='signin-error' role='alert'><span style={{ color: 'var(--err)' }}>{wrong}</span></div>}
