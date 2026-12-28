@@ -24,7 +24,7 @@ import { type MoreMenuItem, registerDeleteReturn, registerMoreMenuItem } from '.
 import { usePlayedBadge, usePlayedRefresh } from '../integration/playedBadge';
 import { openReleasePicker, useEpisodeListLoad } from '../integration/releasePicker';
 import { restoreFocusTo } from '../integration/stockHeaderButton';
-import { titleFiles, titleSlot, titleState } from '../integration/titleState';
+import { setTitleState, titleFiles, titleSlot, titleState } from '../integration/titleState';
 import { type EntryEpisode, FileState } from '../types/entry';
 import type { VersionDto } from '../types/versions';
 import DownloadBlock, { type DownloadTarget } from './DownloadBlock';
@@ -829,8 +829,8 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
     const noDownload = noEntry || (!!detail.data && !placeholderTarget(detail.data, episode, itemId));
     useEffect(() => {
         if (!noDownload) return;
-        view.setAttribute('data-jfmod-no-download', '');
-        return () => view.removeAttribute('data-jfmod-no-download');
+        setTitleState(view, { noDownload: true });
+        return () => setTitleState(view, { noDownload: false });
     }, [noDownload, view]);
     // No strip will come (no entry, or no file of it listed): the page's plain track line is the final one (Instant pages, ip.5;
     // `TitlePage.tsx` holds the line's room until it is final). With a strip, its dropdowns say so (`TrackDropdown.tsx`).

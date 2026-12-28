@@ -384,7 +384,24 @@ after the page has taken over); the page shows it, and the first frame only if i
   and the card that rests selected is read again, once.
 - Code: `integration/titleFirst.tsx` (when it stands and goes, its keys), `design/TitlePage.tsx`, `design/TitlePlaceholder.tsx`,
   `design/titleCommands.ts` (the head's commands from the item, also the finished page's), `integration/titlePreload.ts`, the foot
-  of `design/titleTop.scss`. Upstream's controller waits through `sharedItemRead.js`.
+  of `design/titleTop.scss`.
+
+## The page is its item's (ip.45, 2026-12-27)
+
+**Status: asked for by the user 2026-12-27 ("just replace it in one go everywhere"); built, not accepted. Nothing looks different; every layout.**
+
+A movie's, a series', a season's and an episode's page is drawn from the item and the plugin's answers. Upstream's controller and template are not there: its view is
+empty but for the page. Where a section below speaks of upstream's hidden page or its selects for these four types, this one replaces it; a person's page and the plugin's
+entry pages are still painted from the template.
+
+- **Head:** `itemModel` (`design/titleModel.ts`), in upstream's words and order; the older head's facts line is upstream's own `mediaInfo`.
+- **The page's choices:** the file, the tracks, the plugin's commands, Download's state and the retention mark are held per view (`integration/titleState.ts`), and Play,
+  More and the menus read them there.
+- **Rows** (`design/TitleRows.tsx`): Cast, Guest Stars, Next Up, Additional Parts, the schedule, Special Features, Scenes, Collections, More from Season (older look), More
+  Like This last. Upstream's rules for which are there. Items are Home's `Cell`; people and scenes are a plain cell. Each row asks once, after the page stands, between
+  two keys (`utils/betweenKeys.ts`); a movie's cast is in its first screen, and Down from an episode row that comes before the cast has it at once.
+- **Older season list** (phone, touch tablet; `design/SeasonList.tsx`): one read of the episodes, with the plugin's missing ones between them.
+- **Which page an address is** (`routes/DetailsPage.tsx`): the pressed card's type, else an earlier visit's, else the page's own read of the item.
 
 ## The head first, the rows after (ip.14, 2026-12-20)
 
@@ -399,12 +416,10 @@ movie, the phone, the tablet and the person page build their rows with their hea
   nothing on screen moves when they come. Their place starts just above the bottom edge (52 px on the TV, 47 px on the
   computer), so for a moment that strip is empty where the first row's heading begins. A key pressed before they come builds them
   at once, before the page's own key handler runs, so Down from the head reaches Cast as before. A page kept for Back keeps its rows.
-- **The hidden page is read once a frame.** Upstream's controller fills its hidden page in many steps; the page takes them once per
-  frame and reads the rows only when one of them changed (it read the whole page and drew it again at every step, 29 times on a series).
 - **No wait for the signed-in user.** The page's React roots take the app's known server and user from their first render
   (`design/Root.tsx`), so their reads leave at mount; a new root used to find them a render or two later, about a second at CPU 20×.
 - **The hidden Home stays still.** Opening a title no longer draws every Home card again (`useQueue` hands each card the same answer).
-- Code: `design/TitlePage.tsx` (`useFootRows`, the read in `Content`), `design/titleModel.ts` (`readSections`), `design/Root.tsx`,
+- Code: `design/TitleRows.tsx` (`useTitleRows`), `design/TitlePage.tsx` (`useCastNow`), `design/Root.tsx`,
   `hooks/useQueue.ts`.
 
 ## One read each (ip.15, 2026-12-20)
@@ -414,8 +429,6 @@ different; every layout.**
 
 - **The item once.** Upstream's theme music takes the read the press started (`readOpened` seeds its query); a movie's file chooser
   takes the files' streams from the visit's fresh read instead of reading the item again (`mediaSourcesKey`).
-- **The seasons once.** Upstream's controller draws its season cards from the page's own read of a series' seasons, which asks for
-  both sets of fields (`sharedSeasons`, `hooks/useEntries.ts`).
 - **The entry once.** The watched mark's refresh starts from the button's state once upstream has bound it, so binding it is not
   taken for a change (`usePlayedRefresh`); a real toggle still reads the entry again. The opening's entry reads go out on the press
   (`fetch`, not axios, whose request left 0.5 s later behind the page being built), with axios as the fallback.
@@ -424,7 +437,6 @@ different; every layout.**
   tuner or a second service), and programs exist only then. A user who hid any view from My Media, or views not read yet, count as
   Live TV, since a hidden view is left out of the list; a server that uses Live TV keeps the schedule (`mayHaveLivePrograms`).
 - Freshness stands: watched state, progress and files come from the visit's own read, never from the preload or an older answer.
-- Upstream patch: two lines in `itemDetails/index.js` (`renderChildren`, `renderSeriesSchedule`), PHASE7.md §3.2.
 
 ## Instant pages on the TV (ip.4–ip.5, 2026-12-16)
 
@@ -438,8 +450,7 @@ swap are replaced by the first frame above (ip.12), on the computer too; the fad
   shows once its labels are final (`data-ds-tracks-final`: the strip's sources and language names are read, or no strip will come),
   a second at most; it is not drawn from upstream's first render and then again (`.jfmod-trackWait`, `tvResponse.scss`).
 - **Back keeps the page.** A title page in the view cache is not torn down when it is hidden: Back from the player shows it as it was
-  left, with its focus, and only the item is read again in place, so Resume, the time left and the watched mark are current; the
-  item's user data goes to upstream's controller too (`ds-title-userdata`). The view cache stays at upstream's 3.
+  left, with its focus, and only the item is read again in place, so Resume, the time left and the watched mark are current. The view cache stays at upstream's 3.
 
 ## Speed fixes (ip.7, 2026-12-18)
 
@@ -447,8 +458,7 @@ swap are replaced by the first frame above (ip.12), on the computer too; the fad
 
 - **The details come from the item.** A movie's and a series' credit line and details (Created by or Directed by, Writers, Studios,
   Genre) are drawn from the item itself, with the same words, order and links (`itemDetails` in `design/titleModel.ts`, every
-  layout). Upstream's hidden copy of them, `.itemDetailsGroup`, is taken off these two pages before its controller fills it
-  (`nativeEntryDetails.js`), and off a season's and an episode's on a computer and the TV (ds.t29). Person and entry pages keep it.
+  layout). Person and entry pages take them from the template.
 - **The item is asked for on the click.** OK or a click on a card that opens a title page starts the page's own read in that frame
   (`readOpened` in `integration/titleOpening.ts`; a click that plays, opens a menu or marks Watched starts none, and resting on a card
   reads only its title's text and picture, ip.13). The answer waits for the page for two seconds at most and is forgotten once the page has taken it. Every click
@@ -711,7 +721,7 @@ Code: `EpisodeRow`, `SpotCard`, `stripOffset` in `SeriesEpisodes.tsx`; `tvEpisod
   An opening's drawing jobs went from about 300 to 140, those at the press from 73 to 26. Nothing looks different.
 - **The TV's ground is the backdrop's BlurHash, not a live blur (ip.30, 2026-12-26; built, not accepted):** the same copy that stands in for a late backdrop, at 23.6 % (`.jfmod-heroBlurGround`). The
   live 40 px blur of the whole picture took 45 % of the drawing work of an opening. The dark theme looks the same, the light theme's left edge is a little paler. A title with no Backdrop or no BlurHash, and the computer, keep the live blur.
-- **The rows under the head come after the page (ip.30):** upstream's hidden page builds them once the title page stands, each in an idle moment (`integration/afterTitle.ts`); the rows are the same. A movie's cast, in its first screen, comes with it.
+- **The rows under the head come after the page (ip.30):** each in an idle moment once the title page stands (`design/TitleRows.tsx` since ip.45); the rows are the same. A movie's cast, in its first screen, comes with it.
 - **The same ratings from the first frame to the last (ip.29, the user 2026-12-26: "Before display you know what ratings are - why not show them immediately?"; built, not accepted):** the page draws
   them itself (`HeadRatings` in `TitlePage.tsx`, every layout) from the title's own answer, with no shape or spinner first when the card had rested; the spinner is left for a title pressed at once and for
   ratings the plugin is still fetching. The episode row stands in the first frame too, as soon as its episodes are read (`titleFirst.tsx`), not with the route's own work.

@@ -2,7 +2,7 @@ import type { BaseItemDto, BaseItemPerson, MediaSourceInfo } from '@jellyfin/sdk
 import type { Api } from '@jellyfin/sdk/lib/api';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useApi } from 'hooks/useApi';
-import React, { type FC, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { type FC, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { queryClient } from 'utils/query/queryClient';
 import { createPortal, flushSync } from 'react-dom';
 import { appHost } from 'components/apphost';
@@ -29,8 +29,10 @@ import { Button } from './Controls';
 import { DownloadMark } from './StateMark';
 import { TitleRow as Section } from './TitleRow';
 import { TrackField, ChooseRow } from './TrackField';
-import { hasEpisodeRow, itemFacts, itemText, readSections, readTitle, readTracks, runTitleCommand, titleShows, type TitleCard, type TitleCommand, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
-import { itemCommands, shareUserData, shownSource, TITLE_OWN_USERDATA, type OwnUserData, type RowCommands } from './titleCommands';
+import { hasEpisodeRow, itemModel, readSections, readTitle, readTracks, runTitleCommand, titleShows, type TitleCard, type TitleCommand, type TitleModel, type TitleText, type InlinePart, type TitleTrack } from './titleModel';
+import { SeasonList, ScheduleList } from './SeasonList';
+import { TitleRows, type TitleRowsState, useTitleRows } from './TitleRows';
+import { itemCommands, shareUserData, TITLE_OWN_USERDATA, type OwnUserData, type RowCommands } from './titleCommands';
 import { useViewShown } from '../components/NativeEntryDetails';
 import { followEpisode } from '../integration/followEpisode';
 import { DesignMediaMarks, QuietTrack, videoQuiet } from './MediaMarks';
@@ -47,10 +49,9 @@ import { openingStep } from '../integration/openingLog';
 import { afterLayout } from '../utils/afterLayout';
 import { PLAYBACK_FAILED, type PlaybackFailure } from '../integration/playbackStart';
 import { usePlayedAction, type PlayedItem } from '../hooks/usePlayedAction';
-import { titleStands } from '../integration/afterTitle';
-import { betweenKeys } from '../utils/betweenKeys';
 import { titleVisit } from '../integration/titleVisit';
-import { chooseFile, setTitleState, titleSlot, useTitleState } from '../integration/titleState';
+import { isTitle } from '../integration/titleOpening';
+import { chooseFile, setTitleState, shownSource, titleSlot, type TitleState, useTitleState } from '../integration/titleState';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { createFocusOwnership, type FocusOwnership } from '../utils/focusOwnership';
 import { useSeriesEpisodes, useLiveEpisode, SeriesMainButton, SeriesPlayTime, seriesHasMain, EpisodeStrip, LoadingRow, episodePath, inFlight, GuestStars, episodeWords, episodeLabel, episodeItemQuery, glideMs, type SeriesEpisode, type SeriesModel } from './SeriesEpisodes';
@@ -170,18 +171,14 @@ const sectionRank = (key: string) => {
     if (/similar/i.test(key)) return 3;
     return 2;
 };
-const isSeasonCard = (card: TitleCard) => card.attributes['data-type'] === 'Season' || 'data-jfmod-season' in card.attributes;
 /** The cast row lists actors only (the user, 2026-11-07); a row with no typed actors keeps every card. */
 const castCards = (cards: TitleCard[]) => {
     const actors = cards.filter(card => card.attributes['data-type'] === 'Actor');
     return actors.length ? actors : cards;
 };
 type Sections = ReturnType<typeof readSections>;
-/** Scenes of the episode the page has left: each plays from its own, until upstream has built the new one's. */
-const otherScenes = ({ key, cards }: Sections[number], item?: BaseItemDto) => key === 'scenesCollapsible' && cards.some(card => !sameItemId(card.attributes['data-id'], item?.Id));
-/** Beside an episode row: no seasons, and a season's and an episode's guests are the chosen episode's (`GuestStars`). */
-const inRow = (section: Sections[number], type: string) => section.cards.some(isSeasonCard) || (type !== 'Series' && sectionRank(section.key) === 1);
-const footSections = (sections: Sections, seriesMain: boolean, type: string) => sections.filter(section => !(seriesMain && inRow(section, type)))
+/** The rows of a page upstream's controller, or the plugin's own, builds. */
+const footSections = (sections: Sections, type: string) => sections
     .map(section => (sectionRank(section.key) === 0 && type !== 'Person' ? { ...section, cards: castCards(section.cards) } : section))
     .sort((a, b) => sectionRank(a.key) - sectionRank(b.key));
 const pillCommands = (commands: TitleCommand[], seriesMain: boolean, seriesPlay: boolean, downloadKind?: string) => commands.filter(command => (seriesMain ?
@@ -694,7 +691,7 @@ const PosterActions: FC<{ card: TitleCard; view: HTMLElement }> = ({ card, view 
     const device = useContext(DesignContext);
     const run = useTitleCommand(view, { Id: card.node.dataset.id, Type: card.node.dataset.type, Name: card.title });
     const primary = card.commands.find(command => ['play', 'cloud'].includes(command.icon));
-    const playCommand = !card.node.matches('[data-jfmod-placeholder], [data-jfmod-nofile], [data-jfmod-empty]') && !!card.node.dataset.id
+    const playCommand = !card.node.matches('[data-jfmod-nofile], [data-jfmod-empty]') && !!card.node.dataset.id
         && ['Movie', 'Series', 'Season', 'Episode'].includes(card.node.dataset.type ?? '');
     // Watched, Favourite, More (the user, 2026-11-07): Play and Download stay on the disc, and Download is in More's menu.
     const pillOrder = ['check', 'heart'];
@@ -792,7 +789,7 @@ const Card: FC<{ card: TitleCard; view: HTMLElement; blur?: string | null }> = (
         card.node.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     }, onClick: (event: React.MouseEvent) => {
         if ((event.target as Element).closest('button')) return;
-        const play = card.row && (event.target as Element).closest('.still') && !card.node.hasAttribute('data-jfmod-placeholder') ? card.node.querySelector<HTMLElement>('.listItemImageButton') : null;
+        const play = card.row && (event.target as Element).closest('.still') ? card.node.querySelector<HTMLElement>('.listItemImageButton') : null;
         if (play) play.click();
         else open();
     } };
@@ -808,7 +805,7 @@ const Card: FC<{ card: TitleCard; view: HTMLElement; blur?: string | null }> = (
             {card.downloadProgress && <span className='prog' data-ds-progress=''><i className='dl' style={{ width: card.downloadProgress }} /></span>}
             {card.progress && <span className='prog'><i style={{ width: card.progress }} /></span>}
             {card.shape !== 'c' && <PosterActions card={card} view={view} />}
-        </Poster><div className='capt'><div className='ln t'>{card.title}</div><div className='ln d' data-jfmod-count={card.captionCount ? '' : undefined}>{card.second}</div><div className='ln d' /></div>
+        </Poster><div className='capt'><div className='ln t'>{card.title}</div><div className='ln d'>{card.second}</div><div className='ln d' /></div>
         </div>
     </div>;
 };
@@ -817,13 +814,13 @@ const TitleLinks: FC<{ view: HTMLElement; type: string; links: { label: string; 
     const device = useContext(DesignContext);
     const [ratedSources, setRatedSources] = useState<string[] | null>(null);
     useLayoutEffect(() => {
-        const slot = view.querySelector('[data-ds-slot="ratings"]');
+        const slot = titleSlot(view, 'ratings');
         const read = () => {
-            const value = slot?.querySelector<HTMLElement>('[data-jfmod-rating-sources]')?.dataset.jfmodRatingSources;
+            const value = slot.querySelector<HTMLElement>('[data-jfmod-rating-sources]')?.dataset.jfmodRatingSources;
             setRatedSources(value === undefined ? null : value.split(','));
         };
         const observer = new MutationObserver(read);
-        if (slot) observer.observe(slot, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-jfmod-rating-sources'] });
+        observer.observe(slot, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-jfmod-rating-sources'] });
         read();
         return () => observer.disconnect();
     }, [view]);
@@ -836,7 +833,7 @@ const TitleLinks: FC<{ view: HTMLElement; type: string; links: { label: string; 
 };
 
 /** Studios, Writers and the other details, Genres, Tags (one line with "more" on a computer, phone and tablet) and the links. */
-const TitleFacts: FC<{ view: HTMLElement; type: string; model: ReturnType<typeof readTitle> }> = ({ view, type, model }) => {
+const TitleFacts: FC<{ view: HTMLElement; type: string; model: TitleModel }> = ({ view, type, model }) => {
     // The TV shows every tag: its "more" is no remote stop (Codex review of 1cfb7e7fec, P2).
     const tv = useContext(DesignContext) === 'tv';
     return <div className='jfmod-titleFacts'>
@@ -846,8 +843,6 @@ const TitleFacts: FC<{ view: HTMLElement; type: string; model: ReturnType<typeof
         <TitleLinks view={view} type={type} links={model.links} />
     </div>;
 };
-
-type TitleModel = ReturnType<typeof readTitle>;
 
 /** A season's or an episode's name keeps to one line, so the buttons under it never move (ds.t29): the whole name when it is cut. */
 const useCutName = (root: React.RefObject<HTMLElement>, title: string, on: boolean) => {
@@ -965,20 +960,10 @@ const rootClass = (titleTop: boolean, redesign: boolean, seriesMain: boolean, ty
 const AboutFoot: FC<{ view: HTMLElement; model: TitleModel; item: BaseItemDto; series: SeriesModel }> = ({ view, model, item, series }) => (series.active ?
     <SeriesAbout view={view} model={model} item={item} series={series} /> : <MovieAbout view={view} model={model} item={item} />);
 
-/** The rows under the head: the series' episodes first, then Cast, Guest Stars (a series' selected episode's), the rest, More Like This. */
-const FootRows: FC<{ view: HTMLElement; sections: Sections; series: SeriesModel; item?: BaseItemDto; strip: boolean }> = ({ view, sections, series, item, strip }) => {
-    const guestsAfter = sections.filter(section => sectionRank(section.key) < 2).pop();
-    const guests = series.active && <GuestStars key='guests' series={series} serverId={item?.ServerId} />;
-    // Guest Stars keeps its place in the list by its key: the cast coming before it does not build it again, or take its focus (ip.39).
-    const rows: React.ReactNode[] = guestsAfter ? [] : [guests];
-    for (const section of sections) {
-        rows.push(section.cards.some(card => card.row) ?
-            <div key={section.key} className='eps plain' data-ds-section={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} />)}</div> :
-            <Section key={section.key} title={sectionRank(section.key) === 0 ? 'Cast' : section.title} name={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} blur={personBlur(item?.People, card)} />)}</Section>);
-        if (section === guestsAfter) rows.push(guests);
-    }
-    return <>{strip && (series.active || series.loading) && <EpisodeStrip series={series} />}{rows}</>;
-};
+/** The rows under the head of a page upstream's controller, or the plugin's own, builds. */
+const FootRows: FC<{ view: HTMLElement; sections: Sections; item?: BaseItemDto }> = ({ view, sections, item }) => <>{sections.map(section => (section.cards.some(card => card.row) ?
+    <div key={section.key} className='eps plain' data-ds-section={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} />)}</div> :
+    <Section key={section.key} title={sectionRank(section.key) === 0 ? 'Cast' : section.title} name={section.key}>{section.cards.map(card => <Card key={card.key} card={card} view={view} blur={personBlur(item?.People, card)} />)}</Section>))}</>;
 
 /** The parents or credit line and the metadata under the title (every page but a computer's series and movie, ds.t20). */
 const TitleLines: FC<{ view: HTMLElement; model: TitleModel; type: string; item?: BaseItemDto }> = ({ view, model, type, item }) => {
@@ -986,8 +971,8 @@ const TitleLines: FC<{ view: HTMLElement; model: TitleModel; type: string; item?
     if (type === 'Season') here = model.title;
     else if (type === 'Episode' && item?.IndexNumber != null) here = 'Episode ' + item.IndexNumber;
     const watched = item?.UserData?.Played && watchedDate(item.UserData) ? watchedLabel(item.UserData) : null;
-    return <>{model.parents.length > 0 && <div className='by'>{model.parents.map((parent, index) => <React.Fragment key={parent.href}>
-        {index > 0 && ' › '}<a className='focusable' href={parent.href} onClick={event => {
+    return <>{model.parents.length > 0 && <div className='by'>{model.parents.map((parent, index) => <React.Fragment key={parent.label}>
+        {index > 0 && ' › '}<a className='focusable' href={parent.href} data-id={parent.id} data-type={parent.type} onClick={event => {
             if (parent.command) {
                 event.preventDefault();
                 parent.command.click();
@@ -1226,89 +1211,77 @@ const useRatingsSettled = (view: HTMLElement, shown: boolean, held: boolean) => 
 /** A button of the head's action pill (the episode row's pager is an `.actbar.static`). */
 const HEAD_ACTION = '.actbar:not(.static) button';
 
-/** The controller's rows under the head, and anything inside them. */
+/** Whether the rows under the head changed, and whether anything else did: each is read again only then (ip.30). */
 const SECTIONS = '.detailVerticalSection, #childrenContent';
-const touchesSections = (records: MutationRecord[]) => records.some(record => {
-    const target = record.target instanceof Element ? record.target : record.target.parentElement;
-    return !!target?.closest(SECTIONS) || [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)]
-        .some(node => node instanceof Element && (node.matches(SECTIONS) || !!node.querySelector(SECTIONS)));
-});
-
-/** Whether anything but those rows changed: the head is read again only then (ip.30). */
-const touchesHead = (records: MutationRecord[]) => records.some(record => {
-    const target = record.target instanceof Element ? record.target : record.target.parentElement;
-    return !target?.closest(SECTIONS);
-});
-
-interface FootState {
-    dirty: boolean; deferred: boolean; held: boolean; cancel: (() => void) | undefined;
-    /** The rows last read, and the rows the page shows: a transition read but not drawn yet is drawn at once by a key. */
-    next: Sections | null; committed: Sections | null;
-}
-/** The rows read and drawn between two keys, in a transition React can interrupt, so a key press is served first. */
-const buildLater = (view: HTMLElement, state: FootState, set: (sections: Sections) => void) => {
-    if (state.cancel) return;
-    state.cancel = betweenKeys(() => {
-        state.cancel = undefined;
-        if (!state.dirty) return;
-        state.dirty = false;
-        const next = readSections(view);
-        state.next = next;
-        startTransition(() => set(next));
-    });
+const touches = (records: MutationRecord[]) => {
+    let rows = false;
+    let head = false;
+    for (const { target, addedNodes, removedNodes } of records) {
+        const inRows = !!(target instanceof Element ? target : target.parentElement)?.closest(SECTIONS);
+        head ||= !inRows;
+        rows ||= inRows || [...addedNodes, ...removedNodes].some(node => node instanceof Element && (node.matches(SECTIONS) || !!node.querySelector(SECTIONS)));
+    }
+    return { rows, head };
 };
 
-/**
- * A series' page on the TV and a computer is shown with its head and episode row first (Instant pages, ip.14): Cast, Guest Stars,
- * More Like This, chapters, extras and About, all below the fold, are built after it is shown, in a later task.
- * Their place below the fold is held meanwhile (`jfmod-footWait`), so nothing moves and the page keeps its scrollbar; a key
- * pressed before they are in builds them at once, so Down still finds Cast. Every other page draws its rows with its head.
- * The TV builds them, upstream's hidden ones too, one row at a time and only between keys (ip.39): Left, Right and OK do not need them and paid
- * for them all. Down from the episode row before the cast is in builds that alone, which it goes to.
- * Returns whether the rows may draw before their first build (no rows yet is not the same as rows on their way).
- */
-interface FootRowsOptions {
-    root: React.RefObject<HTMLDivElement>; view: HTMLElement; state: FootState; placeheld: boolean; type: string; drawn: boolean;
-    built: Sections | null; set: (sections: Sections) => void;
-}
-const useFootRows = ({ root, view, state, placeheld, type, drawn, built, set }: FootRowsOptions) => {
-    // The rows of a page with an episode row sit under it, below the fold; a movie's first row is in its first screen and comes with the head.
-    const deferred = placeheld && hasEpisodeRow(type);
-    const tv = useContext(DesignContext) === 'tv';
-    state.deferred = deferred;
-    state.held = deferred && !drawn;
+/** What upstream's page, or the plugin's own (`EntryDetails.tsx`), says: read as it opens and again as it changes, a frame at most each time. */
+const useReadPage = (view: HTMLElement, on: boolean) => {
+    const [read, setRead] = useState(() => readTitle(view));
+    const [sections, setSections] = useState<Sections>([]);
     useLayoutEffect(() => {
-        state.committed = built;
-    }, [state, built]);
-    useEffect(() => {
-        if (deferred && drawn && state.dirty) buildLater(view, state, set);
-    }, [view, state, deferred, drawn, set]);
+        if (!on) return;
+        let last = '';
+        const readHead = () => {
+            const next = readTitle(view);
+            const shows = titleShows(next);
+            if (shows === last) return;
+            last = shows;
+            setRead(next);
+        };
+        const all = () => {
+            readHead();
+            setSections(readSections(view));
+        };
+        let frame = 0;
+        let changed = { rows: false, head: false };
+        const take = () => {
+            frame = 0;
+            if (changed.head) readHead();
+            if (changed.rows) setSections(readSections(view));
+            changed = { rows: false, head: false };
+        };
+        const observer = new MutationObserver(records => {
+            const { rows, head } = touches(records);
+            changed = { rows: changed.rows || rows, head: changed.head || head };
+            frame ||= requestAnimationFrame(take);
+        });
+        const source = view.querySelector('.detailPageWrapperContainer');
+        if (source) observer.observe(source, { childList: true, subtree: true, attributes: true, characterData: true });
+        view.addEventListener('ds-title-update', all);
+        all();
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame);
+            view.removeEventListener('ds-title-update', all);
+        };
+    }, [view, on]);
+    return { read, sections };
+};
+
+/** On the TV Down from the episode row goes to the cast; elsewhere any key may: it is there at once when it was still to come (ip.14, ip.39). */
+const useCastNow = (root: React.RefObject<HTMLElement>, drawn: boolean, cast: boolean, castNow: () => void) => {
+    const on = drawn && !cast;
+    const tv = useContext(DesignContext) === 'tv';
     useEffect(() => {
         const node = root.current;
-        if (!node || !deferred) return;
+        if (!node || !on) return;
         const now = (event: KeyboardEvent) => {
-            // On the TV only Down from the episode row goes to them.
-            if (tv && !(drawn && event.key === 'ArrowDown' && (event.target as Element).closest('.jfmod-epRow .erail'))) return;
-            if (tv) {
-                if (state.committed?.some(section => sectionRank(section.key) === 0)) return;
-                // Built just now, it is not in what was last read.
-                if (titleStands(view, true)) state.dirty = true;
-            } else if (state.held) {
-                return;
-            }
-            state.cancel?.();
-            state.cancel = undefined;
-            const next = state.dirty ? readSections(view) : state.next;
-            state.dirty = false;
-            if (!next || next === state.committed) return;
-            state.next = next;
-            flushSync(() => set(next));
+            if (!tv || event.key === 'ArrowDown' && (event.target as Element).closest('.jfmod-epRow .erail')) castNow();
         };
-        // Before the page's own keys and the app's navigation, which then find the rows in place.
+        // Before the page's own keys and the app's navigation, which then find the cast in place.
         node.addEventListener('keydown', now, true);
         return () => node.removeEventListener('keydown', now, true);
-    }, [root, view, state, deferred, drawn, tv, set]);
-    return !deferred;
+    }, [root, on, tv, castNow]);
 };
 
 interface TitlePageProps {
@@ -1368,6 +1341,7 @@ const useVersion = (root: React.RefObject<HTMLElement>, item: BaseItemDto | unde
     return { version, unread: unsure || (!!other && !version) };
 };
 
+const SPLIT = 'btnSplitVersions';
 /**
  * The head's commands of a movie, a series, a season and an episode are the page's own, from the item (ip.17, ip.45), with the
  * plugin's (Download) and the retention countdown on Watched. An episode row's page has its own Download (`row`), and no countdown
@@ -1375,14 +1349,18 @@ const useVersion = (root: React.RefObject<HTMLElement>, item: BaseItemDto | unde
  */
 const useHeadCommands = (view: HTMLElement, item: BaseItemDto | undefined, type: string, listed: TitleCommand[], settled: boolean,
     { version, unread }: ReturnType<typeof useVersion>, row?: RowCommands) => {
-    const mine = type === 'Movie' || hasEpisodeRow(type);
+    const mine = isTitle(type);
     const { commands: mod, badge, shuffles, player } = useTitleState(view);
     // What it asks of the player (`canPlay`, trailers) and a season's Shuffle are asked again as those change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const own = useMemo(() => (item && mine ? itemCommands(item, view, version, row, unread) : undefined), [item, mine, view, version, row, unread, shuffles, player]);
     return useMemo(() => {
         if (!own) return listed;
-        return [...own.map(command => (badge && settled && command.icon === 'check' ? { ...command, badge } : command)), ...(row || !settled ? [] : mod)];
+        const head = own.map(command => (badge && settled && command.icon === 'check' ? { ...command, badge } : command));
+        const added = row || !settled ? [] : mod;
+        // Split Versions stands before More, as upstream has it.
+        const split = added.filter(({ key }) => key === SPLIT);
+        return [...head.slice(0, -1), ...split, ...head.slice(-1), ...added.filter(command => !split.includes(command))];
     }, [own, badge, mod, listed, settled, row]);
 };
 
@@ -1488,26 +1466,22 @@ const chosenFile = (chosen: string | undefined, series: SeriesModel, item: BaseI
 /** A redesigned season's and episode's page: its words are always the item's, on one line each (ds.t29). */
 const isPart = (type: string) => type !== 'Movie' && type !== 'Series' && redesignedPage(type);
 
-/** The head's and About's words: the item's on every page the mod draws from one (ip.44), else what upstream's page says. */
-const wordsOf = (model: TitleModel, part: boolean, item: BaseItemDto | undefined, stands: boolean): TitleText =>
-    (item && (part || stands) ? itemText(item) : model);
-
-/** What About says of the row's episode, and its download's state: upstream's hidden page may still be the last episode's. */
-const useRowModel = (model: TitleModel, words: TitleText, episode: SeriesEpisode | undefined, item: BaseItemDto | undefined, settled: boolean): TitleModel => useMemo(() => {
-    if (!episode || !item) return model;
-    const onItsWay = inFlight(episode) ? 'downloading' : undefined;
-    return { ...model, ...words, ...itemFacts(item), downloadKind: (settled && model.downloadKind) || onItsWay };
-}, [model, words, episode, item, settled]);
-
-/**
- * The page's first screen has all its parts. One that shows more of upstream's hidden page waits for it: a movie's cast, and the poster of
- * a title with no Backdrop. A discovered series' list on its way counts too (its loading row is for the one-second cap only).
- */
-const firstScreenIn = ({ type, item, words, model, series, built, art, redesign }: { type: string; item?: BaseItemDto; words: TitleText; model: TitleModel; series: SeriesModel; built: Sections | null; art?: string; redesign: boolean }) => {
-    if (!words.title || series.pending || series.loading) return false;
-    if (!redesign || isPart(type) || (art && hasEpisodeRow(type))) return true;
-    return !!model.title && (hasEpisodeRow(type) || !item?.People?.length || !!built?.some(section => sectionRank(section.key) < 2));
+/** What the page says of its item. `lines`: the item of the file whose facts an older head says. */
+const useModel = (own: BaseItemDto | undefined, read: TitleModel, lines: BaseItemDto | false | undefined): TitleModel => {
+    // The older head's `Ends at` goes on with the clock.
+    const [minute, setMinute] = useState(0);
+    const timed = !!own && !!lines;
+    useEffect(() => {
+        if (!timed) return;
+        const timer = setInterval(() => setMinute(now => now + 1), 60000);
+        return () => clearInterval(timer);
+    }, [timed]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the minute is in the item's words
+    return useMemo(() => (own ? itemModel(own, lines) : read), [own, lines, read, minute]);
 };
+
+/** The page's first screen has all its parts. A discovered series' list on its way counts too (its loading row is for the one-second cap only). */
+const firstScreenIn = (model: TitleModel, series: SeriesModel) => !!model.title && !series.pending && !series.loading;
 
 interface TrackLineProps {
     view: HTMLElement; type: string; item?: BaseItemDto; tracks: TitleTrack[]; series: SeriesModel;
@@ -1532,17 +1506,23 @@ const TrackLine: FC<TrackLineProps> = ({ view, type, item, tracks, series, shape
     </div>}
 </>;
 
-/** On the TV About comes with More Like This, whose place it had at the foot of the screen until that answered. */
-const lastRowIn = (view: HTMLElement, type: string) => !layoutManager.tv || !['Movie', 'Series'].includes(type)
-    || view.querySelector('#similarCollapsible')?.hasAttribute('data-jfmod-answered') !== false;
-
 /** The rows under the head, or a movie's cast's shapes until the page is whole. */
-const Foot: FC<{ view: HTMLElement; type: string; waiting: boolean; ready: boolean; redesign: boolean; sections: Sections; series: SeriesModel; model: TitleModel; page?: BaseItemDto; item?: BaseItemDto }> = ({ view, type, waiting, ready, redesign, sections, series, model, page, item }) => {
+interface FootProps {
+    view: HTMLElement; type: string; waiting: boolean; redesign: boolean; sections: Sections; rows: TitleRowsState; series: SeriesModel; seriesPage: boolean; settled: boolean;
+    model: TitleModel; page?: BaseItemDto; item?: BaseItemDto;
+}
+const Foot: FC<FootProps> = ({ view, type, waiting, redesign, sections, rows, series, seriesPage, settled, model, page, item }) => {
     // Before the title's words are known their height is not either, and the shapes would move down with them.
     if (waiting && !hasEpisodeRow(type)) return item ? <CastPlaceholder /> : null;
-    if (!ready) return null;
-    return <><FootRows view={view} sections={sections} series={series} item={page} strip={!redesign} />
-        {redesign && item && lastRowIn(view, type) && <AboutFoot view={view} model={model} item={item} series={series} />}</>;
+    if (!page || !isTitle(type)) return <FootRows view={view} sections={footSections(sections, type)} item={page} />;
+    if (!rows.cast) return null;
+    // On the TV About comes with More Like This, whose place it had at the foot of the screen until that answered.
+    const last = !layoutManager.tv || !['Movie', 'Series'].includes(type) || !!rows.answers.similar;
+    return <>{!redesign && (series.active || series.loading) && <EpisodeStrip series={series} />}
+        <TitleRows rows={rows} beside={seriesPage} settled={settled} guests={series.active && <GuestStars key='guests' series={series} serverId={page.ServerId} />}
+            list={!redesign && type === 'Season' && <SeasonList season={page} />}
+            schedule={programs => <ScheduleList programs={programs} />} />
+        {redesign && item && last && <AboutFoot view={view} model={model} item={item} series={series} />}</>;
 };
 
 /** An episode Jellyfin has no item for has no actions, but its main button, as any (Play of a combined file, Download, its air date). */
@@ -1555,6 +1535,13 @@ const headKnown = (type: string, item: BaseItemDto | undefined, series: SeriesMo
 /** The page's words, until its item is read their shapes. */
 const Reading: FC<React.ComponentProps<typeof TitleReading>> = props => (props.redesign && !props.item ?
     <div className='jfmod-titleReading'><TextPlaceholder lines={2} /></div> : <TitleReading {...props} />);
+
+/** The page stands, in this view. */
+const useDrawnTold = (view: HTMLElement, drawn: boolean, onDrawn: () => void) => {
+    useLayoutEffect(() => {
+        if (drawn) onDrawn();
+    }, [drawn, onDrawn, view]);
+};
 
 /** Before its view has come, the remote is told when the head's controls stand. */
 const useControlsTold = (here: boolean, known: boolean, tell?: () => void) => {
@@ -1574,6 +1561,22 @@ const headArtOf = ({ item, art, type }: { item?: BaseItemDto; art: string; type:
 const hasRow = (series: SeriesModel, awaited: boolean, type: string) => series.active || series.loading || (awaited && hasEpisodeRow(type));
 const Strip: FC<{ series: SeriesModel; ready: boolean }> = ({ series, ready }) => (ready ? <EpisodeStrip series={series} /> : <LoadingRow row />);
 
+/** The first frame, or a page whose item is known. */
+const standsAtPress = (here: boolean, item?: BaseItemDto) => !here || !!item;
+
+/** An older page is shown once it is whole. */
+const unseen = (shown: boolean): React.CSSProperties | undefined => (shown ? undefined : { opacity: 0, pointerEvents: 'none' });
+/** The item of a title whose whole page is drawn from it. */
+const titleItemOf = ({ type, item }: { type: string; item?: BaseItemDto }) => (isTitle(type) ? item : undefined);
+const footClass = ({ cast }: TitleRowsState) => 'plain titlefoot' + (cast ? '' : ' jfmod-footWait');
+
+/** What stands of the title's download. The plugin's word is the last episode's until the page has followed the row. */
+const downloadOf = ({ download }: TitleState, settled: boolean, episode?: SeriesEpisode) =>
+    (settled && download) || (episode && inFlight(episode) ? 'downloading' : undefined);
+
+/** A person's page takes the golden title head and rows on a computer (ds.t15); phone, tablet and TV keep its old head. */
+const headLook = (type: string, device: unknown) => ({ titleTop: type !== 'Person' || device === 'computer', wide: type === 'Episode', icon: type === 'Person' ? 'person' as const : undefined });
+
 /** The page's name, its shape until the item is read. */
 const nameOf = (words: TitleText, awaited: boolean) => (awaited ? <TextPlaceholder lines={1} /> : words.title);
 
@@ -1581,92 +1584,107 @@ const nameOf = (words: TitleText, awaited: boolean) => (awaited ? <TextPlacehold
 const withMore = (commands: TitleCommand[], waiting: boolean, onMore?: () => void) => (waiting && onMore ?
     commands.map(command => (command.key === 'btnMoreCommands' ? { ...command, run: onMore } : command)) : commands);
 
-const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, view: page, host, type: openedAs, art: openedArt = '', item: openedItem, path, noFile, rows: rowReady, onControls, onMore, onDrawn }) => {
-    const here = !!page;
-    const view = page ?? host;
-    // What the page was opened with, until its view tells of a change (`titlePage.ts`).
-    const [updated, setUpdated] = useState<{ type: string; art: string; item?: BaseItemDto }>();
-    const environment = useMemo(() => updated ?? { type: openedAs, art: openedArt, item: openedItem }, [updated, openedAs, openedArt, openedItem]);
-    const [model, setModel] = useState(() => readTitle(view, openedItem, false));
-    // The rows under the head, read apart from it: null until first built (`useFootRows`).
-    const [built, setBuilt] = useState<Sections | null>(null);
-    const foot = useRef<FootState>({ dirty: true, deferred: false, held: true, cancel: undefined, next: null, committed: null });
-    const shownItem = useRef(openedItem);
-    shownItem.current = environment.item;
-    const ref = useRef<HTMLDivElement>(null);
+interface HeadFocus { root: React.RefObject<HTMLDivElement>; view: HTMLElement; here: boolean; drawn: boolean; commands: TitleCommand[]; download?: string; seriesMain: boolean }
+/** The TV's remote on the head: the page puts it on the main button, and keeps the viewer's place there as the pill is drawn anew. */
+const useHeadFocus = ({ root, view, here, drawn, commands, download, seriesMain }: HeadFocus) => {
+    const device = useContext(DesignContext);
     const focused = useRef(false);
     const hadMain = useRef(false);
     const focusOwnership = useRef<FocusOwnership>();
-    const device = useContext(DesignContext);
     useLayoutEffect(() => {
         if (!here || device !== 'tv') return;
         const ownership = createFocusOwnership();
         focusOwnership.current = ownership;
         return () => ownership.release();
     }, [view, here, device]);
+    useEffect(() => {
+        // Download comes on its own: wait for the title's own buttons.
+        if (device !== 'tv' || !drawn || !focusOwnership.current?.owned()
+            || !commands.some(command => ['check', 'heart'].includes(command.icon)) || !root.current) return;
+        const active = document.activeElement;
+        const lost = !active || active === document.body;
+        // The first frame gave its focus to the same button here as it went (ip.17): the viewer's place is kept.
+        if (!focused.current && active && root.current.contains(active) && active.matches(HEAD_ACTION)) {
+            focused.current = true;
+            hadMain.current = !!root.current.querySelector('.actbar button.play');
+            return;
+        }
+        // The main button, when it is a button: its place may hold a slot or a label, which are not stops (TVR20).
+        const main = root.current.querySelector<HTMLElement>('.actbar button.play');
+        const arrived = !!main && !hadMain.current;
+        hadMain.current = !!main;
+        // Once placed, the focus is placed again only when the control that held it is gone (review P2-3), or when the main
+        // button arrives in its reserved place: a movie with no file gets Download after the first placement, and the ring the
+        // page itself put on "Mark Played" goes to it. The viewer's own input ends the ownership, so a focus they moved is
+        // never taken.
+        const onAction = focused.current && arrived && !!active && root.current.contains(active) && active.matches(HEAD_ACTION);
+        if (!onAction && (focused.current ? !lost : !lost && !view.contains(active))) return;
+        const first = main ?? root.current.querySelector<HTMLElement>('.actbar button');
+        if (first) focusManager.focus(first);
+        focused.current = true;
+    }, [root, device, drawn, commands, download, view]);
+    // The head's action the viewer is on, by the controller's own command, kept so it can be found again: the pill is drawn anew
+    // when its primary action arrives (Download on a movie with no file), which removes the focused button. The page's own first
+    // placement moves forward only while nobody has pressed anything (above); after a press the viewer's own choice is kept, on
+    // the same command, before the next frame (review 2026-12-12, P2-3: Right to Favorite before Download left no focus).
+    const lastAction = useRef<{ node: HTMLElement; command?: string; index: number }>();
+    useEffect(() => {
+        if (device !== 'tv') return;
+        const remember = (event: FocusEvent) => {
+            const button = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(HEAD_ACTION) : null;
+            const bar = button && root.current?.contains(button) ? button.closest('.actbar') : null;
+            lastAction.current = button && bar ? { node: button, command: button.dataset.dsCommand,
+                index: Array.from(bar.querySelectorAll(HEAD_ACTION)).indexOf(button) } : undefined;
+        };
+        document.addEventListener('focusin', remember, true);
+        return () => document.removeEventListener('focusin', remember, true);
+    }, [root, device]);
+    useLayoutEffect(() => {
+        const last = lastAction.current;
+        if (!last || last.node.isConnected || !root.current) return;
+        lastAction.current = undefined;
+        const active = document.activeElement;
+        if ((active && active !== document.body) || focusOwnership.current?.owned()) return;
+        const buttons = Array.from(root.current.querySelectorAll<HTMLElement>(HEAD_ACTION));
+        const target = buttons.find(button => !!last.command && button.dataset.dsCommand === last.command)
+            ?? buttons[Math.min(last.index, buttons.length - 1)];
+        if (target) focusManager.focus(target);
+    });
+    // Shown while its episodes were on their way, a series' page had upstream's Play focused; the episodes replace it with the
+    // main button, which takes the focus it leaves behind.
+    useEffect(() => {
+        if (device !== 'tv' || !seriesMain || !focused.current || !root.current) return;
+        if (document.activeElement && document.activeElement !== document.body) return;
+        const main = root.current.querySelector<HTMLElement>('.actbar button.play');
+        if (main) focusManager.focus(main);
+    }, [root, device, seriesMain]);
+};
+
+/** What the page was opened with, until its view tells of a change (`titlePage.ts`). */
+const useEnvironment = (view: HTMLElement, here: boolean, type: string, art: string, item?: BaseItemDto) => {
+    const [updated, setUpdated] = useState<{ type: string; art: string; item?: BaseItemDto }>();
     useLayoutEffect(() => {
         if (!here) return;
-        const state = foot.current;
-        let last = '';
-        // `changed`: the page itself was told of a change, which is drawn whatever the hidden page shows.
-        const readHead = (changed: boolean) => {
-            const next = openingStep('hidden head read', () => readTitle(view, shownItem.current, false));
-            const shows = titleShows(next);
-            if (!changed && shows === last) return;
-            last = shows;
-            setModel(next);
-        };
-        const read = (rows: boolean, head = true, changed = true) => {
-            state.dirty ||= rows;
-            if (head) readHead(changed);
-            if (!state.dirty) return;
-            if (!state.deferred) {
-                state.dirty = false;
-                setBuilt(readSections(view));
-            } else if (!state.held) {
-                buildLater(view, state, setBuilt);
-            }
-        };
-        // The controller builds its hidden page in many steps (a read each): one read of it a frame, and its rows only when they
-        // changed. It read the whole page, every card, and drew the page again on each step (29 times opening a series, ip.14).
-        let frame = 0;
-        let rows = false;
-        let head = false;
-        let told = false;
-        const observer = new MutationObserver(records => {
-            rows ||= touchesSections(records);
-            head ||= touchesHead(records);
-            // The view's own marks are read as the page draws, too.
-            told ||= records.some(record => record.target === view);
-            frame ||= requestAnimationFrame(() => {
-                frame = 0;
-                const [changed, heads, marks] = [rows, head, told];
-                rows = head = told = false;
-                read(changed, heads, marks);
-            });
-        });
-        const source = view.querySelector('.detailPageWrapperContainer');
-        if (source) observer.observe(source, { childList: true, subtree: true, attributes: true, characterData: true });
-        observer.observe(view, { attributes: true, attributeFilter: ['class', 'data-jfmod-download-state', 'data-jfmod-no-download'] });
-        const update = (event: Event) => {
-            const { detail } = event as CustomEvent<{ type: string; art: string; item?: BaseItemDto }>;
-            shownItem.current = detail.item;
-            setUpdated(detail);
-            read(true);
-        };
+        const update = (event: Event) => setUpdated((event as CustomEvent<typeof updated>).detail);
         view.addEventListener('ds-title-update', update);
-        read(true);
-        return () => {
-            observer.disconnect();
-            cancelAnimationFrame(frame);
-            state.cancel?.();
-            state.cancel = undefined;
-            view.removeEventListener('ds-title-update', update);
-        };
+        return () => view.removeEventListener('ds-title-update', update);
     }, [view, here]);
+    return useMemo(() => updated ?? { type, art, item }, [updated, type, art, item]);
+};
+
+const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, view: page, host, type: openedAs, art: openedArt = '', item: openedItem, path, noFile, rows: rowReady, onControls, onMore, onDrawn }) => {
+    const here = !!page;
+    const view = page ?? host;
+    const environment = useEnvironment(view, here, openedAs, openedArt, openedItem);
     const { type } = environment;
+    const titleItem = titleItemOf(environment);
+    const own = !!titleItem;
+    const { read, sections } = useReadPage(view, here && !own);
+    const ref = useRef<HTMLDivElement>(null);
+    const device = useContext(DesignContext);
     const part = openedPart || isPart(type);
-    const series = useSeriesEpisodes(type === 'Series' || part || redesignedPage(type) ? environment.item : undefined, undefined, path, here);
+    const redesigned = part || redesignedPage(type);
+    const series = useSeriesEpisodes(type === 'Series' || redesigned ? environment.item : undefined, undefined, path, here);
     const seriesMain = series.active;
     // Whether the page was shown at the last render: the checks below stop then (review P3-4), and start again for a new page.
     const [shown, setShown] = useState(false);
@@ -1675,7 +1693,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     // ds.t20: a computer's and the TV's movie pages and those with an episode row take the redesigned head, episode row and About
     // (REVIEW.md rounds 6 to 6c; the TV's row below the head with the glide, the user 2026-11-17; a season's and an episode's, ds.t29).
     // Such a page stands from the press (ip.23): its shapes until each part is known, and nothing of it is ever hidden.
-    const redesign = (part || redesignedPage(type)) && (!here || !!environment.item);
+    const redesign = redesigned && standsAtPress(here, environment.item);
     // The file chosen in the head's Video list; an episode row's page knows its own.
     const state = useTitleState(view);
     const { choice } = state;
@@ -1688,122 +1706,51 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     // Laid out as a series' while its episodes are on their way, so nothing moves when they arrive (the pill keeps upstream's Play).
     const awaited = redesign && !item;
     const seriesPage = hasRow(series, awaited, type);
-    const headCommands = useHeadCommands(view, item, type, model.commands, settled, version, row);
+    const headCommands = useHeadCommands(view, item, type, read.commands, settled, version, row);
     useDpad(ref, redesign, device === 'tv');
+    const model = useModel(titleItem && item, read, !redesign && headItem);
     const headArt = headArtOf(environment, redesign, model);
     // The redesigned head's facts line holds its ratings' room; the older head (season, episode, person) gives it back.
     const ratingsSettled = useRatingsSettled(view, shown, redesign);
     const stillsLoaded = useStillsLoaded(ref, series.active, shown, redesign);
-    const words = useMemo(() => wordsOf(model, part, item, redesign), [model, part, item, redesign]);
-    const whole = firstScreenIn({ type, item, words, model, series, built, art: headArt, redesign }) && stillsLoaded && ratingsSettled;
+    const whole = firstScreenIn(model, series) && stillsLoaded && ratingsSettled;
     const drawn = useDrawn(whole, redesign ? undefined : headArt, here, redesign);
     const trackWait = useTrackWait(view, here, redesign, item);
     useEffect(() => setShown(drawn), [drawn]);
-    const footStands = useFootRows({ root: ref, view, state: foot.current, placeheld: redesign, type: environment.type, drawn, built, set: setBuilt });
-    const footReady = footStands || built !== null;
-    useEffect(() => {
-        // Download is mounted before the controller has revealed Play: wait for the controller's own buttons.
-        if (device !== 'tv' || !drawn || !focusOwnership.current?.owned()
-            || !headCommands.some(command => ['check', 'heart'].includes(command.icon)) || !ref.current) return;
-        const active = document.activeElement;
-        const lost = !active || active === document.body;
-        // The first frame gave its focus to the same button here as it went (ip.17): the viewer's place is kept.
-        if (!focused.current && active && ref.current.contains(active) && active.matches(HEAD_ACTION)) {
-            focused.current = true;
-            hadMain.current = !!ref.current.querySelector('.actbar button.play');
-            return;
-        }
-        // The main button, when it is a button: its place may hold a slot or a label, which are not stops (TVR20).
-        const main = ref.current.querySelector<HTMLElement>('.actbar button.play');
-        const arrived = !!main && !hadMain.current;
-        hadMain.current = !!main;
-        // Once placed, the focus is placed again only when the control that held it is gone (review P2-3), or when the main
-        // button arrives in its reserved place: a movie with no file gets Download after the first placement, and the ring the
-        // page itself put on "Mark Played" goes to it. The viewer's own input ends the ownership, so a focus they moved is
-        // never taken.
-        const onAction = focused.current && arrived && !!active && ref.current.contains(active) && active.matches(HEAD_ACTION);
-        if (!onAction && (focused.current ? !lost : !lost && !view.contains(active))) return;
-        const first = main ?? ref.current.querySelector<HTMLElement>('.actbar button');
-        if (first) focusManager.focus(first);
-        focused.current = true;
-    }, [device, drawn, headCommands, model.downloadKind, view]);
-    // The head's action the viewer is on, by the controller's own command, kept so it can be found again: the pill is drawn anew
-    // when its primary action arrives (Download on a movie with no file), which removes the focused button. The page's own first
-    // placement moves forward only while nobody has pressed anything (above); after a press the viewer's own choice is kept, on
-    // the same command, before the next frame (review 2026-12-12, P2-3: Right to Favorite before Download left no focus).
-    const lastAction = useRef<{ node: HTMLElement; command?: string; index: number }>();
-    useEffect(() => {
-        if (device !== 'tv') return;
-        const remember = (event: FocusEvent) => {
-            const button = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(HEAD_ACTION) : null;
-            const bar = button && ref.current?.contains(button) ? button.closest('.actbar') : null;
-            lastAction.current = button && bar ? { node: button, command: button.dataset.dsCommand,
-                index: Array.from(bar.querySelectorAll(HEAD_ACTION)).indexOf(button) } : undefined;
-        };
-        document.addEventListener('focusin', remember, true);
-        return () => document.removeEventListener('focusin', remember, true);
-    }, [device]);
-    useLayoutEffect(() => {
-        const last = lastAction.current;
-        if (!last || last.node.isConnected || !ref.current) return;
-        lastAction.current = undefined;
-        const active = document.activeElement;
-        if ((active && active !== document.body) || focusOwnership.current?.owned()) return;
-        const buttons = Array.from(ref.current.querySelectorAll<HTMLElement>(HEAD_ACTION));
-        const target = buttons.find(button => !!last.command && button.dataset.dsCommand === last.command)
-            ?? buttons[Math.min(last.index, buttons.length - 1)];
-        if (target) focusManager.focus(target);
-    });
-    // Shown while its episodes were on their way, a series' page had upstream's Play focused; the episodes replace it with the
-    // main button, which takes the focus it leaves behind.
-    useEffect(() => {
-        if (device !== 'tv' || !seriesMain || !focused.current || !ref.current) return;
-        if (document.activeElement && document.activeElement !== document.body) return;
-        const main = ref.current.querySelector<HTMLElement>('.actbar button.play');
-        if (main) focusManager.focus(main);
-    }, [device, seriesMain]);
-    useLayoutEffect(() => {
-        if (!drawn) return;
-        onDrawn();
-    }, [drawn, onDrawn, view]);
-    useLayoutEffect(() => {
-        if (drawn) titleStands(view);
-    }, [drawn, onDrawn, view]);
+    const { rows, castNow } = useTitleRows(titleItem, !redesign, drawn && here);
+    useCastNow(ref, drawn, rows.cast, castNow);
+    useHeadFocus({ root: ref, view, here, drawn, commands: headCommands, download: state.download, seriesMain });
+    useDrawnTold(view, drawn, onDrawn);
     const waiting = redesign && !drawn;
     const known = headKnown(type, item, series, noFile);
     const shapes = waiting && !known;
     useControlsTold(here, known, onControls);
-    const cutName = useCutName(ref, words.title, part);
-    const rowModel = useRowModel(model, words, episode, item, settled);
+    const cutName = useCutName(ref, model.title, part);
+    const downloadKind = downloadOf(state, settled, episode);
     const lines = redesign ? <HeadFacts item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings'><RatingsPlaceholder /></Slot></HeadFacts> :
         <TitleLines view={view} model={model} type={environment.type} item={item} />;
-    const { commands: listed, anotherQuality, download } = headPill(headCommands, series, rowModel.downloadKind);
+    const { commands: listed, anotherQuality, download } = headPill(headCommands, series, downloadKind);
     usePillMenuItem(view, anotherQuality, headItem, ANOTHER_QUALITY);
     const commands = withRowPlay(series, type, withMore(listed, waiting, onMore));
-    const pill = shapes ? <ActionsPlaceholder /> : pillStands(device, commands, series, rowModel.downloadKind) && <TitlePill view={view} item={headItem} commands={commands} series={series} split={splitKind(device, type, part)}
-        redesign={redesign} download={download} state={rowModel} />;
-    // A series' seasons are the slider's now: no season row (ds.t14). The last episode's rows go when the row moves (they play it), its
-    // cast stays until the new one's comes.
-    const sections = footSections(built ?? [], seriesPage, type)
-        .filter(section => sectionRank(section.key) === 0 || (settled && !otherScenes(section, environment.item)));
-    const reading = <Reading type={environment.type} model={words} item={item} redesign={redesign} drawn={drawn} name={cutName}
+    const pill = shapes ? <ActionsPlaceholder /> : pillStands(device, commands, series, downloadKind) && <TitlePill view={view} item={headItem} commands={commands} series={series} split={splitKind(device, type, part)}
+        redesign={redesign} download={download} state={{ downloadKind, noDownload: !!state.noDownload }} />;
+    const reading = <Reading type={environment.type} model={model} item={item} redesign={redesign} drawn={drawn} name={cutName}
         facts={<TitleFacts view={view} type={environment.type} model={model} />} />;
     const strip = seriesPage && <Strip series={series} ready={here || !!rowReady} />;
-    // A person's page takes the golden title head and rows on a computer (ds.t15); phone, tablet and TV keep its old head.
-    const titleTop = environment.type !== 'Person' || device === 'computer';
-    return <div ref={ref} className={rootClass(titleTop, redesign, seriesPage, type, trackWait)} style={redesign || drawn ? undefined : { opacity: 0, pointerEvents: 'none' }}>
-        <Screen1 redesign={redesign} strip={strip}><Head titleTop={titleTop} title={nameOf(words, awaited)} poster={model.image} posterBlur={model.blur} art={headArt} blur={backdropBlur(environment.item)} lines={lines} pill={pill} wide={environment.type === 'Episode'} icon={environment.type === 'Person' ? 'person' : undefined}
+    const look = headLook(type, device);
+    return <div ref={ref} className={rootClass(look.titleTop, redesign, seriesPage, type, trackWait)} style={unseen(redesign || drawn)}>
+        <Screen1 redesign={redesign} strip={strip}><Head {...look} title={nameOf(model, awaited)} poster={model.image} posterBlur={model.blur} art={headArt} blur={backdropBlur(environment.item)} lines={lines} pill={pill}
             hero={redesign} reading={redesign && reading} fade={redesign}>
             <Slot view={view} name='notice' className={late} />
             <TrackLine view={view} type={type} item={item} tracks={tracks} series={series} shapes={shapes} noFile={noFile} waiting={waiting} still={trackWait} tracksFinal={tracksFinal}
-                downloading={!!underWayWord(series, episode, rowModel.downloadKind)}>{episode && settled && <FileInStep view={view} series={series} />}</TrackLine>
+                downloading={!!underWayWord(series, episode, downloadKind)}>{episode && settled && <FileInStep view={view} series={series} />}</TrackLine>
             <Slot view={view} name='download' className={late} />
             {!redesign && reading}
             <Slot view={view} name='augment' className={late} />
         </Head></Screen1>
         {environment.item && <HeadRatings view={view} item={environment.item} part={part && redesign} />}
-        <div className={'plain titlefoot' + (footReady ? '' : ' jfmod-footWait')}><Slot view={view} name='sections' />
-            <Foot view={view} type={type} waiting={waiting} ready={footReady} redesign={redesign} sections={sections} series={series} model={rowModel} page={environment.item} item={item} /></div>
+        <div className={footClass(rows)}><Slot view={view} name='sections' />
+            <Foot view={view} type={type} waiting={waiting} redesign={redesign} sections={sections} rows={rows} series={series} seriesPage={seriesPage} settled={settled} model={model} page={environment.item} item={item} /></div>
     </div>;
 };
 /** A season's and an episode's page opened redesigned stays so in a window made narrower: the older one's lists went as it opened (`nativeEntryDetails.js`). */

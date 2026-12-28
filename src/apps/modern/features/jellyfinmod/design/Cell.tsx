@@ -13,7 +13,7 @@ import { useImageReveal } from './imageReveal';
 import { useCellModel } from './useCellModel';
 import { DesignContext } from './Root';
 
-const activate = (event: KeyboardEvent<HTMLElement>) => {
+export const activate = (event: KeyboardEvent<HTMLElement>) => {
     // Only the focused control itself: Enter on a link inside the card (an episode's series name) keeps the link's own action
     // (Codex review of ds.t14, P2).
     if (event.target !== event.currentTarget) return;
@@ -24,14 +24,14 @@ const activate = (event: KeyboardEvent<HTMLElement>) => {
     }
 };
 
-const focusCell = (event: FocusEvent<HTMLElement>, prepare: () => void) => {
+export const focusCell = (event: FocusEvent<HTMLElement>, prepare: () => void) => {
     prepare();
     const root = event.currentTarget.closest('.jfds');
     if (root?.classList.contains('dev-phone')) return;
     event.currentTarget.classList.add('focus');
     if (!root?.classList.contains('layout-tv')) event.currentTarget.classList.add('lit');
 };
-const blurCell = (event: FocusEvent<HTMLElement>) => {
+export const blurCell = (event: FocusEvent<HTMLElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.classList.remove('focus', 'lit');
 };
 

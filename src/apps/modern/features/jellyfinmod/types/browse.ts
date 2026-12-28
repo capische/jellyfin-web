@@ -15,8 +15,10 @@ export type BrowseRow = {
     aired?: string;
     /** The episode a New Releases card selects on its series page, when not its own (its season's first not watched). */
     openEpisodeId?: string | null;
-    /** New Releases' season line when it names earlier missed seasons (`Season 3–7`, `S3, S4:E7 · title`), in place of the item's own. */
+    /** The card's second line in place of the item's own: New Releases' season line when it names earlier missed seasons (`Season 3–7`, `S3, S4:E7 · title`), a title page's rows. */
     caption?: string;
+    /** Its first line in place of the item's own, on a title page's rows. */
+    title?: string;
 } | {
     kind: 'entry';
     entry: Entry;

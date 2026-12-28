@@ -3,7 +3,12 @@ import globalize from 'lib/globalize';
 import itemHelper from 'components/itemHelper';
 import type { BaseItemDto, MediaStream, NameGuidPair } from '@jellyfin/sdk/lib/generated-client';
 import markdownIt from 'markdown-it';
+import { CardShape } from 'components/cardbuilder/utils/shape';
+import { getCardImageUrl } from 'components/cardbuilder/utils/url';
+import mediaInfo from 'components/mediainfo/mediainfo';
 import { appRouter } from 'components/router/appRouter';
+import { ServerConnections } from 'lib/jellyfin-apiclient';
+import type { ItemDto } from 'types/base/models/item-dto';
 import { titleCase } from './titleCase';
 import type { IconName } from './Icon';
 import { describeDownload, type DownloadProgress } from '../constants/queue';
@@ -47,7 +52,6 @@ export interface TitleCard {
     commands: TitleCommand[];
     played: boolean;
     count?: string;
-    captionCount: boolean;
     progress?: string;
     downloadProgress?: string;
     mark?: { kind: string; progress?: DownloadProgress; date?: string; label?: string; link?: { name: string; url: string } };
@@ -128,8 +132,7 @@ export const cardOf = (node: HTMLElement, index: number): TitleCard => {
     const server = node.getAttribute('data-serverid');
     const row = node.classList.contains('listItem') || node.classList.contains('jfmod-missingRow') || !!node.querySelector('.jfmod-missingRow');
     const type = node.getAttribute('data-type');
-    // A placeholder has no file to finish: its source row hides "Ends at", which this reads past.
-    const factNodes = Array.from(lines[1]?.querySelectorAll('.mediaInfoItem, .jfmod-dlMeta') ?? []).filter(item => !(item.classList.contains('endsAt') && node.hasAttribute('data-jfmod-placeholder')));
+    const factNodes = Array.from(lines[1]?.querySelectorAll('.mediaInfoItem, .jfmod-dlMeta') ?? []);
     // Without a meta line (a phone's row) the download's figure is the row's last line.
     const figure = node.querySelector('.jfmod-dlMeta');
     if (figure && !factNodes.includes(figure)) factNodes.push(figure);
@@ -139,7 +142,7 @@ export const cardOf = (node: HTMLElement, index: number): TitleCard => {
     if (type === 'Person' || node.classList.contains('personCard')) shape = 'c';
     return { node, attributes: Object.fromEntries(Array.from(node.attributes).filter(attribute => attribute.name.startsWith('data-')).map(attribute => [attribute.name, attribute.value])), key: id || node.getAttribute('data-jfmod-episode-id') || node.getAttribute('data-jfmod-season') || String(index), title: text(lines[0]) || node.getAttribute('aria-label') || '',
         second: facts.length ? facts.map(fact => fact.text).join(' · ') : text(lines[1]), facts, overview: text(node.querySelector('.listItem-overview, .jfmod-episodeSynopsis, .jfmod-missingSynopsis, .jfmod-episodeSummary')),
-        image: imageOf(node), blur: blurOf(node), captionCount: !!node.querySelector('[data-jfmod-count]'), mark: markOf(node), href: link?.getAttribute('href') || (id ? `#/details?id=${encodeURIComponent(id)}&serverId=${encodeURIComponent(server ?? '')}` : undefined),
+        image: imageOf(node), blur: blurOf(node), mark: markOf(node), href: link?.getAttribute('href') || (id ? `#/details?id=${encodeURIComponent(id)}&serverId=${encodeURIComponent(server ?? '')}` : undefined),
         shape, row,
         // The mockup's row and pill have no Info: the row or card itself opens the title.
         commands: Array.from(node.querySelectorAll<HTMLElement>('button, .cardOverlayButton')).filter(item => shown(item) && !item.matches('[data-action="link"]')).map(commandOf),
@@ -215,44 +218,20 @@ const itemDetails = (item: BaseItemDto): InlinePart[][] => {
     ].filter(parts => parts.length);
 };
 
-/** An episode's own links and details for About, from the item: the page's row can move on before upstream's hidden page does. */
-export const itemFacts = (item: BaseItemDto) => {
-    const details = itemDetails(item);
-    const { line, by, byWords } = byLine(details, item);
-    return { by, byWords, details: details.filter(parts => parts !== line),
-        links: (item.ExternalUrls ?? []).map(link => ({ label: link.Name ?? '', href: link.Url ?? '', command: undefined })) };
-};
-
 const labelOf = (parts: InlinePart[] | undefined) => parts?.[0]?.text.replace(/: $/, '') ?? '';
 /** The credits a by line names, in upstream's order of its details lines, and their words. */
 const BY_KINDS = [['Creator', 'Created by'], ['Director', 'Directed by']];
-/**
- * The creators' or directors' line of the details, and its words: Created by, Directed by. A line built from the item carries its
- * `Person.Type`; one read from upstream's page is the line whose label is that kind's word and whose links are exactly the item's
- * people of that kind, so two credits one language names alike (Icelandic Creator and Writer) are told apart by who they are.
- */
-const byLine = (details: InlinePart[][], item?: BaseItemDto) => {
-    const people = item?.People;
+/** The creators' or directors' line of the details, and its words: Created by, Directed by. A line read from upstream's page is the one whose label is that kind's word. */
+const byLine = (details: InlinePart[][]) => {
     for (const [kind, words] of BY_KINDS) {
-        const names = (people ?? []).filter(person => person.Type === kind).map(person => person.Name ?? '');
-        const label = globalize.translate(names.length > 1 ? kind + 's' : kind);
-        const sameNames = (parts: InlinePart[]) => {
-            const linked = parts.slice(1).filter(part => part.href).map(part => part.text);
-            return linked.length === names.length && linked.every((name, index) => name === names[index]);
-        };
-        const pageLine = (parts: InlinePart[]) => !parts[0]?.kind && (people ?
-            names.length > 0 && labelOf(parts) === label && sameNames(parts) :
-            // No people to tell them apart: the line whose label is this kind's word, as before.
-            [globalize.translate(kind), globalize.translate(kind + 's')].includes(labelOf(parts)));
-        const line = details.find(parts => parts[0]?.kind === kind) ?? details.find(pageLine);
+        const line = details.find(parts => (parts[0]?.kind ? parts[0].kind === kind : [globalize.translate(kind), globalize.translate(kind + 's')].includes(labelOf(parts))));
         if (line) return { line, by: line.slice(1), byWords: words };
     }
     return { line: undefined, by: [], byWords: '' };
 };
 
 /**
- * A movie's or a series' reading text from the item alone, for the page's first frame (ip.12): upstream's own words and Markdown
- * path (`renderName`, `renderOverview`, `renderTagline`), so the finished page, which reads upstream's hidden copy, has the same.
+ * A title's reading text from its item: upstream's own words and Markdown path (`renderName`, `renderOverview`, `renderTagline`).
  */
 let markdown: ReturnType<typeof markdownIt> | undefined;
 const texts = new Map<string, TitleText>();
@@ -262,11 +241,13 @@ const TEXTS = 50;
 const textKey = (item: BaseItemDto) => JSON.stringify([item.Id, item.ServerId, item.Name, item.ParentIndexNumber, item.IndexNumber, item.OriginalTitle, item.Taglines?.[0], item.Overview,
     item.People?.filter(person => person.Type === 'Creator' || person.Type === 'Director').map(person => [person.Type, person.Name, person.Id])]);
 const readText = (item: BaseItemDto) => {
-    const { by, byWords } = byLine(itemDetails(item), item);
+    const { by, byWords } = byLine(itemDetails(item));
     // One renderer for every overview: making one per call built its rules each time (ip.17, 13 ms of a 141 ms first frame at 20×).
     // eslint-disable-next-line sonarjs/disabled-auto-escaping -- upstream's own sanitized path, in a document that runs and loads nothing
     markdown ??= markdownIt({ html: true });
     const overview = new DOMParser().parseFromString(DOMPurify.sanitize(markdown.render((item.Overview ?? '').replace(PLACEHOLDER_NOTE, ''))), 'text/html').body;
+    // As upstream's: a link in the text opens apart.
+    for (const anchor of overview.querySelectorAll('a')) anchor.setAttribute('target', '_blank');
     return { title: itemHelper.getDisplayName(item, { includeParentInfo: false }), originalTitle: item.OriginalTitle && item.OriginalTitle !== item.Name ? item.OriginalTitle : '',
         tagline: item.Taglines?.[0] ?? '', overview: inlineOf(overview), by, byWords };
 };
@@ -284,6 +265,63 @@ export const itemText = (item: BaseItemDto): TitleText => {
     return found;
 };
 
+const factOf = (node: Element) => ({ text: text(node), badge: node.classList.contains('mediaInfoOfficialRating'), star: node.matches('.jfmod-entryStar, .starRatingContainer'),
+    critic: node.classList.contains('mediaInfoCriticRating'), endsAt: node.classList.contains('endsAt'), parts: inlineOf(node) });
+
+/** Upstream's facts line of an item (year, runtime, rating …), by its own rules for each type and layout; its lists leave the air date out. */
+export const miscFacts = (item: BaseItemDto, originalAirDate = true) => {
+    const line = document.createElement('div');
+    line.innerHTML = mediaInfo.getPrimaryMediaInfoHtml(item, { interactive: true, episodeTitle: false, subtitles: false, originalAirDate });
+    // A placeholder has no file to finish.
+    return Array.from(line.children).filter(node => !(item.IsPlaceHolder && node.classList.contains('endsAt'))).map(factOf).filter(fact => fact.text);
+};
+
+/** A shown link's address, or none for one that is not an address. */
+const addressOf = (url: string | null | undefined) => {
+    try {
+        return new URL(url ?? '').href;
+    } catch {
+        return undefined;
+    }
+};
+
+/** A series' `Airs Mondays at 21:00`, in upstream's words. */
+const airTime = ({ AirDays: days, AirTime: time, Status: status }: BaseItemDto) => {
+    const on = days?.length === 7 ? 'daily' : (days ?? []).map(day => day + 's').join(',');
+    const words = on + (time ? ' at ' + time : '');
+    return words && (status === 'Ended' ? 'Aired ' : 'Airs ') + words;
+};
+
+/** The older head's picture has the shape of its own picture (`cardImage.ts`). */
+const posterShape = (ratio: number | null | undefined) => {
+    if (!ratio || ratio > 0.8 && ratio < 1.33) return CardShape.Square;
+    if (ratio >= 3) return CardShape.Banner;
+    return ratio >= 1.33 ? CardShape.Backdrop : CardShape.Portrait;
+};
+
+/** A movie's, a series', a season's or an episode's page from its item alone, in upstream's words and order (ip.45). `lines`: the item of the file whose facts line it has, which the redesigned head has its own way. */
+export const itemModel = (item: BaseItemDto, lines: BaseItemDto | false | undefined): TitleModel => {
+    const details = itemDetails(item);
+    const { line } = byLine(details);
+    const airs = item.Type === 'Series' && airTime(item);
+    const [tagsLabel] = globalize.translate('TagsValue', '\n').split('\n');
+    const link = (type: string, id: string | null | undefined, label: string | null | undefined) => ({ type, id, label: label ?? '',
+        href: appRouter.getRouteUrl({ Id: id, Type: type, ServerId: item.ServerId }) as string });
+    const { imgUrl, blurhash } = getCardImageUrl({ api: ServerConnections.getApi(item.ServerId ?? ''), item: item as ItemDto, options: { width: window.innerWidth * 0.25 },
+        shape: posterShape(item.PrimaryImageAspectRatio) });
+    return { ...itemText(item), meta: lines ? miscFacts(lines) : [], facts: [], commands: [],
+        parents: [...(item.SeriesName && item.SeriesId ? [link('Series', item.SeriesId, item.SeriesName)] : []),
+            ...(item.Type === 'Episode' && item.ParentIndexNumber != null ? [link('Season', item.SeasonId, item.SeasonName)] : [])],
+        image: imgUrl, blur: blurhash ?? undefined, genres: [],
+        tags: item.Tags?.length ? [{ key: 'label', text: tagsLabel }, ...item.Tags.flatMap((tag, index) => [...(index ? [{ key: 'gap' + index, text: ', ' }] : []),
+            { key: String(index), text: tag, href: appRouter.getRouteUrl('tag', { tag, serverId: item.ServerId }) as string }])] : [],
+        details: [...details.filter(parts => parts !== line), ...(airs ? [[{ key: 'airs', text: airs }]] : [])],
+        links: (item.ExternalUrls ?? []).flatMap(({ Name: name, Url: url }) => {
+            const href = addressOf(url);
+            return href ? [{ label: name ?? '', href }] : [];
+        }) };
+};
+
 /** The controller's rows under the head (Cast, More Like This, chapters, extras, seasons), each with its cards. */
 export const readSections = (view: HTMLElement) => {
     const host = view.querySelector('.detailPageWrapperContainer');
@@ -297,7 +335,22 @@ export const readSections = (view: HTMLElement) => {
     return sections;
 };
 
-export const readTitle = (view: HTMLElement, item?: BaseItemDto, withSections = true) => {
+/** What a title's page says: from its item (`itemModel`), or, on a page upstream's controller builds, from its hidden copy (`readTitle`). */
+export interface TitleModel extends TitleText {
+    parents: { label: string; href: string; type?: string; id?: string | null; command?: HTMLElement }[];
+    meta: ReturnType<typeof factOf>[];
+    /** A person's birthday, birthplace and death. */
+    facts: { text: string; href?: string | null }[];
+    image?: string;
+    blur?: string;
+    genres: InlinePart[];
+    tags: InlinePart[];
+    details: InlinePart[][];
+    links: { label: string; href: string }[];
+    commands: TitleCommand[];
+}
+
+export const readTitle = (view: HTMLElement): TitleModel => {
     const host = view.querySelector('.detailPageWrapperContainer');
     const name = host?.querySelector('.nameContainer');
     const primaryName = name?.querySelector('.itemName, h3') ?? name?.querySelector('h1');
@@ -305,24 +358,22 @@ export const readTitle = (view: HTMLElement, item?: BaseItemDto, withSections = 
     const parents = Array.from(name?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? []).map(node => ({ label: text(node), href: node.getAttribute('href')!, command: node.classList.contains('itemAction') ? node : undefined }));
     const meta = Array.from(host?.querySelectorAll('.itemMiscInfo-primary > :not(.jfmod-ratingsMount)') ?? [])
         .filter(shown)
-        .map(node => ({ text: text(node), badge: node.classList.contains('mediaInfoOfficialRating'), star: node.matches('.jfmod-entryStar, .starRatingContainer'), critic: node.classList.contains('mediaInfoCriticRating'), endsAt: node.classList.contains('endsAt'), parts: inlineOf(node) })).filter(fact => fact.text);
+        .map(factOf).filter(fact => fact.text);
     if (!meta.length && text(host?.querySelector('.itemMiscInfo-primary'))) meta.push({ text: text(host?.querySelector('.itemMiscInfo-primary')), badge: false, star: false, critic: false, endsAt: false, parts: [] });
     const facts = ['#itemBirthday', '#itemBirthLocation', '#itemDeathDate'].flatMap(selector => {
         const node = host?.querySelector(selector);
         return node && shown(node) && text(node) ? [{ text: text(node), href: node.querySelector('a')?.getAttribute('href') }] : [];
     });
-    // Where upstream's hidden copy of the details left the page (`nativeEntryDetails.js`, ip.7) they come from the item.
-    const details = item && !host?.querySelector('.itemDetailsGroup') ? itemDetails(item) : Array.from(host?.querySelectorAll('.detailsGroupItem') ?? []).map(inlineOf);
-    const { line, by, byWords } = byLine(details, item);
-    return { downloadKind: view.dataset.jfmodDownloadState, noDownload: view.hasAttribute('data-jfmod-no-download'), title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by, byWords, image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
+    const details = Array.from(host?.querySelectorAll('.detailsGroupItem') ?? []).map(inlineOf);
+    const { line, by, byWords } = byLine(details);
+    return { title, originalTitle: text(name?.querySelector('.originalTitle')), parents, meta, facts, by, byWords, image: imageOf(host?.querySelector('.detailImageContainer') ?? null),
         blur: blurOf(host?.querySelector('.detailImageContainer') ?? null),
         overview: inlineOf(host?.querySelector('.overview')), genres: inlineOf(host?.querySelector('.itemGenres')),
         tagline: text(host?.querySelector('.tagline')),
         tags: inlineOf(host?.querySelector('.itemTags')),
         details: [...details.filter(parts => parts !== line), ...Array.from(host?.querySelectorAll('#seriesAirTime:not(.hide), .itemMiscInfo-secondary:not(.hide)') ?? []).map(inlineOf)].filter(parts => parts.length),
-        links: Array.from(host?.querySelectorAll<HTMLAnchorElement>('.itemExternalLinks a') ?? []).map(node => ({ label: text(node), href: node.getAttribute('href')!, command: node.classList.contains('itemAction') ? node : undefined })),
-        commands: Array.from(host?.querySelectorAll<HTMLElement>('.mainDetailButtons > button') ?? []).filter(shown).map(commandOf),
-        sections: withSections ? readSections(view) : [] };
+        links: Array.from(host?.querySelectorAll<HTMLAnchorElement>('.itemExternalLinks a') ?? []).map(node => ({ label: text(node), href: node.getAttribute('href')! })),
+        commands: Array.from(host?.querySelectorAll<HTMLElement>('.mainDetailButtons > button') ?? []).filter(shown).map(commandOf) };
 };
 
 /** What a title model shows: the same again changes nothing on the page. */

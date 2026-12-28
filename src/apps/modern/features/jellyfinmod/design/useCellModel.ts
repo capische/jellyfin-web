@@ -77,9 +77,12 @@ const discEpisodeId = (row: BrowseRow, item: ItemDto | undefined) =>
 const discTarget = (openId: string | undefined, item: ItemDto | undefined) =>
     [openId ?? item?.Id, openId ? 'Episode' : item?.Type] as const;
 
-/** New Releases' season line (`BrowseRow.caption`) in place of the item's own second line, when it has one. */
-const rowCaption = (row: BrowseRow, caption: { name: string; second: string | number }) =>
-    (row.kind === 'native' && row.caption ? { ...caption, second: row.caption } : caption);
+/** The row's own lines (`BrowseRow.title`, `BrowseRow.caption`) in place of the item's, when it has them. */
+const rowCaption = (row: BrowseRow, caption: { name: string; second: string | number }) => {
+    if (row.kind !== 'native') return caption;
+    if (row.title !== undefined) return { name: row.title, second: row.caption ?? '' };
+    return row.caption ? { ...caption, second: row.caption } : caption;
+};
 
 /**
  * Where a Home card that does not play opens: its series page on the episode a New Releases card opens, else on its season (a

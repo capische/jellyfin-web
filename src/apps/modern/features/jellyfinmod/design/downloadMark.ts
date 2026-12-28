@@ -49,8 +49,8 @@ const paintCellDisc = (cell: HTMLElement, post: HTMLElement, progress: DownloadP
 
 export const paintCellDownload = (cell: HTMLElement, progress: DownloadProgress | null, link: DownloadMarkLink | null) => {
     const post = cell.querySelector<HTMLElement>('.post');
-    // A title page's cells draw their mark and bar with React from the hidden card; removing those nodes here blanks the page.
-    if (!post || cell.closest('.jfmod-dsTitleHost')) return;
+    // A title page's scenes carry the title's id, and the cells of the pages upstream builds draw their mark with React from the hidden card.
+    if (!post || cell.closest('.jfmod-dsTitleHost') && !cell.closest('[data-jfmod-cells]')) return;
     // The disc is drawn only where the card has one (posters and stills, not people).
     if (!cell.classList.contains('c')) paintCellDisc(cell, post, progress);
     let mark = post.querySelector<HTMLElement>('[data-ds-download]');

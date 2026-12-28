@@ -6,6 +6,7 @@ import { playbackManager } from 'components/playback/playbackmanager';
 
 import type { TitleCommand } from '../design/titleModel';
 import { fileSources, findSource } from '../constants/versions';
+import { deviceMediaSource } from './deviceSource';
 
 /** The file and tracks chosen on a title's page, as Play sends them: upstream's selects held the same words (ip.45). */
 export interface TitleChoice {
@@ -25,6 +26,10 @@ export interface TitleState {
     choice?: TitleChoice;
     /** The plugin's track line (`FileChooser.tsx`) stands in place of the plain one. */
     strip?: boolean;
+    /** What the download block of a title with no file says; none while it is not known. */
+    download?: string;
+    /** No download block will come. */
+    noDownload?: boolean;
     /** Whether the title is watched, as last known: the retention countdown follows it. */
     played?: boolean;
     /** The plugin's own commands of the head (Download). */
@@ -70,6 +75,12 @@ const startOf = (item: BaseItemDto, source: string): TitleChoice => {
     return { source, audio: first('Audio', file?.DefaultAudioStreamIndex, ''), subtitle: first('Subtitle', file?.DefaultSubtitleStreamIndex, '-1') };
 };
 
+/** The file a title starts with: the one this device plays best. */
+export const shownSource = (item: BaseItemDto) => {
+    const sources = titleFiles(item);
+    return deviceMediaSource(sources, null, { startPosition: item.UserData?.PlaybackPositionTicks ?? 0 }) ?? sources[0];
+};
+
 /** The title's files. */
 export const titleFiles = (item: BaseItemDto | undefined) => fileSources(item?.MediaSources ?? []);
 
@@ -82,7 +93,7 @@ export const setTitleItem = (view: HTMLElement, item: BaseItemDto) => {
     const { choice } = titleState(view);
     const kept = choice && item.MediaSources?.some(source => source.Id === choice.source) ? choice : undefined;
     setTitleState(view, { item, played: !!item.UserData?.Played,
-        choice: choosable(item) ? kept ?? startOf(item, titleFiles(item)[0].Id ?? '') : undefined });
+        choice: choosable(item) ? kept ?? startOf(item, shownSource(item).Id ?? '') : undefined });
 };
 /** Another player was chosen (`playerchange`). */
 export const playerChanged = (view: HTMLElement) => {
@@ -130,9 +141,9 @@ export const clearTitle = (view: HTMLElement) => {
     slots.delete(view);
     states.delete(view);
 };
-/** The page's slots are its view's once that is there. */
+/** The page's slots are its view's once that is there; the first frame, still drawn until the view's page takes its place, has the same ones. */
 export const giveTitleSlots = (host: HTMLElement, view: HTMLElement) => {
-    const own = slots.get(host);
-    if (own) slots.set(view, own);
-    slots.delete(host);
+    const own = slots.get(host) ?? new Map<string, HTMLDivElement>();
+    slots.set(host, own);
+    slots.set(view, own);
 };

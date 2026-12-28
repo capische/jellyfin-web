@@ -29,7 +29,10 @@ let opened: { id: string; type: string; series: string } | null = null;
 export const compactId = (id: string | null | undefined) => (id ?? '').replace(/-/g, '').toLowerCase();
 /** A Home episode or season card opens its series' page (poster-card.md, What a Home card opens). */
 const seriesOf = (card: HTMLElement) => card.getAttribute('data-jfmod-series-id');
-export const TITLE_TYPES = ['Movie', 'Series', 'Season', 'Episode', 'Person'];
+/** The titles whose whole page is the mod's own, from the item: upstream's controller and template are not there at all (ip.45). */
+const OWN_TYPES = ['Movie', 'Series', 'Season', 'Episode'];
+export const isTitle = (type: string | null | undefined) => OWN_TYPES.includes(type ?? '');
+export const TITLE_TYPES = [...OWN_TYPES, 'Person'];
 /**
  * The title page a click on this card opens, or null when the click does something else (play, a menu, Watched): a link names it
  * (an episode's name on Home), and the card itself opens its own title, or on Home an episode's series.

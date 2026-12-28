@@ -8,11 +8,10 @@ import { playbackManager } from 'components/playback/playbackmanager';
 import { appRouter } from 'components/router/appRouter';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 
-import { fileSources, sameItemId } from '../constants/versions';
-import { deviceMediaSource } from '../integration/deviceSource';
+import { sameItemId } from '../constants/versions';
 import { reportPlaybackFailure } from '../integration/playbackStart';
 import { shuffle, shufflesInHeader } from '../integration/shuffleMenu';
-import { setTitleState, titleState } from '../integration/titleState';
+import { setTitleState, shownSource, titleState } from '../integration/titleState';
 import { titleVisit } from '../integration/titleVisit';
 import { commandOf, TITLE_REFRESH, type TitleCommand } from './titleModel';
 
@@ -43,12 +42,6 @@ const choiceIn = (item: BaseItemDto, view?: HTMLElement) => {
     if (!source) return {};
     return { mediaSourceId: source.Id ?? undefined, audioStreamIndex: source.DefaultAudioStreamIndex ?? undefined,
         subtitleStreamIndex: source.DefaultSubtitleStreamIndex ?? -1 };
-};
-
-/** The file a movie's head shows before its page has chosen one: the one this device starts. */
-export const shownSource = (item: BaseItemDto) => {
-    const sources = fileSources(item.MediaSources ?? []);
-    return deviceMediaSource(sources, null, { startPosition: item.UserData?.PlaybackPositionTicks ?? 0 }) ?? sources[0];
 };
 
 /** A command of the plugin's own in the head of a title's page, while `enabled`. */

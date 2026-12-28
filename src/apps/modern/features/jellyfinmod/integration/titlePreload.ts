@@ -16,11 +16,11 @@ import { redesignedPage } from '../design/Root';
 import { episodeItemQuery, firstStills, prefetchSeries, rowSeriesId } from '../design/SeriesEpisodes';
 import { languageNamesQuery } from '../design/TitlePage';
 import { backdropBlur } from '../design/imageReveal';
-import { shownSource } from '../design/titleCommands';
 import { itemText } from '../design/titleModel';
 import { libraryChanges, onLibraryChange } from './libraryChanges';
 import { onUserDataWritten, withUserData, writeUserData } from './playedWrites';
 import { compactId, opensPath, opensTitle } from './titleOpening';
+import { shownSource } from './titleState';
 
 /**
  * A title page's item as its own read has it, kept for the 50 titles most recently selected or opened (ip.13; the user, 2026-12-20:

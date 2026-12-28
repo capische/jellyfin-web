@@ -20,7 +20,7 @@ import { DownloadMark } from '../design/StateMark';
 import { DesignMediaMarks } from '../design/MediaMarks';
 import { Cloud, Clock, Icon } from '../design/Icon';
 import { DlBlock } from '../design/DlBlock';
-import { titleSlot } from '../integration/titleState';
+import { setTitleState, titleSlot } from '../integration/titleState';
 
 /**
  * The download block of a missing episode's page (P1.FU20, user-approved design 2026-10-13, `design/missing-episode-page-
@@ -290,10 +290,8 @@ const DownloadBlock: FC<DownloadBlockProps> = ({ view: page, entryId, episode, i
     const [removing, setRemoving] = useState(false);
     const state = blockState(row, view, last.current, live, episode);
     useLayoutEffect(() => {
-        page.dataset.jfmodDownloadState = state.kind;
-        return () => {
-            delete page.dataset.jfmodDownloadState;
-        };
+        setTitleState(page, { download: state.kind });
+        return () => setTitleState(page, { download: undefined });
     }, [page, state.kind]);
     const working = isWorking(state.kind) && !!state.row;
     useEffect(() => {

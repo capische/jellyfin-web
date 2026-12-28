@@ -167,7 +167,7 @@ export const mayHaveLivePrograms = async (client: { serverId: () => string; getC
 /** A season's Jellyfin episodes. */
 export const nativeEpisodesQuery = (api: Api, userId: string, seriesId: string, seasonId: string) => queryOptions({
     queryKey: ['JellyfinMod', api.basePath, userId, 'NativeEpisodes', seasonId],
-    queryFn: async ({ signal }) => (await getShowApi(api).getEpisodes({ seriesId, seasonId, userId }, { signal })).data.Items ?? [],
+    queryFn: async ({ signal }) => (await getShowApi(api).getEpisodes({ seriesId, seasonId, userId, fields: [ItemFields.Overview] }, { signal })).data.Items ?? [],
     // As the seasons above (P4.FU12).
     staleTime: 2000,
     retry: false

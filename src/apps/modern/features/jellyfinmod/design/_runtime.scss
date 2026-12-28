@@ -105,6 +105,11 @@
         overflow-y: visible;
     }
 
+    .eps.itemsContainer { display: block; }
+
+    /* On the TV a title page's rows show Play on a selected title that has a file, not on an extra, a part, a collection or a title without one. */
+    &.layout-tv [data-jfmod-cells] .cell:is([data-type='Video'], [data-type='BoxSet'], [data-jfmod-nofile], [data-jfmod-empty]) .disc { display: none; }
+
     .grid.itemsContainer {
         display: block;
     }
@@ -841,6 +846,11 @@ html:not(.jfmod-barShown) .jfds.barroot {
 
 /* A window taller than the page: the ground, not upstream's full-window backdrop, fills the rest. */
 .jfmod-dsTitleHost .jfds { min-height: 100vh; }
+
+/* Upstream's own narrow window rules for the older head: no "Ends at", and no Favorite on a season's or an episode's. */
+@media (max-width: 31.25em) { .jfmod-dsTitleHost [data-ds-endsat] { display: none; } }
+
+@media (max-width: 30em) { .jfmod-dsTitleHost .dbtn[data-ds-command*='btnUserRating']:is([data-type='Season'], [data-type='Episode']) { display: none; } }
 
 .jfds {
     .titlefoot { padding-bottom: 2.618em; }
