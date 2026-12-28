@@ -24,7 +24,6 @@ import './settings.scss';
 
 /** The capability that says this plugin build carries the typed settings contract (P7.S7). */
 export const SETTINGS_CAPABILITY = 'settings.overview';
-export const SETTINGS_ROUTE = '/catalog/settings';
 
 /** The checklist, in the order things have to work (Option B, PHASE7 §5.1). */
 const SECTIONS: { id: string; title: string; Component: FC<SectionProps> }[] = [

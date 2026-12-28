@@ -9,8 +9,7 @@ import type { ItemDto } from 'types/base/models/item-dto';
 import type { CardOptions } from 'types/cardOptions';
 import inputManager from 'scripts/inputManager';
 
-import { useQueueVisible } from '../hooks/useQueue';
-import { CardHoverGet } from '../integration/cardGetRelease';
+import { CardHoverGet, useCardQueue } from '../integration/cardGetRelease';
 import { openInFlightCardMenu } from '../integration/queueActions';
 import { cardRatingValue, isKnownScale } from '../constants/ratings';
 import { type Entry, FileState, type RetentionSummary } from '../types/entry';
@@ -101,7 +100,7 @@ const NativeEntryCard: FC<EntryCardProps & { nativeItem: ItemDto }> = ({ entry, 
  */
 export const useInFlightMenu = (entry: Entry | null | undefined, pending: boolean) => {
     const inFlight = !pending && (entry?.state === FileState.Grabbed || entry?.state === FileState.Downloading);
-    const offered = useQueueVisible(inFlight);
+    const offered = useCardQueue(inFlight);
     const [node, setNode] = useState<HTMLElement | null>(null);
     const onContextMenu = useCallback((event: MouseEvent<HTMLElement>) => {
         if (!offered) return;

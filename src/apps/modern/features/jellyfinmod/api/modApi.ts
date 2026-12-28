@@ -292,16 +292,6 @@ export const patchEpisode = async (api: Api, entryId: string, episodeId: string,
     return response.data;
 };
 
-/**
- * Administrator-only. Asks the next automation run to search this title, or one episode of it, and resets its
- * backoff (P6.M3). The target's monitoring is left as it is.
- */
-export const requestSearch = async (api: Api, entryId: string, episodeId?: string, options?: AxiosRequestConfig): Promise<void> => {
-    const path = api.basePath + BASE + '/Entries/' + encodeURIComponent(entryId)
-        + (episodeId ? '/Episodes/' + encodeURIComponent(episodeId) : '');
-    await api.axiosInstance.patch(path, { searchNow: true }, { ...options, headers: authorization(api) });
-};
-
 export const removeEntry = async (api: Api, id: string, options?: AxiosRequestConfig): Promise<void> => {
     await api.axiosInstance.delete(api.basePath + BASE + '/Entries/' + encodeURIComponent(id), { ...options, headers: authorization(api) });
 };
@@ -455,12 +445,6 @@ export const removeQueueRow = async (api: Api, id: string, request: RemoveQueueR
 export const retryImport = async (api: Api, id: string, options?: AxiosRequestConfig): Promise<ImportOperation> => {
     const response = await api.axiosInstance.post<ImportOperation>(api.basePath + BASE + '/Imports/' + encodeURIComponent(id) + '/Retry',
         undefined, { ...options, headers: authorization(api) });
-    return response.data;
-};
-
-export const getImport = async (api: Api, id: string, options?: AxiosRequestConfig): Promise<ImportOperation> => {
-    const response = await api.axiosInstance.get<ImportOperation>(api.basePath + BASE + '/Imports/' + encodeURIComponent(id),
-        { ...options, headers: authorization(api) });
     return response.data;
 };
 

@@ -51,7 +51,3 @@ export const pluginHealthQuery = (api: Api | undefined) => queryOptions({
  * on it, and without it a page drawn before the read answered had no cloud. A failed read forgets it.
  */
 export const usePluginHealthSummary = (api: Api | undefined, enabled = true) => useQuery({ ...pluginHealthQuery(api), enabled: !!api && enabled });
-
-/** Whether this server's plugin can search releases (administrators only). */
-export const useAcquisitionAvailable = (api: Api | undefined, enabled: boolean) =>
-    usePluginCapabilities(api, enabled).includes(RELEASES_CAPABILITY);

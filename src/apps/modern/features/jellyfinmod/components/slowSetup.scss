@@ -40,21 +40,3 @@
         text-decoration: underline;
     }
 }
-
-// The picker's checklist label after the name, at 85 %; its hit area is its text padded 0.3em above and below.
-.jfmod-sourceSlow {
-    margin-left: 0.6em;
-    padding: 0.3em 0;
-    font-size: 85%;
-    text-decoration: none;
-
-    &:hover {
-        text-decoration: underline;
-    }
-}
-
-// The TV's focused menu line is the primary fill with dark ink, on which amber would read at about 1.5:1: the label takes the
-// line's ink there, glyph included.
-.layout-tv .MuiModal-root .jfmod-sourceItem:focus .jfmod-sourceSlow {
-    color: inherit;
-}

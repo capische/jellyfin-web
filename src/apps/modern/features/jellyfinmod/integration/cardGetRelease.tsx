@@ -1,9 +1,7 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
-import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
-import { ItemFields } from '@jellyfin/sdk/lib/generated-client/models/item-fields';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import React, { type FC, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { type FC, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import layoutManager from 'components/layoutManager';
 
@@ -13,6 +11,7 @@ import { useApi } from 'hooks/useApi';
 import { getEntries, getEntry } from '../api/modApi';
 import { isEpisodeItem, sameItemId } from '../constants/versions';
 import { PACKS_CAPABILITY, RELEASES_CAPABILITY, usePluginCapabilities } from '../hooks/useAcquisition';
+import { useQueueVisible } from '../hooks/useQueue';
 import { FileState } from '../types/entry';
 import { homeStands, useHomeStands } from '../utils/homeStands';
 import { lastKnown } from '../utils/lastKnown';
@@ -223,41 +222,46 @@ const placeAll = (root: ParentNode, packs: boolean) => {
 };
 
 /**
- * The series and seasons Jellyfin holds no episode of, by normalised id (P1.FU23). A series' recursive count is only
- * filled with user data, and a season's series id can name another series item of the same show (automatic series
- * grouping), so series and seasons are read apart, each by its own count. Kept in this browser between starts; the
- * catalog's refresh on library changes (`queryClientEventHandler`) reads it again.
+ * What every card asks alike, read once by `CardGetRelease`: each card had ten query subscriptions of its own, which was most of what mounting a row
+ * cost (ip.43).
+ */
+interface CardFacts { noFile?: Set<string>; releases: boolean; packs: boolean; queue: boolean }
+let facts: CardFacts = { releases: false, packs: false, queue: false };
+const askers = new Set<() => void>();
+const tellCards = (now: CardFacts) => {
+    facts = now;
+    for (const told of askers) told();
+};
+const useCardFacts = () => useSyncExternalStore(told => {
+    askers.add(told);
+    return () => {
+        askers.delete(told);
+    };
+}, () => facts);
+/** Whether a card may offer the queue (`useQueueVisible`). */
+export const useCardQueue = (wanted: boolean) => useCardFacts().queue && wanted;
+
+/** One set for each answer, for every card that asks. */
+const sets = new WeakMap<string[], Set<string>>();
+const setOf = (ids: string[]) => {
+    const own = sets.get(ids) ?? new Set(ids);
+    sets.set(ids, own);
+    return own;
+};
+const NONE: string[] = [];
+
+/**
+ * The series, seasons and placeholder episodes and movies with no file, by normalised id (P1.FU23, P1.FU24), as the plugin answers them: read from
+ * Jellyfin here, they were three whole lists, 2.2 MB, after nearly every start (ip.43). Kept in this browser between starts; the catalog's
+ * refresh on library changes (`queryClientEventHandler`) reads it again.
  */
 const emptyFoldersQuery = (api: Api | undefined, userId: string | undefined, stands = homeStands()) => {
     const kept = lastKnown<string[]>(`jfmod-emptyFolders:${api?.basePath}:${userId}`);
     return queryOptions({
         queryKey: ['JellyfinMod', api?.basePath, userId, 'EmptyFolders'],
         queryFn: async ({ signal }) => {
-            const items = getLibraryApi(api!);
-            const common = { userId, recursive: true, enableImages: false, enableTotalRecordCount: false };
-            const [series, seasons, placeholders] = await Promise.all([
-                items.getItems({ ...common, includeItemTypes: [BaseItemKind.Series], fields: [ItemFields.RecursiveItemCount] }, { signal }),
-                items.getItems({ ...common, includeItemTypes: [BaseItemKind.Season], fields: [ItemFields.ChildCount], enableUserData: false },
-                    { signal }),
-                // Placeholder episodes and movies (P1.FU24, P1.FU26, P1.FU30) are items with no file: a season or series
-                // holding only them has nothing to play either, and their own cards none.
-                items.getItems({ ...common, includeItemTypes: [BaseItemKind.Episode, BaseItemKind.Movie], isPlaceHolder: true,
-                    enableUserData: false }, { signal })
-            ]);
-            const normal = (id: string | null | undefined) => (id ?? '').replace(/-/g, '').toLowerCase();
-            const stubs = placeholders.data.Items ?? [];
-            const stubsIn = new Map<string, number>();
-            for (const stub of stubs) {
-                for (const parent of [stub.SeasonId, stub.SeriesId]) {
-                    if (parent) stubsIn.set(normal(parent), (stubsIn.get(normal(parent)) ?? 0) + 1);
-                }
-            }
-            const onlyStubs = (id: string | null | undefined, count: number | null | undefined) => (count ?? 0) === (stubsIn.get(normal(id)) ?? 0);
-            const ids = [
-                ...(series.data.Items ?? []).filter(item => onlyStubs(item.Id, item.RecursiveItemCount)),
-                ...(seasons.data.Items ?? []).filter(item => onlyStubs(item.Id, item.ChildCount)),
-                ...stubs
-            ].map(item => normal(item.Id)).filter(Boolean);
+            const { data: { ids } } = await api!.axiosInstance.get<{ ids: string[] }>(api!.basePath + '/JellyfinMod/Items/WithoutFiles',
+                { signal, headers: { Authorization: api!.authorizationHeader } });
             kept.save(ids);
             return ids;
         },
@@ -322,7 +326,7 @@ const useEmptyMarks = (api: Api | undefined, userId: string | undefined) => {
     const ids = useQuery(emptyFoldersQuery(api, userId, useHomeStands())).data;
     useLayoutEffect(() => {
         if (!ids) return;
-        const empty = new Set(ids);
+        const empty = setOf(ids);
         markEmpty(document.body, empty);
         const observer = new MutationObserver(records => {
             for (const record of records) {
@@ -398,6 +402,9 @@ const CardGetRelease: FC = () => {
     const packs = capabilities.includes(PACKS_CAPABILITY);
     const userId = user?.Id;
     useEmptyMarks(api, userId);
+    const { ids: noFile } = useNoFileIds();
+    const queue = useQueueVisible();
+    useLayoutEffect(() => tellCards({ noFile, releases: enabled, packs, queue }), [noFile, enabled, packs, queue]);
 
     // A layout effect, so the icons already drawn are placed before the browser paints this commit.
     useLayoutEffect(() => {
@@ -429,6 +436,9 @@ const CardGetRelease: FC = () => {
             });
         });
 
+        // The TV has the menu's item alone: no overlay is hovered there.
+        if (layoutManager.tv) return () => unregister?.();
+
         // A card's answer is asked once per item, when the card is first hovered or focused; the icon is shown meanwhile. A card
         // drawn again for another item (its title's movie deleted and its placeholder in its place) is asked again, and a late
         // answer for the item it showed before is not applied.
@@ -443,7 +453,6 @@ const CardGetRelease: FC = () => {
             }).catch(() => undefined);
         };
         const reveal = (event: Event) => {
-            if (layoutManager.tv) return;
             const found = cardOf(event.target as Element | null);
             if (found) ask(found.card);
         };
@@ -501,13 +510,11 @@ export default CardGetRelease;
 /** The design-system card uses the same cached lookup and picker as the legacy overlay and More command. */
 export const useCardRelease = (itemId?: string | null, type?: string | null) => {
     const { api, user } = useApi();
-    const capabilities = usePluginCapabilities(api, !!user?.Policy?.IsAdministrator);
-    const packs = capabilities.includes(PACKS_CAPABILITY);
+    const { releases, packs } = useCardFacts();
     const key = itemId && type ? keyOf(itemId, type) : '';
     const [resolved, setResolved] = useState<{ key: string; target: CardTarget | null }>();
     const target = resolved?.key === key ? resolved.target : undefined;
-    const enabled = !!api && !!user?.Id && !!user?.Policy?.IsAdministrator && !!itemId && !!type
-        && capabilities.includes(RELEASES_CAPABILITY) && eligible(type, packs);
+    const enabled = releases && !!api && !!user?.Id && !!itemId && !!type && eligible(type, packs);
     const prepare = () => {
         if (!enabled || layoutManager.tv) return;
         void targetFor(api!, user!.Id!, itemId!, type!, packs).then(answer => {
@@ -531,18 +538,16 @@ export const useCardRelease = (itemId?: string | null, type?: string | null) => 
 export const useNoFileIds = () => {
     const { api, user } = useApi();
     const { data, isError } = useQuery(emptyFoldersQuery(api, user?.Id));
-    const ids = useMemo(() => (data ? new Set(data) : undefined), [data]);
-    return { ids, failed: !data && isError };
+    return { ids: data && setOf(data), failed: !data && isError };
 };
 
 /** The same outside React, from what is already read. */
 export const knownWithoutFile = (api: Api | undefined, userId: string | undefined, itemId: string) =>
-    !!queryClient.getQueryData<string[]>(emptyFoldersQuery(api, userId).queryKey)?.includes(itemId);
+    setOf(queryClient.getQueryData<string[]>(emptyFoldersQuery(api, userId).queryKey) ?? NONE).has(itemId);
 
 /** Whether the item has no file; `unknown` is the answer until the list is read (or when it cannot be). */
 export const useCardHasNoFile = (itemId?: string | null, unknown = false) => {
-    const { api, user } = useApi();
-    const { data: ids } = useQuery(emptyFoldersQuery(api, user?.Id));
-    if (!ids) return !!itemId && unknown;
-    return !!itemId && ids.includes(itemId.replace(/-/g, '').toLowerCase());
+    const { noFile } = useCardFacts();
+    if (!noFile) return !!itemId && unknown;
+    return !!itemId && noFile.has(itemId.replace(/-/g, '').toLowerCase());
 };

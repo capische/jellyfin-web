@@ -1,4 +1,4 @@
-import type { BaseItemDto, UserItemDataDto } from '@jellyfin/sdk/lib/generated-client';
+import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 import type { Api } from '@jellyfin/sdk/lib/api';
 import type { ApiClient } from 'jellyfin-apiclient';
 import layoutManager from 'components/layoutManager';
@@ -19,6 +19,7 @@ import { backdropBlur } from '../design/imageReveal';
 import { shownSource } from '../design/titleCommands';
 import { itemText } from '../design/titleModel';
 import { libraryChanges, onLibraryChange } from './libraryChanges';
+import { onUserDataWritten, withUserData, writeUserData } from './playedWrites';
 import { compactId, opensPath, opensTitle } from './titleOpening';
 
 /**
@@ -233,7 +234,8 @@ const readScreen = async (client: ApiClient, origin: HTMLElement, signal: AbortS
     const changes = libraryChanges();
     const over = () => signal.aborted || document.activeElement !== origin || ownerOf(client) !== asked || libraryChanges() !== changes;
     for (const [id, { path }] of titlesAround(origin)) {
-        if (readyTitles.has(id + path)) continue;
+        // Its item may have gone since, as the oldest kept one.
+        if (readyTitles.has(id + path) && keptTitle(client, id)) continue;
         await idle();
         if (over()) return;
         if (!keptTitle(client, id)) {
@@ -255,26 +257,9 @@ const readScreen = async (client: ApiClient, origin: HTMLElement, signal: AbortS
  */
 let watching = '';
 let unwatch: (() => void) | undefined;
-type Changed = Map<string, (own?: UserItemDataDto) => UserItemDataDto>;
-const withUserData = (item: BaseItemDto, changed: Changed) => {
-    const change = changed.get(compactId(item.Id));
-    return change ? { ...item, UserData: change(item.UserData) } : item;
-};
-/** Written into everything held of these titles: the kept ones, the series episodes and the episodes' files. This server's and this user's only. */
-const writeUserData = (api: Api, userId: string, changed: Changed) => {
+onUserDataWritten(changed => {
     for (const [id, entry] of kept) if (changed.has(id)) entry.item = withUserData(entry.item, changed);
-    const mine = ['JellyfinMod', api.basePath, userId];
-    const lists = ['SeriesEpisodes', 'CoveredEpisodeFiles'].flatMap(surface => queryClient.getQueryCache().findAll({ queryKey: [...mine, surface] }));
-    for (const query of lists) {
-        const episodes = query.state.data as BaseItemDto[] | undefined;
-        if (episodes?.some(episode => changed.has(compactId(episode.Id)))) queryClient.setQueryData(query.queryKey, episodes.map(episode => withUserData(episode, changed)));
-    }
-    for (const query of queryClient.getQueryCache().findAll({ queryKey: [...mine, 'EpisodeItem'],
-        predicate: candidate => changed.has(compactId(String(candidate.queryKey[4]))) })) {
-        const episode = query.state.data as BaseItemDto | undefined;
-        if (episode) queryClient.setQueryData(query.queryKey, withUserData(episode, changed));
-    }
-};
+});
 function watchChanges(client: ApiClient) {
     if (watching === owner) return;
     unwatch?.();
@@ -285,25 +270,6 @@ function watchChanges(client: ApiClient) {
         writeUserData(api, client.getCurrentUserId(), new Map((Data?.UserDataList ?? []).map(userData => [compactId(userData.ItemId), () => userData])));
     });
 }
-
-/**
- * Where playback stopped, before the server has it: Back shows Home, and the title's page, with that position in the first frame (ip.37). The
- * server's own answer comes after it and is what stays. Returns whether there was a position to write.
- */
-export const writePlayed = (api: Api, userId: string, item?: { Id?: string | null; RunTimeTicks?: number | null } | null, ticks?: number | null) => {
-    if (!item?.Id || !item.RunTimeTicks || !ticks) return false;
-    const id = compactId(item.Id);
-    const changed: Changed = new Map([[id, before => ({ ...before, PlaybackPositionTicks: ticks, PlayedPercentage: 100 * ticks / item.RunTimeTicks!,
-        LastPlayedDate: new Date().toISOString() } as UserItemDataDto)]]);
-    writeUserData(api, userId, changed);
-    // The row is newest first.
-    for (const query of queryClient.getQueryCache().findAll({ queryKey: ['JellyfinMod', api.basePath, userId, 'ContinueWatching', 'Server'] })) {
-        const row = query.state.data as BaseItemDto[] | undefined;
-        const played = row?.find(entry => compactId(entry.Id) === id);
-        if (row && played) queryClient.setQueryData(query.queryKey, [withUserData(played, changed), ...row.filter(entry => entry !== played)]);
-    }
-    return true;
-};
 
 let selected: string | null = null;
 /** Reads the selected title ahead, once its card has rested. */

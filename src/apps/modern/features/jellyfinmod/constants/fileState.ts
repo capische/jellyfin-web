@@ -8,12 +8,6 @@ import { type EntryEpisode, FileState, type RetentionSummary } from '../types/en
 /** True when the entry has a playable file. */
 export const hasFile = (state: FileState): boolean => state === FileState.OnDisk;
 
-/** True when something is happening but there is nothing to play yet. */
-export const isInFlight = (state: FileState): boolean =>
-    state === FileState.Searching
-    || state === FileState.Grabbed
-    || state === FileState.Downloading;
-
 /** Short label for the mark's tooltip and for the filter menu. */
 export const FILE_STATE_LABEL: Record<FileState, string> = {
     [FileState.None]: 'Not downloaded',

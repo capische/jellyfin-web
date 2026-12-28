@@ -1,4 +1,3 @@
-import { Events as HlsEvents, ErrorTypes as HlsErrorTypes } from 'hls.js/dist/hls.js';
 
 import appSettings from '../scripts/settings/appSettings';
 import browser from '../scripts/browser';
@@ -244,6 +243,8 @@ export function destroyFlvPlayer(instance) {
 }
 
 export function bindEventsToHlsPlayer(instance, hls, elem, onErrorFn, resolve, reject) {
+    // From the player itself, which its plugin loads when it is needed: imported here, all of hls.js was read at every start (JellyfinMod ip.43).
+    const { Events: HlsEvents, ErrorTypes: HlsErrorTypes } = hls.constructor;
     hls.on(HlsEvents.MANIFEST_PARSED, function () {
         playWithPromise(elem, onErrorFn).then(resolve, function () {
             if (reject) {

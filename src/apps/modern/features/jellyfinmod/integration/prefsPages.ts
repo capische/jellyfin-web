@@ -15,7 +15,6 @@ export const paintPreferencesPages = () => {
             if (!view.isConnected) dispose();
         });
     });
-    removed.observe(document.body, { childList: true, subtree: true });
     const onShow = (event: Event) => {
         const view = event.target;
         if (!(view instanceof HTMLElement) || !view.matches(PAGES) || view.querySelector(':scope > .jfmod-dsPrefsHost')) return;
@@ -26,12 +25,14 @@ export const paintPreferencesPages = () => {
         const unmount = renderComponent(PrefsPage, { view }, host);
         const hide = () => {
             pages.delete(view);
+            if (!pages.size) removed.disconnect();
             view.removeEventListener('viewdestroy', hide);
             unmount();
             host.remove();
             view.classList.remove('jfmod-dsPrefs', 'jfmod-dsPage');
         };
         pages.set(view, hide);
+        removed.observe(document.body, { childList: true, subtree: true });
         view.addEventListener('viewdestroy', hide);
     };
     document.addEventListener('viewshow', onShow);

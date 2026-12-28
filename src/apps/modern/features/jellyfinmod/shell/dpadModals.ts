@@ -43,7 +43,7 @@ import './dpadModals.scss';
  * today, the settings area and the wizard next — installed once, with no change to upstream components.
  */
 
-const OPEN_MODAL_SELECTOR = '.MuiModal-root:not(.MuiModal-hidden):not([aria-hidden="true"])';
+const OPEN_MODAL_SELECTOR = ':scope > .MuiModal-root:not(.MuiModal-hidden):not([aria-hidden="true"])';
 
 /** What a remote can land on inside a pop-up. Tab-order-only attributes do not matter: MUI's roving lists use -1. */
 const NAVIGABLE_SELECTOR = [
@@ -82,7 +82,7 @@ let closing = false;
 
 /** The pop-up in front: MUI renders each modal as a body child, the most recent last. */
 export const getTopModal = (): HTMLElement | null => {
-    const modals = document.querySelectorAll<HTMLElement>(OPEN_MODAL_SELECTOR);
+    const modals = document.body.querySelectorAll<HTMLElement>(OPEN_MODAL_SELECTOR);
     return modals.length ? modals[modals.length - 1] : null;
 };
 

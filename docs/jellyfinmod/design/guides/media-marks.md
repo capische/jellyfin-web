@@ -38,8 +38,7 @@ on the detail page's dropdowns 2026-10-17 ("are you using the same logos/icons a
 Built on `next-release`. Records: [release picker note](../release-picker-design.md), [Video row note](../video-row-file-size.md),
 [UX.md §9 and §11.2](../../UX.md). Code: `components/ReleaseRowParts.tsx` (`MediaMarks`, `chipMark`),
 `components/releasePicker.scss` (`.jfmod-releaseMark*`, `.jfmod-releaseTag*`, `.jfmod-releaseJoin`,
-`.jfmod-releaseDivider`), SVGs in `assets/media-marks/` (`dolby-dd.svg`, `dolby-ddplus.svg`, `dolby-half.svg`,
-`dts-family.svg`). **Role marks** for a track's role (the track rows redesign, user's picks 2026-10-29, decisions D61–D63,
+`.jfmod-releaseDivider`), drawn inline. **Role marks** for a track's role (the track rows redesign, user's picks 2026-10-29, decisions D61–D63,
 D79, D80 in workspace `reviews/overnight-2026-10-28/DECISIONS.md`): **built 2026-10-29, gate 1, awaiting the user's approval**;
 code `constants/tracks.ts` (`trackRole`), `components/TrackDropdown.tsx` (`RoleMark`), `components/fileChooser.scss`
 (`.jfmod-trackRoles`, `.jfmod-trackRole`, `--glyph`). **Marks dropped whole on the phone** (user, 2026-11-01: "Phone Video

@@ -21,7 +21,12 @@ export const useChromeScope = (enabled: boolean, art: boolean, player: boolean) 
             });
         };
         markCurrent();
-        const observer = new MutationObserver(markCurrent);
+        // Only what a menu brings or changes: every element added anywhere asked the whole page for menus (ip.43).
+        const ofMenu = ({ target, addedNodes }: MutationRecord) => !!(target as Element).closest('.MuiPopover-root')
+            || Array.from(addedNodes).some(node => node instanceof Element && !!node.querySelector('.MuiMenuItem-root'));
+        const observer = new MutationObserver(records => {
+            if (records.some(ofMenu)) markCurrent();
+        });
         observer.observe(document.body, { childList: true, subtree: true });
         return () => {
             observer.disconnect();

@@ -71,6 +71,10 @@ const PRIVATE_ANSWER = Object.assign(new Error('queue_admin_only'), { response: 
  */
 const synced = new Set<string>();
 
+/** The queue on screen is what the plugin last pushed or answered: there is nothing newer to ask for (ip.43). */
+export const queueIsCurrent = (api: Api | undefined, userId: string | undefined) =>
+    socketOpen(api) && synced.has(JSON.stringify(['JellyfinMod', api?.basePath, userId, 'Queue']));
+
 /** The rows of a pushed queue, or null for a value that is not one (an invalidation, a newer plugin's word): that is read again. */
 const pushedRows = (pushed: string): QueueList | null => {
     try {

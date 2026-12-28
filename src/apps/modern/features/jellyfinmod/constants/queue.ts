@@ -10,9 +10,6 @@ export const QUEUE_CAPABILITY = 'queue';
 
 export const QUEUE_ROUTE = '/catalog/queue';
 
-/** The Health capability a plugin build advertises when it runs scheduled searches (P6.M3). */
-export const AUTOMATION_CAPABILITY = 'automation';
-
 /** The Health capability of a plugin that pushes the queue over Jellyfin's socket (P5.FU12). */
 export const QUEUE_PUSH_CAPABILITY = 'queue.push';
 

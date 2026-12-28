@@ -13,7 +13,7 @@ import Events from 'utils/events';
 
 import { invalidateCatalog } from './invalidateCatalog';
 import { libraryChanged } from './libraryChanges';
-import { writePlayed } from './titlePreload';
+import { writePlayed } from './playedWrites';
 import { useEntryFallbackPoll } from '../hooks/useEntryFallbackPoll';
 import { useQueuePush } from '../hooks/useQueue';
 import type { QueueList } from '../types/queue';

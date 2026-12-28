@@ -20,7 +20,6 @@ import DownloadMarks from '../integration/downloadMarks';
 import JellyfinModQueryClientEventHandler from '../integration/queryClientEventHandler';
 import WatchedHint from '../integration/watchedHint';
 import { watchOpenings } from '../integration/openingLog';
-import { watchAfterPlayback } from '../integration/playbackLog';
 import { watchRowScrolling } from '../integration/scrollLog';
 import { fillHome } from '../utils/homeReads';
 import { watchHomeStands } from '../utils/homeStands';
@@ -44,7 +43,6 @@ installDpadModals();
 // Diagnostics: the times of slow openings (ip.9) and of row scrolling (ip.16) on the TV go to the server's log folder.
 watchOpenings();
 watchRowScrolling();
-watchAfterPlayback();
 watchHomeStands();
 // The first screen's answer, asked by the app's first script (ip.23), goes where Home's readers look.
 fillHome();

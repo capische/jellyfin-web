@@ -14,9 +14,6 @@ import { Select } from '../design/Controls';
 import RatingIcon from '../components/RatingIcon';
 import '../components/ratings.scss';
 
-/** The route the user menu and the TV's Home link open (Phase 9, plan decision 8). */
-export const RATINGS_PREFERENCES_ROUTE = '/catalog/preferences';
-
 /**
  * Ratings display, for every signed-in user (P9.R6, R7): which sources the detail page shows and in which order, and the
  * one source a card may show (off by default). Source scard/srow2, switches and fields supply the markup; focusable controls

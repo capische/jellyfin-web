@@ -1080,7 +1080,9 @@ export const useDpad = (root: React.RefObject<HTMLDivElement>, on: boolean, tv: 
             const row = element.closest<HTMLElement>('.actbar, .gpk');
             const items = Array.from(row?.querySelectorAll<HTMLElement>(row.matches('.actbar') ? 'button.focusable' : '.seg.focusable') ?? [])
                 .filter(item => item.offsetParent !== null && !item.matches(':disabled, .off, [inert] *'))
-                .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+                .map(item => ({ item, left: item.getBoundingClientRect().left }))
+                .sort((a, b) => a.left - b.left)
+                .map(({ item }) => item);
             const at = items.findIndex(item => item === element || item.contains(element));
             return at < 0 ? null : items[Math.max(0, Math.min(items.length - 1, at + step))];
         };

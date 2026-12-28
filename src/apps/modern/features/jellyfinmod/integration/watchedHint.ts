@@ -44,7 +44,8 @@ const WatchedHint: FC = () => {
     const userId = user?.Id;
 
     useEffect(() => {
-        if (!api || !userId) return;
+        // A pointer's hint: the remote has none.
+        if (!api || !userId || layoutManager.tv) return;
         /** An item's last played date (null: none); absent while not read. */
         const dates = new Map<string, UserItemDataDto | null>();
         const asking = new Set<string>();

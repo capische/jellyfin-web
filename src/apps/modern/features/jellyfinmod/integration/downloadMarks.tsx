@@ -11,7 +11,7 @@ import { useApi } from 'hooks/useApi';
 import { type EntryDetail, getEntries, GRAB_EVENT } from '../api/modApi';
 import { entryDetailQuery } from '../hooks/useEntries';
 import { aggregateProgress, asNewVersion, batchProgress, describeDownload, downloadProgress, type DownloadProgress, isUnderWay } from '../constants/queue';
-import { batchEpisodes, currentRowFor, finishedRow, packEpisodeView, packHolds, useQueue, useQueueCapability } from '../hooks/useQueue';
+import { batchEpisodes, currentRowFor, finishedRow, packEpisodeView, packHolds, queueIsCurrent, useQueue, useQueueCapability } from '../hooks/useQueue';
 import { useHomeStands } from '../utils/homeStands';
 import type { QueueRow } from '../types/queue';
 
@@ -51,6 +51,22 @@ const STAMPS = ['data-jfmod-entry-id', 'data-jfmod-episode-id', 'data-jfmod-seas
 /** A mutation that adds a card, a row or a mark, or stamps a card or row with its entry. */
 const isUrgent = (record: MutationRecord) => (record.type === 'attributes' ? true : Array.from(record.addedNodes)
     .some(node => node instanceof Element && (node.matches(URGENT) || !!node.querySelector(URGENT))));
+
+/** The cards and rows those change: added themselves, in what was added, or around it (a mark). */
+const changedIn = (records: MutationRecord[]) => {
+    const found = new Set<HTMLElement>();
+    for (const { type, target, addedNodes } of records) {
+        for (const node of type === 'attributes' ? [target] : addedNodes) {
+            if (!(node instanceof Element)) continue;
+            const own = node.closest<HTMLElement>(TARGETS);
+            if (own) found.add(own);
+            node.querySelectorAll<HTMLElement>(TARGETS).forEach(element => {
+                found.add(element);
+            });
+        }
+    }
+    return found;
+};
 
 const normalId = (id: string | null | undefined) => (id ?? '').replace(/-/g, '').toLowerCase();
 
@@ -722,6 +738,7 @@ const DownloadMarks: FC = () => {
         if (!readable) return;
         let cap: number | undefined;
         const onPage = () => {
+            if (queueIsCurrent(api, user?.Id)) return;
             readingSince.current = Date.now();
             document.documentElement.classList.add(READING_CLASS);
             if (!stands) return;
@@ -741,7 +758,7 @@ const DownloadMarks: FC = () => {
             window.clearTimeout(cap);
             endReading();
         };
-    }, [readable, refetch, stands]);
+    }, [api, user?.Id, readable, refetch, stands]);
 
     useEffect(() => {
         let timer: number | undefined;
@@ -777,28 +794,32 @@ const DownloadMarks: FC = () => {
         // 150 ms, except that a new card, row or mark is drawn on at once, before it is painted, so its first frame never shows
         // Not Downloaded for something on its way (P4.FU10). The pass's own changes are dropped from the record.
         const observer = new MutationObserver(records => {
-            if (records.some(isUrgent)) {
-                window.clearTimeout(timer);
-                pass();
+            const urgent = records.filter(isUrgent);
+            if (urgent.length) {
+                pass(changedIn(urgent));
             } else if (timer === undefined) {
-                timer = window.setTimeout(pass, 150);
+                timer = window.setTimeout(() => {
+                    timer = undefined;
+                    pass();
+                }, 150);
             }
         });
-        function pass() {
-            timer = undefined;
+        // `only`: the cards and rows just added; else every one, whose number says whether any is shown.
+        function pass(only?: Iterable<HTMLElement>) {
             let shown = 0;
             const unplaced: string[] = [];
             const context: PassContext = { index, placements, carried: carried.current, now: Date.now(), idle: relevant.length === 0, unplaced, detailOf, readDetail };
-            document.querySelectorAll<HTMLElement>(TARGETS).forEach(element => {
+            for (const element of only ?? document.querySelectorAll<HTMLElement>(TARGETS)) {
                 if (markElement(element, context) && !element.closest('.hide')) shown++;
-            });
+            }
             observer.takeRecords();
-            setWatching(shown > 0);
+            if (shown || !only) setWatching(shown > 0);
             place(unplaced);
             if (read) endReading();
         }
-        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: STAMPS });
         pass();
+        // Seeding copies alone draw nothing: once the marks are off there is nothing to watch for, and that is most of the time (ip.43).
+        if (relevant.length || carried.current.size) observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: STAMPS });
         return () => {
             observer.disconnect();
             if (timer !== undefined) window.clearTimeout(timer);

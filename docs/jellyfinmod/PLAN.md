@@ -3665,6 +3665,23 @@ fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run:
 - **The Trakt line** is gone from the title pages, with its request (the user: "remove it, I don't care about it"). Settings, Trakt keeps the activity list.
 - **Checked**: Chrome filmed at 1x, 4x, 12x and 20x (first frame whole, stills one frame later); Back from the player, with the reports refused, shows the new position, the title first in its row and in the hero, where ip.36 showed the old one; Home reads about 20 titles in its first 6 s, none during quick presses; matrix TV 1920 and 1280, light, computer, phone, Chrome TV and computer. Not run: the G2, tablet, Codex review.
 
+**ip.43, the review by Astra and Fable, web part, 2026-12-27: built (not accepted).** The user: "can you review the code for performance changes
+related to JS and also if there is any bloating? Use Astra and Fable", then "Go fix all of them, deploy to prod and rebase staging". Reports: workspace
+`reviews/perf-1227/`. The server's part is the plugin's.
+
+- **Start.** hls.js (621 KB) comes with the player only (`htmlMediaHelper.js`); the title page, the episode row and the release picker are out of the
+  start again (`integration/playedWrites.ts` apart from `titlePreload.ts`). The start's scripts: 3.97 → 2.89 MB, 19 files → 16. Home at 8x: 2.9 to 3.3 s →
+  2.5 to 2.9 s. OK pressed as Home appears opens as fast as before.
+- **After the start.** The items with no file are the plugin's one answer (`GET /JellyfinMod/Items/WithoutFiles`, about 100 KB) and no longer three
+  whole lists read from Jellyfin (2.2 MB, 0.55 s on the Pi).
+- **Cards.** One subscription for what all cards ask alike (`useCardFacts`), not one per question and card; a card is not drawn twice as it mounts.
+- **Watchers.** Download marks look at the cards that changed, and at none while only seeding copies are in the queue; the menus' tick, the hover icon, the watched
+  hint and the Preferences painter watch only where they are of use; no queue read at a page change while the socket keeps it current; pop-ups are looked for among `body`'s children.
+- **Gone.** The benchmark after each video (its question is answered: ip.38 worked), 8 files and 9 exports nothing used.
+
+Measured and left: compression is on already (brotli, 2.58 → 0.94 MB); Calendar's data is 4 KB of Home's answer; copying the query cache is 4 to 7 ms of an opening at 12x,
+and its writer guards against lost data. Tried and taken out: loading Home's code with the start, which upstream's header must come before.
+
 **ip.42, upstream's old controls are found by the browser, 2026-12-27: built (not accepted).** The user: "Go fix the old compatibility library in
 prod and deploy it". `webcomponents.js` walked every element added to or taken from the page, in script, to find upstream's `emby-…` controls, and
 the whole document at each one registered later. `utils/quickElements.ts` puts one selector in its place; the polyfill's own code still makes,

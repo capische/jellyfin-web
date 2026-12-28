@@ -16,7 +16,8 @@ interface Shown {
  */
 export const useShownUserData = (id: string | null | undefined, played?: boolean, favorite?: boolean) => {
     const [shown, setShown] = useState<Shown>({ id, values: {} });
-    useEffect(() => setShown({ id, values: {} }), [id, played, favorite]);
+    // Nothing of its own to drop, as when a card has just been drawn: it is not drawn again.
+    useEffect(() => setShown(current => (current.id === id && !Object.keys(current.values).length ? current : { id, values: {} })), [id, played, favorite]);
     const own = shown.id === id ? shown.values : {};
     return {
         played: own.played ?? !!played,
