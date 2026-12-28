@@ -3676,7 +3676,7 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 
 **ip.49 (2026-12-28), built, not accepted:** the computer's Queue page has its disk in the right half; posters are asked for at 320, 480 or 640 wide, which the plugin prepares ahead for movies, series, seasons and the first eight of a title's cast (`utils/preparedSizes.ts`; `components/cardbuilder/utils/url.ts` is a new line of the upstream patch surface).
 
-**ip.50 (2026-12-28), built, not accepted:** the Codex Astra review of ip.48 (workspace `reviews/ip48/astra.md`: six P1, three P2, one P3), all fixed: Remove Watched Episodes is held to by the plugin right before each file goes, and a torrent whose files another torrent uses is never deleted with its data. The sign-in page shows the logo.
+**ip.50 (2026-12-28), built, not accepted:** the Codex Astra review of ip.48 (workspace `reviews/ip48/astra.md`: six P1, three P2, one P3), all fixed: Remove Watched Episodes is held to by the plugin right before each file goes, and a torrent whose files another torrent uses is never deleted with its data. The check of those fixes (`reviews/ip48/astra-fixes.md`: five P1, five P2) is fixed too: the confirmation names the episode, a request must say whether only watched files go, a place in a file of several episodes counts for each of them, links and unreadable files of another torrent count as shared, and the watched part never ends a torrent. The sign-in page shows the logo.
 
 **ip.45, title pages without Jellyfin's hidden page, 2026-12-27: built (not accepted).** The user, on ip.44's report: "just replace it in one go everywhere, go
 ahead". A movie's, a series', a season's and an episode's page is built from the item and the plugin's answers on every layout. Upstream's

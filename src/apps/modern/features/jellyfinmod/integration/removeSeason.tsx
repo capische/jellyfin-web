@@ -5,8 +5,12 @@ import { Button, DialogContent } from '../design/Controls';
 import type { DiskSpaceFile, DiskSpaceTitle } from '../types/diskSpace';
 import { askCard } from './askCard';
 
-/** How many episodes these files are: one can have several versions. */
-const codesOf = (files: DiskSpaceFile[]) => new Set(files.map(file => file.episode));
+/** The episodes in these files: one can have several versions, and a file can hold several. */
+const codesOf = (files: DiskSpaceFile[]) => new Set(files.flatMap(({ episode, lastEpisode }) => {
+    const [, season, first] = /^(.*E)(\d+)$/.exec(episode ?? '') ?? [];
+    const more = first && lastEpisode ? Math.max(0, lastEpisode - Number(first)) : 0;
+    return [episode, ...Array.from({ length: more }, (_, index) => season + String(Number(first) + index + 1).padStart(2, '0'))];
+}));
 const episodes = (count: number, kind = '') => `${count} ${kind}${count === 1 ? 'Episode' : 'Episodes'}`;
 
 /** What becomes of the copy in the download folder: a torrent that goes too, before its goal, or a copy that stays. */

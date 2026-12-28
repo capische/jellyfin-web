@@ -16,6 +16,8 @@ export interface DiskSpaceFile {
     confirm: string;
     /** `S01E02`; null for a movie. */
     episode: string | null;
+    /** The number of the last episode in a file that holds several, as 5 for S01E04-E05. */
+    lastEpisode: number | null;
     sizeBytes: number;
     /** The file has another hardlink, so removing it here frees nothing unless its torrent goes with it. */
     linked: boolean;

@@ -54,11 +54,11 @@ part asks with an answer on each full-width button (`integration/removeSeason.ts
 (the user, 2026-12-28: "move the hint inside red button"), in as few words as it takes: *Keeps the other 2 · Not all watched by Anna*, *Deletes the whole torrent,
 seeding goal not met*, *The copy in the download folder stays*, *Keeps 1 pinned*. Over them only the title with its size and *Files are deleted for good.
 An episode with no file left stays in the library, not monitored.* Counts are of episodes, not of files. The amounts are what the disk gets back. The part is the plugin's (`watched` of
-`GET /DiskSpace/Titles`): not kept, watched by the user who asks, with nobody in the middle of it, and judged as its own removal. **The plugin holds the delete to it**
+`GET /DiskSpace/Titles`): not kept, watched by the user who asks, with nobody in the middle of it, and as its own removal. **The plugin holds the delete to it**
 (`watchedOnly`; Codex Astra review of ip.48, ip.50): each file is asked again right before it goes (`RetentionLiveCheck.IsWatchedAsync`), counting every copy of the
-episode on any disk and everybody's place in it. A file that holds several episodes, or is not known to be that episode, is never in the part. Its torrent goes only when every
-video in it is among the files. No torrent is deleted with its data while another one in the client uses the same files. A part of a pack
-that still seeds frees nothing: it is not offered, and the question says why. Every other row asks as before.
+episode on any disk and everybody's place in it. A file that holds several episodes, or is not known to be that episode, is never in the part. It leaves every torrent
+alone, since what else is in one nobody was asked about: a part that still seeds frees nothing, so it is not offered, and the question says why. *Remove All* still ends
+its torrents, but never one whose files another torrent in the client uses, which the list says beforehand. A file of several episodes counts as each of them (`lastEpisode`). Every other row asks as before.
 
 ## The Free Up Space page
 

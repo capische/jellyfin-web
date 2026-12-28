@@ -71,6 +71,23 @@ const withRows = (list: DiskSpaceTitles, fresh: DiskSpaceTitle[]): DiskSpaceTitl
 
 const GONE_NOW = 'It is not on this disk any more. The list was read before it went.';
 
+/** A row that is not there any more, whoever removed it, offers nothing; one that is there again offers what it holds now. */
+const withGone = (outcomes: Record<string, Outcome>, items: DiskSpaceTitle[], fresh: DiskSpaceTitle[]) => {
+    const there = new Set(fresh.map(keyOf));
+    const next = { ...outcomes };
+    for (const item of items) {
+        const key = keyOf(item);
+        const known = next[key] ?? NOTHING;
+        const gone = new Set(known.gone.map(({ file }) => file.bindingId));
+        if (there.has(key)) {
+            if (known.stopped === GONE_NOW) next[key] = { ...known, stopped: undefined, stale: undefined };
+        } else if (removable(item).some(file => !gone.has(file.bindingId))) {
+            next[key] = { ...known, stopped: GONE_NOW, stale: true };
+        }
+    }
+    return next;
+};
+
 /** The row after its torrent turned out not to be deletable, which the list cannot always tell: the next press leaves it alone. */
 const withoutEnding = (title: DiskSpaceTitle): DiskSpaceTitle => ({
     ...title, files: title.files.map(file => (file.seeding === 'ends' ? { ...file, seeding: 'stays' as const } : file)),
@@ -380,12 +397,11 @@ const FreeUpSpacePage: FC = () => {
             if (!now?.disk.downloads) return;
             const fresh = outcome.stopped === refusedWords('seeding_copy_stays') ? now.items.map(item => (keyOf(item) === key ? withoutEnding(item) : item)) : now.items;
             setList(current => current && withRows(current, fresh));
-            const whole = all.length === outcome.gone.length - before.gone.length;
-            if (!whole && !fresh.some(item => keyOf(item) === key)) report({ ...outcome, stopped: GONE_NOW, stale: true });
+            setOutcomes(current => withGone(current, list?.items ?? [], fresh));
         }).catch(() => undefined).finally(() => {
             pending.current = false;
         });
-    }, [api, outcomes]);
+    }, [api, list, outcomes]);
     const back = useCallback(() => {
         if (api && goal) {
             openReleasePickerForEntry(api, goal.entryId, { episodeId: goal.episodeId, seasonNumber: goal.seasonNumber, intent: goal.intent })
