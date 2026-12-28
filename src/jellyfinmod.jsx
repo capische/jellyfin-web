@@ -111,6 +111,10 @@ build: ${__JF_BUILD_VERSION__}`);
     // Initialize automatic (default) cast target
     initializeAutoCast();
 
+    // Asked for together with the dictionary, not each after the one before; the plugins are made below, once there is one (ip.44).
+    const fonts = loadFonts();
+    fetchPlugins();
+
     // Load the translation dictionary
     await loadCoreDictionary();
     // Update localization on user changes
@@ -126,7 +130,7 @@ build: ${__JF_BUILD_VERSION__}`);
     });
 
     // Load the font styles
-    await loadFonts();
+    await fonts;
 
     // Load iOS specific styles
     if (browser.iOS) {
@@ -183,10 +187,8 @@ async function loadFonts() {
     }
 }
 
-async function loadPlugins() {
-    console.groupCollapsed('loading installed plugins');
-    console.dir(pluginManager);
-
+/** The web config's plugins this device can use. */
+async function supportedPlugins() {
     let list = await getPlugins();
     if (!appHost.supports(AppFeature.RemoteControl)) {
         // Disable remote player plugins if not supported
@@ -196,6 +198,23 @@ async function loadPlugins() {
         // Disable chromecast player in unsupported browsers
         list = list.filter(plugin => !plugin.startsWith('chromecastPlayer'));
     }
+    return list;
+}
+
+/** Their code only; one that fails is asked for again, and reported, by `loadPlugins`. */
+function fetchPlugins() {
+    supportedPlugins()
+        .then(list => list.forEach(plugin => {
+            import(/* webpackChunkName: "[request]" */ `./plugins/${plugin}`).catch(() => undefined);
+        }))
+        .catch(() => undefined);
+}
+
+async function loadPlugins() {
+    console.groupCollapsed('loading installed plugins');
+    console.dir(pluginManager);
+
+    let list = await supportedPlugins();
 
     // add any native plugins
     if (window.NativeShell) {
