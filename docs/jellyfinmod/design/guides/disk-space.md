@@ -16,6 +16,7 @@ Approved by the user 2026-12-28 (workspace `reviews/disk-space/next`); ip.49, bu
 its messages, and the disk (`DiskPanel`) on paper, padding B by Bφ¹, corners Bφ⁻¹: **196 GB free** at Bφ¹ / 600 with **Free Up Space** at the line's end, a bar
 Bφ⁻¹ high whose paler end (38.2 %) is what the queue will still fill, then **3.74 TB** used of 3.94 TB and 33.4 GB to download at Bφ^-0.5. The TV, the
 tablet and the phone keep the line below.
+The rows under it (computer): column names, figures and second lines are Bφ^-0.5, from Bφ⁻¹ (ip.50; the user, 2026-12-28: "we can use bigger fonts over here").
 
 ## The Queue's disk line
 

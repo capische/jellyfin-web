@@ -1034,7 +1034,7 @@
     }
 
     .qhead span {
-        font-size: var(--jfmod-s-1);
+        font-size: calc(var(--jfmod-s0) * 0.7861513778);
         letter-spacing: var(--jfmod-s-7);
     }
 
@@ -1057,7 +1057,7 @@
     .qsub,
     .q-t .b {
         margin-top: 0;
-        font-size: var(--jfmod-s-1);
+        font-size: calc(var(--jfmod-s0) * 0.7861513778);
         line-height: 1.618;
     }
 
@@ -1073,14 +1073,14 @@
 
     .q-p .n {
         margin-top: var(--jfmod-s-2);
-        font-size: var(--jfmod-s-1);
+        font-size: calc(var(--jfmod-s0) * 0.7861513778);
         line-height: 1.618;
     }
 
     .q-n {
         width: var(--jfmod-s3);
         margin-right: var(--jfmod-s0);
-        font-size: var(--jfmod-s-1);
+        font-size: calc(var(--jfmod-s0) * 0.7861513778);
         line-height: 1.618;
     }
 
