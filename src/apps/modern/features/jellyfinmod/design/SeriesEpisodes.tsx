@@ -616,7 +616,10 @@ export const useSeriesEpisodes = (page?: BaseItemDto, browse?: BrowseSeason, pat
         }
         // The file's own read failing is a failed start too (the start itself reports its own, `withPlaybackStart`).
         const stands = pressedOn(episode);
-        void source.then(playing => stands() && playbackManager.play({ ids: [itemId], serverId,
+        // The episode's own whole item, which its guest stars were read from: the player need not ask for it again (ip.44).
+        const read = queryClient.getQueryState<BaseItemDto>(episodeItemQuery(api, userId, itemId).queryKey);
+        const whole = read?.data && !read.isInvalidated ? read.data : undefined;
+        void source.then(playing => stands() && playbackManager.play({ ...(whole ? { items: [whole] } : { ids: [itemId] }), serverId,
             startPositionTicks: !fromStart && partWay(playPercent(playing)) ? playing.UserData?.PlaybackPositionTicks ?? 0 : undefined,
             mediaSourceId: sourceId, audioStreamIndex: own?.audio, subtitleStreamIndex: own?.subtitle }), error => {
             if (stands()) reportPlaybackFailure(error);
