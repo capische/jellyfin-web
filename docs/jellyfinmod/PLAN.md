@@ -3665,6 +3665,29 @@ fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run:
 - **The Trakt line** is gone from the title pages, with its request (the user: "remove it, I don't care about it"). Settings, Trakt keeps the activity list.
 - **Checked**: Chrome filmed at 1x, 4x, 12x and 20x (first frame whole, stills one frame later); Back from the player, with the reports refused, shows the new position, the title first in its row and in the hero, where ip.36 showed the old one; Home reads about 20 titles in its first 6 s, none during quick presses; matrix TV 1920 and 1280, light, computer, phone, Chrome TV and computer. Not run: the G2, tablet, Codex review.
 
+**ip.45, title pages without Jellyfin's hidden page, 2026-12-27: built (not accepted).** The user, on ip.44's report: "just replace it in one go everywhere, go
+ahead". A movie's, a series', a season's and an episode's page is built from the item and the plugin's answers on every layout. Upstream's
+`itemDetails/index.js` and its template neither run nor are in the document for these four; people, collections, music, books, Live TV and the rest keep them, and so
+do the plugin's own entry and TMDB pages. Nothing looks or works differently; the gain is speed.
+
+- **The way.** Today's behaviour was recorded first (what each page paints, asks the server and sends the player: 23 titles, TV, computer, phone, tablet, an
+  administrator and a plain user) and each step compared with it.
+- **State.** The chosen file and tracks, the plugin's commands and the retention mark are one small state per page (`integration/titleState.ts`), not upstream's
+  hidden selects and buttons.
+- **Head and rows.** `itemModel` (`design/titleModel.ts`) for the words; `design/TitleRows.tsx` for the rows, by upstream's rules and requests, after the page stands
+  and between two keys, the cast first; `design/SeasonList.tsx` for the older season page's list on the phone and a touch tablet.
+- **Dispatch** (`routes/DetailsPage.tsx`). The type comes from the pressed card or an earlier visit, else from the page's own read of the item. A view keeps its kind for life.
+- **Gone.** The re-reading of the hidden page, upstream's cards built only to be read, the selects' mirror, `afterTitle.ts`, `upstreamChildren.js`, and all but four of
+  the patches in `itemDetails/index.js` (PHASE7.md §3.2).
+- **Measured** on the Mac against prod's library, TV layout, medians of three or four, old and new. Unchanged: the first frame, Back, and at 6x how fast a series' page is
+  whole. Script time at 20x: movie 1156 → 787 ms, series 1436 → 1207, episode by address 1232 → 775. Whole page at 20x: movie 676 → 533 ms, series 1062 → 905, episode by address
+  1140 → 690. A movie's page has half the elements (1458 → 732). An episode's page asks for one list less. On the computer a movie's cast comes 0.08 s later (6x, 242 → 319 ms). Not
+  known: what the TV gains.
+- **Checked** in Chromium and Chrome: the two recordings again, pictures of each page at the top and scrolled, ways in and out, writes, the picker, Shuffle, a removed title, sign-out.
+  Older runners in `scripts/jellyfinmod-e2e` (`missing-seasons-episodes`, `placeholder-*`, `cloud-no-delay`, `import-delay` and others) look for upstream's hidden lists and need new selectors.
+- **Differs on purpose or as a result**: a title shown in another version keeps its own Scenes and Collections (they went); More lists the plugin's items once on a page opened several times;
+  the menu of a card with a file says Get Another Quality.
+
 **ip.44, Jellyfin's own code, the first steps, 2026-12-27: built (not accepted).** The user: "Ask fable and astra how we can rewrite jellyfin code to make it
 faster?", then "Go ahead with all findings fix them and deploy and rebase". Both, asked apart, say the same: do not rewrite upstream, stop running its hidden
 title page. Reports: workspace `reviews/upstream-1227/`.

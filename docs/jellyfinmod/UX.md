@@ -102,9 +102,8 @@ mod's own `nativeEntryDetails.js`, with no upstream file or selector edited:
    2026-10-12; the §7.3 kind). On a series or season page, `btnShuffle` stays in the header only when
    the show's Jellyfin genres name comedy (sitcom), animation, reality, talk or game shows,
    documentaries, kids or news (case-insensitive, matched within the genre's name; a season page reads
-   its series). Elsewhere a page class (`jfmod-shuffleInMore`, from `integration/shuffleMenu.ts`) hides
-   the button, which stays in the DOM, and a *Shuffle* item in the stock More menu clicks it, so
-   playback stays upstream's. Movies and other pages are untouched.
+   its series). Elsewhere the head has no Shuffle, and More has a *Shuffle* item
+   (`integration/shuffleMenu.ts`); playback stays upstream's. Movies and other pages are untouched.
 
 All need a parity check on every upstream merge: the insert points (`.mainDetailButtons >
 .btnUserRating`, `.btnPlaystate .detailButton-content`, `.selectSourceContainer`,
@@ -1122,9 +1121,8 @@ back to the dashed placeholder with the number, as does a season or episode TMDB
 - **Pickers**: the scopes the marks opened until P1.FU19 (a season on that season, *Season N*, *All Seasons*; an episode on
   that episode; a movie card as the movie page; a series card as the series page) are now opened by the cards' centre Get a
   Release (§5.7), the item menus and the pages' header icon; the marks are indicators (§3.1).
-- **How it is mounted**: DOM inserts into upstream's list, placed again by a `MutationObserver` when
-  upstream redraws the list, drawn by React through portals (`components/MissingChildren.tsx`). No
-  upstream file is edited.
+- **How it is drawn** (ip.45): a season's page is the mod's own, and its list (`design/SeasonList.tsx`, the older look) has Jellyfin's
+  episodes and the plugin's in one order. The mod's page for a season Jellyfin does not have fills upstream's list (`components/MissingChildren.tsx`).
 
 The season overview and the episode ratings are kept in the entry's TMDB metadata (`seasons[].overview`,
 `episodeRatings` by TMDB episode id), not on the episode rows, so no column was added. A series whose
