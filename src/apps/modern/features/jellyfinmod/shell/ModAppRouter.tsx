@@ -66,9 +66,15 @@ const page = (load: () => Promise<{ default: ComponentType }>): Pick<RouteObject
 const loadLibraryGrid = () => import('../routes/LibraryGridPage');
 const loadSearch = () => import('../routes/SearchPage');
 
+/** The player's page, by the names its own route loads it (`ViewManagerPage`): the first Play fetched and ran it in the press (ip.44). */
+const loadPlayer = () => Promise.all([
+    import(/* webpackChunkName: "playback-video-index" */ 'apps/legacy/controllers/playback/video/index'),
+    import(/* webpackChunkName: "playback-video-index-html" */ 'apps/legacy/controllers/playback/video/index.html')
+]);
+
 /** One at a time, each when the browser is idle, the title page first: it is what Home opens. */
 const preloadPages = () => {
-    const loads: (() => Promise<unknown>)[] = [loadController, loadTemplate, loadLibraryGrid, loadSearch, loadPicker];
+    const loads: (() => Promise<unknown>)[] = [loadController, loadTemplate, loadPlayer, loadLibraryGrid, loadSearch, loadPicker];
     // Safari has no idle callback.
     // eslint-disable-next-line compat/compat
     const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200));
