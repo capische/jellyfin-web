@@ -129,8 +129,7 @@ const keepItemFacts = (api: Api, userId: string, items: NativeItem[]) => {
 export const nativeSeasonsQuery = (api: Api, userId: string, seriesId: string) => queryOptions({
     queryKey: ['JellyfinMod', api.basePath, userId, 'NativeSeasons', seriesId],
     queryFn: async ({ signal }) => {
-        // Upstream's controller draws its season cards from the same read (`sharedSeasons`): both fields' sets, one request (ip.15).
-        const fields = [ItemFields.ChildCount, ItemFields.ItemCounts, ItemFields.PrimaryImageAspectRatio, ItemFields.CanDelete, ItemFields.MediaSourceCount];
+        const fields = [ItemFields.ChildCount, ItemFields.PrimaryImageAspectRatio];
         const items = (await getShowApi(api).getSeasons({ seriesId, userId, fields }, { signal })).data.Items ?? [];
         keepItemFacts(api, userId, items);
         return items;
@@ -140,15 +139,6 @@ export const nativeSeasonsQuery = (api: Api, userId: string, seriesId: string) =
     staleTime: 2000,
     retry: false
 });
-
-/**
- * A series' seasons for upstream's item detail controller (`renderChildren`), as its `apiClient.getSeasons` answered: the page's
- * own read when it is in flight or just answered, so one opening reads the seasons once (ip.15). None without the server's api.
- */
-export const sharedSeasons = (serverId: string, userId: string, seriesId: string) => {
-    const api = ServerConnections.getApi(serverId);
-    return api && queryClient.query(nativeSeasonsQuery(api, userId, seriesId)).then(items => ({ Items: items, TotalRecordCount: items.length }));
-};
 
 /**
  * Whether this user can have Live TV programs. Not without the Live TV permission. Otherwise the server lists a Live TV view exactly
@@ -236,10 +226,7 @@ export const prefetchNativeEntry = (api: Api, userId: string, jellyfinItemId: st
             queryFn: ({ signal }) => getNow<EntryDetail>(api, '/JellyfinMod/Entries/' + encodeURIComponent(entryId), signal, () => getEntry(api, entryId, { signal }), own)
         }) : undefined)).catch(() => undefined);
 
-/** Starts the reads a native series or season page draws its missing seasons or episodes from (P1.FU11). */
-export const prefetchNativeChildren = (api: Api, userId: string, itemId: string, facts: NativeItemFacts) => {
-    if (facts.Type === 'Series') queryClient.prefetchQuery(nativeSeasonsQuery(api, userId, itemId)).catch(() => undefined);
-    if (facts.Type === 'Season' && facts.SeriesId) {
-        queryClient.prefetchQuery(nativeEpisodesQuery(api, userId, facts.SeriesId, itemId)).catch(() => undefined);
-    }
+/** Starts the read the older season page's list is drawn from (P1.FU11). */
+export const prefetchSeasonEpisodes = (api: Api, userId: string, { Id: seasonId, SeriesId: seriesId }: NativeItemFacts) => {
+    if (seasonId && seriesId) queryClient.prefetchQuery(nativeEpisodesQuery(api, userId, seriesId, seasonId)).catch(() => undefined);
 };

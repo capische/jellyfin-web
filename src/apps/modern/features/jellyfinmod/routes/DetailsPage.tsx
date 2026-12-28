@@ -1,18 +1,21 @@
+import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 import { Action } from 'history';
 import { useEffect, type FC } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
 import viewManager from 'components/viewManager/viewManager';
 import globalize from 'lib/globalize';
+import { ServerConnections } from 'lib/jellyfin-apiclient';
 import type { RestoreViewFailResponse } from 'types/viewManager';
 
 import { takeFollowed } from '../integration/followEpisode';
-import { holdTitleTemplate } from '../integration/titleOpening';
+import { routeItemRead } from '../integration/sharedItemRead';
+import { holdTitleTemplate, isTitle, openedType } from '../integration/titleOpening';
 
 /**
- * Mod detail dispatcher. Movie, series, season, episode and person pages paint the approved design's React markup.
- * The original template remains a hidden controller host: upstream owns native data, commands and track/playback state;
- * entry and discovery controllers retain their existing data/action paths. Other native types keep upstream presentation.
+ * Mod detail dispatcher. A movie's, a series', a season's and an episode's page is the mod's own, drawn from the item in an empty view (ip.45).
+ * Every other address keeps upstream's template: a person's page is painted from it, the plugin's entries and TMDB titles have their own
+ * controllers on it, and upstream's controller draws the other native types.
  *
  * ViewManagerPage's load/restore lifecycle is mirrored because its hard-coded controller import cannot compose controllers.
  * The build guard checks that lifecycle on upstream updates. Controllers stay lazy: their libraryMenu dependency needs the
@@ -30,11 +33,25 @@ type ControllerFactory = (view: HTMLElement, params: Record<string, string>) => 
  * shell had rendered a header, and the whole bundle died on `null.querySelector` before the first screen —
  * which is exactly what upstream's own route table avoids by loading every legacy controller lazily.
  */
-export const loadController = async (): Promise<ControllerFactory> => {
+const loadNative = () => import('../integration/nativeEntryDetails');
+
+/** A title's own page: no template, and no controller of upstream's. */
+export const loadTitle = async () => {
+    const { default: initialize } = await loadNative();
+    const controllerFactory: ControllerFactory = function TitleController(view, params) {
+        initialize(view, params, true);
+    };
+    return {
+        controllerFactory,
+        view: '<div id="itemDetailPage" data-role="page" class="page libraryPage itemDetailPage noSecondaryNavPage selfBackdropPage" data-backbutton="true"></div>'
+    };
+};
+
+const loadController = async (): Promise<ControllerFactory> => {
     const [{ default: initializeEntryDetails }, { default: initializeNativeEntryDetails }, { default: upstreamItemDetails },
         { default: initializeTmdbDetails }] = await Promise.all([
         import('../integration/entryDetails'),
-        import('../integration/nativeEntryDetails'),
+        loadNative(),
         import(/* webpackChunkName: "itemDetails" */ 'apps/legacy/controllers/itemDetails/index'),
         import('../integration/tmdbDetails')
     ]);
@@ -62,8 +79,31 @@ export const loadController = async (): Promise<ControllerFactory> => {
     };
 };
 
-export const loadTemplate = () => import(/* webpackChunkName: "itemDetails" */ 'apps/legacy/controllers/itemDetails/index.html')
-    .then(html => globalize.translateHtml(html));
+/** Upstream's template with the controllers on it. */
+export const loadTemplate = async () => {
+    const [controllerFactory, html] = await Promise.all([
+        loadController(),
+        import(/* webpackChunkName: "itemDetails" */ 'apps/legacy/controllers/itemDetails/index.html')
+    ]);
+    return { controllerFactory, view: globalize.translateHtml(html) as string };
+};
+
+/**
+ * Whether the address is a title's own page. The card that was pressed says its type, or an earlier visit; for any other (a reload,
+ * an address, a notification) the page's own read of the item does, which starts here, while the page's code loads. An item that cannot be read has no type, and keeps upstream's page.
+ */
+const opensOwnTitle = async (address: URLSearchParams) => {
+    const id = address.get('id');
+    if (!id || address.get('entryId') || address.get('tmdbId')) return false;
+    const pressed = openedType(id);
+    if (pressed) return isTitle(pressed);
+    const serverId = address.get('serverId');
+    const client = serverId ? ServerConnections.getApiClient(serverId) : ServerConnections.currentApiClient();
+    if (!client) return false;
+    const read = routeItemRead(client, client.getCurrentUserId(), id).then(({ Type: type }: BaseItemDto) => isTitle(type), () => false);
+    const seen = (await loadNative()).seenType(client, id);
+    return seen ? isTitle(seen) : read;
+};
 
 const DetailsPage: FC = () => {
     const location = useLocation();
@@ -91,8 +131,11 @@ const DetailsPage: FC = () => {
         const load = async () => {
             // Both resolved before the view is loaded, because the view manager calls the factory synchronously
             // on `viewinit` and the listeners it registers have to exist before `viewshow` fires.
-            const [controllerFactory, view, { titleView }] = await Promise.all([loadController(), loadTemplate(), import('../integration/titleFirst')]);
-            viewManager.loadView(Object.assign(viewOptions, { controllerFactory, view, takeView: (own: HTMLElement) => titleView(own, viewOptions.url) }));
+            const [page, { titleView }] = await Promise.all([
+                opensOwnTitle(new URLSearchParams(location.search)).then(own => (own ? loadTitle() : loadTemplate())),
+                import('../integration/titleFirst')
+            ]);
+            viewManager.loadView(Object.assign(viewOptions, page, { takeView: (own: HTMLElement) => titleView(own, viewOptions.url) }));
         };
 
         // A mod card is a plain `<a href="#/details…">`, which the browser follows itself, so the router reports a Pop, as for

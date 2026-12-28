@@ -20,7 +20,7 @@ import appTheme from 'themes';
 import { ThemeStorageManager } from 'themes/themeStorageManager';
 
 import HomePage from '../routes/HomePage';
-import DetailsPage, { loadController, loadTemplate } from '../routes/DetailsPage';
+import DetailsPage, { loadTemplate, loadTitle } from '../routes/DetailsPage';
 
 import ModAppLayout from './ModAppLayout';
 import { FavoritesPage } from '../design/FavoritesPage';
@@ -74,7 +74,7 @@ const loadPlayer = () => Promise.all([
 
 /** One at a time, each when the browser is idle, the title page first: it is what Home opens. */
 const preloadPages = () => {
-    const loads: (() => Promise<unknown>)[] = [loadController, loadTemplate, loadPlayer, loadLibraryGrid, loadSearch, loadPicker];
+    const loads: (() => Promise<unknown>)[] = [loadTitle, loadTemplate, loadPlayer, loadLibraryGrid, loadSearch, loadPicker];
     // Safari has no idle callback.
     // eslint-disable-next-line compat/compat
     const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200));

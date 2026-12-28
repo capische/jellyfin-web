@@ -53,9 +53,7 @@ import 'elements/emby-scroller/emby-scroller';
 import 'elements/emby-select/emby-select';
 
 import 'styles/scrollstyles.scss';
-import { sharedItemRead } from 'apps/modern/features/jellyfinmod/integration/sharedItemRead';
-import { afterTitle, isOwnTitle, seasonsInRow, titleItem } from 'apps/modern/features/jellyfinmod/integration/afterTitle';
-import { mayHaveLivePrograms, sharedSeasons } from 'apps/modern/features/jellyfinmod/hooks/useEntries';
+import { itemRead } from 'apps/modern/features/jellyfinmod/integration/sharedItemRead';
 
 /** Item types that use a list view for their children. */
 const LIST_VIEW_TYPES = [
@@ -76,8 +74,8 @@ function getPromise(apiClient, params) {
     const id = params.id;
 
     if (id) {
-        // JellyfinMod: the mod's title page asks for the same item as the page opens; the two share the request.
-        return sharedItemRead(apiClient, apiClient.getCurrentUserId(), id);
+        // JellyfinMod: the mod's part of the page asks for the same item as the page opens; the two share the request.
+        return itemRead(apiClient, apiClient.getCurrentUserId(), id);
     }
 
     if (params.seriesTimerId) {
@@ -558,28 +556,23 @@ function renderHeaderBackdrop(page, item, apiClient) {
     return hasbackdrop;
 }
 
-function reloadFromItem(instance, page, params, item, user, keepArtwork) {
+function reloadFromItem(instance, page, params, item, user) {
     const apiClient = ServerConnections.getApiClient(item.ServerId);
 
     libraryMenu.setTitle('');
     unmount(instance);
-    // JellyfinMod (ip.30): the rows under a title page the mod draws are built after it (`afterTitle`).
-    titleItem(page, item);
 
-    // JellyfinMod: a version switch keeps the drawn artwork (the versions of a title share it), so the cover does not flicker.
-    if (!keepArtwork) {
-        // Start rendering the artwork first
-        renderImage(page, item, apiClient);
+    // Start rendering the artwork first
+    renderImage(page, item, apiClient);
 
-        renderLogo(page, item, apiClient);
+    renderLogo(page, item, apiClient);
 
-        // Render the mobile header backdrop
-        if (layoutManager.mobile) {
-            renderHeaderBackdrop(page, item, apiClient);
-        }
-
-        renderBackdrop(page, item);
+    // Render the mobile header backdrop
+    if (layoutManager.mobile) {
+        renderHeaderBackdrop(page, item, apiClient);
     }
+
+    renderBackdrop(page, item);
 
     // Render the main information for the item
     renderName(item, page.querySelector('.nameContainer'), params.context);
@@ -703,9 +696,6 @@ function logoImageUrl(item, apiClient, options) {
 }
 
 function renderLogo(page, item, apiClient) {
-    // JellyfinMod (ip.44): not in a copy that is never seen, which fetched the picture for nothing.
-    if (isOwnTitle(page, item)) return;
-
     const detailLogo = page.querySelector('.detailLogo');
 
     const url = logoImageUrl(item, apiClient, {});
@@ -859,26 +849,24 @@ function setInitialCollapsibleState(page, item, apiClient, context, user) {
             page.querySelector('#childrenCollapsible').classList.add('hide');
         }
 
-        if (!seasonsInRow(page, item)) renderChildren(page, item);
+        renderChildren(page, item);
     } else {
         page.querySelector('#listChildrenCollapsible').classList.add('hide');
         page.querySelector('#childrenCollapsible').classList.add('hide');
     }
 
     if (item.Type == 'Series') {
-        afterTitle(page, item, () => {
-            renderSeriesSchedule(page, item);
-            renderNextUp(page, item, user);
-        });
+        renderSeriesSchedule(page, item);
+        renderNextUp(page, item, user);
     } else {
         page.querySelector('.nextUpSection').classList.add('hide');
     }
 
-    afterTitle(page, item, () => renderScenes(page, item));
+    renderScenes(page, item);
 
     if (item.SpecialFeatureCount > 0) {
         page.querySelector('#specialsCollapsible').classList.remove('hide');
-        afterTitle(page, item, () => renderSpecials(page, item, user));
+        renderSpecials(page, item, user);
     } else {
         page.querySelector('#specialsCollapsible').classList.add('hide');
     }
@@ -912,14 +900,12 @@ function setInitialCollapsibleState(page, item, apiClient, context, user) {
         }
     });
 
-    // A movie's cast is in its first screen.
-    if (item.Type === BaseItemKind.Movie) renderCast(page, item, cast);
-    else afterTitle(page, item, () => renderCast(page, item, cast), true);
-    afterTitle(page, item, () => renderGuestCast(page, item, guestCast));
+    renderCast(page, item, cast);
+    renderGuestCast(page, item, guestCast);
 
     if (item.PartCount && item.PartCount > 1) {
         page.querySelector('#additionalPartsCollapsible').classList.remove('hide');
-        afterTitle(page, item, () => renderAdditionalParts(page, item, user));
+        renderAdditionalParts(page, item, user);
     } else {
         page.querySelector('#additionalPartsCollapsible').classList.add('hide');
     }
@@ -945,9 +931,6 @@ function toggleLineClamp(clampTarget, e) {
 }
 
 function renderOverview(page, item) {
-    // JellyfinMod (ip.44): a page the mod draws has the item's own text (`itemText`), not this copy's.
-    if (isOwnTitle(page, item)) return;
-
     // JellyfinMod: only the template's own <p>; the page the mod paints has a div.overview as well.
     const overviewElements = page.querySelectorAll('p.overview');
 
@@ -1054,10 +1037,8 @@ function renderDetails(page, instance, item, apiClient, context) {
         }
     }
 
-    afterTitle(page, item, () => {
-        renderItemCollections(page, item, apiClient, context);
-        renderSimilarItems(page, item, context);
-    });
+    renderItemCollections(page, item, apiClient, context);
+    renderSimilarItems(page, item, context);
     renderMoreFromSeason(page, item, apiClient);
     renderMoreFromArtist(page, item, apiClient);
     renderChannelGuide(page, apiClient, item);
@@ -1309,7 +1290,7 @@ function renderSimilarItems(page, item, context) {
             const similarContent = similarCollapsible.querySelector('.similarContent');
             similarContent.innerHTML = html;
             imageLoader.lazyChildren(similarContent);
-        }).finally(() => similarCollapsible.setAttribute('data-jfmod-answered', '')); // JellyfinMod: About waits for it.
+        });
     }
 }
 
@@ -1373,8 +1354,6 @@ function renderTags(page, item) {
 
 function renderChildren(page, item) {
     const childrenCollapsible = page.querySelector(LIST_VIEW_TYPES.includes(item.Type) ? '#listChildrenCollapsible' : '#childrenCollapsible');
-    // JellyfinMod: a season's page with its own episode row has no list here.
-    if (!childrenCollapsible) return;
     const childrenItemsContainer = childrenCollapsible.querySelector('.itemsContainer');
 
     let fields = 'ItemCounts,PrimaryImageAspectRatio,CanDelete,MediaSourceCount';
@@ -1394,8 +1373,7 @@ function renderChildren(page, item) {
     const userId = apiClient.getCurrentUserId();
 
     if (item.Type == 'Series') {
-        // JellyfinMod (ip.15): the title page's own read of the seasons, with these fields too.
-        promise = sharedSeasons(apiClient.serverId(), userId, item.Id) ?? apiClient.getSeasons(item.Id, {
+        promise = apiClient.getSeasons(item.Id, {
             userId: userId,
             Fields: fields
         });
@@ -1651,8 +1629,7 @@ function renderChannelGuide(page, apiClient, item) {
 
 function renderSeriesSchedule(page, item) {
     const apiClient = ServerConnections.getApiClient(item.ServerId);
-    // JellyfinMod (ip.15): no programs to read for a user without Live TV.
-    mayHaveLivePrograms(apiClient).then(may => (may ? apiClient.getLiveTvPrograms({
+    apiClient.getLiveTvPrograms({
         UserId: apiClient.getCurrentUserId(),
         ImageTypeLimit: 1,
         HasAired: false,
@@ -1662,7 +1639,7 @@ function renderSeriesSchedule(page, item) {
         EnableUserData: false,
         Fields: 'ChannelInfo,ChannelImage',
         LibrarySeriesId: item.Id
-    }) : { Items: [] })).then(function (result) {
+    }).then(function (result) {
         if (result.Items.length) {
             page.querySelector('#seriesScheduleSection').classList.remove('hide');
         } else {
@@ -2174,23 +2151,6 @@ export default function (view, params) {
         };
         view.addEventListener('ds-title-command', designCommand);
         view.addEventListener('viewdestroy', () => view.removeEventListener('ds-title-command', designCommand), { once: true });
-        // JellyfinMod: a kept page shown again hands over the item's user data it missed while hidden, by item id as onUserDataChanged.
-        const designUserData = function (event) {
-            if (!currentItem || !event.detail?.userData || event.detail.itemId != currentItem.Id) return;
-            currentItem.UserData = event.detail.userData;
-            reloadPlayButtons(view, currentItem);
-            reloadUserDataButtons(view, currentItem);
-        };
-        // JellyfinMod: an episode's page moved along its row to another episode, whose item it has read (ds.t29).
-        const designFollow = ({ detail: item }) => apiClient.getCurrentUser().then(user => {
-            if (item.Id !== params.id) return;
-            currentItem = item;
-            reloadFromItem(self, view, params, item, user, true);
-        });
-        view.addEventListener('ds-title-follow', designFollow);
-        view.addEventListener('viewdestroy', () => view.removeEventListener('ds-title-follow', designFollow), { once: true });
-        view.addEventListener('ds-title-userdata', designUserData);
-        view.addEventListener('viewdestroy', () => view.removeEventListener('ds-title-userdata', designUserData), { once: true });
         view.querySelector('.selectSource').addEventListener('change', function () {
             renderVideoSelections(view, self._currentPlaybackMediaSources);
             renderAudioSelections(view, self._currentPlaybackMediaSources);
@@ -2264,7 +2224,7 @@ export default function (view, params) {
             }
 
             currentItem = versionItem;
-            reloadFromItem(self, view, params, versionItem, user, true);
+            reloadFromItem(self, view, params, versionItem, user);
             renderVideoSelections(view, self._currentPlaybackMediaSources);
             renderAudioSelections(view, self._currentPlaybackMediaSources);
             renderSubtitleSelections(view, self._currentPlaybackMediaSources);

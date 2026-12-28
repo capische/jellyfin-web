@@ -1,13 +1,18 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import type { MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client/models/media-source-info';
+import { getVideoApi } from '@jellyfin/sdk/lib/utils/api/video-api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { type FC, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { getAncestorsQuery } from 'apps/modern/features/libraries/hooks/api/useAncestors';
 import layoutManager from 'components/layoutManager';
+import confirm from 'components/confirm/confirm';
 import loading from 'components/loading/loading';
+import { EventType } from 'constants/eventType';
+import globalize from 'lib/globalize';
+import Events from 'utils/events';
 
 import { type EntryDetail, getMediaSources, keepEntry, keepEpisode, setEpisodeRetention, setVersionKept,
     unkeepEpisode } from '../api/modApi';
@@ -24,7 +29,7 @@ import { type MoreMenuItem, registerDeleteReturn, registerMoreMenuItem } from '.
 import { usePlayedBadge, usePlayedRefresh } from '../integration/playedBadge';
 import { openReleasePicker, useEpisodeListLoad } from '../integration/releasePicker';
 import { restoreFocusTo } from '../integration/stockHeaderButton';
-import { setTitleState, titleFiles, titleSlot, titleState } from '../integration/titleState';
+import { setTitleState, titleFiles, titleSlot, titleState, useTitleState } from '../integration/titleState';
 import { type EntryEpisode, FileState } from '../types/entry';
 import type { VersionDto } from '../types/versions';
 import DownloadBlock, { type DownloadTarget } from './DownloadBlock';
@@ -32,7 +37,6 @@ import EpisodeWindowDialog, { windowDays } from './EpisodeWindowDialog';
 import FileChooser, { currentVersion, type PinState, useSourceIds, useTrackStrip } from './FileChooser';
 import FileHistoryPopover from './FileHistoryPopover';
 import LibraryUndo from './LibraryUndo';
-import { MissingEpisodeRows, MissingSeasonCards } from './MissingChildren';
 import PendingVersion from './PendingVersion';
 import QueueStatusLine from './QueueStatusLine';
 import { useRatingsRefresh } from './RatingsRefreshButton';
@@ -42,6 +46,7 @@ import SeasonTotal from './SeasonTotal';
 import TrackDropdowns, { TRACKS_FINAL } from './TrackDropdown';
 import { DesignEnvironment } from '../design/Root';
 import { useHeadCommand } from '../design/titleCommands';
+import { TITLE_REFRESH } from '../design/titleModel';
 import { isHeadMore } from '../integration/shuffleMenu';
 
 interface NativeEntryDetailsProps {
@@ -698,14 +703,19 @@ const DownloadLine: FC<{ entry: EntryDetail['entry']; episode: EntryEpisode | un
         <QueueStatusLine entryId={entry.id} state={entry.state} progress={entry.progress} />;
 };
 
-/** A series with nothing but placeholders has nothing to play: its page loses Play as a placeholder's does (P1.FU26). */
-const usePlaceholderSeries = (view: HTMLElement, data: EntryDetail | null | undefined, isSeriesPage: boolean, itemId: string) => {
-    const placeholderSeries = isSeriesPage && !!data && sameItemId(data.entry.placeholderItemId, itemId);
-    useEffect(() => {
-        if (!placeholderSeries) return;
-        view.setAttribute('data-jfmod-placeholder', '');
-        return () => view.removeAttribute('data-jfmod-placeholder');
-    }, [placeholderSeries, view]);
+/** An older episode page's Split Versions, upstream's own: the files merged into it by hand become items of their own again. */
+const useSplitVersions = (view: HTMLElement, api: Api, isAdmin: boolean, itemType: string | undefined, ownRow: boolean | undefined) => {
+    const { item } = useTitleState(view);
+    const split = () => {
+        confirm(globalize.translate('ConfirmSplitMedia'), globalize.translate('HeaderSplitMedia')).then(async () => {
+            loading.show();
+            await getVideoApi(api).deleteAlternateSources({ itemId: item?.Id ?? '' });
+            view.dispatchEvent(new Event(TITLE_REFRESH));
+            Events.trigger(document, EventType.REFRESH_NEEDED);
+        }).catch(() => undefined).finally(() => loading.hide());
+    };
+    const merged = isAdmin && itemType === 'Episode' && !ownRow && !!item?.MediaSources?.some(({ Type: type }) => type === 'Grouping');
+    useHeadCommand(view, merged, 'btnSplitVersions', globalize.translate('ButtonSplit'), split);
 };
 
 /** A page with its own episode row has no track strip: another version on its way stands under the row's tracks instead (ds.t29). */
@@ -736,7 +746,6 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
     const refetch = detail.refetch;
     const { episode, isSeasonPage, isSeriesPage, isFilePage } = pageKind(data, itemId, seasonOf);
     usePlaceholderSwap(api, userId, data, episode, itemId, serverId, view);
-    usePlaceholderSeries(view, data, isSeriesPage, itemId);
     // Anyone opening a series or season page of a series whose TMDB list was never loaded loads it (P1.FU9), quietly; its
     // answer is the entry's new detail, drawn straight away.
     useEpisodeListLoad(api, isSeriesPage || isSeasonPage ? data : null, loaded => {
@@ -788,6 +797,7 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
     const seasonSearch = isSeasonPage && capabilities.includes(PACKS_CAPABILITY) && !!seasonOf;
     useHeadCommand(view, canAcquire && (isFilePage || isSeriesPage || seasonSearch || expectsRelease(!!data || noEntry, itemType, capabilities, seasonOf)),
         'jfmod-getRelease', 'Download', getRelease);
+    useSplitVersions(view, api, isAdmin, itemType, ownRow);
     usePageDeleteWarning(view, data, versions, capabilities);
     const sources = useMediaSources(api, userId, itemId, versions.length > 0);
     const preferred = usePreferredVersion(versions, capabilities, sources);
@@ -842,14 +852,8 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
     }, [plainTracks, view]);
 
     if (!detail.data) return null;
-    // A season page shows only the header icon and, beside upstream's rows, the episodes Jellyfin has no item for (P1.FU11).
-    if (isSeasonPage) {
-        return <>
-            <SeasonTotal view={view} entryId={detail.data.entry.id} season={seasonOf ?? 0} />
-            {!ownRow && <MissingEpisodeRows api={api} userId={userId} serverId={serverId} view={view} detail={detail.data} season={seasonOf ?? 0}
-                native={{ seriesItemId: seriesId ?? '', seasonItemId: itemId }} canAcquire={canAcquire} onChanged={refreshAfterPlayed} />}
-        </>;
-    }
+    // A season page has only its Download, and its download figures over the head.
+    if (isSeasonPage) return <SeasonTotal view={view} entryId={detail.data.entry.id} season={seasonOf ?? 0} />;
     const entry = detail.data.entry;
 
     if (isSeriesPage) {
@@ -857,9 +861,6 @@ const NativeEntryDetails: FC<NativeEntryDetailsProps> = ({ api, userId, serverId
             <LibraryUndo entryId={entry.id} view={view} />
             <SeriesSection detail={detail.data} />
             <SeasonTotal view={view} entryId={detail.data.entry.id} season={null} />
-            {/* None beside the row of its episodes, whose list has the seasons (ds.t14). */}
-            {!detail.data.episodes.length && <MissingSeasonCards api={api} userId={userId} serverId={serverId} view={view} seriesItemId={itemId} detail={detail.data}
-                canAcquire={canAcquire} onChanged={refreshAfterPlayed} />}
         </>;
     }
 

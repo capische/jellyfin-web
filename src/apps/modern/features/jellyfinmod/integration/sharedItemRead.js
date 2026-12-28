@@ -1,8 +1,8 @@
 import { onLibraryChange } from './libraryChanges';
 
 /**
- * A native title page's full item, read once per visit (Codex Astra's performance review, A6): the mod's page and upstream's
- * item detail controller both ask for it as the page opens. The same server, user and item share the request while it is in
+ * A native title page's full item, read once per visit (Codex Astra's performance review, A6): what opens the page and what draws it
+ * both ask for it, and on a page of another type (a person, a collection) upstream's item detail controller too. The same server, user and item share the request while it is in
  * flight; once it has answered, the next ask reads again, so a later reload is fresh.
  *
  * The click that opens the page starts the read (ip.7, `titlePage.ts`), which may answer before the page asks: that answer is
@@ -22,13 +22,13 @@ const start = (key, apiClient, userId, itemId, keepMs) => {
     };
     read.request.then(() => {
         read.answered = true;
-        if (keepMs && !read.taken) setTimeout(read.forget, keepMs);
-        else read.forget();
+        if (!keepMs || read.taken) read.forget();
+        else if (keepMs !== Infinity) setTimeout(read.forget, keepMs);
     }, read.forget);
     return read;
 };
 
-/** The mod's own page: the item as soon as it is there. */
+/** The page's item, for the mod's page and for upstream's controller beside it. */
 export const itemRead = (apiClient, userId, itemId) => {
     const key = keyOf(apiClient, userId, itemId);
     const read = reads.get(key) ?? start(key, apiClient, userId, itemId);
@@ -38,21 +38,14 @@ export const itemRead = (apiClient, userId, itemId) => {
     return read.request;
 };
 
-/** @type {((itemId: string) => Promise<void> | undefined) | undefined} */
-let held;
-/** `until(itemId)` gives the promise upstream's controller waits for before it builds its page (`titleFirst.tsx`, ip.12). */
-export const holdStockRead = until => {
-    held = until;
-};
+/** The read of a page opened by its address, whose type says which page it is (`DetailsPage.tsx`): it waits for that page's code. */
+export const routeItemRead = (apiClient, userId, itemId) =>
+    start(keyOf(apiClient, userId, itemId), apiClient, userId, itemId, Infinity).request;
 
 /** Lets the remote's keys and the next frame in between two parts of a page's work (ip.33). */
 export const breath = () => new Promise(resolve => {
     setTimeout(resolve);
 });
-
-/** Upstream's item detail controller: the same read, once the page's first frame has been painted, and not in one go with the mod's own page. */
-export const sharedItemRead = (apiClient, userId, itemId) => itemRead(apiClient, userId, itemId)
-    .then(item => Promise.resolve(held?.(itemId)).then(breath).then(() => item));
 
 /** The item as it is now, never an earlier read's answer: a kept page shown again, or its user data changed. */
 export const freshItemRead = (apiClient, userId, itemId) => {

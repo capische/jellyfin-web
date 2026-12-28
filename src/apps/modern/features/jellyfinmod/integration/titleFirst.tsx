@@ -23,7 +23,6 @@ import { afterLayout } from '../utils/afterLayout';
 import { knownWithoutFile } from './cardGetRelease';
 import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingAhead, openingKept, openingMark, openingStep, PAGE_WHOLE, PRESS_DRAWS } from './openingLog';
 import { libraryChanges } from './libraryChanges';
-import { holdStockRead } from './sharedItemRead';
 import { compactId, onTitlePressed } from './titleOpening';
 import { giveTitleSlots } from './titleState';
 import { endSelection, keepTitle, keptTitle, onTitleSelected, readAround, readPressed, sameAsKept, shareRead, titleArt } from './titlePreload';
@@ -32,8 +31,8 @@ import { endSelection, keepTitle, keptTitle, onTitleSelected, readAround, readPr
  * A redesigned title page (a movie's, a series', a season's or an episode's on the computer and the TV) is one React tree (ip.23), from
  * the press to Back. It is built out of sight while its card rests selected, shown at the press over the page left behind, painted, and
  * only then does the press go on to the route, whose view takes the same tree in (`titlePage.ts`). A press before it is built draws it
- * then, from what is known (ip.12). Everything else waits until its text has been painted (`firstFrame`, and upstream's controller
- * through `sharedItemRead.js`). A phone keeps its page.
+ * then, from what is known (ip.12). Everything else waits until its text has been painted (`firstFrame`). A phone keeps
+ * its page.
  */
 interface Tree {
     id: string;
@@ -559,5 +558,3 @@ const drop = () => {
     else if (tree) fell(tree);
 };
 onTitleSelected(build, drop);
-
-holdStockRead((id: string) => (first?.id === compactId(id) ? first.painted : undefined));

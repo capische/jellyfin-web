@@ -8,7 +8,7 @@ import { breath, freshItemRead, itemRead } from './sharedItemRead';
 import { renderComponent } from 'utils/reactUtils';
 
 import { getEntries } from '../api/modApi';
-import { nativeItemFacts, nativeItemKey, prefetchNativeChildren, prefetchNativeEntry } from '../hooks/useEntries';
+import { nativeItemFacts, nativeItemKey, prefetchNativeEntry, prefetchSeasonEpisodes } from '../hooks/useEntries';
 import NativeEntryDetails, { mediaSourcesKey } from '../components/NativeEntryDetails';
 import { redesignedPage } from '../design/Root';
 import { TITLE_REFRESH } from '../design/titleModel';
@@ -16,9 +16,7 @@ import { TITLE_FOLLOW } from './followEpisode';
 import { clearTitleFirst, endOpening, firstFrame, openingOf, openMore, titleFirst } from './titleFirst';
 import { libraryChanges } from './libraryChanges';
 import { keepTitle, sameAsKept, shareRead } from './titlePreload';
-import { seasonsInRow, titleBegins } from './afterTitle';
 import { prefetchItemRatings } from '../components/NativeRatingsLine';
-import { observePlaceholderNote } from './placeholderNote';
 import { moveShuffle } from './shuffleMenu';
 import { holdTitleTemplate, openedType, TITLE_STOCK } from './titleOpening';
 import { titlePage, clearTitlePage } from './titlePage';
@@ -27,11 +25,7 @@ import { playbackManager } from 'components/playback/playbackmanager';
 import Events from 'utils/events';
 import { getItemBackdropImageUrl } from 'lib/jellyfin-apiclient/utils/backdropImage';
 import { clearBackdrop } from 'components/backdrop/backdrop';
-
-import './placeholderPage.scss';
-
-/** On a placeholder's page (an item with no file, P1.FU24, P1.FU30) upstream's Play, Replay and "Ends at" are hidden: nothing can play. */
-const PLACEHOLDER_ATTRIBUTE = 'data-jfmod-placeholder';
+import libraryMenu from 'scripts/libraryMenu';
 
 /**
  * A native item that no longer exists (for example after reclaim) opens its catalog entry instead of an
@@ -71,9 +65,19 @@ async function handleMissingNativeItem(view, params, error, isCurrent) {
     content.prepend(message);
 }
 
-export default function initializeNativeEntryDetails(view, params) {
-    // The plugin's note for native apps never shows here: the page has its own marks (P1.FU31).
-    const stopNote = observePlaceholderNote(view);
+/** The type of an item read before. Its page's entry is asked for meanwhile, as the page would have (P1.FU16): the page waits for the type. */
+export const seenType = (client, id) => {
+    const api = ServerConnections.getApi(client.serverId());
+    const userId = client.getCurrentUserId();
+    prefetchNativeEntry(api, userId, id);
+    return queryClient.getQueryData(nativeItemKey(api, userId, id))?.Type;
+};
+
+/**
+ * A native title's page. `own`: a movie's, a series', a season's or an episode's, all of it drawn from its item (ip.45). Without it upstream's
+ * controller runs beside this one, on its template: a person's page is painted from that, and the other types are upstream's own.
+ */
+export default function initializeNativeEntryDetails(view, params, own = false) {
     let mount;
     let unmount;
     let undoShuffle;
@@ -98,7 +102,6 @@ export default function initializeNativeEntryDetails(view, params) {
         unmountItem();
         undoShuffle?.();
         undoShuffle = undefined;
-        view.removeAttribute(PLACEHOLDER_ATTRIBUTE);
     };
     /**
      * Whether the user a read was made for is still the one signed in to its server: a read that answers after a sign-out writes
@@ -116,12 +119,13 @@ export default function initializeNativeEntryDetails(view, params) {
     /**
      * Back to a title page the view cache kept (Instant pages, ip.4; the user's decision, 2026-12-16): the page is shown as it was
      * left, with its focus, and only the item is read again, in place, so Resume, the time left and the watched mark are current.
-     * Upstream's controller missed the user data changes while hidden; the item's new user data is handed to it too.
      */
     // Each item's user data changes seen while the page is shown: a read that began before one is older than what the socket
-    // brought, and upstream's own listener has applied that already (Astra re-review of the web, P2 5).
+    // brought (Astra re-review of the web, P2 5).
     const userDataChanges = new Map();
     const changesOf = id => userDataChanges.get(compactId(id)) ?? 0;
+    /** The file chosen in the page's Video list. */
+    const chosenFile = () => compactId(titleState(view).choice?.source);
     const refresh = () => {
         const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
         if (!client || !params.id) return;
@@ -138,28 +142,16 @@ export default function initializeNativeEntryDetails(view, params) {
             // A series page's episodes hold each one's position and watched mark, which its Resume sends (Codex Astra review of the
             // web, P1 2): they are read again too, in place, keeping the selected episode.
             // So are those of a season's and an episode's page.
+            // So is the chosen file's own item, when it is another version (Codex Astra review of the web, P2 4).
             const seriesId = fresh.Type === 'Series' ? fresh.Id : redesigned(fresh.Type) && fresh.SeriesId;
-            if (seriesId) {
-                const own = ['JellyfinMod', ServerConnections.getApi(client.serverId())?.basePath, userId];
-                for (const surface of ['SeriesEpisodes', 'CoveredEpisodeFiles']) {
-                    queryClient.invalidateQueries({ queryKey: [...own, surface, seriesId] }).catch(() => undefined);
-                }
-                // The page's own episode has just been read; another show's is another page's.
-                queryClient.invalidateQueries({ queryKey: [...own, 'EpisodeItem'],
-                    predicate: query => query.queryKey[4] !== fresh.Id && query.state.data?.SeriesId === seriesId }).catch(() => undefined);
-            }
-            // Upstream's controller takes the user data of the copy it holds, matched by item id as its own onUserDataChanged does:
-            // with another version chosen in the Video list, that version's own is read (Codex Astra review of the web, P2 4).
-            const handOver = item => {
-                if (item?.UserData) view.dispatchEvent(new CustomEvent('ds-title-userdata', { detail: { itemId: item.Id, userData: item.UserData } }));
-            };
-            handOver(fresh);
-            const chosen = titleState(view).choice?.source;
-            if (chosen && compactId(chosen) !== compactId(fresh.Id)) {
-                const chosenChanges = changesOf(chosen);
-                client.getItem(userId, chosen).then(version => {
-                    if (visit === generation && stillSignedIn(client, userId) && changesOf(chosen) === chosenChanges) handOver(version);
-                }, () => undefined);
+            const ownKey = ['JellyfinMod', ServerConnections.getApi(client.serverId())?.basePath, userId];
+            const chosen = chosenFile();
+            // The page's own episode has just been read; another show's is another page's.
+            queryClient.invalidateQueries({ queryKey: [...ownKey, 'EpisodeItem'], predicate: ({ queryKey, state }) => queryKey[4] !== fresh.Id
+                && (compactId(queryKey[4]) === chosen || !!seriesId && state.data?.SeriesId === seriesId) }).catch(() => undefined);
+            if (!seriesId) return;
+            for (const surface of ['SeriesEpisodes', 'CoveredEpisodeFiles']) {
+                queryClient.invalidateQueries({ queryKey: [...ownKey, surface, seriesId] }).catch(() => undefined);
             }
         }, () => undefined);
     };
@@ -173,11 +165,11 @@ export default function initializeNativeEntryDetails(view, params) {
             if (compactId(Data?.UserId) !== compactId(client.getCurrentUserId())) return;
             const changed = (Data?.UserDataList ?? []).map(userData => compactId(userData.ItemId));
             for (const id of changed) userDataChanges.set(id, changesOf(id) + 1);
-            if (changed.includes(compactId(params.id))) refresh();
+            if (changed.includes(compactId(params.id)) || changed.includes(chosenFile())) refresh();
         });
     };
     // Leaving keeps the page: its React trees stay for Back. Only the window's backdrop goes, which upstream sets on the whole
-    // window under the painted page (the user, 2026-11-25: "the background blinks" on a click in Cast); its restore puts it back.
+    // window under a person's painted page (the user, 2026-11-25: "the background blinks" on a click in Cast); its restore puts it back.
     // A read still on its way belongs to the visit that ended: it no longer draws a first frame, paints or redirects (Codex Astra
     // review of the web, P2 7). Back to a page that was built reads its item again (`refresh`); one left before it was built is
     // built again.
@@ -192,6 +184,12 @@ export default function initializeNativeEntryDetails(view, params) {
         lastFocused = event.target;
     };
     const onPlayer = () => playerChanged(view);
+    /** The spinner is up for this page's item: it goes with the page too, but never one another part has put up (the player's). */
+    let awaited = false;
+    const loaded = () => {
+        if (awaited) loading.hide();
+        awaited = false;
+    };
     const leave = () => {
         Events.off(playbackManager, 'playerchange', onPlayer);
         leftOn = lastFocused;
@@ -201,8 +199,14 @@ export default function initializeNativeEntryDetails(view, params) {
         unwatch?.();
         unwatch = undefined;
         clearBackdrop();
+        if (own) libraryMenu.setTransparentMenu(false);
+        loaded();
     };
     const show = async event => {
+        if (own) {
+            libraryMenu.setTransparentMenu(!layoutManager.mobile);
+            libraryMenu.setTitle('');
+        }
         if (event?.detail?.isRestored && mount) {
             clearTitleFirst();
             if (layoutManager.tv && leftOn?.isConnected && document.activeElement !== leftOn) focusManager.focus(leftOn);
@@ -214,8 +218,12 @@ export default function initializeNativeEntryDetails(view, params) {
         }
         hide();
         Events.on(playbackManager, 'playerchange', onPlayer);
-        titleBegins(view);
-        holdTitleTemplate(view);
+        if (own) {
+            awaited = true;
+            loading.show();
+        } else {
+            holdTitleTemplate(view);
+        }
         const currentGeneration = generation;
         const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
         const api = client && ServerConnections.getApi(client.serverId());
@@ -224,11 +232,7 @@ export default function initializeNativeEntryDetails(view, params) {
         // The page's entry is read from the moment the route is known, beside upstream's own loading, not after the reads
         // below (P1.FU16). A season's own id finds no entry; its series' is read once its series is known.
         prefetchNativeEntry(api, userId, params.id);
-        // Asked for here rather than read out of upstream's failure. Upstream's controller does its own
-        // getItem and, when the item is gone (a reclaim, a library removal), logs and leaves the page empty;
-        // reading that used to mean a patch inside its catch. Owning the route means asking the same question
-        // ourselves. It costs one extra request per native detail page, which is the price of the patch
-        // coming out (P7.S6, P3.T14). An item seen before (or a season listed on its series' page) is not waited for: the page
+        // An item seen before (or a season listed on its series' page) is not waited for: the page
         // draws at once from what it knows, and a read that finds the item gone still takes the page over (P1.FU16).
         const itemKey = nativeItemKey(api, userId, params.id);
         const known = queryClient.getQueryData(itemKey);
@@ -257,14 +261,8 @@ export default function initializeNativeEntryDetails(view, params) {
         const isRated = facts => ['Movie', 'Series'].includes(ratedOf(facts).type);
         const seriesEntry = part => prefetchNativeEntry(api, userId, part.SeriesId, part.Type === 'Episode' ? params.id : undefined);
         const paint = full => {
-            // The movie, series and redesigned pages draw these lines from the item (`titleModel.ts`): upstream's hidden copy, six React
-            // roots, is not drawn at all (ip.7). Its controller passes over a page without the block. The same for an episode's More
-            // from Season and a season's list, each a read of the episodes the page's own row has (ds.t29).
-            const own = redesignedPage(full.Type);
-            if (own || full.Type === 'Movie' || full.Type === 'Series') view.querySelector('.itemDetailsGroup')?.remove();
-            if (own && partOf(full)) laidOut = full.Type;
-            if (own) view.querySelector('.moreFromSeasonSection')?.remove();
-            if (own && full.Type === 'Season') view.querySelector('#listChildrenCollapsible')?.remove();
+            if (redesignedPage(full.Type) && partOf(full)) laidOut = full.Type;
+            loaded();
             titlePage(view, full.Type, getItemBackdropImageUrl(client, full, { maxWidth: window.innerWidth }) ?? '', full);
         };
         const read = fullItem.then(async fresh => {
@@ -305,26 +303,21 @@ export default function initializeNativeEntryDetails(view, params) {
         if (currentGeneration !== generation) return;
         if (seen && !arrived) paint(seen);
         else titlePage(view, item?.Type);
-        // A redesigned head draws Watched, Favourite and Resume from the item (ip.17): it follows the item's user data
-        // while shown, as upstream's controller did for its own buttons.
-        if (redesignedPage(item?.Type)) watchUserData();
+        // The head draws Watched, Favourite and Resume from the item (ip.17): it follows the item's user data while shown.
+        if (own) watchUserData();
         if (ratedOf(item).id !== ratedOf(early).id) askRatings(item);
         if (item?.SeriesId && (item.Type === 'Season' || partOf(item))) seriesEntry(item);
-        if (!partOf(item)) {
-            fullItem.then(full => {
-                if (currentGeneration === generation && !seasonsInRow(view, full)) prefetchNativeChildren(api, userId, params.id, item ?? {});
-            }, () => undefined);
-        }
+        // The older season page's own list (`SeasonList.tsx`).
+        if (item?.Type === 'Season' && !partOf(item)) prefetchSeasonEpisodes(api, userId, item);
         // Shuffle stays in the header only for shows watched in any order; elsewhere it moves into More (P1.FU12).
         undoShuffle = moveShuffle(view, item, client);
-        // Apart from the page's own drawing and upstream's, so a key is served between them (ip.33).
+        // Apart from the page's own drawing, so a key is served between them (ip.33).
         await breath();
         if (currentGeneration !== generation) return;
         mountItem(item, user, client, api);
     };
     /** The plugin's parts for the page's item, in the head's slots. */
     function mountItem(item, user, client, api) {
-        view.toggleAttribute(PLACEHOLDER_ATTRIBUTE, !!item?.IsPlaceHolder);
         mount = document.createElement('div');
         mount.className = 'jfmod-nativeEntryDetails';
         titleSlot(view, 'augment').appendChild(mount);
@@ -368,7 +361,6 @@ export default function initializeNativeEntryDetails(view, params) {
     const destroy = () => {
         leave();
         hide();
-        stopNote();
         view.removeEventListener('focusin', noteFocus);
         view.removeEventListener('viewshow', show);
         view.removeEventListener('viewbeforehide', leave);
