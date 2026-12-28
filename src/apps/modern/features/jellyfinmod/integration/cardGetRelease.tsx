@@ -46,11 +46,10 @@ import './cardGetRelease.scss';
  * on disk. Series and seasons are searched as packs, so they need the plugin's pack search.
  *
  * **A card with nothing on disk** (P1.FU19, user 2026-10-13: "We don't need Play. Instead of Play there should be the Cloud to
- * download the season"): whoever knows the card has no file marks it `data-jfmod-nofile` (the series page's season cards with
- * no episode on disk, P1.FU17's rule, a download in progress included; a library entry's native card with nothing on disk).
+ * download the season"): whoever knows the card has no file marks it `data-jfmod-nofile` (a library entry's native card with nothing on disk).
  * Upstream's centre Play is hidden on it for everyone, and an administrator's icon takes the centre in Play's own round
- * classes instead of the bottom row. The mod's own file-less and missing-season cards have no upstream overlay: `CardHoverGet`
- * draws the same centre icon on them.
+ * classes instead of the bottom row. The mod's own file-less cards have no upstream overlay: `CardHoverGet` draws the same centre
+ * icon on them.
  *
  * **Any series or season Jellyfin holds no episode file of** (P1.FU23, user 2026-10-13 on Kleo's library card: "Supposed to be
  * Cloud download instead of Play button as nothing available to play") is marked `data-jfmod-empty` wherever its card is
@@ -354,19 +353,9 @@ const useEmptyMarks = (api: Api | undefined, userId: string | undefined) => {
     }, [ids]);
 };
 
-/** Marks the upstream card around `cover` as having nothing on disk while this is drawn (P1.FU19). */
-export const NoFileCard: FC<{ cover: Element }> = ({ cover }) => {
-    useLayoutEffect(() => {
-        const card = cover.closest('.card');
-        card?.setAttribute(NO_FILE_ATTRIBUTE, '');
-        return () => card?.removeAttribute(NO_FILE_ATTRIBUTE);
-    }, [cover]);
-    return null;
-};
-
 /**
- * The centre icon on the mod's own cards with nothing on disk (P1.FU19): a file-less title's card and a missing season's card,
- * which have no upstream overlay. Desktop only, as upstream's hover overlay; drawn in that overlay's own classes, so it shows on
+ * The centre icon on the mod's own cards with nothing on disk (P1.FU19): a file-less title's card, which has
+ * no upstream overlay. Desktop only, as upstream's hover overlay; drawn in that overlay's own classes, so it shows on
  * the card's hover or focus like Play on upstream's cards. Given only where an administrator may get a release. Its click is
  * taken natively on the button and goes no further, so the card's link does not follow it.
  */

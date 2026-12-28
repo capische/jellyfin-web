@@ -111,7 +111,7 @@ const EntrySeasonDetails: FC<EntrySeasonDetailsProps> = ({ api, userId, serverId
             <TitlePoster src={poster} title={detail.entry.title + ', Season ' + season} />,
             node, String(index)))}
         <SeasonTotal view={view} entryId={detail.entry.id} season={season} />
-        <MissingEpisodeRows api={api} userId={userId} serverId={serverId} view={view} detail={detail} season={season} canAcquire={canAcquire}
+        <MissingEpisodeRows api={api} serverId={serverId} view={view} detail={detail} season={season} canAcquire={canAcquire}
             onChanged={reload} />
     </>;
 };

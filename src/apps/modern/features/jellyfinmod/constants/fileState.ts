@@ -41,13 +41,6 @@ export const episodeMark = (episode: Pick<EntryEpisode, 'availability' | 'airDat
     return episode.availability === 'unaired' && episode.airDate ? 'unaired' : 'missing';
 };
 
-/** A whole season's mark: unaired only while every episode is unaired with a date, then the first air date; else missing. */
-export const seasonMark = (episodes: EntryEpisode[]): { state: MarkState; airDate: string | null } => {
-    const unaired = episodes.length > 0 && episodes.every(episode => episodeMark(episode) === 'unaired');
-    const first = unaired ? episodes.map(episode => episode.airDate!).sort((a, b) => a.localeCompare(b))[0] : null;
-    return { state: unaired ? 'unaired' : 'missing', airDate: first };
-};
-
 // Air dates are calendar dates (`2027-03-12`): read and written in UTC, so no time zone moves them a day.
 const UTC = { timeZone: 'UTC' } as const;
 

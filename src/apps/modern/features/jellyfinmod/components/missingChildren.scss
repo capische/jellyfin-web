@@ -1,13 +1,12 @@
-/* JellyfinMod — every season and episode on the native pages (P1.FU11, design approved 2026-10-12).
+/* JellyfinMod — the pages of seasons and episodes Jellyfin does not have (P1.FU11, design approved 2026-10-12).
  *
- * The mod's cards and rows sit inside upstream's list and take upstream's own card and list-row classes for their size and
+ * The mod's rows sit inside upstream's list and take upstream's own card and list-row classes for their size and
  * footer; these rules draw only what is the mod's: TMDB's poster or still, the dashed placeholder with the number when there is
  * none (P1.FU14), the meta line and the row's end slot. Sized in `em` for TV's 125% and mobile's 90% root.
  */
 
 /* Upstream's `.cardContent:not(.defaultCardBackground)` clears the background and `.cardContent` the outline, at two classes:
  * three classes keep the placeholder's own. */
-.jfmod-missingCard .cardImageContainer.jfmod-missingPoster,
 .jfmod-episodeStill .cardImageContainer.jfmod-missingPoster {
     align-items: center;
     justify-content: center;
@@ -15,7 +14,6 @@
     color: inherit;
 }
 
-.jfmod-missingCard .cardImageContainer.jfmod-missingEmpty,
 .jfmod-episodeStill .cardImageContainer.jfmod-missingEmpty {
     background: #262626;
     outline: 1px dashed rgba(255, 255, 255, 0.14);
