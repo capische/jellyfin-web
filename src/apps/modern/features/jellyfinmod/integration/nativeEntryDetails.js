@@ -12,6 +12,7 @@ import { nativeItemFacts, nativeItemKey, prefetchNativeEntry, prefetchSeasonEpis
 import NativeEntryDetails, { mediaSourcesKey } from '../components/NativeEntryDetails';
 import { redesignedPage } from '../design/Root';
 import { TITLE_REFRESH } from '../design/titleModel';
+import { backdropSize } from '../utils/backdropSize';
 import { TITLE_FOLLOW } from './followEpisode';
 import { clearTitleFirst, endOpening, firstFrame, openingOf, openMore, titleFirst } from './titleFirst';
 import { libraryChanges } from './libraryChanges';
@@ -138,7 +139,7 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
             if (visit !== generation || !fresh || !stillSignedIn(client, userId) || changesOf(params.id) !== routeChanges) return;
             remember(client, userId, fresh, asked);
             shareRead(client, fresh, asked);
-            titlePage(view, fresh.Type, getItemBackdropImageUrl(client, fresh, { maxWidth: window.innerWidth }) ?? '', fresh);
+            titlePage(view, fresh.Type, getItemBackdropImageUrl(client, fresh, backdropSize()) ?? '', fresh);
             // A series page's episodes hold each one's position and watched mark, which its Resume sends (Codex Astra review of the
             // web, P1 2): they are read again too, in place, keeping the selected episode.
             // So are those of a season's and an episode's page.
@@ -263,7 +264,7 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
         const paint = full => {
             if (redesignedPage(full.Type) && partOf(full)) laidOut = full.Type;
             loaded();
-            titlePage(view, full.Type, getItemBackdropImageUrl(client, full, { maxWidth: window.innerWidth }) ?? '', full);
+            titlePage(view, full.Type, getItemBackdropImageUrl(client, full, backdropSize()) ?? '', full);
         };
         const read = fullItem.then(async fresh => {
             if (currentGeneration === generation && fresh) {
@@ -354,7 +355,7 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
         queryClient.setQueryData(nativeItemKey(api, userId, item.Id), nativeItemFacts(item));
         if (item.MediaSources) queryClient.setQueryData(mediaSourcesKey(api, userId, item.Id), item.MediaSources);
         remember(client, userId, item);
-        titlePage(view, item.Type, getItemBackdropImageUrl(client, item, { maxWidth: window.innerWidth }) ?? '', item);
+        titlePage(view, item.Type, getItemBackdropImageUrl(client, item, backdropSize()) ?? '', item);
         const user = await client.getCurrentUser();
         if (visit === generation) mountItem(item, user, client, api);
     };

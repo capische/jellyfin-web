@@ -23,6 +23,7 @@ import type { ItemDto } from 'types/base/models/item-dto';
 import { useContinueWatching } from '../hooks/useContinueWatching';
 import { useRatingsPreferences } from '../hooks/useRatingsPreferences';
 import { Hero } from '../design/Hero';
+import { backdropSize } from '../utils/backdropSize';
 import { useHomePart } from '../utils/homeHold';
 import { seriesEpisodePath } from '../utils/entryLinks';
 
@@ -89,7 +90,7 @@ const backdropOf = (item: BaseItemDto | ItemDto, series?: Map<string, BaseItemDt
 /** As wide as the screen, and the very address the title's own page asks for (`titleArt`), which then has it already. */
 const backdropUrl = (serverId: string | undefined, image: Backdrop | undefined) => {
     const client = serverId ? ServerConnections.getApiClient(serverId) : undefined;
-    return image && client && getItemBackdropImageUrl(client, { Id: image.id, BackdropImageTags: [image.tag] }, { maxWidth: window.innerWidth });
+    return image && client && getItemBackdropImageUrl(client, { Id: image.id, BackdropImageTags: [image.tag] }, backdropSize());
 };
 
 /** Episodes whose series must be read: for a backdrop the episode does not carry, or for an overview it lacks. */

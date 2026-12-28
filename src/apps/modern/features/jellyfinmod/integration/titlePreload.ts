@@ -17,6 +17,7 @@ import { episodeItemQuery, firstStills, prefetchSeries, rowSeriesId } from '../d
 import { languageNamesQuery } from '../design/TitlePage';
 import { backdropBlur } from '../design/imageReveal';
 import { itemText } from '../design/titleModel';
+import { backdropSize } from '../utils/backdropSize';
 import { libraryChanges, onLibraryChange } from './libraryChanges';
 import { onUserDataWritten, withUserData, writeUserData } from './playedWrites';
 import { compactId, opensPath, opensTitle } from './titleOpening';
@@ -61,7 +62,7 @@ const own = (client: ApiClient) => {
 
 /** The page's own picture, only from a real Backdrop (`TitlePage.tsx`): the same address, so the page's request is answered from here. */
 export const titleArt = (client: ApiClient, item: BaseItemDto) => (item.BackdropImageTags?.length || item.ParentBackdropImageTags?.length ?
-    getItemBackdropImageUrl(client, item, { maxWidth: window.innerWidth }) : undefined);
+    getItemBackdropImageUrl(client, item, backdropSize()) : undefined);
 
 /**
  * `asked` is the library's change (`libraryChanges`) the item was read at: one read before the last change is not kept. `ready` holds its
