@@ -494,7 +494,8 @@ export default class ConnectionManager {
                 addresses.push({
                     url: serverInfo.ManualAddress,
                     mode: ConnectionMode.Manual,
-                    timeout: 100
+                    // JellyfinMod (ip.44): the wait lets a local address win; a web app of one address has none to wait for.
+                    timeout: serverInfo.manualAddressOnly ? 0 : 100
                 });
                 addressesStrings.push(addresses[addresses.length - 1].url);
             }
