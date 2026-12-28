@@ -28,6 +28,7 @@ import { NotificationsBell } from './Notifications';
 import { readEnvironment, Root } from './Root';
 import { Icon, type IconName } from './Icon';
 import { Menu } from './Menu';
+import logo from './logo.svg?raw';
 
 const isFavorites = (pathname: string, search: string) => pathname === '/favorites' || pathname === '/home' && new URLSearchParams(search).get('tab') === '1';
 /** Home is on screen at `#/home` itself: a `#/home` link navigates nowhere, so the logo and Home ask it to come back to the top (and to its
@@ -39,10 +40,8 @@ const pageTitles = new Map([['/tv', 'Shows'], ['/movies', 'Movies'], ['/catalog/
     ['/mypreferencesdisplay', 'Display'], ['/mypreferenceshome', 'Home'], ['/mypreferencesplayback', 'Playback'], ['/mypreferencessubtitles', 'Subtitles'],
     ['/mypreferencescontrols', 'Controls'], ['/userprofile', 'Profile'], ['/quickconnect', 'Quick Connect']]);
 
-/** Below these many B the computer's link labels fold into icons, and then the wordmark goes (ds.t13, the user 2026-11-07:
- * "Keep the wordmark, fold the labels first"). Each keeps at least B between the links and the centred field. */
-const FOLD_LABELS = 88;
-const DROP_WORDMARK = 68.5;
+/** Below this many B the computer's link labels fold into icons, which keeps at least B between the links and the centred field. */
+const FOLD_LABELS = 78;
 
 const activate = (event: KeyboardEvent<HTMLElement>) => {
     if (getKeyName(event.nativeEvent) !== 'Enter') return;
@@ -115,7 +114,7 @@ const ComputerNavigation: FC = () => {
         homeToTop();
     };
     return <>
-        <a href='#/home' className='logo focusable' aria-label='Home' onClick={onHome} /><a href='#/home' className='name' onClick={onHome}>jellyfinmod</a>
+        <a href='#/home' className='logo focusable' aria-label='Home' onClick={onHome} dangerouslySetInnerHTML={{ __html: logo }} />
         <span className='nav'>
             <a href='#/home?tab=1' data-tip='Favorites'><span className={favorites ? 'on' : ''}><Icon name='heart' /><span className='lbl'>Favorites</span></span></a>
             {primary.map(view => {
@@ -163,7 +162,7 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
             const base = parseFloat(getComputedStyle(bar).fontSize) || 18;
             const width = bar.getBoundingClientRect().width;
             const tablet = readEnvironment().device === 'tablet';
-            setFit((tablet || width < FOLD_LABELS * base ? ' fold' : '') + (tablet || width < DROP_WORDMARK * base ? ' noname' : ''));
+            setFit(tablet || width < FOLD_LABELS * base ? ' fold' : '');
         };
         measure();
         window.addEventListener('resize', measure);

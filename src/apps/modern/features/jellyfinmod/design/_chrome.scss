@@ -47,8 +47,7 @@ a { color: inherit; text-decoration: none; }
 .bar.over { background: transparent; }
 &.layout-tv .bar { height: 4.4em; background: var(--bar); padding: 0 1.6em; }
 &.layout-tv .bar.over { background: transparent; }
-.bar .logo { width: 1.9em; height: 1.9em; border-radius: 50%; background: linear-gradient(135deg, #aa5cc3, #00a4dc); margin-right: 0.5em; }
-.bar .name { font-weight: 700; font-size: 1.05em; margin-right: 1.2em; }
+.bar .logo svg { display: block; width: 100%; height: 100%; }
 .bar .nav { display: flex; align-items: center; font-size: 0.95em; font-weight: 700; }
 .bar .nav span { display: flex; align-items: center; margin-right: 1.1em; }
 .bar .nav span.on { color: var(--primary); }
@@ -60,7 +59,7 @@ a { color: inherit; text-decoration: none; }
 .bar .avatar svg { width: 1.5em; height: 1.5em; fill: #fff; }
 .bar .tvtitle { font-size: 1.3em; margin-left: 0.9em; }
 .bar .clock { font-size: 1.15em; margin-left: 0.9em; }
-&.layout-mobile .bar .name, &.layout-mobile .bar .logo, &.layout-mobile .bar .nav { display: none; }
+&.layout-mobile .bar .logo, &.layout-mobile .bar .nav { display: none; }
 &.layout-mobile .bar .menu { display: block; width: 1.6em; height: 1.6em; fill: currentColor; margin-right: 0.3em; }
 .menu { display: none; }
 

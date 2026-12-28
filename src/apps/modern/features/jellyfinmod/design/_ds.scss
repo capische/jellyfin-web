@@ -881,12 +881,11 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 .hero2 .barsearch, &:not(html)[data-theme='light'] .hero2 .barsearch { background: rgba(255, 255, 255, 0.09); color: rgba(255, 255, 255, 0.854); }
 &.dev-tablet .barsearch { position: static; transform: none; flex: 1 1 auto; width: auto; max-width: none; min-width: 0; margin: 0 1em; }
 /* The field stays centred and whole at every computer width. When room runs short the three link labels fold into their
-   icons first, and the wordmark goes after them (ds.t13: Bar.tsx's `fold` and `noname`, _golden.scss). `.lbl` drops
+   icons first (ds.t13: Bar.tsx's `fold`, _golden.scss). `.lbl` drops
    `_chrome.scss`'s span margin, which would otherwise reach the new label span. */
 .bar .nav .lbl { margin: 0; }
 .bar .nav [data-tip]::after { display: none; }
 &.dev-tablet .bar .spacer { display: none; }
-&.dev-tablet .bar .name { display: none; }
 &.layout-tv .barsearch { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text-70); }
 &.layout-tv .hero2 .barsearch, &.layout-tv .onart .barsearch { background: rgba(0, 0, 0, 0.66); color: rgba(255, 255, 255, 0.854); }
 /* Dark: look-through, white 14.6 % (φ⁻⁴) with no blur, so the box takes the picture's colour (the user, 2026-12-18). */
@@ -1095,9 +1094,7 @@ html:not(.jfmod-webos-legacy) &:not(html)[data-theme='light'].layout-tv.no-bf .g
 html:not(.jfmod-webos-legacy) &:not(html)[data-theme='light'].layout-tv .actbar .play { background: rgba(16, 16, 16, 0.854); color: #fff; }
 html:not(.jfmod-webos-legacy) &:not(html)[data-theme='light'].layout-tv .jfmod-titleTop .actbar .play.mainb.focus { box-shadow: 0 0 0 0.15em var(--primary); }
 
-/* Under a 1366 px window the top bar drops the wordmark, as the tablet does, so the nav clears the centred search box (D254). */
 &.layout-tv .pmenu.rmenu { max-height: none; overflow: visible; }
-.bar-noname .bar .name { display: none; }
 
 /* The sign-in sheet's words read the token too. */
 &:not(html)[data-theme='light']:not(.layout-tv):not(.no-bf) .signbox { --text: var(--light-glass-ink); --text-70: var(--light-glass-ink); color: var(--light-glass-ink); }

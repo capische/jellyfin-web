@@ -53,9 +53,8 @@
    --------------------------------------------------------------------------------------------------------------------- */
 
 /* The bar: one row of Bφ² controls, Bφ⁻² above and below, its content on the page's gutter. Its own font is B, so the em
-   values it keeps (tooltips, the field's words) follow too. Bar.tsx folds the labels (`fold`, below 88B) before it drops the
-   wordmark (`noname`, below 68.5B), measured from this font size (the user, 2026-11-07: "Keep the wordmark, fold the labels
-   first"); the tablet always has both. */
+   values it keeps (tooltips, the field's words) follow too. Bar.tsx folds the labels (`fold`), measured from this font size; the
+   tablet's are always folded. */
 .bar,
 .tvbar {
     box-sizing: border-box;
@@ -66,16 +65,8 @@
 
 .bar .logo {
     flex: none;
-    width: var(--jfmod-s1);
-    height: var(--jfmod-s1);
-    margin-right: var(--jfmod-s-2);
-}
-
-.bar .name {
-    margin-right: 0;
-    font-size: 1em;
-    font-weight: 700;
-    white-space: nowrap;
+    width: var(--jfmod-s2);
+    height: var(--jfmod-s2);
 }
 
 .bar .nav {
@@ -123,8 +114,6 @@
     height: var(--jfmod-s1);
     margin: 0;
 }
-
-.bar.noname .name { display: none; }
 
 .bar .bic,
 .tvbar button,
