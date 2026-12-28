@@ -1009,6 +1009,9 @@
         line-height: 1;
     }
 
+    /* Level with the disk beside it. */
+    .jfmod-qhalves .ptitle { padding-top: 0; }
+
     .banner {
         margin: var(--jfmod-s0) 0 0;
         padding: var(--jfmod-s-1) var(--jfmod-s0);
