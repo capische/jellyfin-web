@@ -37,6 +37,14 @@
         text-decoration: none;
         border-radius: var(--jfmod-s-3);
     }
+
+    button.lnk {
+        padding: 0;
+        background: none;
+        border: 0;
+        font: inherit;
+        font-weight: 600;
+    }
 }
 
 .jfmod-dbar,
@@ -52,9 +60,12 @@
         background: var(--text);
         transition: width 0.382s cubic-bezier(0.236, 0, 0, 1);
     }
+
+    > .q { opacity: 0.382; }
 }
 
 .jfmod-dbar {
+    display: flex;
     width: var(--jfmod-s5);
     height: var(--jfmod-s-3);
     border-radius: var(--jfmod-s-3);
@@ -72,7 +83,7 @@
 }
 
 /* A finger's 40 px around the link, without moving anything. */
-&.dev-tablet .jfmod-disk .lnk {
+&.dev-tablet .jfmod-disk .lnk.focusable {
     padding: var(--jfmod-s-1) 0;
     margin-top: calc(-1 * var(--jfmod-s-1));
     margin-bottom: calc(-1 * var(--jfmod-s-1));
@@ -88,7 +99,7 @@
     > * { margin: 0 0 var(--jfmod-s-2) var(--jfmod-s-1); }
     .jfmod-dbar { width: calc(100% - var(--jfmod-s-1)); }
 
-    .lnk {
+    .lnk.focusable {
         padding: var(--jfmod-s-1) 0;
         margin-top: calc(-1 * var(--jfmod-s-1));
         margin-bottom: calc(var(--jfmod-s-2) - var(--jfmod-s-1));
@@ -107,9 +118,25 @@
     line-height: 1.35;
 }
 
-.pstatus b {
-    color: var(--text);
-    font-weight: 600;
+/* The disk at the status line's end, under it where the two do not fit beside each other. */
+.jfmod-pline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--jfmod-s-2);
+
+    .pstatus { margin: var(--jfmod-s-1) var(--jfmod-s1) 0 0; }
+
+    .jfmod-disk {
+        margin-top: var(--jfmod-s-1);
+        margin-left: 0;
+    }
+}
+
+&.dev-phone .jfmod-pline .jfmod-disk {
+    width: calc(100% + var(--jfmod-s-1));
+    margin-left: calc(-1 * var(--jfmod-s-1));
 }
 
 /* ---- Not Enough Disk Space: the narrow dialog's own values, the bar and its words on the scale ---- */

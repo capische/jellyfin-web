@@ -18,6 +18,7 @@ import { DiskBar } from '../design/DiskLine';
 import { Icon, type IconName } from '../design/Icon';
 import { Poster } from '../design/Poster';
 import { DesignContext, Root } from '../design/Root';
+import { askSeason } from '../integration/removeSeason';
 import { openReleasePickerForEntry } from '../integration/openPicker';
 import type { DiskSpace, DiskSpaceFile, DiskSpaceTitle, DiskSpaceTitles } from '../types/diskSpace';
 import { watchedDate } from '../utils/watched';
@@ -108,6 +109,14 @@ const askRemoval = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
     else if (!movie) heading = 'Remove ' + seasonName(title);
     // The dialog takes sanitized HTML, so names from metadata are escaped (hooks/useVersionRemoval).
     return confirm({ title: heading, text: `<b>${escapeHtml(question)}</b><br><br>${escapeHtml(text)}`, confirmText: label, primary: 'delete', card: true });
+};
+
+/** What the user has removed of the row's files: all of them, only the watched episodes of a season, or none. */
+const chooseFiles = async (title: DiskSpaceTitle, files: DiskSpaceFile[]): Promise<DiskSpaceFile[]> => {
+    if (!title.watched) return askRemoval(title, files).then(() => files, () => []);
+    const answer = await askSeason({ title, files, watched: title.watched, seeding: seedingWords });
+    if (answer === 'watched') return title.watched.files;
+    return answer ? files : [];
 };
 
 /** The refusals about the row as a whole. */
@@ -346,19 +355,20 @@ const FreeUpSpacePage: FC = () => {
         if (!api || pending.current) return;
         const key = keyOf(title);
         const before = { ...outcomes[key] ?? NOTHING, stopped: undefined };
-        const files = removable(title).filter(file => !before.gone.some(item => item.file.bindingId === file.bindingId));
-        if (!files.length) return;
+        const all = removable(title).filter(file => !before.gone.some(item => item.file.bindingId === file.bindingId));
+        if (!all.length) return;
         pending.current = true;
         about.current = key;
         const report = (outcome: Outcome) => setOutcomes(current => ({ ...current, [key]: outcome }));
-        askRemoval(title, files).then(async () => {
+        chooseFiles(title, all).then(async files => {
+            if (!files.length) return;
             report({ ...before, running: files.length });
             const [outcome, disk] = await removeFiles(api, title, files, before);
             report(outcome);
             setDiskNow(disk?.downloads ? disk : null);
-            // It stopped, or its pack is another row's too: the rows are read again before anything more is asked, since what they showed may
-            // not be so any more.
-            if (!outcome.stopped && !files.some(file => file.seeding === 'used')) return;
+            // It stopped, a part of the row stays, or its pack is another row's too: the rows are read again before anything more is asked,
+            // since what they showed may not be so any more.
+            if (!outcome.stopped && files.length === all.length && !files.some(file => file.seeding === 'used')) return;
             const now = await getDiskSpaceTitles(api).catch(() => null);
             setDiskNow(now?.disk.downloads ? now.disk : null);
             if (!now?.disk.downloads) return;

@@ -48,6 +48,8 @@ export interface DiskSpaceTitle {
     /** Nothing of it is left once its files that are not kept are removed, on any disk. */
     lastCopy: boolean;
     files: DiskSpaceFile[];
+    /** The part of a season this user has watched and nobody is in the middle of, as a row of its own; null when there is none or it is all. */
+    watched?: DiskSpaceTitle | null;
 }
 
 export interface DiskSpaceTitles {

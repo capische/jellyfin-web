@@ -3672,6 +3672,8 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 
 **ip.47 (2026-12-28), built, not accepted:** a title's background is asked for at 1920 or 3840 wide, the two the plugin prepares ahead; a computer asked at its window's own width, which the Pi made while the page waited (Suits in Safari: 1.6 s), and the cast waited for it. The top bar shows the JellyfinMod logo alone.
 
+**ip.48 (2026-12-28), built, not accepted:** the disk line in the release picker, and removing only the watched episodes of a season on the Free Up Space page. The user: "add to remove dialog extra button to remove watched episodes only, so I can free up some space but keep watching it".
+
 **ip.45, title pages without Jellyfin's hidden page, 2026-12-27: built (not accepted).** The user, on ip.44's report: "just replace it in one go everywhere, go
 ahead". A movie's, a series', a season's and an episode's page is built from the item and the plugin's answers on every layout. Upstream's
 `itemDetails/index.js` and its template neither run nor are in the document for these four; people, collections, music, books, Live TV and the rest keep them, and so

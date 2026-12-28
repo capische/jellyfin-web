@@ -22,6 +22,7 @@ import { askForSpace } from '../integration/notEnoughSpace';
 import { removeWithDialog } from '../integration/queueActions';
 import { profileSummary } from '../settings/qualityProfiles';
 import type { GrabMode, GrabOperation, IndexerOutcome, IndexerProgress, ReleaseCandidate, ReleaseIntent, ReleaseProgress, ReleaseSearch } from '../types/acquisition';
+import { PickerDisk } from '../design/DiskLine';
 import type { DiskSpace } from '../types/diskSpace';
 import type { QueueRow } from '../types/queue';
 
@@ -68,8 +69,8 @@ export interface ReleasePickerProps {
     loadEpisodes?: () => Promise<ReleasePickerEpisode[]>;
     /** Called after a grab reaches a final state, so the opener can refresh history and summaries. */
     onChanged?: () => void;
-    /** Free Up Space chosen for a release that does not fit: the opener closes the picker and opens that page for this goal. */
-    onFreeSpace?: (goal: SpaceGoal) => void;
+    /** Free Up Space chosen: the opener closes the picker and opens that page, for a release that does not fit with it as the goal. */
+    onFreeSpace?: (goal?: SpaceGoal) => void;
     /** The title row's place for the Sources icon (P4.FU25); without it the picker has no Sources. */
     sourcesSlot?: HTMLElement;
     showNames?: boolean;
@@ -163,7 +164,7 @@ const spaceGoal = (candidate: ReleaseCandidate, search: ReleaseSearch): SpaceGoa
 };
 
 /** Not Enough Disk Space, in place of a grab that does not fit: Free Up Space hands the opener its goal, anything else changes nothing. */
-const offerSpace = async (candidate: ReleaseCandidate, search: ReleaseSearch, disk: DiskSpace, onFreeSpace?: (goal: SpaceGoal) => void) => {
+const offerSpace = async (candidate: ReleaseCandidate, search: ReleaseSearch, disk: DiskSpace, onFreeSpace?: (goal?: SpaceGoal) => void) => {
     const free = await askForSpace({ quality: qualityText(candidate.parsed), release: candidate.rawTitle, size: candidate.size ?? 0, disk });
     if (free) onFreeSpace?.(spaceGoal(candidate, search));
 };
@@ -378,12 +379,6 @@ const noPackText = (search: ReleaseSearch) => {
     const of = listed == null ? '' : ` of ${listed}`;
     const count = listed ?? aired;
     return `No pack of Season ${target.seasonNumber} yet · ${aired}${of} ${count === 1 ? 'episode has' : 'episodes have'} aired`;
-};
-
-/** What a download may take, after the status line's words: `36.2 GB free after the queue`. */
-const FreeSpace: FC<{ disk: DiskSpace | null | undefined }> = ({ disk }) => {
-    if (!disk?.downloads) return null;
-    return <span>{' · '}<b>{formatDisk(spaceLeft(disk))}</b> free{disk.toDownloadBytes > 0 && ' after the queue'}</span>;
 };
 
 const seasonCode = (season: number) => 'S' + (season < 10 ? '0' : '') + season;
@@ -1798,6 +1793,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     useKeepPlace(container, data?.searchId ?? '', data?.candidates.length ?? 0);
     const [disk, readingDisk] = useDiskNow(api, data, inClient);
     const holding = inClient || readingDisk;
+    const openSpace = useCallback(() => onFreeSpace?.(), [onFreeSpace]);
     const onGrab = useCallback((candidate: ReleaseCandidate, mode: GrabMode | undefined, plan: RowPlan) => {
         const refused = candidate.inLibrary || (mode === 'replace' && candidate.heldQuality);
         if (!data?.grab.available || busy || holding || waitingForRows || refused) return;
@@ -1919,10 +1915,13 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
         </div>
         {listError && <p className='pnotice' data-ds-episode-list-failure=''>{listError}</p>}
         {notice && !bare && <p className='pnotice'>{notice}</p>}
-        <p className={'pstatus'} role='status' tabIndex={-1}>
-            {spoken && <span className='sr-only'>{spoken}</span>}
-            {shown && <span aria-hidden={searching}>{shown}{!!data?.candidates.length && <FreeSpace disk={disk} />}</span>}
-        </p>
+        <div className='jfmod-pline'>
+            <p className={'pstatus'} role='status' tabIndex={-1}>
+                {spoken && <span className='sr-only'>{spoken}</span>}
+                {shown && <span aria-hidden={searching}>{shown}</span>}
+            </p>
+            {!!data?.candidates.length && disk?.downloads && <PickerDisk disk={disk} onOpen={openSpace} />}
+        </div>
         {/* The grab's status stays in view for its whole hold, also when a changed search no longer lists the release it grabbed
             (whole-review chunk 4a, P2 4). */}
         {/* Only the list scrolls; everything above it stays put (P4.FU24). */}

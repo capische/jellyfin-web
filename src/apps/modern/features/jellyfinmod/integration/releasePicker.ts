@@ -121,7 +121,7 @@ export const openReleasePicker = (options: OpenOptions): Promise<void> => {
         }
     };
     document.addEventListener('keydown', key);
-    let goal: SpaceGoal | null = null;
+    let space: string | null = null;
     const unmount = renderComponent(ReleasePicker, {
         title: options.title,
         close,
@@ -136,8 +136,8 @@ export const openReleasePicker = (options: OpenOptions): Promise<void> => {
         loadEpisodes: options.mediaType === 'series' && options.episodeListLoaded === false ?
             () => loadEpisodeList(options.api, options.entryId).then(detail => pickerEpisodes(detail.episodes)) : undefined,
         onChanged: options.onChanged,
-        onFreeSpace: (next: SpaceGoal) => {
-            goal = next;
+        onFreeSpace: (goal?: SpaceGoal) => {
+            space = spacePath(goal);
             close();
         }
     }, dlg);
@@ -148,9 +148,9 @@ export const openReleasePicker = (options: OpenOptions): Promise<void> => {
         // Only once the picker has left the history, or closing it would take the new page back out.
         // From that very page (it opened the picker again) only its address changes: the router's own show would wait for a page
         // that never comes, and every later dialog with it.
-        if (!goal) return;
-        if (history.location.pathname === DISK_SPACE_ROUTE) history.replace(spacePath(goal));
-        else appRouter.show(spacePath(goal)).catch(() => undefined);
+        if (!space) return;
+        if (history.location.pathname === DISK_SPACE_ROUTE) history.replace(space);
+        else appRouter.show(space).catch(() => undefined);
     };
     return dialogHelper.open(dlg).then(release, release);
 };

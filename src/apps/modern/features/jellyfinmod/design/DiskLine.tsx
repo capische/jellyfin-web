@@ -1,13 +1,14 @@
 import React, { type FC } from 'react';
 
-import { formatDisk, listWords, spacePath } from '../constants/diskSpace';
+import { formatDisk, listWords, spaceLeft, spacePath } from '../constants/diskSpace';
 import type { DiskSpace } from '../types/diskSpace';
 
-/** How full a disk is, as a hairline bar (`className` sets its size). */
-export const DiskBar: FC<{ disk: DiskSpace; className: string }> = ({ disk, className }) => {
+/** How full a disk is, as a hairline bar (`className` sets its size); with `queue`, paler, what the queue will still fill. */
+export const DiskBar: FC<{ disk: DiskSpace; className: string; queue?: boolean }> = ({ disk, className, queue }) => {
     const used = (disk.totalBytes - disk.freeBytes) / disk.totalBytes * 100;
     return <span className={className} role='meter' aria-label='Disk used' aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)}>
         <i style={{ width: used + '%' }} />
+        {queue && <i className='q' style={{ width: disk.toDownloadBytes / disk.totalBytes * 100 + '%' }} />}
     </span>;
 };
 
@@ -19,3 +20,11 @@ export const DiskLine: FC<{ disk: DiskSpace; isAdmin: boolean; onOpen: () => voi
             {disk.toDownloadBytes > 0 && <> <i>·</i> {formatDisk(disk.toDownloadBytes)} to download</>}</span>
         {isAdmin && disk.downloads && <a className='lnk focusable' href={'#' + spacePath()} onClick={onOpen}>Free Up Space</a>}
     </div>;
+
+/** The release picker's disk line, at its status line's end (approved by the user 2026-12-28): what a new download may take. */
+export const PickerDisk: FC<{ disk: DiskSpace; onOpen: () => void }> = ({ disk, onOpen }) => <div className='jfmod-disk'>
+    <DiskBar disk={disk} className='jfmod-dbar' queue />
+    <span className='jfmod-fig'><b>{formatDisk(disk.totalBytes - disk.freeBytes)}</b> used <i>·</i> <b>{formatDisk(spaceLeft(disk))}</b> free
+        {disk.toDownloadBytes > 0 && ' after the queue'}</span>
+    <button type='button' className='lnk focusable' onClick={onOpen}>Free Up Space</button>
+</div>;

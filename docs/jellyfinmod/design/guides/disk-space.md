@@ -24,8 +24,11 @@ primary itself is too pale as text on the light page. Everything else is the the
 
 ## A release that does not fit
 
-It does not fit when its size is over the free space less what the queue still has to fetch; an unknown size says nothing. The
-picker's status line ends with **225 GB** free after the queue. The row's size is error ink, and under its marks, Bφ^-0.5 / 600 in
+It does not fit when its size is over the free space less what the queue still has to fetch; an unknown size says nothing. **The picker's
+disk line** (`PickerDisk`; approved by the user 2026-12-28, workspace `reviews/disk-space/next`; ip.48, built, not accepted) stands at the
+status line's right end, once there are releases: the Queue's bar with a paler end (38.2 %) for what the queue will still fill,
+**3.74 TB** used · **163 GB** free after the queue, **Free Up Space**, which closes the picker and opens that page. Under the status line where
+the two do not fit beside each other. The row's size is error ink, and under its marks, Bφ^-0.5 / 600 in
 error ink: *Not enough disk space · needs 272 GB, 225 GB free*. Its + (and Replace, and the row) stays a stop and opens the dialog.
 
 **Not Enough Disk Space:** the narrow dialog, centred as confirms are; on the TV and the phone a card over the dimmed picker, not a full
@@ -34,6 +37,15 @@ an episode; Free Up Space then keeps which one it was, for Back to Get a Release
 The question at 1.1em, the facts in the secondary ink, a bar (height Bφ⁻²) of free over needed with *free*, *short* (error ink) and
 *needed* under it, the release's name, then **Free Up Space** (main, first focus) and **Choose Another Release**. There is no way to
 download anyway.
+
+## Remove a season: watched episodes only
+
+Approved by the user 2026-12-28 (workspace `reviews/disk-space/next`); ip.48, built, not accepted. A season of which this user has watched only a
+part asks with an answer on each full-width button (`integration/removeSeason.tsx`): **Remove 7 Watched Episodes · 13.4 GB**, under it *Keeps the
+other 2, so you can go on watching.* and *Not all watched by Anna.*, then **Remove All 9 Episodes · 17.2 GB**, then **Cancel** with the first focus. The
+amounts are what the disk gets back. The part is the plugin's (`watched` of `GET /DiskSpace/Titles`): not kept, watched by the user who asks,
+with nobody in the middle of it, and judged as its own removal. A part of a pack that still seeds frees nothing: it is not offered, and the
+question says why. Every other row asks as before.
 
 ## The Free Up Space page
 
