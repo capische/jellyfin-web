@@ -41,11 +41,13 @@ download anyway.
 ## Remove a season: watched episodes only
 
 Approved by the user 2026-12-28 (workspace `reviews/disk-space/next`); ip.48, built, not accepted. A season of which this user has watched only a
-part asks with an answer on each full-width button (`integration/removeSeason.tsx`): **Remove 7 Watched Episodes · 13.4 GB**, under it *Keeps the
-other 2, so you can go on watching.* and *Not all watched by Anna.*, then **Remove All 9 Episodes · 17.2 GB**, then **Cancel** with the first focus. The
-amounts are what the disk gets back. The part is the plugin's (`watched` of `GET /DiskSpace/Titles`): not kept, watched by the user who asks,
-with nobody in the middle of it, and judged as its own removal. A part of a pack that still seeds frees nothing: it is not offered, and the
-question says why. Every other row asks as before.
+part asks with an answer on each full-width button (`integration/removeSeason.tsx`): **Remove 7 Watched Episodes · 13.4 GB**, then
+**Remove All 9 Episodes · 17.2 GB**, then **Cancel** with the first focus. What an answer does besides is the button's own second line, Bφ^-0.5 / 400
+(the user, 2026-12-28: "move the hint inside red button"), in as few words as it takes: *Keeps the other 2 · Not all watched by Anna*, *Deletes the whole torrent,
+seeding goal not met*, *The copy in the download folder stays*, *Keeps 1 pinned*. Over them only the title with its size and *Files are deleted for good.
+Episodes stay in the library, not monitored.* The amounts are what the disk gets back. The part is the plugin's (`watched` of
+`GET /DiskSpace/Titles`): not kept, watched by the user who asks, with nobody in the middle of it, and judged as its own removal. A part of a pack
+that still seeds frees nothing: it is not offered, and the question says why. Every other row asks as before.
 
 ## The Free Up Space page
 

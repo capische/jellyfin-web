@@ -114,7 +114,7 @@ const askRemoval = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
 /** What the user has removed of the row's files: all of them, only the watched episodes of a season, or none. */
 const chooseFiles = async (title: DiskSpaceTitle, files: DiskSpaceFile[]): Promise<DiskSpaceFile[]> => {
     if (!title.watched) return askRemoval(title, files).then(() => files, () => []);
-    const answer = await askSeason({ title, files, watched: title.watched, seeding: seedingWords });
+    const answer = await askSeason(title, files, title.watched);
     if (answer === 'watched') return title.watched.files;
     return answer ? files : [];
 };

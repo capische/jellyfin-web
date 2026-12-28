@@ -1,45 +1,56 @@
-import React from 'react';
+import React, { type FC } from 'react';
 
-import { copyWords, formatDisk, freesOf, listWords, seasonName, sizeOf } from '../constants/diskSpace';
+import { formatDisk, freesOf, leavesCopy, listWords, seasonName, sizeOf } from '../constants/diskSpace';
 import { Button, DialogContent } from '../design/Controls';
 import type { DiskSpaceFile, DiskSpaceTitle } from '../types/diskSpace';
 import { askCard } from './askCard';
 
-const amount = (files: DiskSpaceFile[]) => (freesOf(files) > 0 ? ' · ' + formatDisk(freesOf(files)) : '');
-const episodes = (count: number, kind: string) => `${count} ${kind}${count === 1 ? 'Episode' : 'Episodes'}`;
+const episodes = (count: number, kind = '') => `${count} ${kind}${count === 1 ? 'Episode' : 'Episodes'}`;
 
-interface Season {
-    title: DiskSpaceTitle;
-    /** What Remove takes: all of it that is not kept. */
+/** What becomes of the copy in the download folder: a torrent that goes too, before its goal, or a copy that stays. */
+const copyNote = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
+    if (files.some(file => file.seeding === 'ends')) {
+        if (title.beforeGoal === null) return 'Deletes the whole torrent, seeding goal not known';
+        return 'Deletes the whole torrent' + (title.beforeGoal ? ', seeding goal not met' : '');
+    }
+    return files.some(leavesCopy) ? 'The copy in the download folder stays' : '';
+};
+
+interface AnswerProps {
+    name: string;
     files: DiskSpaceFile[];
-    /** The part this user has watched (the plugin's word). */
-    watched: DiskSpaceTitle;
-    /** What becomes of the torrent that seeds these files, as a sentence. */
-    seeding: (title: DiskSpaceTitle, files: DiskSpaceFile[]) => string;
+    /** The button's small second line. */
+    notes: string[];
+    first?: boolean;
+    choice: string;
+    onClick: () => void;
 }
+const Answer: FC<AnswerProps> = ({ name, files, notes, first, choice, onClick }) => {
+    const frees = freesOf(files);
+    const note = notes.filter(Boolean).join(' · ');
+    return <Button kind='destroy' className={'wide-btn jfmod-twoLines' + (first ? ' first' : '')} data-choice={choice} onClick={onClick}>
+        <span>{name}{frees > 0 && ' · ' + formatDisk(frees)}</span>
+        {note && <small>{note}</small>}
+    </Button>;
+};
 
 /**
  * Remove Season on the Free Up Space page when only a part of it is watched (approved by the user 2026-12-28): that part alone, to go on
- * watching the rest, or all of it. A part that would free nothing, because its pack still seeds the rest, is not offered and says why.
+ * watching the rest, or `files`, all of it that is not kept. `watched` is the plugin's word. A part that would free nothing, as when its
+ * pack still seeds the rest, is not offered.
  */
-export const askSeason = ({ title, files, watched, seeding }: Season): Promise<'watched' | 'all' | undefined> => {
-    const rest = files.length - watched.files.length;
-    const frees = freesOf(watched.files) > 0;
+export const askSeason = (title: DiskSpaceTitle, files: DiskSpaceFile[], watched: DiskSpaceTitle): Promise<'watched' | 'all' | undefined> => {
+    const offered = freesOf(watched.files) > 0;
     const kept = title.files.length - files.length;
     return askCard<'watched' | 'all'>(choose => <DialogContent title={'Remove ' + seasonName(title)} narrow close={choose()} className='jfmod-spaceDialog'>
-        <p className='jfmod-spaceAsk'>{title.title} · {files.length} episodes · {formatDisk(sizeOf(files))}</p>
-        <p className='jfmod-spaceFact'>Files are deleted permanently and cannot be recovered. The library folder, artwork, subtitles and NFO stay, and removed
-            episodes stay in the library as not downloaded and no longer monitored. If one cannot be removed, for example because it is playing, removal stops there and says so.
-        {kept > 0 && (kept === 1 ? ' One kept file stays.' : ` ${kept} kept files stay.`)}</p>
-        {frees ? <>
-            <Button kind='destroy' className='wide-btn first' data-choice='watched' onClick={choose('watched')}>
-                Remove {episodes(watched.files.length, 'Watched ')}{amount(watched.files)}</Button>
-            <div className='help'>Keeps the other {rest}, so you can go on watching.
-                {watched.notFinishedBy.length > 0 && ` Not all watched by ${listWords(watched.notFinishedBy)}.`}{seeding(watched, watched.files)}</div>
-        </> : <p className='jfmod-spaceFact'>Removing only the {episodes(watched.files.length, 'watched ').toLowerCase()} is not offered. {copyWords(watched.files)}.</p>}
-        <Button kind='destroy' className={'wide-btn' + (frees ? '' : ' first')} data-choice='all' onClick={choose('all')}>
-            Remove All {episodes(files.length, '')}{amount(files)}</Button>
-        {seeding(title, files) && <div className='help'>{seeding(title, files).trim()}</div>}
+        <p className='jfmod-spaceAsk'>{title.title} · {formatDisk(sizeOf(files))}</p>
+        <p className='jfmod-spaceFact'>Files are deleted for good. Episodes stay in the library, not monitored.
+            {!offered && ' Removing only the watched ones frees nothing: their copy in the download folder stays.'}</p>
+        {offered && <Answer first choice='watched' name={'Remove ' + episodes(watched.files.length, 'Watched ')} files={watched.files} onClick={choose('watched')}
+            notes={[`Keeps the other ${title.files.length - watched.files.length}`, watched.notFinishedBy.length ? 'Not all watched by ' + listWords(watched.notFinishedBy) : '',
+                copyNote(watched, watched.files)]} />}
+        <Answer first={!offered} choice='all' name={'Remove All ' + episodes(files.length)} files={files} onClick={choose('all')}
+            notes={[kept ? `Keeps ${kept} pinned` : '', copyNote(title, files)]} />
         <Button initialFocus className='wide-btn' data-choice='cancel' onClick={choose()}>Cancel</Button>
     </DialogContent>);
 };
