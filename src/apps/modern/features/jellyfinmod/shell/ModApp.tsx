@@ -1,3 +1,4 @@
+import '../utils/quickElements';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { defaultShouldDehydrateQuery, type Query } from '@tanstack/react-query';
 import { PersistQueryClientProvider, type PersistedClient, type Persister } from '@tanstack/react-query-persist-client';

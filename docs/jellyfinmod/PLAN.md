@@ -3665,6 +3665,13 @@ fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run:
 - **The Trakt line** is gone from the title pages, with its request (the user: "remove it, I don't care about it"). Settings, Trakt keeps the activity list.
 - **Checked**: Chrome filmed at 1x, 4x, 12x and 20x (first frame whole, stills one frame later); Back from the player, with the reports refused, shows the new position, the title first in its row and in the hero, where ip.36 showed the old one; Home reads about 20 titles in its first 6 s, none during quick presses; matrix TV 1920 and 1280, light, computer, phone, Chrome TV and computer. Not run: the G2, tablet, Codex review.
 
+**ip.42, upstream's old controls are found by the browser, 2026-12-27: built (not accepted).** The user: "Go fix the old compatibility library in
+prod and deploy it". `webcomponents.js` walked every element added to or taken from the page, in script, to find upstream's `emby-…` controls, and
+the whole document at each one registered later. `utils/quickElements.ts` puts one selector in its place; the polyfill's own code still makes,
+attaches and detaches them. Mod entry only; a browser with the old elements of its own (webOS 6) keeps them. The controls on 24 page visits, TV
+and computer, are the same as before, all made and attached. Script under the polyfill in the 2.5 s of an opening, 12x: 55 and 42 ms → 47 and 28,
+of about 0.7 to 1 s: a small gain, not the third a profile of the press alone had suggested.
+
 **ip.40, Home is steady when it is first seen, 2026-12-27: built (not accepted).** The user: "I also see a little bot of jitter on the home
 page too. So I'd expect it to be prebuilt before showing". The G2 (ip.38): Home drawn at 5.4 s, then frames of 142 and 180 ms: what waits for
 Home (the bell's count, the marks, the next pages' code) ran as it was first seen. On the TV the start's logo now stays until 236 ms of frames under
