@@ -15,6 +15,7 @@ import 'elements/emby-tabs/emby-tabs';
 import 'elements/emby-button/emby-button';
 import 'elements/emby-scroller/emby-scroller';
 import TvSettingsLink from '../components/TvSettingsLink';
+import ModHomeTab, { takeParkedHome } from '../integration/homeTab';
 import { showBarWithHome } from '../utils/homeHold';
 
 type OnResumeOptions = {
@@ -104,12 +105,12 @@ const Home = () => {
         // Slot 0 is the mod's own tab; slot 1 is upstream's Favorites, imported unchanged. They are built
         // separately because their constructors differ — upstream's shell hid that behind a dynamic import.
         const built: Promise<ControllerProps> = index === 0 ?
-            import('../integration/homeTab')
-                .then(({ default: ModHomeTab, takeParkedHome }) => {
-                    // The tab's own spinner goes on from here (`drawTogether`); a kept Home needs none.
-                    spinner.hide();
-                    return (takeParkedHome(tabContent) ?? new ModHomeTab(tabContent)) as unknown as ControllerProps;
-                }) :
+            // A step later, as an import was: the tab is built once its page is in place.
+            Promise.resolve().then(() => {
+                // The tab's own spinner goes on from here (`drawTogether`); a kept Home needs none.
+                spinner.hide();
+                return (takeParkedHome(tabContent) ?? new ModHomeTab(tabContent)) as unknown as ControllerProps;
+            }) :
             import(/* webpackChunkName: "[request]" */ 'apps/legacy/controllers/favorites')
                 .then(({ default: FavoritesTab }) => new FavoritesTab(tabContent, null) as unknown as ControllerProps);
 

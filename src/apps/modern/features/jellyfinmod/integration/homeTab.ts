@@ -3,7 +3,6 @@ import * as homeSections from 'components/homesections/homesections';
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
 import loading from 'components/loading/loading';
-import { selectedTabIndex } from 'components/maintabsmanager';
 import { getUserViewsQuery } from 'hooks/api/useUserViews';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { history } from 'RootAppRouter';
@@ -224,8 +223,11 @@ export default class ModHomeTab {
     private readonly onTop = () => {
         if (!this.view.isConnected) return;
         this.topped = true;
-        // Only when another tab is on: selecting the tab already on runs its resume again.
-        if (!this.view.classList.contains('is-active')) selectedTabIndex(0);
+        // Only when another tab is on: selecting the tab already on runs its resume again. Asked for here: upstream's tab manager looks for the
+        // header once, as it loads, and Home's code comes with the start, before there is one (ip.44).
+        if (!this.view.classList.contains('is-active')) {
+            import('components/maintabsmanager').then(({ selectedTabIndex }) => selectedTabIndex(0)).catch(console.error);
+        }
         window.scrollTo(0, 0);
         if (layoutManager.tv) {
             this.focusOwnership?.release();
