@@ -3666,11 +3666,11 @@ fetched again weekly by default (was 14 days; PhaseNineRatings passes). Not run:
 - **Checked**: Chrome filmed at 1x, 4x, 12x and 20x (first frame whole, stills one frame later); Back from the player, with the reports refused, shows the new position, the title first in its row and in the hero, where ip.36 showed the old one; Home reads about 20 titles in its first 6 s, none during quick presses; matrix TV 1920 and 1280, light, computer, phone, Chrome TV and computer. Not run: the G2, tablet, Codex review.
 
 **ip.46, the TV's scroll log times Up and Down on a title's page, 2026-12-28: built (not accepted).** The user: "I still see a small
-
-**ip.47 (2026-12-28), built, not accepted:** a title's background is asked for at 1920 or 3840 wide, the two the plugin prepares ahead; a computer asked at its window's own width, which the Pi made while the page waited (Suits in Safari: 1.6 s), and the cast waited for it. The top bar shows the JellyfinMod logo alone.
 jitter when scrolling the first time to cast". On the Mac slowed 6 times the first Down shows no late frame, before and after ip.45, with every
 photo there before the press; the log knew only Left and Right. `scrollLog.ts` now has the page's own scroll too, with each frame over 25 ms and
 what held those over 50 ms. The cause is not known; the next reading from the G2 says whether it is script or drawing.
+
+**ip.47 (2026-12-28), built, not accepted:** a title's background is asked for at 1920 or 3840 wide, the two the plugin prepares ahead; a computer asked at its window's own width, which the Pi made while the page waited (Suits in Safari: 1.6 s), and the cast waited for it. The top bar shows the JellyfinMod logo alone.
 
 **ip.45, title pages without Jellyfin's hidden page, 2026-12-27: built (not accepted).** The user, on ip.44's report: "just replace it in one go everywhere, go
 ahead". A movie's, a series', a season's and an episode's page is built from the item and the plugin's answers on every layout. Upstream's
