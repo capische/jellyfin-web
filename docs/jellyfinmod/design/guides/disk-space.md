@@ -53,7 +53,8 @@ download anyway.
 
 Approved by the user 2026-12-28 (workspace `reviews/disk-space/next`); ip.48, built, not accepted. A season of which this user has watched only a
 part asks with an answer on each full-width button (`integration/removeSeason.tsx`): **Remove 7 Watched Episodes · 13.4 GB**, then
-**Remove All 9 Episodes · 17.2 GB**, then **Cancel** with the first focus. What an answer does besides is the button's own second line, Bφ^-0.5 / 400
+**Remove All 9 Episodes · 17.2 GB**, then **Cancel** with the first focus. The buttons are 1em (φ⁰) apart and the first 1.618em (φ¹) under
+the words (the user, 2026-12-29: "increase space between button to look golden"); every card with stacked full-width buttons has the same (`.wide-btn`). What an answer does besides is the button's own second line, Bφ^-0.5 / 400
 (the user, 2026-12-28: "move the hint inside red button"), in as few words as it takes: *Keeps the other 2 · Not all watched by Anna*, *Deletes the whole torrent,
 seeding goal not met*, *The copy in the download folder stays*, *Keeps 1 pinned*. Over them only the title with its size and *Files are deleted for good.
 An episode with no file left stays in the library, not monitored.* Counts are of episodes, not of files. The amounts are what the disk gets back. The part is the plugin's (`watched` of
