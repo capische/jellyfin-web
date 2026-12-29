@@ -3688,6 +3688,10 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 
 **ip.55 (2026-12-29), built, not accepted:** automation counts each running download once, a pack too, however many episodes it brings (user: "yes, count a pack as one download"). A pack that fills more episodes than the running limit is taken now, and the automation status shows the same count.
 
+**ip.56 (2026-12-29), built, not accepted:** the gap between a dialog's stacked full-width buttons is 1em, was 0.618em (user: "increase space between button to look golden").
+
+**ip.57 (2026-12-29), built, not accepted:** Shows and Movies draw at once (user: "Should be quick as hell"). The page waited for `POST /Browse`: 1.8 s on prod after a pause, about 0.5 s for Shows otherwise. Both libraries are now read once Home stands (`integration/librariesAhead.tsx`), so a click draws rows already here and reads them again behind them; a row no longer carries the title's seasons and episode ratings (423 of 628 KB for Shows), and Jellyfin's part of the page's rows is built in one go.
+
 **ip.45, title pages without Jellyfin's hidden page, 2026-12-27: built (not accepted).** The user, on ip.44's report: "just replace it in one go everywhere, go
 ahead". A movie's, a series', a season's and an episode's page is built from the item and the plugin's answers on every layout. Upstream's
 `itemDetails/index.js` and its template neither run nor are in the document for these four; people, collections, music, books, Live TV and the rest keep them, and so

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ItemSortBy } from '@jellyfin/sdk/lib/generated-client/models/item-sort-by';
 import { useApi } from 'hooks/useApi';
@@ -18,7 +18,8 @@ import { useRatingsPreferences } from './useRatingsPreferences';
 export const browseOwnsGrid = (data: { hasCatalogEntries?: boolean } | undefined, settings: LibraryViewSettings) =>
     !!data && !!(data.hasCatalogEntries || settings.Filters?.FileStates?.length || settings.Filters?.RetentionDueWithinDays);
 
-export function useBrowse(viewType: LibraryTab | undefined, libraryId: ParentId, settings: LibraryViewSettings) {
+/** A library page's one question, shared by the page and by the read ahead of it (`LibrariesAhead`), so both ask the very same. */
+export function useBrowseQuery(viewType: LibraryTab | undefined, libraryId: ParentId, settings: LibraryViewSettings) {
     const { api, user } = useApi();
     const health = usePluginHealth();
     // One rating on cards (P9.R7): asked for only when the user chose a source and this plugin understands the field, so an
@@ -62,7 +63,7 @@ export function useBrowse(viewType: LibraryTab | undefined, libraryId: ParentId,
         }
     };
     const supported = viewType === LibraryTab.Movies || viewType === LibraryTab.Series;
-    const result = useQuery({
+    const options = queryOptions({
         queryKey: ['JellyfinMod', api?.basePath, user?.Id, 'Browse', libraryId, request],
         queryFn: ({ signal }) => browseEntries(api!, request, { signal }),
         enabled: !!api && !!user?.Id && health.data?.ok === true && supported,
@@ -73,6 +74,12 @@ export function useBrowse(viewType: LibraryTab | undefined, libraryId: ParentId,
         staleTime: 0,
         retry: false
     });
+    return { options, health, supported, signedIn: !!user?.Id };
+}
+
+export function useBrowse(viewType: LibraryTab | undefined, libraryId: ParentId, settings: LibraryViewSettings) {
+    const { options, health, supported, signedIn } = useBrowseQuery(viewType, libraryId, settings);
+    const result = useQuery(options);
     // A failed background refetch keeps the catalog rows already shown; only a missing plugin (404) or a
     // first load that never succeeded falls back to the native grid (P1.W14).
     const missing = (result.error as { response?: { status?: number } } | null)?.response?.status === 404;
@@ -81,6 +88,6 @@ export function useBrowse(viewType: LibraryTab | undefined, libraryId: ParentId,
         // Favorites, Collections, Studios and the other tabs share the Movies request's key: their cached or placeholder
         // rows must never stand in for the tab's own native results (whole-review chunk 4c, P2 1).
         data: !supported || health.isError || missing ? undefined : result.data,
-        isSelectingSource: supported && !!user?.Id && (health.isPending || health.data?.ok === true && result.isPending)
+        isSelectingSource: supported && signedIn && (health.isPending || health.data?.ok === true && result.isPending)
     };
 }

@@ -18,6 +18,7 @@ import { installDpadModals } from './dpadModals';
 import CardGetRelease from '../integration/cardGetRelease';
 import DownloadMarks from '../integration/downloadMarks';
 import JellyfinModQueryClientEventHandler from '../integration/queryClientEventHandler';
+import { LibrariesAhead } from '../integration/librariesAhead';
 import WatchedHint from '../integration/watchedHint';
 import { watchOpenings } from '../integration/openingLog';
 import { watchRowScrolling } from '../integration/scrollLog';
@@ -184,6 +185,7 @@ const ModApp = () => (
                     <JellyfinModQueryClientEventHandler />
                     <DownloadMarks />
                     <CardGetRelease />
+                    <LibrariesAhead />
                     <WatchedHint />
                     <ModAppRouter />
                 </WebConfigProvider>
