@@ -23,7 +23,7 @@ export const onUserDataWritten = (write: typeof held) => {
 export const writeUserData = (api: Api, userId: string, changed: Changed) => {
     held?.(changed);
     const mine = ['JellyfinMod', api.basePath, userId];
-    const lists = ['SeriesEpisodes', 'CoveredEpisodeFiles'].flatMap(surface => queryClient.getQueryCache().findAll({ queryKey: [...mine, surface] }));
+    const lists = ['SeriesEpisodes', 'CoveredEpisodeFiles', 'TitleRow'].flatMap(surface => queryClient.getQueryCache().findAll({ queryKey: [...mine, surface] }));
     for (const query of lists) {
         const episodes = query.state.data as BaseItemDto[] | undefined;
         if (episodes?.some(episode => changed.has(compactId(episode.Id)))) queryClient.setQueryData(query.queryKey, episodes.map(episode => withUserData(episode, changed)));

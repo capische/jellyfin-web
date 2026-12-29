@@ -1506,14 +1506,14 @@ const TrackLine: FC<TrackLineProps> = ({ view, type, item, tracks, series, shape
     </div>}
 </>;
 
-/** The rows under the head, or a movie's cast's shapes until the page is whole. */
+/** The rows under the head, or on the TV a movie's cast's shapes until the page is whole. */
 interface FootProps {
     view: HTMLElement; type: string; waiting: boolean; redesign: boolean; sections: Sections; rows: TitleRowsState; series: SeriesModel; seriesPage: boolean; settled: boolean;
     model: TitleModel; page?: BaseItemDto; item?: BaseItemDto;
 }
 const Foot: FC<FootProps> = ({ view, type, waiting, redesign, sections, rows, series, seriesPage, settled, model, page, item }) => {
     // Before the title's words are known their height is not either, and the shapes would move down with them.
-    if (waiting && !hasEpisodeRow(type)) return item ? <CastPlaceholder /> : null;
+    if (waiting && !hasEpisodeRow(type) && !(item && rows.stands)) return item ? <CastPlaceholder /> : null;
     if (!page || !isTitle(type)) return <FootRows view={view} sections={footSections(sections, type)} item={page} />;
     if (!rows.cast) return null;
     // On the TV About comes with More Like This, whose place it had at the foot of the screen until that answered.

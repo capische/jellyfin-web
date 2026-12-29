@@ -16,6 +16,7 @@ import { CardShape } from 'components/cardbuilder/utils/shape';
 import { getCardImageUrl } from 'components/cardbuilder/utils/url';
 import indicators from 'components/indicators/indicators';
 import itemHelper from 'components/itemHelper';
+import layoutManager from 'components/layoutManager';
 import { ItemAction } from 'constants/itemAction';
 import ItemsContainer from 'elements/emby-itemscontainer/ItemsContainer';
 import { useApi } from 'hooks/useApi';
@@ -28,6 +29,7 @@ import { queryClient } from 'utils/query/queryClient';
 
 import { mayHaveLivePrograms, nativeSeasonsQuery } from '../hooks/useEntries';
 import { useCardRelease } from '../integration/cardGetRelease';
+import { onLibraryChange } from '../integration/libraryChanges';
 import { withUserData } from '../integration/playedWrites';
 import { compactId } from '../integration/titleOpening';
 import { betweenKeys } from '../utils/betweenKeys';
@@ -51,6 +53,8 @@ export interface TitleRowsState {
     /** So may the rows after it. */
     rest: boolean;
     answers: Answers;
+    /** They are part of the page's first drawing. */
+    stands: boolean;
 }
 
 type Question = [Read, () => Promise<BaseItemDto[] | null | undefined>];
@@ -84,6 +88,20 @@ const questions = (item: BaseItemDto, older: boolean, api: Api, userId: string):
     return asked;
 };
 
+/**
+ * The rows kept once read, so a page opened again has them at once (ip.59). They change only with the library, but for Next Up, which
+ * is read again behind the one last shown.
+ */
+const KEPT: Read[] = ['nextUp', 'parts', 'specials', 'collections', 'similar'];
+const KEPT_MS = 60 * 60 * 1000;
+/** Their watched marks are kept current with every other list's (`playedWrites.ts`, `writeUserData`). */
+const rowKey = (api: Api, userId: string, itemId?: string, name?: Read) => ['JellyfinMod', api.basePath, userId, 'TitleRow', itemId, name];
+const readRow = (api: Api, userId: string, itemId: string, [name, ask]: Question) => (KEPT.includes(name) ? queryClient.query({
+    queryKey: rowKey(api, userId, itemId, name), queryFn: async () => await ask() ?? [], staleTime: name === 'nextUp' ? 0 : Infinity, gcTime: KEPT_MS, retry: false }) : ask());
+const heldRows = (api?: Api, userId?: string, itemId?: string): Answers => (api && userId && itemId ? Object.fromEntries(KEPT
+    .map(name => [name, queryClient.getQueryData<BaseItemDto[]>(rowKey(api, userId, itemId, name))]).filter(([, items]) => items)) : {});
+onLibraryChange(() => queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] === 'JellyfinMod' && queryKey[3] === 'TitleRow' }));
+
 /** Each in a moment of its own between two keys (ip.39). Returns how to drop those still to come. */
 const inTurn = (runs: (() => void)[]) => {
     let cancel: (() => void) | undefined;
@@ -103,7 +121,8 @@ const inTurn = (runs: (() => void)[]) => {
 
 /**
  * What is there of the rows of a title's page. Below an episode row they come after the page stands (`drawn`), one at a time and only
- * between two keys, the cast first (ip.14, ip.39); a key that goes to the cast before that has it at once (`castNow`).
+ * between two keys, the cast first (ip.14, ip.39); a key that goes to the cast before that has it at once (`castNow`). A computer's
+ * movie page has them from its first drawing, before its press where its card rested, so none is drawn over it later (ip.59).
  */
 export const useTitleRows = (item: BaseItemDto | undefined, older: boolean, drawn: boolean) => {
     const { api, user } = useApi();
@@ -113,21 +132,24 @@ export const useTitleRows = (item: BaseItemDto | undefined, older: boolean, draw
     const [built, setBuilt] = useState<{ of?: string; answers: Answers }>({ answers: {} });
     const [rest, setRest] = useState<string>();
     const itemId = item?.Id;
-    const may = !!item && !!api && !!userId && (older || drawn);
+    const stands = !!item && !older && !below && !layoutManager.tv;
+    const may = !!item && !!api && !!userId && (older || drawn || stands);
+    const held = useMemo(() => heldRows(api, userId, itemId), [api, userId, itemId]);
     useEffect(() => {
         if (!may || !item?.Id) return;
         const of = item.Id;
         let over = false;
         const waits: (() => void)[] = [];
         const answered = (name: Read, items: BaseItemDto[]) => {
-            if (over) return;
-            waits.push(betweenKeys(() => startTransition(() => setBuilt(now => ({ of, answers: { ...(now.of === of ? now.answers : {}), [name]: items } })))));
+            if (over || held[name] === items) return;
+            waits.push(betweenKeys(() => startTransition(() => setBuilt(now => ({ of, answers: { ...(now.of === of ? now.answers : held), [name]: items } })))));
         };
         const stop = inTurn([
             () => startTransition(() => setStood(true)),
             () => startTransition(() => setRest(of)),
-            ...questions(item, older, api!, userId!).map(([name, ask]) => () => {
-                ask().then(items => answered(name, items ?? []), () => answered(name, []));
+            ...questions(item, older, api!, userId!).map(question => () => {
+                const [name] = question;
+                readRow(api!, userId!, of, question).then(items => answered(name, items ?? []), () => answered(name, []));
             })
         ]);
         return () => {
@@ -142,18 +164,21 @@ export const useTitleRows = (item: BaseItemDto | undefined, older: boolean, draw
     useEffect(() => api?.subscribe([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
         if (compactId(Data?.UserId) !== compactId(userId)) return;
         const changed = new Map((Data?.UserDataList ?? []).map(userData => [compactId(userData.ItemId), () => userData]));
-        setBuilt(now => {
+        setBuilt(({ of, answers }) => {
+            const now = of === itemId ? { of, answers } : { of: itemId, answers: held };
             const all = Object.entries(now.answers) as [Read, BaseItemDto[]][];
             if (!all.some(([, items]) => items.some(one => changed.has(compactId(one.Id))))) return now;
             return { ...now, answers: Object.fromEntries(all.map(([name, items]) => [name, items.map(one => withUserData(one, changed))])) };
         });
-    }), [api, userId]);
+    }), [api, userId, itemId, held]);
     // A page of another kind has no rows of these to wait for.
     const cast = !below || stood;
+    // Kept rows wait for the scenes, which stand above them.
+    const all = stands || rest === itemId;
     return useMemo(() => ({
-        rows: { item, cast, rest: rest === itemId, answers: built.of === itemId ? built.answers : {} } as TitleRowsState,
+        rows: { item, cast, rest: all, answers: (all && (built.of === itemId ? built.answers : held)) || {}, stands } as TitleRowsState,
         castNow: () => flushSync(() => setStood(true))
-    }), [item, itemId, cast, rest, built]);
+    }), [item, itemId, cast, all, built, held, stands]);
 };
 
 /** A person or a scene: a picture with two lines, and the commands of what its attributes name. */
