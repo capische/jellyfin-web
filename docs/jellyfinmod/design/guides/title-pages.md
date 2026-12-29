@@ -307,6 +307,10 @@ the person page keep theirs. Nothing looks different once the page stands; where
   steps, workspace `reviews/title-one-go/astra.md`).** A click before its page is ready scales the card to .96 (`jfmod-pressed`, 0.146 s) and keeps the page
   behind until the new one, laid out unseen, has its first screen: controls, ratings, backdrop, episodes, its rows down to the window's foot and
   every picture in the window. φ⁻³ s (0.236 s) from the click at most: then it shows with what it has. A click elsewhere or Back in between ends it.
+- **A title the server does not give (ip.62, the user 2026-12-29: "fix the endless spinner when the server fails to answer")** says *Unable to load this title*
+  with **Retry**, in Shows' and Movies' own look (`TitleFailed.tsx`), at once for an error and after 15 s of silence; an answer that comes later still opens the
+  page. The TV's focus goes to Retry. A page drawn from the item as last read stays. A title that is gone says *This title is no longer in
+  the library*, with **Open Home**, also when the plugin's entry still names it, which opened the two pages in turn without end.
 - **Rows never move down.** A row comes once those above it have answered, and About once all have, on every layout.
 - **A press before it is built, on the TV,** draws the head at once from what is known, the row as shapes. A title not read yet has its words and its picture
   painted first, for 0.236 s (φ⁻³ s) at most each, before the address opens.

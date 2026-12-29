@@ -11,6 +11,7 @@ import { getEntries } from '../api/modApi';
 import { nativeItemFacts, nativeItemKey, prefetchNativeEntry, prefetchSeasonEpisodes } from '../hooks/useEntries';
 import NativeEntryDetails, { mediaSourcesKey } from '../components/NativeEntryDetails';
 import { redesignedPage } from '../design/Root';
+import { TitleFailed } from '../design/TitleFailed';
 import { TITLE_REFRESH } from '../design/titleModel';
 import { backdropSize } from '../utils/preparedSizes';
 import { TITLE_FOLLOW } from './followEpisode';
@@ -19,7 +20,7 @@ import { libraryChanges } from './libraryChanges';
 import { keepTitle, sameAsKept, shareRead } from './titlePreload';
 import { prefetchItemRatings } from '../components/NativeRatingsLine';
 import { moveShuffle } from './shuffleMenu';
-import { holdTitleTemplate, openedType, TITLE_STOCK } from './titleOpening';
+import { compactId, holdTitleTemplate, openedType } from './titleOpening';
 import { titlePage, clearTitlePage } from './titlePage';
 import { playerChanged, resetTracks, titleSlot, titleState } from './titleState';
 import { playbackManager } from 'components/playback/playbackmanager';
@@ -28,23 +29,25 @@ import { getItemBackdropImageUrl } from 'lib/jellyfin-apiclient/utils/backdropIm
 import { clearBackdrop } from 'components/backdrop/backdrop';
 import libraryMenu from 'scripts/libraryMenu';
 
+/** A server that has not answered for this long is told of as one that failed; its answer still opens the page when it comes. */
+const SILENT_MS = 15_000;
+
 /**
  * A native item that no longer exists (for example after reclaim) opens its catalog entry instead of an
- * endless spinner, or says plainly that it is unavailable (P3.T14). `isCurrent` says whether this page visit is still
+ * endless spinner, or says plainly that it is unavailable (P3.T14, `tell`). `isCurrent` says whether this page visit is still
  * the one on screen; after the lookup it is asked again, so a lookup that lands after the user moved on neither
  * redirects nor touches the loading indicator (whole-review chunk 4c, P2 5).
  */
-async function handleMissingNativeItem(view, params, error, isCurrent) {
-    endOpening(openingOf(params.id));
-    view.classList.add(TITLE_STOCK);
-    if (error?.status !== 404 || !params.id) return;
+async function handleMissingNativeItem(params, isCurrent, tell) {
     const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
     const api = client && ServerConnections.getApi(client.serverId());
     try {
         const entries = api ? await getEntries(api, { jellyfinItemId: params.id, limit: 1 }) : null;
         if (!isCurrent()) return;
         const entry = entries?.items[0];
-        if (entry) {
+        // An entry that still names this item would open it again, and so without end (ip.62).
+        const opens = entry && (entry.jellyfinItemId || entry.placeholderItemId);
+        if (entry && !(opens && compactId(opens) === compactId(params.id))) {
             window.location.replace('#/details?entryId=' + encodeURIComponent(entry.id)
                 + '&serverId=' + encodeURIComponent(client.serverId()));
             return;
@@ -53,17 +56,7 @@ async function handleMissingNativeItem(view, params, error, isCurrent) {
         console.error('[JellyfinMod] Could not look up the entry for a missing item', lookupError);
     }
 
-    if (!isCurrent()) return;
-    loading.hide();
-    const content = view.querySelector('.detailPageContent') ?? view;
-    const message = document.createElement('p');
-    message.className = 'jfmod-nativeUnavailable padded-left padded-right';
-    message.textContent = 'This item is no longer in the library. ';
-    const link = document.createElement('a');
-    link.href = '#/home';
-    link.textContent = 'Open Home';
-    message.appendChild(link);
-    content.prepend(message);
+    if (isCurrent()) tell();
 }
 
 /** The type of an item read before. Its page's entry is asked for meanwhile, as the page would have (P1.FU16): the page waits for the type. */
@@ -83,6 +76,12 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
     let unmount;
     let undoShuffle;
     let generation = 0;
+    /** Takes away what says that the title could not be read (`fail`). */
+    let unfail;
+    const clearFailure = () => {
+        unfail?.();
+        unfail = undefined;
+    };
     /** What the page shows for its item: the plugin's parts. */
     const unmountItem = () => {
         unmount?.();
@@ -100,6 +99,7 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
         // between this page and the next (the user, 2026-11-25: "the background blinks" on a click in Cast).
         clearBackdrop();
         generation++;
+        clearFailure();
         unmountItem();
         undoShuffle?.();
         undoShuffle = undefined;
@@ -116,7 +116,6 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
         if (redesigned(item.Type)) keepTitle(client, item, asked);
         else queryClient.setQueryData([...nativeItemKey(ServerConnections.getApi(client.serverId()), userId, params.id), 'Seen'], item);
     };
-    const compactId = id => String(id ?? '').replace(/-/g, '').toLowerCase();
     /**
      * Back to a title page the view cache kept (Instant pages, ip.4; the user's decision, 2026-12-16): the page is shown as it was
      * left, with its focus, and only the item is read again, in place, so Resume, the time left and the watched mark are current.
@@ -203,7 +202,29 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
         if (own) libraryMenu.setTransparentMenu(false);
         loaded();
     };
-    const show = async event => {
+    /** The server did not give the item: the page says so, with Retry, in place of an endless spinner (ip.62); `gone`: the library has it no more. */
+    const fail = (gone = false) => {
+        endOpening(openingOf(params.id));
+        clearFailure();
+        if (own) loaded();
+        else loading.hide();
+        const host = document.createElement('div');
+        host.className = 'jfmod-dsTitleHost';
+        // Upstream's empty template goes meanwhile: its logo's place lies over the button.
+        const rest = Array.from(view.children);
+        for (const part of rest) part.style.setProperty('display', 'none', 'important');
+        view.prepend(host);
+        // Upstream's page of an unknown type is opened again whole: a title's own page may be what the answer asks for.
+        const unmountFailure = renderComponent(TitleFailed, { gone, retry: () => (own ? show(undefined, true) : window.location.reload()) }, host);
+        unfail = () => {
+            unmountFailure();
+            host.remove();
+            for (const part of rest) part.style.removeProperty('display');
+        };
+        if (layoutManager.tv) focusManager.focus(host.querySelector('.btn'));
+    };
+    /** `again`: asked anew, not shared with a read that has not answered. */
+    const show = async (event, again = false) => {
         if (own) {
             libraryMenu.setTransparentMenu(!layoutManager.mobile);
             libraryMenu.setTitle('');
@@ -243,10 +264,12 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
         const seen = known && queryClient.getQueryData(seenKey);
         let arrived = false;
         const missing = error => {
-            if (error?.status !== 404 || currentGeneration !== generation) return;
+            // A page drawn from the item as last read stays when the server only failed.
+            if (currentGeneration !== generation || error?.status !== 404 && seen) return;
             hide();
             const visit = generation;
-            handleMissingNativeItem(view, params, error, () => visit === generation);
+            if (error?.status === 404) handleMissingNativeItem(params, () => visit === generation, () => fail(true));
+            else fail();
         };
         // A movie's or a series' page stands at once as its first frame, the text and the picture where they are known (ip.12): the
         // type comes from the page's facts or the card it was opened from, else with the item. The rest is built once it is painted.
@@ -254,7 +277,7 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
         titleFirst(params.id, opening, client, view);
         opened = openingOf(params.id);
         const asked = libraryChanges();
-        const fullItem = itemRead(client, userId, params.id).then(item => sameAsKept(client, item));
+        const fullItem = (again ? freshItemRead : itemRead)(client, userId, params.id).then(item => sameAsKept(client, item));
         // The plugin rates only movies and series (Ratings/Items answers a season, an episode or a person with none): a redesigned
         // season's and episode's page shows its series' ratings (ds.t29), the others read none (Codex Astra's performance review, A1).
         const partOf = facts => (redesignedPage(facts?.Type) && facts.Type !== 'Series' ? facts.SeriesId : undefined);
@@ -264,9 +287,16 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
         const paint = full => {
             if (redesignedPage(full.Type) && partOf(full)) laidOut = full.Type;
             loaded();
+            clearFailure();
             titlePage(view, full.Type, getItemBackdropImageUrl(client, full, backdropSize()) ?? '', full);
         };
+        const silent = own && setTimeout(() => {
+            if (currentGeneration === generation && awaited) fail();
+        }, SILENT_MS);
+        const told = () => clearTimeout(silent);
+        fullItem.then(told, told);
         const read = fullItem.then(async fresh => {
+            if (currentGeneration === generation) clearFailure();
             if (currentGeneration === generation && fresh) {
                 const painted = firstFrame(client, fresh, asked, view);
                 opened = openingOf(params.id);
@@ -298,7 +328,8 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
             [item, user] = await Promise.all([listed ?? read, client.getCurrentUser()]);
         } catch (error) {
             if (currentGeneration !== generation) return;
-            await handleMissingNativeItem(view, params, error, () => currentGeneration === generation);
+            if (error?.status === 404) await handleMissingNativeItem(params, () => currentGeneration === generation, () => fail(true));
+            else fail();
             return;
         }
         if (currentGeneration !== generation) return;
