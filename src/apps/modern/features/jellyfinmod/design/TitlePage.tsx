@@ -1516,13 +1516,12 @@ const Foot: FC<FootProps> = ({ view, type, waiting, redesign, sections, rows, se
     if (waiting && !hasEpisodeRow(type) && !item) return null;
     if (!page || !isTitle(type)) return <FootRows view={view} sections={footSections(sections, type)} item={page} />;
     if (!rows.cast) return null;
-    // On the TV About comes with More Like This, whose place it had at the foot of the screen until that answered.
-    const last = !layoutManager.tv || !['Movie', 'Series'].includes(type) || !!rows.answers.similar;
+    // About comes with the last of them, whose place it had until that answered.
     return <>{!redesign && (series.active || series.loading) && <EpisodeStrip series={series} />}
         <TitleRows rows={rows} beside={seriesPage} settled={settled} guests={series.active && <GuestStars key='guests' series={series} serverId={page.ServerId} />}
             list={!redesign && type === 'Season' && <SeasonList season={page} />}
             schedule={programs => <ScheduleList programs={programs} />} />
-        {redesign && item && last && <AboutFoot view={view} model={model} item={item} series={series} />}</>;
+        {redesign && item && rows.complete && <AboutFoot view={view} model={model} item={item} series={series} />}</>;
 };
 
 /** An episode Jellyfin has no item for has no actions, but its main button, as any (Play of a combined file, Download, its air date). */

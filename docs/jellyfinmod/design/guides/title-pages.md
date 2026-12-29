@@ -296,14 +296,19 @@ the person page keep theirs. Nothing looks different once the page stands; where
 
 - **One page from the press to Back.** A movie's, a series', a season's and an episode's page is drawn once. There is no first frame apart from
   it, and nothing takes over: the shapes of the parts not known yet are the page's own, and each part comes in its shape's place.
-- **Built while its card is selected.** A card at rest reads its title after φ⁻² s (0.382 s); φ⁻¹ s (0.618 s) after its selection, once
-  that has answered, its page is built in idle time,
+- **Built while its card is selected.** A card under the pointer reads its title after φ⁻⁵ s (0.09 s), with all its page needs beside it, and once
+  that has answered its page is built in idle time (ip.61; the TV reads after φ⁻² s, 0.382 s, and builds none),
   laid out in its place and unseen (`jfmod-titleAhead`), with its backdrop decoded: the head, the working controls, the tracks and the episode
   row with its stills. One page at a time; another selection, signing out or another user drops it. It is outside the document's body and
   `inert`, so the remote never finds its controls. It asks the plugin for nothing to be done and reads nothing at rest.
 - **The press shows it,** focuses Play, lets it paint, and only then opens the address; the page's view takes the same page in, with its focus,
   its row's place and no second fade of the episodes' names. Back or OK pressed in between are the page's: Back stays on the card.
-- **A press before it is built** draws the head at once from what is known, the row as shapes. A title not read yet has its words and its picture
+- **A computer's page comes in one go (ip.61, the user 2026-12-29: "it's still not spitting out the whole thing in one go"; approved: Codex Astra's four
+  steps, workspace `reviews/title-one-go/astra.md`).** A click before its page is ready scales the card to .96 (`jfmod-pressed`, 0.146 s) and keeps the page
+  behind until the new one, laid out unseen, has its first screen: controls, ratings, backdrop, episodes, its rows down to the window's foot and
+  every picture in the window. φ⁻³ s (0.236 s) from the click at most: then it shows with what it has. A click elsewhere or Back in between ends it.
+- **Rows never move down.** A row comes once those above it have answered, and About once all have, on every layout.
+- **A press before it is built, on the TV,** draws the head at once from what is known, the row as shapes. A title not read yet has its words and its picture
   painted first, for 0.236 s (φ⁻³ s) at most each, before the address opens.
   What its page needs besides the item is asked for at the press (a series' episodes, the files of the one it starts on, a movie's and a
   series' entry: `readPressed`), and taken in once the words are painted, so Play and the tracks follow them in the page's own order. A title

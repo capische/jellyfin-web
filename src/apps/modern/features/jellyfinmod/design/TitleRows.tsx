@@ -53,7 +53,11 @@ export interface TitleRowsState {
     /** So may the rows after it. */
     rest: boolean;
     answers: Answers;
+    /** Every row has its answer: what stands under them moves no more. */
+    complete: boolean;
 }
+/** The rows read from the server, as they stand on the page (`TitleRows`). */
+const ORDER: Read[] = ['nextUp', 'seasons', 'parts', 'schedule', 'specials', 'collections', 'fromSeason', 'similar'];
 
 type Question = [Read, () => Promise<BaseItemDto[] | null | undefined>];
 /** What each row asks the server, for a title that may have it. */
@@ -120,8 +124,8 @@ const inTurn = (runs: (() => void)[]) => {
 /**
  * What is there of the rows of a title's page. Below an episode row they come after the page stands (`drawn`), one at a time and only
  * between two keys, the cast first (ip.14, ip.39); a key that goes to the cast before that has it at once (`castNow`). A computer's
- * movie page has them from its first drawing, before its press where its card rested, so none is drawn over it later; a TV's has its cast,
- * the only one on its screen (ip.59, ip.60).
+ * page has them from its first drawing, before its press where its card rested, so none is drawn over it later; a TV's movie has its cast,
+ * the only one on its screen (ip.59 to ip.61). A row comes once those above it have their answers, so none is moved down.
  */
 export const useTitleRows = (item: BaseItemDto | undefined, older: boolean, drawn: boolean) => {
     const { api, user } = useApi();
@@ -131,7 +135,7 @@ export const useTitleRows = (item: BaseItemDto | undefined, older: boolean, draw
     const [built, setBuilt] = useState<{ of?: string; answers: Answers }>({ answers: {} });
     const [rest, setRest] = useState<string>();
     const itemId = item?.Id;
-    const stands = !!item && !older && !below && !layoutManager.tv;
+    const stands = !!item && !older && !layoutManager.tv;
     const may = !!item && !!api && !!userId && (older || drawn || stands);
     const held = useMemo(() => heldRows(api, userId, itemId), [api, userId, itemId]);
     useEffect(() => {
@@ -171,13 +175,22 @@ export const useTitleRows = (item: BaseItemDto | undefined, older: boolean, draw
         });
     }), [api, userId, itemId, held]);
     // A page of another kind has no rows of these to wait for.
-    const cast = !below || stood;
+    const cast = !below || stood || stands;
     // Kept rows wait for the scenes, which stand above them.
     const all = stands || rest === itemId;
+    const asked = useMemo(() => (item && api && userId ? questions(item, older, api, userId).map(([name]) => name) : undefined),
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- as they were asked
+        [itemId, older, api, userId]);
+    const [answers, complete] = useMemo(() => {
+        const got = built.of === itemId ? built.answers : held;
+        const due = all && asked ? ORDER.filter(name => asked.includes(name)) : [];
+        const waiting = due.findIndex(name => !got[name]);
+        return [Object.fromEntries((waiting < 0 ? due : due.slice(0, waiting)).map(name => [name, got[name]])) as Answers, all && !!asked && waiting < 0];
+    }, [all, asked, built, held, itemId]);
     return useMemo(() => ({
-        rows: { item, cast, rest: all, answers: (all && (built.of === itemId ? built.answers : held)) || {} } as TitleRowsState,
+        rows: { item, cast, rest: all, answers, complete } as TitleRowsState,
         castNow: () => flushSync(() => setStood(true))
-    }), [item, itemId, cast, all, built, held]);
+    }), [item, cast, all, answers, complete]);
 };
 
 /** A person or a scene: a picture with two lines, and the commands of what its attributes name. */

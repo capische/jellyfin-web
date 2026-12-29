@@ -15,15 +15,15 @@ const KEEP_MS = 2000;
 const keyOf = (apiClient, userId, itemId) => [apiClient.serverId(), userId, itemId].join('|');
 
 const start = (key, apiClient, userId, itemId, keepMs) => {
-    const read = { request: apiClient.getItem(userId, itemId), answered: false, taken: false };
+    const read = { request: apiClient.getItem(userId, itemId), answered: false, taken: false, keepMs };
     reads.set(key, read);
     read.forget = () => {
         if (reads.get(key) === read) reads.delete(key);
     };
     read.request.then(() => {
         read.answered = true;
-        if (!keepMs || read.taken) read.forget();
-        else if (keepMs !== Infinity) setTimeout(read.forget, keepMs);
+        if (!read.keepMs || read.taken) read.forget();
+        else if (read.keepMs !== Infinity) setTimeout(read.forget, read.keepMs);
     }, read.forget);
     return read;
 };
@@ -53,6 +53,19 @@ export const freshItemRead = (apiClient, userId, itemId) => {
     return itemRead(apiClient, userId, itemId);
 };
 
-/** A click that opens the item's page. Always a new read, so what was changed since the last one shows. */
-export const openItemRead = (apiClient, userId, itemId) =>
-    start(keyOf(apiClient, userId, itemId), apiClient, userId, itemId, KEEP_MS).request;
+/** The read of a card just selected on a computer (`titlePreload.ts`), which a click that comes before its answer takes over (ip.61). */
+export const aheadItemRead = (apiClient, userId, itemId) => {
+    const key = keyOf(apiClient, userId, itemId);
+    const read = reads.get(key) ?? start(key, apiClient, userId, itemId);
+    read.ahead = true;
+    return read.request;
+};
+
+/** A click that opens the item's page. A new read, so what was changed since the last one shows, unless the selection's is still under way. */
+export const openItemRead = (apiClient, userId, itemId) => {
+    const key = keyOf(apiClient, userId, itemId);
+    const read = reads.get(key);
+    if (!read?.ahead || read.answered) return start(key, apiClient, userId, itemId, KEEP_MS).request;
+    read.keepMs = KEEP_MS;
+    return read.request;
+};

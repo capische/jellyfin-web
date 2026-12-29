@@ -20,6 +20,7 @@ import { itemText } from '../design/titleModel';
 import { backdropSize } from '../utils/preparedSizes';
 import { libraryChanges, onLibraryChange } from './libraryChanges';
 import { onUserDataWritten, withUserData, writeUserData } from './playedWrites';
+import { aheadItemRead } from './sharedItemRead';
 import { compactId, opensPath, opensTitle } from './titleOpening';
 import { shownSource } from './titleState';
 
@@ -32,10 +33,11 @@ import { shownSource } from './titleState';
  * kept title is never one whose progress has moved since, and the page's own fresh read draws over it anyway.
  */
 const LIMIT = 50;
-/** How long a card stays selected before its title is read: φ⁻² s, more than a step of a held arrow key. */
-const SELECTED_MS = 382;
-/** How long until its page is built from that: φ⁻¹ s, more than a steady step from card to card, which the building would hold up. */
-const BUILD_MS = 618;
+/**
+ * How long a card stays selected before its title is read: on the TV φ⁻² s, more than a step of a held arrow key; under a pointer φ⁻⁵ s,
+ * more than it takes to pass over a card, and well before the click (ip.61).
+ */
+const SELECTED_MS = { tv: 382, pointer: 90 };
 
 const kept = new Map<string, { item: BaseItemDto }>();
 /**
@@ -141,16 +143,13 @@ const buildAhead = async (client: ApiClient, id: string, path: string) => {
         await readAround(client, item, path);
         return;
     }
-    const rested = new Promise(resolve => {
-        setTimeout(resolve, selectedAt + BUILD_MS - performance.now());
-    });
-    await Promise.all([readAround(client, item, path), rested, pictures.get(titleArt(client, item) ?? '')?.decode().catch(() => undefined)]);
+    await readAround(client, item, path);
     // None when the library has changed meanwhile: the title is read again, and built from that.
     const now = keptTitle(client, id);
     if (selected === id && now) page?.build(client, now, path);
 };
 
-const preload = async (client: ApiClient, id: string, path: string) => {
+const preload = async (client: ApiClient, id: string, type: string | undefined, path: string) => {
     const known = keptTitle(client, id);
     // Kept already, current by the user data events. What it reads around it may not be: a card only passed over kept its item alone.
     if (known) {
@@ -160,7 +159,10 @@ const preload = async (client: ApiClient, id: string, path: string) => {
     }
     const asked = ownerOf(client);
     const changes = libraryChanges();
-    const item = await client.getItem(client.getCurrentUserId(), id);
+    const userId = client.getCurrentUserId();
+    // A computer's page is built as soon as it can be: what it needs besides the item is asked for beside it.
+    if (!layoutManager.tv) readPressed(client, id, type, path);
+    const item: BaseItemDto = await (layoutManager.tv ? client.getItem(userId, id) : aheadItemRead(client, userId, id));
     if (ownerOf(client) !== asked || libraryChanges() !== changes) return;
     shareRead(client, item);
     keepTitle(client, item);
@@ -275,7 +277,6 @@ function watchChanges(client: ApiClient) {
 let selected: string | null = null;
 /** Reads the selected title ahead, once its card has rested. */
 let readSelected: (() => void) | undefined;
-let selectedAt = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let screen: AbortController | undefined;
 /** Nothing is selected any more, or the press has come: the page reads for itself. */
@@ -299,16 +300,17 @@ const select = (target: EventTarget | null) => {
     const origin = layoutManager.tv && target instanceof HTMLElement && (id || target.closest('.homePage')) ? target : undefined;
     if (!(id || origin) || !client?.getCurrentUserId()) return;
     selected = id;
-    selectedAt = performance.now();
     const path = id ? opensPath(target as Element, card!) : '';
+    // A Home episode's card opens its series.
+    const type = id && compactId(card!.getAttribute('data-id')) === compactId(id) ? card!.getAttribute('data-type')! : 'Series';
     // eslint-disable-next-line compat/compat -- the TV only: webOS 6 is Chromium 79, which has it.
     const { signal } = screen = new AbortController();
     timer = setTimeout(() => {
         readSelected = () => {
-            (id ? preload(client, id, path) : Promise.resolve()).then(() => (origin && !signal.aborted ? readScreen(client, origin, signal) : undefined)).catch(() => undefined);
+            (id ? preload(client, id, type, path) : Promise.resolve()).then(() => (origin && !signal.aborted ? readScreen(client, origin, signal) : undefined)).catch(() => undefined);
         };
         readSelected();
-    }, SELECTED_MS);
+    }, layoutManager.tv ? SELECTED_MS.tv : SELECTED_MS.pointer);
 };
 
 // A title's files, words or picture may be others now, and an added version names only itself: what was read goes, and the card that rests

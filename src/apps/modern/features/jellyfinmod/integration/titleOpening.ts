@@ -52,7 +52,7 @@ export const opensPath = (target: Element, card: HTMLElement) =>
  * Draws the page's first frame at the press (`titleFirst.tsx`, loaded with the title page's code once Home stands). True when it holds the
  * press until that frame has been painted, and then calls `go`.
  */
-let drawFirst: ((id: string, type: string | undefined, client: ApiClient, read: Promise<BaseItemDto>, path: string, go: () => void) => boolean) | undefined;
+let drawFirst: ((id: string, type: string | undefined, client: ApiClient, read: Promise<BaseItemDto>, path: string, go: () => void, card: HTMLElement) => boolean) | undefined;
 export const onTitlePressed = (draw: typeof drawFirst) => {
     drawFirst = draw;
 };
@@ -64,7 +64,7 @@ const readOpened = (target: Element, card: HTMLElement, go: () => void) => {
     const client = serverId ? ServerConnections.getApiClient(serverId) : ServerConnections.currentApiClient();
     if (!id || !client) return false;
     const read: Promise<BaseItemDto> = openItemRead(client, client.getCurrentUserId(), id);
-    const held = !!drawFirst?.(id, openedType(id), client, read, opensPath(target, card), go);
+    const held = !!drawFirst?.(id, openedType(id), client, read, opensPath(target, card), go, card);
     // Upstream's theme music asks for the same item as the page shows (`themeMediaPlayer.js`): it takes this read (ip.15).
     queryClient.query({ ...getItemQuery(ServerConnections.getApi(client.serverId()), id, client.getCurrentUserId()), queryFn: () => read })
         .catch(() => undefined);

@@ -82,6 +82,8 @@ interface First extends Tree {
     leaving?: boolean;
     /** More was pressed: it opens once the page is whole, with the page's own items (ip.17). */
     more?: boolean;
+    /** On a computer: the card pressed, while the page left behind stays until this one's first screen is in (`firstScreenIn`, ip.61). */
+    waits?: HTMLElement;
     timer: ReturnType<typeof setTimeout>;
 }
 let first: First | undefined;
@@ -90,9 +92,10 @@ let ahead: Tree | undefined;
 const ON = 'jfmod-titleFirstOn';
 const FRAME = 'jfmod-titleFirst';
 const AHEAD = 'jfmod-titleAhead';
+const PRESSED = 'jfmod-pressed';
 /** A press that opened nothing after all gives the page back. */
 const OPENS_MS = 1500;
-/** The longest the rest of the page waits for the picture, and the route for the item, φ⁻³ s. */
+/** The longest the rest of the page waits for the picture, the route for the item, and on a computer the page left behind for its first screen, φ⁻³ s. */
 const SOON_MS = 236;
 
 /** The next frame has been painted. A hidden window paints none. */
@@ -183,7 +186,8 @@ const placeOnControls = () => {
 
 const draw = (item?: BaseItemDto) => {
     const tree = first;
-    if (!tree || tree.taken) return;
+    // Nothing is seen of a page that waits, so its shapes are not drawn before its time is up (`show`).
+    if (!tree || tree.taken || !item && tree.waits) return;
     const { host, id, client } = tree;
     if (tree.item !== item || !host.firstChild) {
         tree.item = item;
@@ -191,7 +195,7 @@ const draw = (item?: BaseItemDto) => {
         if (item && !tree.ahead && !tree.painted) void readAround(client, item, tree.path);
         if (item && !tree.painted) openingMark(PRESS_DRAWS, id);
         const api = ServerConnections.getApi(client.serverId());
-        tree.rows ||= !!item && !!api && hasEpisodeRow(tree.type) && seriesHeld(api, client.getCurrentUserId(), item);
+        tree.rows ||= !!item && !!api && hasEpisodeRow(tree.type) && (!!tree.waits || seriesHeld(api, client.getCurrentUserId(), item));
         flushSync(() => tree.root.render(page(tree)));
     }
     if (!item || tree.painted) return;
@@ -222,8 +226,55 @@ const draw = (item?: BaseItemDto) => {
 };
 
 const leave = () => {
-    // A press still held has asked for no address yet: this change is an earlier Back's.
-    if (first && !first.go && !opensHere(first.id)) clearTitleFirst();
+    // A press still held has asked for no address yet: this change is an earlier Back's, but on a computer, whose page left behind still shows.
+    if (first && (first.waits || !first.go) && !opensHere(first.id)) clearTitleFirst();
+};
+
+const hideAhead = ({ frame }: Tree) => {
+    frame.classList.add(AHEAD);
+    frame.setAttribute('inert', '');
+};
+/** The page is there from now on, with what it has. */
+const show = (tree: First) => {
+    tree.waits?.classList.remove(PRESSED);
+    tree.waits = undefined;
+    if (!tree.host.firstChild) draw(tree.item);
+    document.body.classList.add(ON);
+    tree.frame.classList.remove(AHEAD);
+    tree.frame.removeAttribute('inert');
+};
+
+/**
+ * Whether a computer's page, laid out unseen, has all of its first screen: the head with its controls, ratings and picture, its episodes,
+ * its rows down to the window's foot, and each picture in the window (loaded now, not when lazy loading gets to them).
+ */
+const firstScreenIn = ({ host, item, type, client, controls, rows }: Tree) => {
+    if (!item || !controls || !host.querySelector('[data-jfmod-rating-sources]')) return false;
+    if (hasEpisodeRow(type) && !(rows && host.querySelector('.jfmod-epRow .cell[data-key]'))) return false;
+    if (titleArt(client, item) && !host.querySelector('.jfmod-heroIn')) return false;
+    if (Array.from(host.querySelectorAll('.jfmod-ph, .sk')).some(shape => shape.getClientRects().length)) return false;
+    const foot = host.querySelector('.titlefoot');
+    if (!host.querySelector('[data-ds-section="about"]') && (foot?.getBoundingClientRect().bottom ?? 0) < window.innerHeight) return false;
+    const seen = Array.from(host.querySelectorAll('img')).filter(image => {
+        const { top, bottom, left, right } = image.getBoundingClientRect();
+        return bottom > 0 && top < window.innerHeight && right > 0 && left < window.innerWidth;
+    });
+    for (const image of seen) if (image.loading === 'lazy') image.loading = 'eager';
+    return seen.every(image => image.complete);
+};
+/** The page left behind stays until the new one's first screen is in, φ⁻³ s from the press at most; then the press goes on. */
+const showWhenIn = async (tree: First) => {
+    const until = performance.now() + SOON_MS;
+    while (first === tree && tree.waits && !firstScreenIn(tree) && performance.now() < until) await nextPaint();
+    if (first !== tree || !tree.waits) return;
+    show(tree);
+    await nextPaint();
+    if (first === tree) letGo();
+};
+/** A pointer pressed anywhere lets a held press go on; while the page left behind still shows, one off the pressed card means something else. */
+const pointed = (event: PointerEvent) => {
+    if (!first?.waits) letGo();
+    else if (!(event.target instanceof Node && first.waits.contains(event.target))) clearTitleFirst();
 };
 
 /** Nothing opened: the page left behind is back, with its focus. */
@@ -238,6 +289,8 @@ const giveBack = () => {
 const letGo = () => {
     const go = first?.go;
     if (!first || !go) return;
+    // The router never takes in a page that is not shown.
+    if (first.waits) show(first);
     first.go = undefined;
     first.timer = setTimeout(giveBack, OPENS_MS);
     const focused = document.activeElement;
@@ -344,11 +397,12 @@ export function clearTitleFirst() {
     if (!first) return;
     const ended = first;
     first = undefined;
+    ended.waits?.classList.remove(PRESSED);
     clearTimeout(ended.timer);
     ended.letIn?.();
     takeAfter();
     window.removeEventListener('keydown', key, true);
-    window.removeEventListener('pointerdown', letGo, true);
+    window.removeEventListener('pointerdown', pointed, true);
     window.removeEventListener('popstate', leave);
     window.removeEventListener('hashchange', leave);
     document.removeEventListener('viewbeforeshow', leave);
@@ -428,9 +482,24 @@ const readAgain = (item: BaseItemDto) => {
     return queryClient.refetchQueries({ type: 'active', stale: true, predicate: own }, { cancelRefetch: false });
 };
 
-const open = (id: string, type: string | null | undefined, client: ApiClient, path = window.location.hash, view?: HTMLElement) => {
-    const ready = ahead?.id === compactId(id) && ahead.type === type && ahead.path === path && ahead.client === client ? ahead : undefined;
-    if (ready) ahead = undefined;
+/** The card answers the press first: its page, when it was not built ahead, is one long piece of work. */
+const drawUnseen = (tree: First, item?: BaseItemDto) => {
+    tree.waits?.classList.add(PRESSED);
+    if (tree.host.firstChild) draw(item);
+    // Its own read may have drawn it by then.
+    else void nextPaint().then(() => (first === tree && tree.waits && !tree.item ? draw(item) : undefined));
+};
+
+/** The page built ahead for this title, when it is that one. */
+const takeAhead = (id: string, type: string | null | undefined, client: ApiClient, path: string) => {
+    if (ahead?.id !== compactId(id) || ahead.type !== type || ahead.path !== path || ahead.client !== client) return undefined;
+    const ready = ahead;
+    ahead = undefined;
+    return ready;
+};
+
+const open = (id: string, type: string | null | undefined, client: ApiClient, path = window.location.hash, view?: HTMLElement, card?: HTMLElement) => {
+    const ready = takeAhead(id, type, client, path);
     endSelection();
     if (first?.id === compactId(id)) return;
     clearTitleFirst();
@@ -442,27 +511,27 @@ const open = (id: string, type: string | null | undefined, client: ApiClient, pa
     if (ready && !ready.host.firstChild) ready.ahead = undefined;
     const tree = ready ?? plant(id, type!, client, path, view);
     asked = undefined;
-    first = Object.assign(tree, { from: document.activeElement, timer: setTimeout(giveBack, OPENS_MS) });
+    first = Object.assign(tree, { from: document.activeElement, waits: card, timer: setTimeout(giveBack, OPENS_MS) });
     window.addEventListener('keydown', key, true);
-    window.addEventListener('pointerdown', letGo, true);
+    window.addEventListener('pointerdown', pointed, true);
     window.addEventListener('popstate', leave);
     window.addEventListener('hashchange', leave);
     document.addEventListener('viewbeforeshow', leave);
-    document.body.classList.add(ON);
-    tree.frame.classList.remove(AHEAD);
-    tree.frame.removeAttribute('inert');
+    if (card) hideAhead(tree);
+    else show(first);
     if (!tree.frame.isConnected) amongViews().appendChild(tree.frame);
     const kept = keptTitle(client, id);
     openingKept(!!kept);
     openingAhead(tree.ahead && (tree.ahead.ms ?? 0));
-    draw(kept);
+    if (card) drawUnseen(first, kept);
+    else draw(kept);
     if (!tree.ahead) return;
     if (tree.controls) toControls();
     void first.painted?.then(() => kept && readAgain(kept));
 };
 // At the press: the item's read is under way, and may answer before the page comes.
-onTitlePressed((id, type, client, read, path, go) => {
-    open(id, type, client, path);
+onTitlePressed((id, type, client, read, path, go, card) => {
+    open(id, type, client, path, undefined, layoutManager.tv ? undefined : card);
     const opened = openingOf(id);
     if (!opened) return false;
     // Its own opening, and its own user, or the answer is nobody's: the client is the same one for whoever signs in next.
@@ -478,6 +547,12 @@ onTitlePressed((id, type, client, read, path, go) => {
     opened.go = go;
     // It is given the time to open from when it goes on: the frame before that can take longer than that on a TV.
     clearTimeout(opened.timer);
+    if (opened.waits) {
+        // Unseen, it takes every answer as it comes.
+        if (!opened.item) readPressed(client, id, type, path);
+        void showWhenIn(opened);
+        return true;
+    }
     if (!opened.item) {
         // Its words come first, and are waited for no longer than the press is given to open anything.
         takeAfter(new Promise<void>(resolve => {
@@ -544,8 +619,7 @@ const build = (client: ApiClient, item: BaseItemDto, path: string) => {
     whenIdle(() => {
         if (ahead !== tree) return;
         tree.ahead = { start: performance.now() };
-        tree.frame.classList.add(AHEAD);
-        tree.frame.setAttribute('inert', '');
+        hideAhead(tree);
         amongViews().appendChild(tree.frame);
         startTransition(() => tree.root.render(page(tree)));
     });
