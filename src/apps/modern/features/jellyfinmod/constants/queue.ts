@@ -65,6 +65,8 @@ const SEED_REASONS = new Map([
     ['torrent_not_owned', 'JellyfinMod did not add this torrent.'],
     ['retention_operation_open', 'Waiting for a retention operation to finish.'],
     ['seeding_path_inside_library', 'The seeding copy is inside a library folder.'],
+    ['seeding_copy_emptying', 'The watched episodes are being taken out of this download.'],
+    ['seeding_copy_emptied', 'You removed its watched episodes and the library has nothing else of it. Remove it here to end the torrent.'],
     ['library_link_unexpected', 'The library file disappeared outside JellyfinMod.'],
     ['seeding_path_unavailable', 'The seeding copy is not where it was imported from.'],
     ['seeding_copy_survived', 'The client removed the torrent but its file is still on disk.'],

@@ -90,7 +90,7 @@ const withGone = (outcomes: Record<string, Outcome>, items: DiskSpaceTitle[], fr
 
 /** The row after its torrent turned out not to be deletable, which the list cannot always tell: the next press leaves it alone. */
 const withoutEnding = (title: DiskSpaceTitle): DiskSpaceTitle => ({
-    ...title, files: title.files.map(file => (file.seeding === 'ends' ? { ...file, seeding: 'stays' as const } : file)),
+    ...title, files: title.files.map(file => (file.seeding === 'ends' || file.seeding === 'trims' ? { ...file, seeding: 'stays' as const } : file)),
     watched: title.watched && withoutEnding(title.watched)
 });
 

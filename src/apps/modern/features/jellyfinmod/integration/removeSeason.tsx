@@ -13,13 +13,18 @@ const codesOf = (files: DiskSpaceFile[]) => new Set(files.flatMap(({ episode, la
 }));
 const episodes = (count: number, kind = '') => `${count} ${kind}${count === 1 ? 'Episode' : 'Episodes'}`;
 
-/** What becomes of the copy in the download folder: a torrent that goes too, before its goal, or a copy that stays. */
+/** What becomes of the copy in the download folder: a torrent that goes too, before its goal, one that seeds on without it, or a copy that stays. */
 const copyNote = (title: DiskSpaceTitle, files: DiskSpaceFile[]) => {
-    if (files.some(file => file.seeding === 'ends')) {
-        if (title.beforeGoal === null) return 'Deletes the whole torrent, seeding goal not known';
-        return 'Deletes the whole torrent' + (title.beforeGoal ? ', seeding goal not met' : '');
+    const ends = files.filter(file => file.seeding === 'ends').length;
+    const notes: string[] = [];
+    if (ends) {
+        let goal = title.beforeGoal ? ', seeding goal not met' : '';
+        if (title.beforeGoal === null) goal = ', seeding goal not known';
+        notes.push((ends === files.length ? 'Deletes the whole torrent' : 'Deletes torrents') + goal);
     }
-    return files.some(leavesCopy) ? 'The copy in the download folder stays' : '';
+    if (files.some(file => file.seeding === 'trims')) notes.push('The rest keeps seeding');
+    if (files.some(leavesCopy)) notes.push(ends || notes.length ? 'Some copies in the download folder stay' : 'The copy in the download folder stays');
+    return notes.join(' · ');
 };
 
 interface AnswerProps {

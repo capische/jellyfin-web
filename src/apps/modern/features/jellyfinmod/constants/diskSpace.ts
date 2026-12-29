@@ -60,13 +60,15 @@ export const listWords = (names: string[]) => (names.length < 2 ? names.join('')
 
 export const sizeOf = (files: DiskSpaceTitle['files']) => files.reduce((sum, file) => sum + file.sizeBytes, 0);
 /** Whether removing the file leaves its copy in the download folder: another hardlink, whose torrent does not go with it. */
-export const leavesCopy = (file: DiskSpaceTitle['files'][number]) => file.linked && file.seeding !== 'ends';
+export const leavesCopy = (file: DiskSpaceTitle['files'][number]) => file.linked && file.seeding !== 'ends' && file.seeding !== 'trims';
 /** What removing these files gives back: nothing for one that leaves its copy. */
-export const freesOf = (files: DiskSpaceTitle['files']) => sizeOf(files.filter(file => !leavesCopy(file)));
+export const freesOf = (files: DiskSpaceTitle['files']) => files.filter(file => !leavesCopy(file)).reduce((sum, file) => sum + file.sizeBytes - file.sharedBytes, 0);
 
 /** What to do about a copy whose library file went and that is still there: the Queue has the torrent's row unless the client let go of it. */
 export const copyLeftWords = (reason: string, holdDays: number) => {
     if (reason === 'copy_left') return 'The download client ended the seeding but left the copy in the download folder. Delete it there.';
+    if (reason === 'copy_not_emptied') return 'A copy in the download folder could not be emptied, so its space is not free yet. Remove the download in the Queue once the rest is watched.';
+    if (reason === 'recheck_failed') return 'The download client did not finish its part yet. That is done by itself as soon as it answers.';
     if (reason === 'library_file_waits') {
         return `The library file could not be deleted yet, so its torrent seeds on and the copy in the download folder stays. Remove it in the Queue after ${holdDays} days.`;
     }

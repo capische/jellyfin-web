@@ -280,7 +280,7 @@ export const removeVersion = async (api: Api, entryId: string, bindingId: string
  * `watchedOnly` the plugin holds each to being an episode this user has watched. */
 export const deleteVersions = async (api: Api, entryId: string, files: DiskSpaceFile[], watchedOnly: boolean): Promise<VersionsDeleteResult> => {
     const url = api.basePath + BASE + '/Entries/' + encodeURIComponent(entryId) + '/Versions/Delete';
-    const body = { files: files.map(({ bindingId, confirm, seeding }) => ({ bindingId, confirm, endsSeeding: seeding === 'ends' })), watchedOnly };
+    const body = { files: files.map(({ bindingId, confirm, seeding }) => ({ bindingId, confirm, endsSeeding: seeding === 'ends', trims: seeding === 'trims' })), watchedOnly };
     // A 409 is an answer too: what was removed before it stopped, and why.
     return (await api.axiosInstance.post<VersionsDeleteResult>(url, body, {
         headers: authorization(api), validateStatus: status => (status >= 200 && status < 300) || status === 409

@@ -36,9 +36,12 @@ export interface DiskSpaceFile {
     kept: boolean;
     /**
      * What removing the row does to the torrent that still seeds the file: it is deleted with its copy (`ends`), or stays because a
-     * kept file of the row is part of it (`kept`), the library uses another part (`used`), or it may not be deleted (`stays`).
+     * kept file of the row is part of it (`kept`), the library uses another part (`used`), or it may not be deleted (`stays`). Of a watched
+     * episode also `trims`: its copy is emptied, and the torrent seeds the rest on.
      */
-    seeding: 'ends' | 'kept' | 'used' | 'stays' | null;
+    seeding: 'ends' | 'kept' | 'used' | 'stays' | 'trims' | null;
+    /** With `trims`, what the emptied copy keeps: the bytes in its neighbours' pieces of the torrent. */
+    sharedBytes: number;
 }
 
 /** One movie, or one season of a series. */

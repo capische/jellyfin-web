@@ -59,8 +59,11 @@ seeding goal not met*, *The copy in the download folder stays*, *Keeps 1 pinned*
 An episode with no file left stays in the library, not monitored.* Counts are of episodes, not of files. The amounts are what the disk gets back. The part is the plugin's (`watched` of
 `GET /DiskSpace/Titles`): not kept, watched by the user who asks, with nobody in the middle of it, and as its own removal. **The plugin holds the delete to it**
 (`watchedOnly`; Codex Astra review of ip.48, ip.50): each file is asked again right before it goes (`RetentionLiveCheck.IsWatchedAsync`), counting every copy of the
-episode on any disk and everybody's place in it. A file that holds several episodes, or is not known to be that episode, is never in the part. It leaves every torrent
-alone, since what else is in one nobody was asked about: a part that still seeds frees nothing, so it is not offered, and the question says why. *Remove All* still ends
+episode on any disk and everybody's place in it. A file that holds several episodes, or is not known to be that episode, is never in the part. Its copy in the download
+folder goes too (the user, 2026-12-28: "remove downloads", "unselect those from download torrent"; ip.53): a torrent that holds nothing else ends; any other seeds on
+(*The rest keeps seeding*), the watched files left out of it and each taken out through the quarantine as a library file is, a file with only the bytes in its neighbours' pieces
+put in its place (what a copy has under another name is never touched), then checked by the client. The amount leaves those bytes out (`sharedBytes`).
+What cannot be done safely frees nothing, so it is not offered, and the question says why. *Remove All* still ends
 its torrents, but never one whose files another torrent in the client uses, which the list says beforehand. A file of several episodes counts as each of them (`lastEpisode`). Every other row asks as before.
 
 ## The Free Up Space page
