@@ -1,5 +1,8 @@
 import { onLibraryChange } from './libraryChanges';
 
+/** A server that has not answered for this long is taken as one that failed. */
+export const SILENT_MS = 15_000;
+
 /**
  * A native title page's full item, read once per visit (Codex Astra's performance review, A6): what opens the page and what draws it
  * both ask for it, and on a page of another type (a person, a collection) upstream's item detail controller too. The same server, user and item share the request while it is in
@@ -49,16 +52,22 @@ export const breath = () => new Promise(resolve => {
 
 /** The item as it is now, never an earlier read's answer: a kept page shown again, or its user data changed. */
 export const freshItemRead = (apiClient, userId, itemId) => {
-    reads.delete(keyOf(apiClient, userId, itemId));
+    const key = keyOf(apiClient, userId, itemId);
+    const older = reads.get(key);
+    if (older) older.replaced = true;
+    reads.delete(key);
     return itemRead(apiClient, userId, itemId);
 };
 
-/** The read of a card just selected on a computer (`titlePreload.ts`), which a click that comes before its answer takes over (ip.61). */
+/**
+ * The read of a card just selected on a computer (`titlePreload.ts`), which a click that comes before its answer takes over (ip.61).
+ * Nothing when the item was read anew meanwhile (Retry): that answer is newer.
+ */
 export const aheadItemRead = (apiClient, userId, itemId) => {
     const key = keyOf(apiClient, userId, itemId);
     const read = reads.get(key) ?? start(key, apiClient, userId, itemId);
     read.ahead = true;
-    return read.request;
+    return read.request.then(item => (read.replaced ? undefined : item));
 };
 
 /** A click that opens the item's page. A new read, so what was changed since the last one shows, unless the selection's is still under way. */

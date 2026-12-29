@@ -31,6 +31,7 @@ import { mayHaveLivePrograms, nativeSeasonsQuery } from '../hooks/useEntries';
 import { useCardRelease } from '../integration/cardGetRelease';
 import { onLibraryChange } from '../integration/libraryChanges';
 import { withUserData } from '../integration/playedWrites';
+import { SILENT_MS } from '../integration/sharedItemRead';
 import { compactId } from '../integration/titleOpening';
 import { betweenKeys } from '../utils/betweenKeys';
 import { activate, blurCell, Cell, focusCell } from './Cell';
@@ -52,38 +53,50 @@ export interface TitleRowsState {
     cast: boolean;
     /** So may the rows after it. */
     rest: boolean;
+    /** The rows above the scenes have their answers, so the scenes are not moved down. */
+    scenes: boolean;
     answers: Answers;
     /** Every row has its answer: what stands under them moves no more. */
     complete: boolean;
 }
 /** The rows read from the server, as they stand on the page (`TitleRows`). */
-const ORDER: Read[] = ['nextUp', 'seasons', 'parts', 'schedule', 'specials', 'collections', 'fromSeason', 'similar'];
+const ABOVE_SCENES: Read[] = ['nextUp', 'seasons', 'parts', 'schedule', 'specials'];
+const ORDER: Read[] = [...ABOVE_SCENES, 'collections', 'fromSeason', 'similar'];
 
-type Question = [Read, () => Promise<BaseItemDto[] | null | undefined>];
+type Ask = (options: { signal: AbortSignal }) => Promise<BaseItemDto[] | null | undefined>;
+type Question = [Read, Ask];
 /** What each row asks the server, for a title that may have it. */
 const questions = (item: BaseItemDto, older: boolean, api: Api, userId: string): Question[] => {
     const itemId = item.Id ?? '';
     const asked: Question[] = [];
     const fields = [ItemFields.PrimaryImageAspectRatio, ItemFields.CanDelete];
     if (item.Type === 'Series') {
-        asked.push(['schedule', async () => {
+        asked.push(['schedule', async options => {
             const client = ServerConnections.getApiClient(item.ServerId ?? '');
             if (!client || !await mayHaveLivePrograms(client)) return [];
             return (await getLiveTvApi(api).getLiveTvPrograms({ userId, librarySeriesId: itemId, imageTypeLimit: 1, hasAired: false, sortBy: [ItemSortBy.StartDate],
-                enableTotalRecordCount: false, limit: 50, enableUserData: false, fields: [ItemFields.ChannelInfo] })).data.Items;
+                enableTotalRecordCount: false, limit: 50, enableUserData: false, fields: [ItemFields.ChannelInfo] }, options)).data.Items;
         }]);
-        asked.push(['nextUp', async () => (await getShowApi(api).getNextUp({ seriesId: itemId, userId, fields: [ItemFields.MediaSourceCount] })).data.Items]);
+        asked.push(['nextUp', async options => (await getShowApi(api).getNextUp({ seriesId: itemId, userId, fields: [ItemFields.MediaSourceCount] }, options)).data.Items]);
         // Its seasons are the episode row's own list (ds.t14): a series with no episodes has their cards.
-        if (!item.RecursiveItemCount) asked.push(['seasons', () => queryClient.query(nativeSeasonsQuery(api, userId, itemId))]);
+        if (!item.RecursiveItemCount) {
+            asked.push(['seasons', ({ signal }) => {
+                const seasons = nativeSeasonsQuery(api, userId, itemId);
+                signal.addEventListener('abort', () => {
+                    queryClient.cancelQueries({ queryKey: seasons.queryKey }).catch(() => undefined);
+                });
+                return queryClient.query(seasons);
+            }]);
+        }
     }
-    if (item.SpecialFeatureCount) asked.push(['specials', async () => (await getLibraryApi(api).getSpecialFeatures({ itemId, userId })).data]);
-    if ((item.PartCount ?? 0) > 1) asked.push(['parts', async () => (await getVideoApi(api).getAdditionalPart({ itemId, userId })).data.Items]);
-    asked.push(['collections', async () => (await getLibraryApi(api).getItemCollections({ itemId, userId, fields: [ItemFields.PrimaryImageAspectRatio] })).data.Items]);
-    if (item.Type === 'Movie' || item.Type === 'Series') asked.push(['similar', async () => (await getLibraryApi(api).getSimilarItems({ itemId, userId, limit: 12, fields })).data.Items]);
+    if (item.SpecialFeatureCount) asked.push(['specials', async options => (await getLibraryApi(api).getSpecialFeatures({ itemId, userId }, options)).data]);
+    if ((item.PartCount ?? 0) > 1) asked.push(['parts', async options => (await getVideoApi(api).getAdditionalPart({ itemId, userId }, options)).data.Items]);
+    asked.push(['collections', async options => (await getLibraryApi(api).getItemCollections({ itemId, userId, fields: [ItemFields.PrimaryImageAspectRatio] }, options)).data.Items]);
+    if (item.Type === 'Movie' || item.Type === 'Series') asked.push(['similar', async options => (await getLibraryApi(api).getSimilarItems({ itemId, userId, limit: 12, fields }, options)).data.Items]);
     const { SeriesId: seriesId, SeasonId: seasonId } = item;
     if (older && item.Type === 'Episode' && seriesId && seasonId) {
-        asked.push(['fromSeason', async () => {
-            const { data } = await getShowApi(api).getEpisodes({ seriesId, seasonId, userId, fields: [...fields, ItemFields.ItemCounts, ItemFields.MediaSourceCount] });
+        asked.push(['fromSeason', async options => {
+            const { data } = await getShowApi(api).getEpisodes({ seriesId, seasonId, userId, fields: [...fields, ItemFields.ItemCounts, ItemFields.MediaSourceCount] }, options);
             return data.Items && data.Items.length > 1 ? data.Items : [];
         }]);
     }
@@ -98,8 +111,18 @@ const KEPT: Read[] = ['nextUp', 'parts', 'specials', 'collections', 'similar'];
 const KEPT_MS = 60 * 60 * 1000;
 /** Their watched marks are kept current with every other list's (`playedWrites.ts`, `writeUserData`). */
 const rowKey = (api: Api, userId: string, itemId?: string, name?: Read) => ['JellyfinMod', api.basePath, userId, 'TitleRow', itemId, name];
+/** A row the server does not answer for is given up, so those under it still come; the page's next opening asks again. */
+const inTime = (ask: Ask) => new Promise<BaseItemDto[] | null | undefined>((resolve, reject) => {
+    // eslint-disable-next-line compat/compat -- the legacy bundle installs abortcontroller-polyfill for older engines
+    const asking = new AbortController();
+    const late = setTimeout(() => {
+        asking.abort();
+        reject(new Error('No answer'));
+    }, SILENT_MS);
+    ask({ signal: asking.signal }).then(resolve, reject).finally(() => clearTimeout(late));
+});
 const readRow = (api: Api, userId: string, itemId: string, [name, ask]: Question) => (KEPT.includes(name) ? queryClient.query({
-    queryKey: rowKey(api, userId, itemId, name), queryFn: async () => await ask() ?? [], staleTime: name === 'nextUp' ? 0 : Infinity, gcTime: KEPT_MS, retry: false }) : ask());
+    queryKey: rowKey(api, userId, itemId, name), queryFn: async () => await inTime(ask) ?? [], staleTime: name === 'nextUp' ? 0 : Infinity, gcTime: KEPT_MS, retry: false }) : inTime(ask));
 const heldRows = (api?: Api, userId?: string, itemId?: string): Answers => (api && userId && itemId ? Object.fromEntries(KEPT
     .map(name => [name, queryClient.getQueryData<BaseItemDto[]>(rowKey(api, userId, itemId, name))]).filter(([, items]) => items)) : {});
 onLibraryChange(() => queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] === 'JellyfinMod' && queryKey[3] === 'TitleRow' }));
@@ -181,16 +204,17 @@ export const useTitleRows = (item: BaseItemDto | undefined, older: boolean, draw
     const asked = useMemo(() => (item && api && userId ? questions(item, older, api, userId).map(([name]) => name) : undefined),
         // eslint-disable-next-line react-hooks/exhaustive-deps -- as they were asked
         [itemId, older, api, userId]);
-    const [answers, complete] = useMemo(() => {
+    const [answers, complete, scenes] = useMemo(() => {
         const got = built.of === itemId ? built.answers : held;
         const due = all && asked ? ORDER.filter(name => asked.includes(name)) : [];
         const waiting = due.findIndex(name => !got[name]);
-        return [Object.fromEntries((waiting < 0 ? due : due.slice(0, waiting)).map(name => [name, got[name]])) as Answers, all && !!asked && waiting < 0];
+        return [Object.fromEntries((waiting < 0 ? due : due.slice(0, waiting)).map(name => [name, got[name]])) as Answers, all && !!asked && waiting < 0,
+            all && !!asked && (waiting < 0 || !ABOVE_SCENES.includes(due[waiting]))];
     }, [all, asked, built, held, itemId]);
     return useMemo(() => ({
-        rows: { item, cast, rest: all, answers, complete } as TitleRowsState,
+        rows: { item, cast, rest: all, scenes, answers, complete } as TitleRowsState,
         castNow: () => flushSync(() => setStood(true))
-    }), [item, cast, all, answers, complete]);
+    }), [item, cast, all, scenes, answers, complete]);
 };
 
 /** A person or a scene: a picture with two lines, and the commands of what its attributes name. */
@@ -295,12 +319,12 @@ interface TitleRowsProps {
     list?: React.ReactNode;
     schedule: (programs: BaseItemDto[]) => React.ReactNode;
 }
-export const TitleRows: FC<TitleRowsProps> = ({ rows: { item, cast, rest, answers }, beside, settled, guests, list, schedule }) => {
+export const TitleRows: FC<TitleRowsProps> = ({ rows: { item, cast, rest, scenes: standing, answers }, beside, settled, guests, list, schedule }) => {
     const { api } = useApi();
     const people = useMemo(() => (item && cast ? peopleCards(item, castOf(item), api) : []), [item, cast, api]);
     const own = item && rest && settled && !(beside && item.Type !== 'Series');
     const stars = useMemo(() => (own ? peopleCards(item, (item.People ?? []).filter(person => person.Type === 'GuestStar'), api) : []), [own, item, api]);
-    const scenes = useMemo(() => (item && rest ? sceneCards(item) : []), [item, rest]);
+    const scenes = useMemo(() => (item && standing ? sceneCards(item) : []), [item, standing]);
     return <>
         <PlainRow key='cast' title='Cast' name='cast' cards={people} />
         <PlainRow key='stars' title={globalize.translate('HeaderGuestCast')} name='guestCast' cards={stars} />

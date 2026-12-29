@@ -3692,6 +3692,18 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 
 **ip.57 (2026-12-29), built, not accepted:** Shows and Movies draw at once (user: "Should be quick as hell"). The page waited for `POST /Browse`: 1.8 s on prod after a pause, about 0.5 s for Shows otherwise. Both libraries are now read once Home stands (`integration/librariesAhead.tsx`), so a click draws rows already here and reads them again behind them; a row no longer carries the title's seasons and episode ratings (423 of 628 KB for Shows), and Jellyfin's part of the page's rows is built in one go.
 
+**ip.64 (2026-12-29), built, not accepted:** the findings of Codex Astra's review of ip.55 to ip.63 (workspace `reviews/codex-1229`; no P1, six P2, three P3).
+
+1. A title's kept rows are not stored across starts of the app: what changed while it was closed never reached them. Those an earlier build stored are left out as well.
+2. An item's answer that comes after Retry, or after the page went or moved to another episode, writes nothing over newer data, nor does the read ahead that shared it.
+3. A missing item's entry is read by itself before the page goes to it: only that names its placeholder, without which the two pages could send to each other without end.
+4. The release window: the focus goes with the pick on a computer too until the person acts, and a key acts on the row it is pressed on.
+5. A missing item and its entry's lookup have 15 s together.
+6. A row the server does not answer for within 15 s no longer holds back those under it; its request is given up, and it is asked for again at the next opening.
+7. Retry adds no second playback listener.
+8. Browse builds a collection's card on its own: counted with the others, Jellyfin leaves out collections inside it.
+9. Scenes come once the rows above them have their answers.
+
 **ip.63 (2026-12-29), built, not accepted, not reviewed:** the startup page is the still logo with a moving line again (design B of `reviews/startup`); the turning arrow of ip.35 is gone (user: "overkill"). Guide `startup-page.md`.
 
 **ip.62 (2026-12-29), built, not accepted, not reviewed:** a title page whose item the server does not give says so, with Retry, instead of a spinner that never ends (user: "fix the endless spinner when the server fails to answer"). At once for an error, after 15 s when no answer comes.

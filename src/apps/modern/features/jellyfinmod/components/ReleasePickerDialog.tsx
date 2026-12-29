@@ -3,6 +3,7 @@ import { replaceEqualDeep, useQuery } from '@tanstack/react-query';
 import classNames from 'classnames';
 import escapeHtml from 'escape-html';
 import React, { type FC, memo, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import confirm from 'components/confirm/confirm';
 import focusManager from 'components/focusManager';
@@ -448,6 +449,9 @@ const ReleaseRowView: FC<ReleaseRowProps> = props => {
         data-jfmod-release-row={id} onFocus={() => onPick(id)} onClick={() => {
             onPick(id);
             if (layoutManager.tv) onOpen();
+        }} onKeyDownCapture={() => {
+            // A better release may have become the pick meanwhile: a key acts on the row it is pressed on.
+            if (!selected) flushSync(() => onPick(id));
         }} onKeyDown={event => {
             if (!PRESS_KEYS.has(event.key)) return;
             event.preventDefault();
@@ -1601,12 +1605,11 @@ const usePick = (rows: ReleaseCandidate[], best: ReleaseCandidate | undefined, a
 };
 
 /**
- * The focus starts on the picked release and, on the TV, goes with it until the person does something: a control chosen while the
- * indexers load keeps it (TVR7). A computer's is placed once, for its arrows; after a click it draws no ring.
+ * The focus starts on the picked release and goes with it until the person does something: a control chosen while the indexers load
+ * keeps it (TVR7). On a computer it is there for the arrows; after a click it draws no ring.
  */
 const useFirstFocus = (container: RefObject<HTMLDivElement | null>, resultKey: string | null, pickedId: string | null, chosen: { current: boolean }) => {
     const device = useContext(DesignContext);
-    const follow = layoutManager.tv ? pickedId : null;
     useEffect(() => {
         if (!resultKey || device === 'phone') return;
         window.requestAnimationFrame(() => {
@@ -1615,7 +1618,7 @@ const useFirstFocus = (container: RefObject<HTMLDivElement | null>, resultKey: s
             const target = listTarget(root) ?? root.querySelector<HTMLElement>('.ptools .focusable');
             if (target) focusManager.focus(target);
         });
-    }, [resultKey, follow, device, container, chosen]);
+    }, [resultKey, pickedId, device, container, chosen]);
 };
 
 interface GrabView {

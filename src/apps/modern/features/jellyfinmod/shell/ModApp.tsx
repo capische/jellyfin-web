@@ -1,6 +1,6 @@
 import '../utils/quickElements';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { defaultShouldDehydrateQuery, type Query } from '@tanstack/react-query';
+import { defaultShouldDehydrateQuery, type Query, type QueryKey } from '@tanstack/react-query';
 import { PersistQueryClientProvider, type PersistedClient, type Persister } from '@tanstack/react-query-persist-client';
 import { createStore } from 'idb-keyval';
 import React from 'react';
@@ -138,13 +138,24 @@ const writeOnLeave = () => {
     }
 };
 
+/**
+ * Whole shows are not stored with the rest: the TV read them all back as the app started, before Home (0.64 s of its start on the G2), and
+ * a card at rest reads its show again anyway (ip.30). Nor are a title's rows: what changed while the app was closed would never reach them.
+ */
+const NOT_STORED = ['SeriesEpisodes', 'EntryDetail', 'CoveredEpisodeFiles', 'EpisodeItem', 'TitleRow'];
+const notStored = (queryKey: QueryKey) => queryKey[0] === 'JellyfinMod' && NOT_STORED.includes(queryKey[3] as string);
+
 const quietPersister: Persister = {
     persistClient: client => {
         unwritten = client;
         if (writeTimer === undefined) writeTimer = setTimeout(writeWhenQuiet, WRITE_EVERY_MS);
         return Promise.resolve();
     },
-    restoreClient: persister.restoreClient,
+    // What an earlier build stored and this one does not is left out too.
+    restoreClient: async () => {
+        const client = await persister.restoreClient();
+        return client && { ...client, clientState: { ...client.clientState, queries: client.clientState.queries.filter(({ queryKey }) => !notStored(queryKey)) } };
+    },
     // A cleared store must not get an older snapshot written back over it.
     removeClient: () => {
         stopTimer();
@@ -153,13 +164,7 @@ const quietPersister: Persister = {
     }
 };
 
-/**
- * Whole shows are not stored with the rest: the TV read them all back as the app started, before Home (0.64 s of its start on the G2), and
- * a card at rest reads its show again anyway (ip.30).
- */
-const NOT_STORED = ['SeriesEpisodes', 'EntryDetail', 'CoveredEpisodeFiles', 'EpisodeItem'];
-const storedAcrossStarts = (query: Query) => defaultShouldDehydrateQuery(query)
-    && !(query.queryKey[0] === 'JellyfinMod' && NOT_STORED.includes(query.queryKey[3] as string));
+const storedAcrossStarts = (query: Query) => defaultShouldDehydrateQuery(query) && !notStored(query.queryKey);
 
 window.addEventListener('keydown', () => {
     lastKey = performance.now();

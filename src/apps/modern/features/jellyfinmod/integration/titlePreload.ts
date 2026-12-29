@@ -162,8 +162,8 @@ const preload = async (client: ApiClient, id: string, type: string | undefined, 
     const userId = client.getCurrentUserId();
     // A computer's page is built as soon as it can be: what it needs besides the item is asked for beside it.
     if (!layoutManager.tv) readPressed(client, id, type, path);
-    const item: BaseItemDto = await (layoutManager.tv ? client.getItem(userId, id) : aheadItemRead(client, userId, id));
-    if (ownerOf(client) !== asked || libraryChanges() !== changes) return;
+    const item: BaseItemDto | undefined = await (layoutManager.tv ? client.getItem(userId, id) : aheadItemRead(client, userId, id));
+    if (!item || ownerOf(client) !== asked || libraryChanges() !== changes) return;
     shareRead(client, item);
     keepTitle(client, item);
     if (selected === id) await buildAhead(client, id, path);

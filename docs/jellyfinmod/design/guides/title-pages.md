@@ -411,6 +411,7 @@ entry pages are still painted from the template.
 - **Rows** (`design/TitleRows.tsx`): Cast, Guest Stars, Next Up, Additional Parts, the schedule, Special Features, Scenes, Collections, More from Season (older look), More
   Like This last. Upstream's rules for which are there. Items are Home's `Cell`; people and scenes are a plain cell. Each row asks once, after the page stands, between
   two keys (`utils/betweenKeys.ts`); a movie's cast is in its first screen, and Down from an episode row that comes before the cast has it at once.
+  A row not answered within 15 s is left out, so those under it come; Scenes come once the rows above them have answered (ip.64).
 - **Older season list** (phone, touch tablet; `design/SeasonList.tsx`): one read of the episodes, with the plugin's missing ones between them.
 - **Which page an address is** (`routes/DetailsPage.tsx`): the pressed card's type, else an earlier visit's, else the page's own read of the item.
 

@@ -4,10 +4,10 @@ import layoutManager from 'components/layoutManager';
 import loading from 'components/loading/loading';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { queryClient } from 'utils/query/queryClient';
-import { breath, freshItemRead, itemRead } from './sharedItemRead';
+import { breath, freshItemRead, itemRead, SILENT_MS } from './sharedItemRead';
 import { renderComponent } from 'utils/reactUtils';
 
-import { getEntries } from '../api/modApi';
+import { getEntries, getEntry } from '../api/modApi';
 import { nativeItemFacts, nativeItemKey, prefetchNativeEntry, prefetchSeasonEpisodes } from '../hooks/useEntries';
 import NativeEntryDetails, { mediaSourcesKey } from '../components/NativeEntryDetails';
 import { redesignedPage } from '../design/Root';
@@ -29,22 +29,21 @@ import { getItemBackdropImageUrl } from 'lib/jellyfin-apiclient/utils/backdropIm
 import { clearBackdrop } from 'components/backdrop/backdrop';
 import libraryMenu from 'scripts/libraryMenu';
 
-/** A server that has not answered for this long is told of as one that failed; its answer still opens the page when it comes. */
-const SILENT_MS = 15_000;
-
 /**
  * A native item that no longer exists (for example after reclaim) opens its catalog entry instead of an
  * endless spinner, or says plainly that it is unavailable (P3.T14, `tell`). `isCurrent` says whether this page visit is still
  * the one on screen; after the lookup it is asked again, so a lookup that lands after the user moved on neither
- * redirects nor touches the loading indicator (whole-review chunk 4c, P2 5).
+ * redirects nor touches the loading indicator (whole-review chunk 4c, P2 5). `until`: when the page's opening has taken long enough (`SILENT_MS`).
  */
-async function handleMissingNativeItem(params, isCurrent, tell) {
+async function handleMissingNativeItem(params, until, isCurrent, tell) {
+    const inTime = () => ({ timeout: Math.max(1, Math.ceil(until - performance.now())) });
     const client = params.serverId ? ServerConnections.getApiClient(params.serverId) : ServerConnections.currentApiClient();
     const api = client && ServerConnections.getApi(client.serverId());
     try {
-        const entries = api ? await getEntries(api, { jellyfinItemId: params.id, limit: 1 }) : null;
+        const entries = api ? await getEntries(api, { jellyfinItemId: params.id, limit: 1 }, inTime()) : null;
+        // Only the entry read by itself names its placeholder.
+        const entry = entries?.items[0] && (await getEntry(api, entries.items[0].id, inTime())).entry;
         if (!isCurrent()) return;
-        const entry = entries?.items[0];
         // An entry that still names this item would open it again, and so without end (ip.62).
         const opens = entry && (entry.jellyfinItemId || entry.placeholderItemId);
         if (entry && !(opens && compactId(opens) === compactId(params.id))) {
@@ -239,6 +238,8 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
             return;
         }
         hide();
+        // Retry shows the page again without its having left.
+        Events.off(playbackManager, 'playerchange', onPlayer);
         Events.on(playbackManager, 'playerchange', onPlayer);
         if (own) {
             awaited = true;
@@ -263,12 +264,13 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
         const seenKey = [...itemKey, 'Seen'];
         const seen = known && queryClient.getQueryData(seenKey);
         let arrived = false;
+        const until = performance.now() + SILENT_MS;
         const missing = error => {
             // A page drawn from the item as last read stays when the server only failed.
             if (currentGeneration !== generation || error?.status !== 404 && seen) return;
             hide();
             const visit = generation;
-            if (error?.status === 404) handleMissingNativeItem(params, () => visit === generation, () => fail(true));
+            if (error?.status === 404) handleMissingNativeItem(params, until, () => visit === generation, () => fail(true));
             else fail();
         };
         // A movie's or a series' page stands at once as its first frame, the text and the picture where they are known (ip.12): the
@@ -290,6 +292,7 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
             clearFailure();
             titlePage(view, full.Type, getItemBackdropImageUrl(client, full, backdropSize()) ?? '', full);
         };
+        // Its answer still opens the page when it comes.
         const silent = own && setTimeout(() => {
             if (currentGeneration === generation && awaited) fail();
         }, SILENT_MS);
@@ -305,7 +308,8 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
             arrived = true;
             if (currentGeneration === generation && fresh) paint(fresh);
             const facts = nativeItemFacts(fresh);
-            if (!stillSignedIn(client, userId)) return facts;
+            // An answer after Retry, or after the page went or moved to another episode, writes nothing over what was read since.
+            if (currentGeneration !== generation || !stillSignedIn(client, userId)) return facts;
             queryClient.setQueryData(itemKey, facts);
             // The files' streams are in this visit's read: the file chooser takes them instead of reading the item again (ip.15).
             if (fresh?.MediaSources) queryClient.setQueryData(mediaSourcesKey(api, userId, params.id), fresh.MediaSources);
@@ -328,7 +332,7 @@ export default function initializeNativeEntryDetails(view, params, own = false) 
             [item, user] = await Promise.all([listed ?? read, client.getCurrentUser()]);
         } catch (error) {
             if (currentGeneration !== generation) return;
-            if (error?.status === 404) await handleMissingNativeItem(params, () => currentGeneration === generation, () => fail(true));
+            if (error?.status === 404) await handleMissingNativeItem(params, until, () => currentGeneration === generation, () => fail(true));
             else fail();
             return;
         }
