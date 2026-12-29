@@ -10,6 +10,17 @@ export interface DiskSpace {
     downloads: boolean;
 }
 
+/** A disk that holds movie or TV libraries, for the profile menu's gauge (the plugin's LibraryDiskDto). */
+export interface LibraryDisk {
+    /** Where it is mounted, as Jellyfin sees it. */
+    mount: string;
+    totalBytes: number;
+    freeBytes: number;
+    /** Less is free than automation keeps. */
+    low: boolean;
+    libraries: string[];
+}
+
 export interface DiskSpaceFile {
     bindingId: string;
     /** Names what the row shows of it: deleting it is refused once another file, another last copy or another download took its place. */

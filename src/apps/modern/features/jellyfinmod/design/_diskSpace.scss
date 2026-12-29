@@ -574,3 +574,52 @@
     .jfmod-qcard .lnk,
     .jfmod-crow .kept { color: #0277bd; }
 }
+
+/* The profile menu's Free Up Space: a line for each disk under its words, from where they start. */
+.mi.jfmod-mspace {
+    flex-wrap: wrap;
+    min-width: 20.3em;
+    padding-top: 0.618em;
+    padding-bottom: 0.618em;
+}
+
+.jfmod-mdisk {
+    display: flex;
+    flex: 0 0 100%;
+    align-items: center;
+    box-sizing: border-box;
+    margin-top: 0.486em;
+    padding-left: 2.567em;
+    font-size: 0.786em;
+    font-variant-numeric: tabular-nums;
+
+    .n {
+        flex: 0 0 5em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        opacity: 0.7;
+    }
+
+    .g {
+        flex: 1;
+        overflow: hidden;
+        height: 0.486em;
+        margin: 0 1em;
+        border-radius: 1em;
+        background: var(--ring-track);
+    }
+
+    .g i {
+        display: block;
+        height: 100%;
+        background: var(--text);
+    }
+
+    &.low .g i { background: var(--err); }
+
+    b {
+        min-width: 4.6em;
+        font-weight: 600;
+        text-align: right;
+    }
+}

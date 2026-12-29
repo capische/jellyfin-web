@@ -15,6 +15,14 @@ select lists (`.MuiPopover-paper`, not the info popover). Values, in two tokens 
 
 Shape, rows, shadow, focus and motion stay as below. Info and file-history popovers keep their own paper.
 
+**The user menu's groups (the user, 2026-12-28: "build the menu with lines between the groups"; workspace `reviews/user-menu`), ip.52, built, not
+accepted.** Four groups with a line between: the person's own (Profile, Settings, Ratings Display, Trakt, **Watch Together**), the downloads (Queue and, for
+administrators, **Free Up Space**), the server (Manage Server, Manage Metadata, JellyfinMod Settings), and Quick Connect with Sign Out. *Watch Together* is
+SyncPlay, which has no button in the bar any more; its menu opens in this one's place. *Free Up Space* has a line for each library disk under its words
+(`design/SpaceMenuItem.tsx`, `GET /JellyfinMod/DiskSpace`), in 0.786em from where they start: where it is mounted as Jellyfin sees it (5em), a bar 0.486em high of what is
+used, red (`--err`) while less is free than automation keeps, and what is free (600). On the TV this menu
+is as tall as its groups need, not the other menus' 20em.
+
 **Play from Start in More (the user, 2026-11-28: "A, keep play from start in ⋮"; gate 1 approved the same day), built, not accepted,
 gate 2, every layout.** A
 part-way title's rewind (upstream's play from the start, `btnReplay`) is not a round button in the split row's actions glass any

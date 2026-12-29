@@ -14,8 +14,6 @@ import { pluginManager } from 'components/pluginManager';
 import { PluginType } from 'constants/pluginType';
 import Events from 'utils/events';
 import { QUERY_KEY } from 'apps/modern/features/syncPlay/hooks/api/useSyncPlayGroups';
-import { useQuery } from '@tanstack/react-query';
-import type { GroupInfoDto } from '@jellyfin/sdk/lib/generated-client';
 import { queryClient } from 'utils/query/queryClient';
 import { showBarWithHome } from '../utils/homeHold';
 import { useHomeStands } from '../utils/homeStands';
@@ -147,9 +145,8 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
     const [scrolled, setScrolled] = useState(false);
     const [fit, setFit] = useState('');
     const barRef = useRef<HTMLDivElement>(null);
-    // The closed menus, and what they ask the server for, wait for Home to stand (ip.11); the SyncPlay one reads its groups for the label.
+    // The closed menus, and what they ask the server for, wait for Home to stand (ip.11).
     const stands = useHomeStands();
-    const { data: groups } = useQuery<GroupInfoDto[]>({ queryKey: QUERY_KEY, enabled: false });
     const waitClass = useBarWait(phone);
     useLayoutEffect(() => {
         const measure = () => {
@@ -223,8 +220,8 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
     const iconLink = (icon: IconName, label: string, kind: string) => <span className='bic focusable' role='button' tabIndex={0}
         data-tip={label} aria-label={label} data-ds-menu={kind} onClick={event => open(kind, event.currentTarget)}
         onKeyDown={activate}><Icon name={icon} className='icon' /></span>;
-    const syncLabel = groups?.length ? 'SyncPlay groups available' : 'SyncPlay';
-    const syncControl = sync && iconLink('people', syncLabel, 'sync');
+    // SyncPlay is the user menu's Watch Together (the user, 2026-12-28), whose own menu takes its place under the avatar.
+    const watchTogether = () => open('sync', anchor!.el);
     let leading: ReactNode;
     if (tv) {
         leading = <>
@@ -267,7 +264,6 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
                 {leading}
                 {!phone && <BarSearch />}
                 <span className='spacer' />
-                {syncControl}
                 {iconLink('cast', playerInfo?.isLocalPlayer === false ? playerInfo.deviceName || playerInfo.name || 'Cast to Device' : 'Cast to Device', 'cast')}
                 {phone && <a className='bic' href='#/search' aria-label='Search'><Icon name='search' className='icon' /></a>}
                 <NotificationsBell />
@@ -279,6 +275,6 @@ export const Bar: FC<{ onDrawer?: React.MouseEventHandler<HTMLElement> }> = ({ o
         {(stands || anchor) && <DesignMenus.Provider value><SyncPlayMenu open={anchor?.kind === 'sync'} anchorEl={anchor?.el} onMenuClose={close} />
             {playerInfo && !playerInfo.isLocalPlayer ? <RemotePlayActiveMenu open={anchor?.kind === 'cast'} anchorEl={anchor?.el} onMenuClose={close} playerInfo={playerInfo} /> :
                 <RemotePlayMenu open={anchor?.kind === 'cast'} anchorEl={anchor?.el} onMenuClose={close} />}
-            <AppUserMenu open={anchor?.kind === 'user'} anchorEl={anchor?.el} onMenuClose={close} /></DesignMenus.Provider>}
+            <AppUserMenu open={anchor?.kind === 'user'} anchorEl={anchor?.el} onMenuClose={close} onWatchTogether={sync ? watchTogether : undefined} /></DesignMenus.Provider>}
     </>;
 };

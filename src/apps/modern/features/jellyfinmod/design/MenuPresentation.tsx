@@ -51,7 +51,7 @@ export const MenuCaption: FC<PropsWithChildren> = ({ children }) => (useContext(
 export const MenuItem: FC<RowProps> = props => {
     const design = useContext(DesignMenus);
     if (!design) return <MuiMenuItem {...props} />;
-    const className = 'mi focusable' + (props.selected ? ' sel' : '') + (props.disabled ? ' dim' : '');
+    const className = 'mi focusable' + (props.selected ? ' sel' : '') + (props.disabled ? ' dim' : '') + (props.className ? ' ' + props.className : '');
     if (props.to) {
         return <Link role='menuitem' className={className} to={props.to} aria-disabled={props.disabled} onClick={event => {
             if (props.disabled) {

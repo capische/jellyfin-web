@@ -3680,6 +3680,8 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 
 **ip.51 (2026-12-28), built, not accepted:** the Queue's top on the computer is two cards of one shape, automation and the disk (option B), and its progress, speed and time are B.
 
+**ip.52 (2026-12-28), built, not accepted:** the user menu in four groups, with Free Up Space and a gauge for each library disk, and SyncPlay as Watch Together instead of a button in the bar.
+
 **ip.45, title pages without Jellyfin's hidden page, 2026-12-27: built (not accepted).** The user, on ip.44's report: "just replace it in one go everywhere, go
 ahead". A movie's, a series', a season's and an episode's page is built from the item and the plugin's answers on every layout. Upstream's
 `itemDetails/index.js` and its template neither run nor are in the document for these four; people, collections, music, books, Live TV and the rest keep them, and so

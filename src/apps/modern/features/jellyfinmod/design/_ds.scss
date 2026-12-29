@@ -1063,6 +1063,9 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 /* D251, from the design review. */
 /* A TV's menu scrolls inside at most 20em, as the track lists. */
 &.layout-tv .pmenu { max-height: 20em; overflow-y: auto; scrollbar-width: none; }
+
+/* The user menu's groups all show: as tall as they need, down from the bar to the screen's end. */
+&.layout-tv .pmenu#app-user-menu { max-height: calc(100vh - 6.854em); }
 /* A phone's targets are at least 40 px, with the glyphs where they were. */
 &.dev-phone .bar .bic { height: 2.7816em; align-items: center; justify-content: center; }
 &.dev-phone .bar svg.menu { box-sizing: content-box; padding: 0.59em; margin-left: -0.59em; }

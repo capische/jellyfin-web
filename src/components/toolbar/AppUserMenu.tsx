@@ -8,6 +8,7 @@ import Downloading from '@mui/icons-material/Downloading';
 import StarHalf from '@mui/icons-material/StarHalf';
 import Sync from '@mui/icons-material/Sync';
 import Tune from '@mui/icons-material/Tune';
+import Groups from '@mui/icons-material/Groups';
 import Edit from '@mui/icons-material/Edit';
 import Logout from '@mui/icons-material/Logout';
 import PhonelinkLock from '@mui/icons-material/PhonelinkLock';
@@ -17,6 +18,7 @@ import type { MenuProps } from '@mui/material/Menu';
 import React, { FC, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 
+import { SpaceMenuItem } from 'apps/modern/features/jellyfinmod/design/SpaceMenuItem';
 import { useQueueVisible } from 'apps/modern/features/jellyfinmod/hooks/useQueue';
 import { useRatingsPreferencesVisible, useSettingsVisible, useTraktPageVisible } from 'apps/modern/features/jellyfinmod/hooks/useSettingsVisible';
 import { appHost } from 'components/apphost';
@@ -31,16 +33,19 @@ export const ID = 'app-user-menu';
 
 interface AppUserMenuProps extends MenuProps {
     onMenuClose: () => void
+    /** JellyfinMod: opens the SyncPlay menu, for a user who may use it; the mod's bar has no button for it. */
+    onWatchTogether?: () => void
 }
 
 const AppUserMenu: FC<AppUserMenuProps> = ({
     anchorEl,
     open,
-    onMenuClose
+    onMenuClose,
+    onWatchTogether
 }) => {
     const { user } = useApi();
     const { data: isQuickConnectEnabled } = useQuickConnectEnabled();
-    // JellyfinMod: the queue item, beside Profile and Settings (UX decision log, P5.I8).
+    // JellyfinMod: the queue item (P5.I8), in a group of its own with Free Up Space (the user, 2026-12-28).
     const isQueueVisible = useQueueVisible();
     // JellyfinMod: the settings area, for administrators of a plugin that offers it (P7.S8).
     const isSettingsVisible = useSettingsVisible();
@@ -114,20 +119,6 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
                     {globalize.translate('Settings')}
                 </ListItemText>
             </MenuItem>
-            {isQueueVisible && (
-                <MenuItem
-                    component={Link}
-                    to='/catalog/queue'
-                    onClick={onMenuClose}
-                >
-                    <ListItemIcon icon='client'>
-                        <Downloading />
-                    </ListItemIcon>
-                    <ListItemText>
-                        Queue
-                    </ListItemText>
-                </MenuItem>
-            )}
             {isRatingsVisible && (
                 <MenuItem
                     component={Link}
@@ -155,6 +146,36 @@ const AppUserMenu: FC<AppUserMenuProps> = ({
                         Trakt
                     </ListItemText>
                 </MenuItem>
+            )}
+
+            {onWatchTogether && (
+                <MenuItem onClick={onWatchTogether}>
+                    <ListItemIcon icon='people'>
+                        <Groups />
+                    </ListItemIcon>
+                    <ListItemText>
+                        Watch Together
+                    </ListItemText>
+                </MenuItem>
+            )}
+
+            {isQueueVisible && <Divider />}
+            {isQueueVisible && (
+                <MenuItem
+                    component={Link}
+                    to='/catalog/queue'
+                    onClick={onMenuClose}
+                >
+                    <ListItemIcon icon='client'>
+                        <Downloading />
+                    </ListItemIcon>
+                    <ListItemText>
+                        Queue
+                    </ListItemText>
+                </MenuItem>
+            )}
+            {isQueueVisible && user?.Policy?.IsAdministrator && (
+                <SpaceMenuItem open={open} onClick={onMenuClose} />
             )}
 
             {(appHost.supports(AppFeature.DownloadManagement) || appHost.supports(AppFeature.ClientSettings)) && (
