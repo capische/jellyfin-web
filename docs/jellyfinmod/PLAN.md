@@ -3684,6 +3684,8 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 
 **ip.53 (2026-12-28), built, not accepted:** Remove Watched Episodes frees the space of a pack that still seeds: the watched files are left out of the torrent and replaced in the download folder by a file with only the shared bytes (a deleted one breaks the piece it shares with the next episode: tried on Transmission 4.1.3), and the rest seeds on. This replaces ip.50's rule that it never touches a torrent.
 
+**ip.54 (2026-12-28), built, not accepted:** automation takes a pack with a part of a season too. With two or more aired wanted episodes missing, also while the season airs, it looks for a pack first: the whole season once all of it has aired, else the part that fills the most. Only the missing episodes are claimed, a pack never fills more than the running limit allows, and when an episode changes before the download starts the pack is dropped and the episodes are searched one at a time.
+
 **ip.45, title pages without Jellyfin's hidden page, 2026-12-27: built (not accepted).** The user, on ip.44's report: "just replace it in one go everywhere, go
 ahead". A movie's, a series', a season's and an episode's page is built from the item and the plugin's answers on every layout. Upstream's
 `itemDetails/index.js` and its template neither run nor are in the document for these four; people, collections, music, books, Live TV and the rest keep them, and so
