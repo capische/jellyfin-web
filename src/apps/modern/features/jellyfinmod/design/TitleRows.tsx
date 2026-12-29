@@ -53,8 +53,6 @@ export interface TitleRowsState {
     /** So may the rows after it. */
     rest: boolean;
     answers: Answers;
-    /** They are part of the page's first drawing. */
-    stands: boolean;
 }
 
 type Question = [Read, () => Promise<BaseItemDto[] | null | undefined>];
@@ -122,7 +120,8 @@ const inTurn = (runs: (() => void)[]) => {
 /**
  * What is there of the rows of a title's page. Below an episode row they come after the page stands (`drawn`), one at a time and only
  * between two keys, the cast first (ip.14, ip.39); a key that goes to the cast before that has it at once (`castNow`). A computer's
- * movie page has them from its first drawing, before its press where its card rested, so none is drawn over it later (ip.59).
+ * movie page has them from its first drawing, before its press where its card rested, so none is drawn over it later; a TV's has its cast,
+ * the only one on its screen (ip.59, ip.60).
  */
 export const useTitleRows = (item: BaseItemDto | undefined, older: boolean, drawn: boolean) => {
     const { api, user } = useApi();
@@ -176,9 +175,9 @@ export const useTitleRows = (item: BaseItemDto | undefined, older: boolean, draw
     // Kept rows wait for the scenes, which stand above them.
     const all = stands || rest === itemId;
     return useMemo(() => ({
-        rows: { item, cast, rest: all, answers: (all && (built.of === itemId ? built.answers : held)) || {}, stands } as TitleRowsState,
+        rows: { item, cast, rest: all, answers: (all && (built.of === itemId ? built.answers : held)) || {} } as TitleRowsState,
         castNow: () => flushSync(() => setStood(true))
-    }), [item, itemId, cast, all, built, held, stands]);
+    }), [item, itemId, cast, all, built, held]);
 };
 
 /** A person or a scene: a picture with two lines, and the commands of what its attributes name. */

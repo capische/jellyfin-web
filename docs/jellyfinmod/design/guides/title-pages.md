@@ -309,8 +309,8 @@ the person page keep theirs. Nothing looks different once the page stands; where
   series' entry: `readPressed`), and taken in once the words are painted, so Play and the tracks follow them in the page's own order. A title
   opened by its address asks as its item comes, before the page is built (`readAround`). The entry and its detail are one request
   (`GET /JellyfinMod/Title/{id}`, [API.md](../../API.md)), on every way in.
-- **What still comes after the press:** the ratings, a movie's cast on the TV (its shapes stay until the cast is there), and what stands below the fold. A
-  computer's movie page has Cast, Scenes, More Like This and About from its first drawing, and every title's rows are kept once read, so a page opened again
+- **What still comes after the press:** the ratings, and what stands below the fold. A
+  movie's page has its Cast from its first drawing, never shapes for it (ip.60, the user 2026-12-29); a computer's has Scenes, More Like This and About then too, and every title's rows are kept once read, so a page opened again
   asks nothing and draws none of them later (ip.59, the user 2026-12-29: "it redraws More Like This all the time").
   More pressed before the page is whole opens once it is, with all its items.
 - The ratings' waiting stand-in counts for its shape's width alone, so the head's plate no longer darkens the picture for a moment.
@@ -324,8 +324,8 @@ selected? And keep let's say 50 recent ones?"); built, not accepted, gate 1 (TV 
 movie's and a series' page on a computer and the TV, a season's and an episode's since ds.t29; the phone, the tablet and the person page keep theirs.**
 
 - **Title, text and picture first.** The press draws the page's first frame: the backdrop, title, facts, tagline, description and the
-  Starring and Directed by line, all real, with flat shapes where the ratings, the buttons, the tracks and the episodes or the cast
-  will be. The rest of the page is built only after that frame has been painted, and the two change places in one frame with no
+  Starring and Directed by line, all real, with flat shapes where the ratings, the buttons, the tracks and the episodes
+  will be (a movie's cast is real, ip.60). The rest of the page is built only after that frame has been painted, and the two change places in one frame with no
   fade; nothing moves, only the shapes' widths become the controls' own. No big spinner shows over it.
 - **A picture that is late** does not hold the text: the text shows, the rest of the page waits φ⁻³ s (0.236 s) more for the picture,
   and after that the picture shows whenever it comes. Text not known yet is bars, one per line.
@@ -341,7 +341,7 @@ movie's and a series' page on a computer and the TV, a season's and an episode's
   Favourite, More), and the track line (Video, Audio, Subtitles) of the file Play starts. They are the page's own components with
   the page's own values, so the finished page takes over with every control in the same box; the track line is still (`inert`)
   until then. A series draws them once its episodes are known (kept from the card's selection, else its read), the shapes until
-  then; a movie without a file keeps the shapes until its page knows its download. The ratings, the episode row and the cast stay
+  then; a movie without a file keeps the shapes until its page knows its download. The ratings and the episode row stay
   shapes.
 - **How the backdrop arrives (ip.21, the user 2026-12-23: "if image is loaded it's spitted out", "useful if it takes longer than 100ms to show, otherwise I see no sense in it";
   built, on staging for the user's look).** It shows the moment it has loaded, with no fade. One that takes longer than 100 ms, counted

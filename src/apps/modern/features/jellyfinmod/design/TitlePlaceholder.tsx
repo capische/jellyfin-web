@@ -19,11 +19,3 @@ export const TrackPlaceholder: FC = () => <div className='gpk jfmod-trackPh' ari
 /** A text not known yet: one bar for each of its lines, the last one short. */
 export const TextPlaceholder: FC<{ lines: number }> = ({ lines }) => <div className='jfmod-phText' aria-hidden='true'>
     {Array.from({ length: lines }, (_, index) => <div key={index} className='jfmod-phLine'>&nbsp;<i className='jfmod-ph' /></div>)}</div>;
-
-/** Cast under a movie. */
-export const CastPlaceholder: FC = () => <div className='sect plain' aria-hidden='true' style={{ pointerEvents: 'none' }}>
-    <h2 className='rowt'>Cast</h2>
-    <div className='ds-rowframe'><div className='rowx'>{Array.from({ length: 10 }, (_, index) => <div key={index} className='cell c'>
-        <div className='tile'><span className='post sk' /></div></div>)}</div></div>
-</div>;
-
