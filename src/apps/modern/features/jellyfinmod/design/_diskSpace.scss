@@ -1,5 +1,5 @@
 /* Disk space (approved by the user 2026-12-22; mockup workspace reviews/disk-space, guide design/guides/disk-space.md): the Queue
-   page's disk line, the picker's release that does not fit, Not Enough Disk Space and the Free Up Space page. The golden scale of
+   page's disk line, the questions before a removal and the Free Up Space page (the picker's part is in _picker.scss). The golden scale of
    _golden.scss. Named exceptions: 2:3 posters, the 40 px touch minimum. webOS-safe: no min()/max(), no flex gap. */
 
 /* stylelint-disable no-descending-specificity -- the pieces follow the page's reading order. */
@@ -96,14 +96,6 @@
         text-decoration: none;
         border-radius: var(--jfmod-s-3);
     }
-
-    button.lnk {
-        padding: 0;
-        background: none;
-        border: 0;
-        font: inherit;
-        font-weight: 600;
-    }
 }
 
 .jfmod-dbar,
@@ -165,40 +157,7 @@
     }
 }
 
-/* ---- the picker ---- */
-.rel.nofit .rcols .sz,
-&.dev-phone .rel.nofit .rl:first-of-type .rcols > span:first-child:not([class]) { color: var(--err); }
-
-.jfmod-nofit {
-    margin-bottom: var(--jfmod-s-3);
-    color: var(--err);
-    font-size: calc(var(--jfmod-base) * 0.7861513778);
-    font-weight: 600;
-    line-height: 1.35;
-}
-
-/* The disk at the status line's end, under it where the two do not fit beside each other. */
-.jfmod-pline {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: var(--jfmod-s-2);
-
-    .pstatus { margin: var(--jfmod-s-1) var(--jfmod-s1) 0 0; }
-
-    .jfmod-disk {
-        margin-top: var(--jfmod-s-1);
-        margin-left: 0;
-    }
-}
-
-&.dev-phone .jfmod-pline .jfmod-disk {
-    width: calc(100% + var(--jfmod-s-1));
-    margin-left: calc(-1 * var(--jfmod-s-1));
-}
-
-/* ---- Not Enough Disk Space: the narrow dialog's own values, the bar and its words on the scale ---- */
+/* ---- Remove a season's question: the narrow dialog's own values ---- */
 .jfmod-spaceDialog {
     .jfmod-spaceAsk {
         margin: 0.382em 0 0;
@@ -209,37 +168,6 @@
         margin: 0.618em 0 0;
         color: var(--text-70);
     }
-
-    .jfmod-fit { margin-top: var(--jfmod-s0); }
-
-    .jfmod-fitWords {
-        display: flex;
-        justify-content: space-between;
-        margin-top: var(--jfmod-s-2);
-        color: var(--text-70);
-        font-size: calc(var(--jfmod-base) * 0.7861513778);
-        font-variant-numeric: tabular-nums;
-    }
-
-    .jfmod-fitWords b {
-        color: var(--text);
-        font-weight: 600;
-    }
-
-    .jfmod-fitWords .no {
-        color: var(--err);
-        font-weight: 600;
-    }
-
-    .jfmod-spaceName {
-        margin-top: 0.618em;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        word-break: normal;
-    }
-
-    .help { margin-left: 0; }
 
     /* What an answer does besides, inside its button (the user, 2026-12-28). */
     .jfmod-twoLines {

@@ -45,11 +45,12 @@ export const Input: FC<InputHTMLAttributes<HTMLInputElement> & { label: string;
 export const Select: FC<{ label: string;
     value: string;
     options: { value: string;
-        label: string; detail?: string; phone?: boolean; disabled?: boolean }[];
+        label: string; /** What the closed field says, where the list's own words are longer. */ short?: string; detail?: string; phone?: boolean; disabled?: boolean }[];
     onChange: (value: string) => void;
     busy?: boolean;
     id?: string }> = ({ label, value, options, onChange, busy, id }) => {
     const [open, setOpen] = useState(false);
+    const current = options.find(option => option.value === value);
     // In a dialog the list hangs from the box over the dialog, which scrolls and so would clip it (ds.t17).
     const [anchor, setAnchor] = useState<HTMLElement>();
     const [inPicker, setInPicker] = useState(false);
@@ -72,7 +73,7 @@ export const Select: FC<{ label: string;
                     event.preventDefault();
                     toggle(event.currentTarget);
                 }
-            }}><span className='v'>{options.find(option => option.value === value)?.label}{options.find(option => option.value === value)?.phone && <span className='pm' title='Plays on phones'><Icon name='phone' /></span>}</span><Icon name={open ? 'up' : 'down'} className='chev' /></div>
+            }}><span className='v'>{current?.short ?? current?.label}{current?.phone && <span className='pm' title='Plays on phones'><Icon name='phone' /></span>}</span><Icon name={open ? 'up' : 'down'} className='chev' /></div>
         {open && <Menu close={close} label={label} id={id && `${id}-list`} anchored anchor={anchor} className={listClass}>{options.map(option =>
             <div key={option.value} data-value={option.value} className={'mi focusable' + (option.value === value ? ' sel' : '')} role='option' aria-selected={option.value === value} aria-disabled={option.disabled}
                 tabIndex={0} ref={node => {

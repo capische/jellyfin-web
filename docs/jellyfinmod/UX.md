@@ -1329,6 +1329,10 @@ media, and no separate completion threshold is used (plan-ops#8, low, single-sou
 
 ## 9. Release picker (Phase 4)
 
+**Since ip.58 (approved by the user 2026-12-29) the window is a list and the picked release's details: [guides/release-picker.md](design/guides/release-picker.md).** Where the
+rules below speak of Enter grabbing on a row, of Add, Replace and X in the row, of the two lines per release or of the icons in the title row, the guide holds; the rest (order, soft rejections,
+scopes, rows as indexers answer, Sources) stands.
+
 A **dialog**, not a route. Choosing a release is a transient decision made from somewhere else,
 and it must return you to where you were.
 

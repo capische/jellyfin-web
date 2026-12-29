@@ -238,11 +238,12 @@ async function live() {
         // The search answers indexer by indexer: wait for the wanted row.
         const id = await until(() => page.evaluate(raw => {
             const item = [...document.querySelectorAll('.pickerDialog .rel')].find(node => node.dataset.dsReleaseTitle === raw);
-            return item?.querySelector('[data-jfmod-release-add]')?.getAttribute('data-jfmod-release-add') ?? null;
+            return item?.getAttribute('data-jfmod-release-row') ?? null;
         }, title), { timeout: 150000, every: 1000, label: 'the picker row ' + title }).catch(() => null);
         if (!id) throw new Error('the picker lists no row named ' + title);
+        await page.locator(`.pickerDialog [data-jfmod-release-row="${id}"]`).click();
         await page.locator(`.pickerDialog [data-jfmod-release-add="${id}"]`).click();
-        const x = page.locator(`.pickerDialog [data-jfmod-release-x="${id}"][title="Remove from Queue"]`);
+        const x = page.locator(`.pickerDialog [data-jfmod-release-x="${id}"].destroy`);
         await x.waitFor({ state: 'visible', timeout: 90000 });
         // Let it download a little first, so there are files to delete (JELLYFINMOD_RD_PICK_WAIT seconds, default 10).
         await page.waitForTimeout(Number(process.env.JELLYFINMOD_RD_PICK_WAIT ?? 10) * 1000);

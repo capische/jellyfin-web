@@ -413,14 +413,15 @@ async function pickerGrab(page, opener, scope, title) {
     }
     const row = dialog.locator(`.rel[data-ds-release-title*=${JSON.stringify(title)}]`).first();
     await row.waitFor({ state: 'visible', timeout: 45000 });
-    const add = row.locator('[data-jfmod-release-add]').first();
+    await row.click();
+    const add = dialog.locator('.pacts [data-jfmod-release-add]');
     const at = Date.now();
     await add.click();
     await until(async () => (await dialog.locator('.rel[data-ds-added]').count()) > 0, { timeout: 10000, every: 100, label: 'the added row' });
     return at;
 }
 const closePicker = async page => {
-    await page.locator('.pickerDialog .pickerDialog .dlghead [aria-label="Close"]').first().click().catch(() => page.keyboard.press('Escape'));
+    await page.locator('.pickerDialog .pclose').first().click().catch(() => page.keyboard.press('Escape'));
     await page.locator('.pickerDialog').waitFor({ state: 'detached', timeout: 10000 }).catch(() => undefined);
 };
 

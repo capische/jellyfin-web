@@ -1,0 +1,853 @@
+/* The release picker's window, "List and Consequence" (ip.58, design 2, approved by the user 2026-12-29; workspace
+   reviews/disk-space/release-blank, guide design/guides/release-picker.md): the releases at 61.8 %, the picked one and what it does to
+   the disk at 38.2 %. Every length is a step of the golden scale (_golden.scss); small text is Bφ^-0.5, 19 px on the TV. Named
+   exceptions: the 40 px target, the disc and train of Sources. webOS-safe: no grid, no flex gap, no min()/max(). */
+
+/* stylelint-disable no-descending-specificity -- the pieces follow the window's reading order. */
+
+/* Where the figure and the whole disk do not fit on one line (the phone, the tablet, a computer or TV under 1366 px): the figure, its bar
+   and what they mean, then the disk on a line of its own, for every release alike. */
+@mixin disk-on-its-line {
+    .jfmod-effect {
+        display: flex;
+        flex-wrap: wrap;
+        align-content: flex-start;
+        min-height: calc(var(--jfmod-s1) * 1.236 + 3 * var(--jfmod-s-1) + 2 * var(--small) * 1.382);
+
+        .fig { display: contents; }
+
+        .fig > :first-child,
+        .jfmod-gbar,
+        .legend,
+        .of { flex: 0 0 100%; }
+
+        .of { order: 1; }
+    }
+}
+
+&.jfmod-pickerPortal {
+    align-items: center;
+    padding: var(--jfmod-s2);
+
+    &.dev-tv,
+    &.dev-phone,
+    &.dev-tablet { padding: 0; }
+
+    .pickerDialog {
+        --small: calc(var(--jfmod-base) * 0.7861513778);
+        --ground-list: var(--paper);
+        --ground-pane: #2b2b2b;
+
+        position: relative;
+        flex: 1 1 auto;
+        width: 100%;
+        max-width: calc(var(--jfmod-s8) + var(--jfmod-s7));
+        height: 100%;
+        max-height: var(--jfmod-s8);
+        overflow: hidden;
+        border-radius: var(--jfmod-s1);
+        font-size: var(--jfmod-s0);
+        line-height: 1.382;
+    }
+
+    &.dev-tv .pickerDialog,
+    &.dev-phone .pickerDialog,
+    &.dev-tablet .pickerDialog {
+        max-width: none;
+        max-height: none;
+        border-radius: 0;
+        outline: 0;
+    }
+
+    &.dev-tv .pickerDialog {
+        --ground-list: #161616;
+        --ground-pane: var(--paper);
+    }
+
+    &[data-theme='light'] .pickerDialog {
+        --ground-list: var(--paper);
+        --ground-pane: var(--ground);
+    }
+}
+
+.picker {
+    display: flex;
+    height: 100%;
+
+    /* Not the whole window: tabular figures also widen the hyphen of WEB-DL. */
+    .sz,
+    .sd,
+    .dlf,
+    .grab,
+    .jfmod-effect { font-variant-numeric: tabular-nums; }
+
+    .small { font-size: var(--small); }
+
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+    }
+}
+
+/* ---- the list's side ---- */
+.plist {
+    position: relative;
+    display: flex;
+    flex: 0 0 61.8%;
+    flex-direction: column;
+    min-width: 0;
+    padding: var(--jfmod-s1) var(--jfmod-s1) var(--jfmod-s0);
+    background: var(--ground-list);
+}
+
+.phead,
+.ptools,
+.ptoolset,
+.pline { display: flex; }
+
+.phead { flex: none; }
+
+/* The title, then the episode's own (or what the window is for); under it when both do not fit, so neither is lost. */
+.pname {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: baseline;
+    min-width: 0;
+
+    > * {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    h3 {
+        margin: 0 var(--jfmod-s0) 0 0;
+        font-size: var(--jfmod-s1);
+        font-weight: 600;
+        line-height: 1.236;
+    }
+
+    span { opacity: 0.854; }
+}
+
+/* On one line where they fit, else the tools under the fields: a value is never cut to make room for a tool. */
+.ptools {
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: calc(var(--jfmod-s0) - var(--jfmod-s-2));
+
+    > * { margin-top: var(--jfmod-s-2); }
+}
+
+.pmchoices {
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+
+    .fld {
+        flex: 0 1 auto;
+        min-width: 0;
+        margin: 0 var(--jfmod-s-2) 0 0;
+    }
+
+    /* The values say what they are; the names stay for screen readers and on the open lists. */
+    .fld .lb { display: none; }
+
+    .fld .box {
+        height: var(--jfmod-s2);
+        padding: 0 var(--jfmod-s-1) 0 var(--jfmod-s0);
+        border-radius: var(--jfmod-s2);
+        box-shadow: inset 0 0 0 var(--jfmod-s-5) var(--neutral-line);
+        font-weight: 600;
+    }
+
+    .fld .box:hover { box-shadow: inset 0 0 0 var(--jfmod-s-5) var(--primary); }
+
+    .fld.foc .box,
+    .fld.open .box { box-shadow: 0 0 0 calc(var(--jfmod-s0) * 0.135) var(--primary); }
+
+    .fld .box .chev {
+        width: var(--jfmod-s0);
+        height: var(--jfmod-s0);
+        margin-left: var(--jfmod-s-2);
+    }
+}
+
+.ptoolset {
+    flex: none;
+    margin-right: calc(-1 * var(--jfmod-s-1));
+    margin-left: calc(-1 * var(--jfmod-s-1));
+}
+
+/* A tool: its glyph in the round button's box (the dot and the train of Sources keep their places on it), then its word. */
+.ptool {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: var(--jfmod-s2);
+    padding: 0 var(--jfmod-s-1) 0 0;
+    border: 0;
+    border-radius: var(--jfmod-s2);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    position: relative;
+
+    .ico {
+        position: relative;
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 2.5em;
+        height: 2.5em;
+        margin-right: var(--jfmod-s-4);
+    }
+
+    .ico > svg {
+        width: 1.1em;
+        height: 1.1em;
+    }
+
+    .sat {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 0.382em;
+        height: 0.382em;
+        margin: -0.191em;
+        border-radius: 50%;
+        transition: transform 0.45s ease-in-out, opacity 0.45s ease-in;
+    }
+
+    .sat.merging { opacity: 0; }
+
+    &:hover { background: var(--hover-fill); }
+    &.on { color: var(--primary); }
+
+    &.foc,
+    &:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 0.135em var(--primary);
+    }
+}
+
+/* A field's open list: a list's own width, never past the page's gutters. */
+.pickermenu { max-width: var(--jfmod-s7); }
+&.dev-phone .pickermenu { max-width: calc(100vw - 2 * var(--jfmod-gut)); }
+
+/* The search's state over the list, and its columns' names. */
+.pline {
+    flex: none;
+    align-items: flex-end;
+    margin-top: var(--jfmod-s0);
+    padding: 0 0 var(--jfmod-s-1);
+    border-bottom: 1px solid var(--hair);
+    color: var(--text-70);
+    font-size: var(--small);
+
+    &.bare { border-color: transparent; }
+}
+
+.pstatus {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 1.382em;
+    margin: 0;
+
+    /* Who is still asked fits on the line or is cut (Sources lists them), so the rows do not move up as they answer. */
+    &.early {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.pline .sz,
+.pline .sd,
+.pline .ix,
+.rel > .sz,
+.rel > .sd,
+.rel > .ix {
+    flex: none;
+    width: calc(var(--jfmod-s3) + var(--jfmod-s0));
+    text-align: right;
+    white-space: nowrap;
+}
+
+.pline .ix,
+.rel > .ix {
+    width: calc(var(--jfmod-s4) + var(--jfmod-s0));
+    padding-left: var(--jfmod-s-1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The rows' ground reaches Bφ⁻¹ past the text's edges. */
+.rlist {
+    flex: 1 1 0;
+    min-height: 0;
+    margin: var(--jfmod-s-2) calc(-1 * var(--jfmod-s-1)) 0;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar { display: none; }
+
+    > .grab { margin: 0 var(--jfmod-s-1) var(--jfmod-s-2); }
+}
+
+.rnote {
+    margin: 0;
+    padding: var(--jfmod-s-2) var(--jfmod-s-1);
+    color: var(--text-70);
+    font-size: var(--small);
+}
+
+.rel {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: var(--jfmod-s3);
+    padding: var(--jfmod-s-1);
+    border-radius: var(--jfmod-s-1);
+
+    &:hover { background: var(--hover-fill); }
+    &.sel { background: var(--tint); }
+    &.sel .rq { color: var(--primary); }
+    &.dim > * { opacity: 0.5; }
+    &.new { box-shadow: inset var(--jfmod-s-3) 0 0 var(--primary); }
+
+    &:focus {
+        outline: none;
+        box-shadow: inset 0 0 0 0.135em var(--primary);
+    }
+
+    .sz { font-weight: 600; }
+
+    > .sd,
+    > .ix {
+        color: var(--text-70);
+        font-size: var(--small);
+    }
+
+    .rshort { color: var(--err); }
+}
+
+.rt {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.rline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.rq {
+    margin-right: var(--jfmod-s-1);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.rword,
+.rstate,
+.rshort {
+    margin-right: var(--jfmod-s-1);
+    color: var(--text-70);
+    font-size: var(--small);
+    white-space: nowrap;
+}
+
+.rstate {
+    color: var(--text);
+    font-weight: 600;
+
+    &.no { color: var(--err); }
+}
+
+.rel .incheck { margin-right: var(--jfmod-s-1); }
+.rline .rshort { font-weight: 600; }
+.rel .marks { font-size: 1em; }
+
+.rel .marks .mk {
+    margin-right: var(--jfmod-s-1);
+    font-size: 1em;
+    letter-spacing: var(--jfmod-s-7);
+
+    .chs,
+    .atx { margin-left: var(--jfmod-s-3); }
+}
+
+/* A word chip and its channels stay one mark (`AAC 2.0`). */
+.rel .marks .join { margin-right: var(--jfmod-s-1); }
+.rel .marks .join > .mk { margin-right: 0; }
+
+.rel .rname,
+.rel .rreason { display: block; }
+
+.rel .rname {
+    margin-top: var(--jfmod-s-3);
+    overflow: hidden;
+    font-size: var(--small);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    word-break: normal;
+}
+
+.rreason {
+    color: var(--err);
+    font-size: var(--small);
+}
+
+.rejt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: var(--jfmod-s2);
+    padding: 0 var(--jfmod-s-1);
+    border-radius: var(--jfmod-s-1);
+    color: var(--text-70);
+    text-align: left;
+
+    &:hover { background: var(--hover-fill); }
+
+    &:focus-visible {
+        outline: none;
+        box-shadow: inset 0 0 0 0.135em var(--primary);
+    }
+
+    svg {
+        width: var(--jfmod-s0);
+        height: var(--jfmod-s0);
+    }
+}
+
+.pclient {
+    display: flex;
+    flex: none;
+    margin-top: var(--jfmod-s-2);
+    padding-top: var(--jfmod-s-1);
+    border-top: 1px solid var(--hair);
+
+    .ptool { margin-left: calc(-1 * var(--jfmod-s-1)); }
+}
+
+/* ---- the picked release's side ---- */
+.ppane {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-width: 0;
+    padding: var(--jfmod-s1);
+    background: var(--ground-pane);
+}
+
+.picker .pclose {
+    width: var(--jfmod-s2);
+    height: var(--jfmod-s2);
+    color: var(--text);
+
+    svg {
+        width: var(--jfmod-s1);
+        height: var(--jfmod-s1);
+    }
+}
+
+.ppane .pclose {
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--jfmod-s1) - var(--jfmod-s-1));
+    right: calc(var(--jfmod-s1) - var(--jfmod-s-1));
+}
+
+/* What the release is gives way when there is no room: the foot under it never moves. */
+.pabout {
+    flex: 1 1 0;
+    min-height: 0;
+    line-height: 1.618;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar { display: none; }
+
+    .ptag {
+        margin-right: var(--jfmod-s2);
+        color: var(--text-70);
+        font-weight: 600;
+    }
+
+    .rreason { margin: var(--jfmod-s-1) 0 0; }
+}
+
+.pquality {
+    margin: var(--jfmod-s-2) var(--jfmod-s2) var(--jfmod-s-1) 0;
+    font-size: var(--jfmod-s2);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1;
+}
+
+.pfrom { opacity: 0.854; }
+
+.ppane .lnk[data-ds-indexer] {
+    color: inherit;
+    font-weight: inherit;
+
+    &:hover { text-decoration: underline; }
+
+    &:focus-visible {
+        outline: calc(var(--jfmod-s0) * 0.135) solid var(--primary);
+        outline-offset: var(--jfmod-s-4);
+    }
+}
+
+.pfacts {
+    margin: var(--jfmod-s1) 0 0;
+
+    > div {
+        display: flex;
+        margin-bottom: var(--jfmod-s-1);
+    }
+
+    dt {
+        flex: none;
+        width: var(--jfmod-s4);
+        color: var(--text-70);
+    }
+
+    dd {
+        flex: 1 1 0;
+        min-width: 0;
+        margin: 0;
+    }
+
+    .rname {
+        display: block;
+        margin-top: var(--jfmod-s-3);
+        font-size: var(--small);
+        line-height: 1.382;
+        opacity: 0.854;
+    }
+}
+
+.pfoot {
+    flex: none;
+    padding-top: var(--jfmod-s1);
+    border-top: 1px solid var(--hair);
+}
+
+/* The disk with this release on it: as high with a figure as without. */
+.jfmod-effect {
+    min-height: calc(var(--jfmod-s1) * 1.236 + 3 * var(--jfmod-s-1) + var(--small) * 1.382);
+
+    .fig {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        white-space: nowrap;
+    }
+
+    .fig b {
+        margin-right: var(--jfmod-s-3);
+        font-size: var(--jfmod-s1);
+        font-weight: 600;
+        line-height: 1.236;
+    }
+
+    .of,
+    .legend {
+        color: var(--text-70);
+        font-size: var(--small);
+    }
+
+    .no { color: var(--err); }
+    .quiet { color: var(--text-70); }
+
+    .jfmod-gbar {
+        height: var(--jfmod-s-1);
+        margin: var(--jfmod-s-1) 0;
+        border-radius: var(--jfmod-s-1);
+    }
+
+    .jfmod-gbar > .q { flex-shrink: 1; }
+
+    .jfmod-gbar > .r {
+        min-width: var(--jfmod-s-3);
+        background: var(--primary);
+    }
+
+    .legend {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .legend > span { margin-right: var(--jfmod-s0); }
+
+    .legend > .q::before,
+    .legend > .r::before {
+        content: '';
+        display: inline-block;
+        width: var(--jfmod-s-1);
+        height: var(--jfmod-s-1);
+        margin-right: var(--jfmod-s-2);
+        border-radius: 50%;
+        background: var(--primary);
+    }
+
+    .legend > .q::before {
+        background: var(--text);
+        opacity: 0.382;
+    }
+
+    /* More than is free: it takes what is left of the bar, in red. */
+    &.short .jfmod-gbar > .r { flex: 1 0 0; }
+
+    &.short .jfmod-gbar > .r,
+    &.short .legend > .r::before { background: #c62828; }
+}
+
+.picker .pacts {
+    display: flex;
+    flex-wrap: wrap;
+    margin: calc(var(--jfmod-s1) - var(--jfmod-s-1)) 0 0 calc(-1 * var(--jfmod-s-1));
+
+    .btn {
+        flex: none;
+        height: var(--jfmod-s2);
+        margin: var(--jfmod-s-1) 0 0 var(--jfmod-s-1);
+        padding: 0 var(--jfmod-s1);
+        border-radius: var(--jfmod-s2);
+    }
+
+    .btn:first-child,
+    .btn[data-jfmod-release-replace] {
+        flex: 1 1 auto;
+        padding: 0 var(--jfmod-s-1);
+    }
+
+    .btn:focus-visible {
+        outline: 0.15em solid var(--primary);
+        outline-offset: 0.15em;
+    }
+
+    &.two .btn:first-child,
+    .btn[data-jfmod-release-replace] { flex: 1 1 0; }
+
+    /* Replace has a line of the buttons for every release once one offers it, so the main one stays where it is. */
+    &.two .space { flex: 1 0 calc(100% - var(--jfmod-s-1)); }
+}
+
+/* What a grab does, over the buttons; the release's own takes the disk's place, as high as it. */
+.grab {
+    padding-bottom: var(--jfmod-s-1);
+
+    > span { display: block; }
+
+    &.bad > span,
+    &.bad { color: var(--err); }
+
+    .gdown {
+        display: flex;
+        align-items: center;
+        margin-bottom: var(--jfmod-s-2);
+    }
+
+    .gdown .dlf { margin-left: var(--jfmod-s-1); }
+    .rname { font-size: var(--small); }
+}
+
+.pfoot > .grab:nth-last-child(2) { min-height: calc(var(--jfmod-s1) * 1.236 + 3 * var(--jfmod-s-1) + var(--small) * 1.382); }
+
+/* ---- the searching ring's lines ---- */
+.rlist .sl {
+    width: var(--jfmod-s7);
+    margin: var(--jfmod-s-3) auto;
+    font-size: var(--small);
+}
+
+/* ---- the TV: full screen, its page's gutters, the D-pad's rings ---- */
+&.dev-tv {
+    .plist { padding: var(--jfmod-s2) var(--jfmod-s1) var(--jfmod-s1) var(--jfmod-gut); }
+    .ppane { padding: var(--jfmod-s2) var(--jfmod-gut) var(--jfmod-s2) var(--jfmod-s1); }
+
+    .ppane .pclose {
+        top: calc(var(--jfmod-s2) - var(--jfmod-s-1));
+        right: calc(var(--jfmod-gut) - var(--jfmod-s-1));
+    }
+
+    .rel:focus,
+    .rejt:focus { box-shadow: inset 0 0 0 var(--jfmod-s-3) var(--primary); }
+
+    .rejt:focus,
+    .ptool:focus { outline: none; }
+
+    .ptool:focus { box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary); }
+
+    /* The ring alone, as Play's: a grown button would reach the one beside it. By the focus itself, since a button that turns into another
+       (Get This Release, Adding…) is drawn anew without Root's focus class. */
+    .pacts .btn:focus {
+        transform: none;
+        outline: none;
+        box-shadow: 0 0 0 0.16em var(--text);
+    }
+
+    .pacts .btn.dis:focus,
+    .pacts .btn:not(.main):not(.destroy):focus {
+        box-shadow: 0 0 0 var(--jfmod-s-3) var(--primary);
+        background: none;
+        color: var(--text);
+    }
+
+    .jfmod-effect .jfmod-gbar > i { transition: none; }
+
+    .rel .rword,
+    .rel > .sd,
+    .rel > .ix { color: rgba(255, 255, 255, 0.854); }
+}
+
+&[data-theme='light'] {
+    .rel.sel .rq,
+    .ptool.on,
+    .grab .lnk { color: #0277bd; }
+
+    .rel .rword,
+    .rel > .sd,
+    .rel > .ix { color: var(--text-70); }
+}
+
+/* ---- the phone and the tablet: the list, and the picked release on a panel at the foot ---- */
+.picker.stacked {
+    @include disk-on-its-line;
+
+    flex-direction: column;
+
+    .plist {
+        flex: 1 1 0;
+        min-height: 0;
+        padding: var(--jfmod-gut) var(--jfmod-gut) 0;
+    }
+
+    .phead { align-items: center; }
+
+    .phead .pclose {
+        margin: 0 calc(-1 * var(--jfmod-s-1)) 0 0;
+    }
+
+    .ptoolset a.ptool { padding: 0; }
+    .ptoolset a.ptool .ico { margin: 0; }
+    .pline { margin-top: var(--jfmod-s-2); }
+
+    .rel { align-items: flex-start; }
+
+    .rtop {
+        display: flex;
+        justify-content: space-between;
+    }
+
+    .rtop .sz { white-space: nowrap; }
+
+    .rfrom {
+        justify-content: space-between;
+        color: var(--text-70);
+    }
+
+    .rfrom .rshort { margin: 0; }
+
+    /* The panel has no room for the picked one's name, so each row gives its whole one. */
+    .rel .rname {
+        white-space: normal;
+        word-break: break-all;
+    }
+
+    .ppane {
+        flex: none;
+        padding: var(--jfmod-s0) var(--jfmod-gut);
+        border-radius: var(--jfmod-s0) var(--jfmod-s0) 0 0;
+    }
+
+    .pabout { flex: none; }
+
+    /* Remove From Queue beside In the Queue too, so the main one never leaves its line. */
+    .pacts .btn { padding: 0 var(--jfmod-s-1); }
+
+    .pbrief {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+    }
+
+    .pfoot {
+        padding-top: var(--jfmod-s-1);
+        border: 0;
+    }
+
+    .pbrief [data-ds-indexer] { font-size: var(--small); }
+
+    /* A finger's 40 px, without moving anything. */
+    .pbrief .lnk {
+        margin: calc(-1 * var(--jfmod-s-1)) 0;
+        padding: var(--jfmod-s-1) 0;
+    }
+}
+
+@media (max-width: 1365.98px) {
+    .picker { @include disk-on-its-line; }
+
+    /* A TV's sizes on a narrower page (1280 by 720): the indexer is the pane's alone, the quality one step smaller. */
+    &.dev-tv {
+        .plist { padding-top: var(--jfmod-s1); }
+
+        .ppane {
+            padding-top: var(--jfmod-s1);
+            padding-bottom: var(--jfmod-s1);
+        }
+
+        .ppane .pclose { top: calc(var(--jfmod-s1) - var(--jfmod-s-1)); }
+        .pquality { font-size: var(--jfmod-s1); }
+
+        /* No two of them fit side by side but Add and Replace: each has its line, whatever it says. */
+        .pacts:not(.two) .btn { flex: 1 0 calc(100% - var(--jfmod-s-1)); }
+
+        .pline .ix,
+        .rel > .ix { display: none; }
+    }
+}
+
+/* A low window: the facts closer together, so as many still show. */
+@media (max-height: 800px) {
+    .pfacts {
+        margin-top: var(--jfmod-s0);
+
+        > div { margin-bottom: var(--jfmod-s-2); }
+    }
+}
+
+/* A phone on its side has no height for a panel: the two stand side by side again. */
+@media (max-height: 500px) {
+    .picker.stacked {
+        flex-direction: row;
+
+        .plist { flex: 0 0 61.8%; }
+
+        .ppane {
+            flex: 1 1 0;
+            overflow-y: auto;
+            border-radius: 0;
+        }
+
+        .pfoot { margin-top: auto; }
+    }
+}

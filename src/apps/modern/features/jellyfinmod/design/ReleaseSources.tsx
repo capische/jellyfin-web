@@ -1,5 +1,4 @@
 import React, { type FC, useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 
 import { indexerColour, indexerTick } from '../constants/indexerColours';
 import InfoPopover from './InfoPopover';
@@ -7,8 +6,8 @@ import { Menu } from './Menu';
 import { ReleaseGlyph } from './Release';
 
 /**
- * The release picker's Sources (P4.FU25, approved 2026-10-25; docs/jellyfinmod/design/guides/release-picker-sources.md): a round
- * icon first in the title row whose corner dot carries the search (the train), and the checklist of indexers it opens. Untick
+ * The release picker's Sources (P4.FU25, approved 2026-10-25; docs/jellyfinmod/design/guides/release-picker-sources.md): an icon
+ * with its word beside the picker's fields, whose corner dot carries the search (the train), and the checklist of indexers it opens. Untick
  * hides an indexer's rows, tick shows them (and asks it when this search did not); the picker owns that behaviour, this file only
  * draws.
  */
@@ -118,8 +117,6 @@ export const useTrain = (lines: TrainLine[], generation: string): TrainView => {
 };
 
 interface SourcesProps {
-    /** The title row's place for the icon, first of the four (releasePicker.ts). */
-    slot: HTMLElement;
     lines: SourceLine[];
     onToggle: (id: string) => void;
     /** A search (or an indexer asked alone) is running. */
@@ -180,7 +177,7 @@ const SourceItem: FC<{ line: SourceLine; last: boolean; onToggle: (id: string) =
  * under the title row.
  */
 export const ReleaseSources: FC<SourcesProps> = props => {
-    const { slot, lines, onToggle, searching, train } = props;
+    const { lines, onToggle, searching, train } = props;
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
     const open = useCallback((event: React.MouseEvent<HTMLButtonElement>) => setAnchor(event.currentTarget), []);
     const close = useCallback(() => setAnchor(null), []);
@@ -193,16 +190,16 @@ export const ReleaseSources: FC<SourcesProps> = props => {
     if (lines.length === 0) return null;
     // One order for the train's whole run: moving a car among its siblings would cut its turn short.
     const cars = [...train.cars].sort((a, b) => a.id.localeCompare(b.id));
-    return createPortal(<>
-        <button type='button' className={'rb focusable' + (anchor ? ' foc' : '')} data-tip={label} aria-label={label} aria-haspopup='true' aria-expanded={!!anchor}
-            onClick={open}><ReleaseGlyph name='funnel' />
-            {searching && <span className='srctrain' aria-hidden='true'>
-                {cars.map(car => <i key={car.id} className={'sat' + (car.merging ? ' merging' : '')}
-                    style={{ background: car.colour, transform: 'rotate(' + car.angle + 'deg) translateY(-1em)' }} />)}
-                <i className='sat' style={{ background: train.lead ?? 'var(--text-70)', transform: 'translateY(-1em)' }} />
-            </span>}
-            {searching && <i className='srcdot still' aria-hidden='true' />}
-            {rest && <i className='srcdot' aria-hidden='true' style={{ background: rest.kind === 'failed' ? '#e53935' : rest.colour ?? 'var(--text-70)' }} />}
+    return <>
+        <button type='button' className={'ptool focusable' + (anchor ? ' foc' : '')} data-tip={narrowed ? label : undefined} aria-label={label} aria-haspopup='true' aria-expanded={!!anchor}
+            onClick={open}><span className='ico'><ReleaseGlyph name='funnel' />
+                {searching && <span className='srctrain' aria-hidden='true'>
+                    {cars.map(car => <i key={car.id} className={'sat' + (car.merging ? ' merging' : '')}
+                        style={{ background: car.colour, transform: 'rotate(' + car.angle + 'deg) translateY(-1em)' }} />)}
+                    <i className='sat' style={{ background: train.lead ?? 'var(--text-70)', transform: 'translateY(-1em)' }} />
+                </span>}
+                {searching && <i className='srcdot still' aria-hidden='true' />}
+                {rest && <i className='srcdot' aria-hidden='true' style={{ background: rest.kind === 'failed' ? '#e53935' : rest.colour ?? 'var(--text-70)' }} />}</span>Sources
         </button>
         {anchor && <Menu label='Sources' anchor={anchor} close={close} className='srcmenu' anchored>
             {lines.map(line => <SourceItem key={line.id} line={line} last={line.ticked && ticked === 1} onToggle={onToggle} onInfo={setInfo} />)}
@@ -210,5 +207,5 @@ export const ReleaseSources: FC<SourcesProps> = props => {
         {/* Outside the menu in React's tree too, so the popover's keys and clicks never reach the menu's list or a line. */}
         <InfoPopover anchor={info?.anchor ?? null} title={info?.title ?? ''} message={info?.message ?? ''} onClose={closeInfo}
             row={info?.anchor.closest<HTMLElement>('.srow')} />
-    </>, slot);
+    </>;
 };

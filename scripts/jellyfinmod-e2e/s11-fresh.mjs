@@ -666,6 +666,7 @@ async function grabTitle(page, entry) {
     const rows = await page.locator('.pickerDialog .rel').allInnerTexts();
     const row = page.locator('.pickerDialog .rel:not([aria-disabled="true"])').first();
     await row.click();
+    await page.locator('.pickerDialog .pacts [data-jfmod-release-add]').click();
     const status = await until(async () => {
         const text = await page.locator('.pickerDialog').innerText().catch(() => '');
         return /Sent to the download client|accepted|Grabbed/i.test(text) ? text : null;

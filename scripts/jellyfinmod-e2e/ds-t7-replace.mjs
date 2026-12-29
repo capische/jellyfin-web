@@ -84,8 +84,11 @@ try {
     await page.waitForSelector('.pickerDialog .rels .rel', { timeout: 120000 });
     await page.waitForFunction(raw => [...document.querySelectorAll('.pickerDialog .rel')].some(node => node.dataset.dsReleaseTitle === raw), RELEASE, { timeout: 60000 });
     const row = page.locator(`.pickerDialog .rel[data-ds-release-title="${RELEASE}"]`);
-    const replace = row.locator('[data-jfmod-release-replace]');
-    record('the row offers Replace, its title naming the file', await replace.getAttribute('title') === 'Replace File', await replace.getAttribute('title'));
+    // The row is picked, then the pane's buttons are its own (ip.58).
+    const pane = page.locator('.pickerDialog .pacts');
+    const replace = pane.locator('[data-jfmod-release-replace]');
+    await row.click();
+    record('the picked release offers Replace, naming the file', await replace.innerText() === 'Replace File', await replace.innerText());
     const press = async target => { if (tv) { await target.focus(); await page.keyboard.press('Enter'); } else await target.click(); };
     await press(replace);
     // It asks first, and backing out sends nothing.
@@ -102,12 +105,12 @@ try {
     await press(replace);
     await dialog.waitFor({ state: 'visible', timeout: 10000 });
     await press(destructive);
-    const x = row.locator('[data-jfmod-release-x]');
+    const x = pane.locator('[data-jfmod-release-x]');
     await page.waitForFunction(() => /Replacing the current file\. Sending to the download client/.test(document.querySelector('.grab')?.textContent ?? ''), undefined, { timeout: 10000 });
     record('the press holds, as Replace', grabs.length === 1 && grabs[0].mode === 'replace', grabs.map(grab => grab.mode));
     await page.waitForFunction(() => /In the download queue\. The current file is removed once this one is in the library\./.test(document.querySelector('.picker')?.textContent ?? ''), undefined, { timeout: 30000 });
     await shot('accepted');
-    record('the row stays as added, with its X', await x.count() === 1);
+    record('the release stays as added, with Remove', await x.count() === 1);
     const state = await (await fetch(CONTROL + '/state')).json();
     const torrent = state.torrents.find(candidate => candidate.name.includes(RELEASE));
     record('the client has it', !!torrent, torrent?.name);

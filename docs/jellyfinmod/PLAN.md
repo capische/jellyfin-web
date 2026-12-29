@@ -3692,6 +3692,8 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 
 **ip.57 (2026-12-29), built, not accepted:** Shows and Movies draw at once (user: "Should be quick as hell"). The page waited for `POST /Browse`: 1.8 s on prod after a pause, about 0.5 s for Shows otherwise. Both libraries are now read once Home stands (`integration/librariesAhead.tsx`), so a click draws rows already here and reads them again behind them; a row no longer carries the title's seasons and episode ratings (423 of 628 KB for Shows), and Jellyfin's part of the page's rows is built in one go.
 
+**ip.58 (2026-12-29), built, not accepted:** the release picker is a list and the picked release's details (user: "Implement 2 list and details"; design 2 of `reviews/disk-space/release-blank`). A row is picked, never pressed: the pane says what the release is, what the disk has after it, and has the one button that gets it, with Free Up Space beside it, the main one when it does not fit. The row buttons, the picker's disk line and *Not Enough Disk Space* are gone. Guide [release-picker.md](design/guides/release-picker.md).
+
 **ip.45, title pages without Jellyfin's hidden page, 2026-12-27: built (not accepted).** The user, on ip.44's report: "just replace it in one go everywhere, go
 ahead". A movie's, a series', a season's and an episode's page is built from the item and the plugin's answers on every layout. Upstream's
 `itemDetails/index.js` and its template neither run nor are in the document for these four; people, collections, music, books, Live TV and the rest keep them, and so

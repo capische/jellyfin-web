@@ -223,10 +223,10 @@ async function pickerNames(page, opener, label, tv) {
     let scope = null;
     if (opened) {
         scope = await page.waitForFunction(() => {
-            const match = /Episode:\s*(S\d+E\d+)/.exec(document.querySelector('.pickerDialog .dlgbody')?.innerText ?? '');
+            const match = /(S\d+E\d+)/.exec(document.querySelector('.pickerDialog #jfmod-releaseEpisode')?.innerText ?? '');
             return match ? match[1] : null;
         }, undefined, { timeout: 20000 }).then(handle => handle.jsonValue(), () => null);
-        await dialog.locator('.dlghead button[aria-label="Close"]').click();
+        await dialog.locator('.pclose').click();
         await dialog.waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
     }
     return { opened, scope, expected: label, closed: await dialog.count() === 0 };

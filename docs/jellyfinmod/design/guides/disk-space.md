@@ -2,9 +2,9 @@
 
 **Status:** design approved by the user 2026-12-22 (workspace `reviews/disk-space/mockup`); ds.t27, first look passed the same day
 (computer and TV); ds.t28 (deleted at once) and gate 2 (phone, touch tablet, light theme on every layout), built, not accepted; the order's icons and the full-width bar (ds.t30) approved by the user 2026-12-23 (workspace `reviews/disk-space/order/icons`), built, not accepted; removing what still seeds
-(ds.t31, words only; the user, 2026-12-23), built, not accepted. Code: `design/DiskLine.tsx`, `integration/notEnoughSpace.tsx`,
+(ds.t31, words only; the user, 2026-12-23), built, not accepted. Code: `design/DiskLine.tsx`,
 `routes/FreeUpSpacePage.tsx`, `constants/diskSpace.ts`, `design/_diskSpace.scss`; the picker's part in
-`components/ReleasePickerDialog.tsx`. Every length is a step of the golden scale (`--jfmod-s<n>`, B 18 px / TV 24.2 px); Bφ^-0.5
+`components/ReleaseDetails.tsx`, `design/_picker.scss`. Every length is a step of the golden scale (`--jfmod-s<n>`, B 18 px / TV 24.2 px); Bφ^-0.5
 is 0.786 B. Exceptions: 2:3 posters, the 40 px target.
 
 **The disk** is the one that holds the download client's folder, which the libraries share (hardlinks); with media on several
@@ -35,19 +35,9 @@ primary itself is too pale as text on the light page. Everything else is the the
 
 ## A release that does not fit
 
-It does not fit when its size is over the free space less what the queue still has to fetch; an unknown size says nothing. **The picker's
-disk line** (`PickerDisk`; approved by the user 2026-12-28, workspace `reviews/disk-space/next`; ip.48, built, not accepted) stands at the
-status line's right end, once there are releases: the Queue's bar with a paler end (38.2 %) for what the queue will still fill,
-**3.74 TB** used · **163 GB** free after the queue, **Free Up Space**, which closes the picker and opens that page. Under the status line where
-the two do not fit beside each other. The row's size is error ink, and under its marks, Bφ^-0.5 / 600 in
-error ink: *Not enough disk space · needs 272 GB, 225 GB free*. Its + (and Replace, and the row) stays a stop and opens the dialog.
-
-**Not Enough Disk Space:** the narrow dialog, centred as confirms are; on the TV and the phone a card over the dimmed picker, not a full
-screen (`jfmod-cardPortal`; the phone's is as wide as the page inside its gutters). The same for a movie, a Replace, a season pack and
-an episode; Free Up Space then keeps which one it was, for Back to Get a Release.
-The question at 1.1em, the facts in the secondary ink, a bar (height Bφ⁻²) of free over needed with *free*, *short* (error ink) and
-*needed* under it, the release's name, then **Free Up Space** (main, first focus) and **Choose Another Release**. There is no way to
-download anyway.
+It does not fit when its size is over the free space less what the queue still has to fetch; an unknown size says nothing. The release picker says so for the release picked, with what every
+other one leaves free ([release-picker.md](release-picker.md), *The pane*; ip.58): Get This Release is off and Free Up Space, which opens this page for that release, is the main button. There is no way to download anyway.
+The dialog *Not Enough Disk Space* and the picker's disk line are gone with it.
 
 ## Remove a season: watched episodes only
 
@@ -130,7 +120,7 @@ questions say the files are *deleted permanently and cannot be recovered*, and t
 movie with one file is asked as on its file row (*Remove the Last Copy*). While a copy stays anywhere, on another disk too
 (`lastCopy`, the plugin's word), it is not the last one: *Remove 1 File*, *Its other copies stay*. For a season it adds *where no copy is left*,
 since only some of its episodes may have one. A season asks once, then its files go
-in one request, one after another through the same guarded removal (*Removing 6 files…*); a kept file is left out from the start. On the TV and the phone both questions, here and on a title's file row, are the Not Enough Disk Space card (`card` in
+in one request, one after another through the same guarded removal (*Removing 6 files…*); a kept file is left out from the start. On the TV and the phone both questions, here and on a title's file row, are a card over the page (`card` in
 `design/Dialogs.tsx`), not the full screen: the red action above, **Cancel** under it with the first focus (approved mockup, asked
 again by the user 2026-12-22). The first refusal stops it: *2 of 6 removed. Stopped at S01E03: This file is playing. …* in error ink, the
 row keeping the files it still has. An answer that never came is never called a removal.

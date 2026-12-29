@@ -592,34 +592,19 @@ async function run(browser, layout) {
                 progress: 0.42, etaSeconds: 720, downloadRateBytes: 3100000, grabId: opId })]);
             await go(page, `#/details?id=${pickerItem}`);
             await page.locator('.page:not(.hide) .jfmod-dsTitleHost .actbar [data-ds-command~=jfmod-getRelease]').first().click({ timeout: 20000 });
-            await page.waitForSelector(".pickerDialog .rel[data-ds-added] :is(.dm, [data-ds-download])", { timeout: 20000 }).catch(() => {});
+            await page.waitForSelector(".pickerDialog .pfoot .dm", { timeout: 20000 }).catch(() => {});
             await page.waitForTimeout(800);
             const added = await page.evaluate(() => {
-                const item = document.querySelector('.pickerDialog .rel[data-ds-added]');
-                const disc = item?.querySelector("[data-jfmod-release-add] :is(.dm, [data-ds-download])");
-                return item ? { disc: disc?.getAttribute('data-jfmod-kind') ?? null, title: disc?.title ?? null, x: !!item.querySelector('[data-jfmod-release-x]'),
-                    figure: item.querySelector('.dlf')?.textContent ?? null, bars: item.querySelectorAll('.jfmod-dlBar, .bar2').length } : null;
+                // The added release is the one picked on opening: its row carries the figure, its pane the disc and Remove (ip.58).
+                const item = document.querySelector('.pickerDialog .rel.sel[data-ds-added]');
+                const pane = document.querySelector('.pickerDialog .pfoot');
+                const disc = pane?.querySelector('.dm');
+                return item ? { disc: disc?.getAttribute('data-jfmod-kind') ?? null, title: disc?.title ?? null, x: !!pane.querySelector('[data-jfmod-release-x]'), row: item.querySelector('.rstate')?.textContent ?? null,
+                    figure: pane.querySelector('.dlf')?.textContent ?? null, bars: item.querySelectorAll('.jfmod-dlBar, .bar2').length } : null;
             });
-            record(label, 'release picker\'s added row: the disc in the Add slot, the X kept, "42% · 12 min left" on the marks line, no bar',
-                added?.disc === 'downloading' && added.x && added.figure === '42% · 12 min left' && added.bars === 0
+            record(label, 'release picker\'s added release: the disc, Remove and "42% · 12 min left" in its pane, the figure on its row, no bar',
+                added?.disc === 'downloading' && added.x && added.figure === '42% · 12 min left' && added.row === added.figure && added.bars === 0
                 && added.title === 'Downloading · 42% · 12 min left · 3 MB/s', added);
-            if (layout === 'desktop') {
-                // P1.FU19 (user 2026-10-13: "I don't think we need highlight / hover over non clickable icon"): the Add slot that holds
-                // the disc changes nothing under the mouse; the X, a control, keeps its veil.
-                await checkInert(page, label, 'release picker\'s added row: the Add slot holding the disc', page.locator('.pickerDialog .rel[data-ds-added] [data-jfmod-release-add]'), true);
-                const x = page.locator('.pickerDialog .rel[data-ds-added] [data-jfmod-release-x]');
-                if (await x.count()) {
-                    const veil = () => x.first().evaluate(node => getComputedStyle(node).backgroundColor);
-                    await page.mouse.move(1, 1);
-                    await page.waitForTimeout(300);
-                    const atRest = await veil();
-                    await x.first().hover();
-                    await page.waitForTimeout(400);
-                    const hovered = await veil();
-                    record(label, 'release picker\'s added row: the X keeps its hover fill', atRest === 'rgba(0, 0, 0, 0)' && hovered !== atRest, { atRest, hovered });
-                    await page.mouse.move(1, 1);
-                }
-            }
             await shotOf(page.locator('.pickerDialog .rel[data-ds-added]'), 'picker-added-row');
             await shot('picker');
             await page.keyboard.press('Escape');

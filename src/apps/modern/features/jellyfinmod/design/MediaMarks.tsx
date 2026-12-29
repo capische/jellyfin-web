@@ -97,6 +97,17 @@ export const audioQuiet = (parsed: MarkSource): { lockup: DolbyKind | null; form
     return { lockup, format: lockup && format !== 'TrueHD' ? null : format };
 };
 
+/** A release's picture and sound in words, for the release picker's details: `HEVC · Dolby Vision · HDR10`, `TrueHD 7.1 Atmos`; empty when it names none. */
+export const pictureWords = (parsed: MarkSource) => {
+    const { lockup, details } = videoQuiet(parsed);
+    const vision = lockup === 'vision' ? 'Dolby Vision' : null;
+    return (parsed.codec ? [details[0], vision, ...details.slice(1)] : [vision, ...details]).filter(Boolean).join(' · ');
+};
+export const soundWords = (parsed: MarkSource) => {
+    const words = (parsed.audio ?? '').split(' ').filter(Boolean);
+    return [...words.filter(word => word !== 'Atmos'), parsed.audioChannels, words.includes('Atmos') && 'Atmos'].filter(Boolean).join(' ');
+};
+
 /**
  * A computer's track value (ds.t19, the user 2026-11-09: "one line, details on demand"): the name, the Dolby lockup and the
  * channels on one line; the details are small print that the closed control shows as a paper tip on hover and a chooser row at

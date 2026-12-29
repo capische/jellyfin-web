@@ -245,13 +245,13 @@ and "the sync line moves next to Sync Now"); built, not accepted. Code: `setting
 
 ## A disclosure in the group title's look
 
-A group that is closed by default (the picker's **▸ 12 Rejected**, Settings › Trakt's **ACTIVITY**) opens from a flat
+A group that is closed by default (Settings › Trakt's **ACTIVITY**) opens from a flat
 button in the group title's look, not from a raised button: `flatButtonClass()` plus the surface's own class, `aria-expanded`,
 a leading chevron, the title in small capitals (0.8em, weight 600, letter-spacing 0.06em) and a short text after it in the
 secondary text (0.85em). Its contents follow it; a long list goes in the settings `ScrollList` (a focus stop on the TV whose
 arrows scroll it; Activity raises it from 17em to 23em). Not remembered between visits.
 
-The picker's ▸ Rejected keeps the ▸ / ▾ text chevron in its own `aria-hidden` span and the stock focused-button fill on the TV.
+The picker's *12 rejected by the profile* is a row of its list instead, its chevron at the end ([release-picker.md](release-picker.md)).
 
 Settings › Trakt's Activity (D153, D154) is a group header in its own space:
 - 1.2em under the export row, never pulled over its divider.

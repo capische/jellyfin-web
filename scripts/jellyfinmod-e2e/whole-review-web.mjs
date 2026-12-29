@@ -359,15 +359,16 @@ checks.pickerStatus = async browser => {
             if (request.method() === 'POST' && /\/JellyfinMod\/Grabs\/[^/]+\/Cancel$/.test(new URL(request.url()).pathname)
                 && !request.headers()['x-jellyfinmod-check']) pageCancels.push(request.url());
         });
-        await page.locator('.rels .rel:not([aria-disabled="true"])').first().click();
-        if (!await page.waitForSelector('.rel[data-ds-added] [data-jfmod-release-x]:is([title="Cancel"],[data-tip="Cancel"])', { timeout: 10000 }).then(() => true).catch(() => false)) {
+        await page.locator('.rels .rel').first().click();
+        await page.locator('.pickerDialog .pacts [data-jfmod-release-add]').click();
+        if (!await page.waitForSelector('.pacts [data-jfmod-release-x]:not(.destroy)', { timeout: 10000 }).then(() => true).catch(() => false)) {
             record('4a-4', 'the grab starts its hold', false, `${(await page.locator('.pstatus').innerText().catch(() => '')).trim()}; `
                 + (await page.locator('.picker').innerText().catch(() => '')).replaceAll('\n', ' | ').slice(0, 250));
             return;
         }
         // While the grab is still held, the search changes to another season. The grab's Cancel is its row's X (user, 2026-10-12: the block
         // has no Cancel), which belongs to the search that listed it, so the status stays and the X comes back with that search.
-        const cancelX = '.rel[data-ds-added] [data-jfmod-release-x]:is([title="Cancel"],[data-tip="Cancel"])';
+        const cancelX = '.pacts [data-jfmod-release-x]:not(.destroy)';
         await page.route('**/JellyfinMod/Releases?*', async route => { await sleep(800); return route.fallback(); });
         await chooseScopeValue(page, second);
         await page.waitForTimeout(300);
@@ -424,18 +425,20 @@ checks.pickerPolls = async browser => {
         });
         const eligible = page.locator('.rels .rel:not([aria-disabled="true"])');
         await eligible.nth(0).click();
-        await page.waitForSelector('.rel[data-ds-added] [data-jfmod-release-x]:is([title="Cancel"],[data-tip="Cancel"])', { timeout: 10000 });
+        await page.locator('.pickerDialog .pacts [data-jfmod-release-add]').click();
+        await page.waitForSelector('.pacts [data-jfmod-release-x]:not(.destroy)', { timeout: 10000 });
         firstId = created[0];
         await page.waitForTimeout(1300); // a poll for the first grab is now on its way, late
-        await page.locator('.rel[data-ds-added] [data-jfmod-release-x]:is([title="Cancel"],[data-tip="Cancel"])').click();
-        await page.waitForFunction(() => !document.querySelector('.rel[data-ds-added] [data-jfmod-release-x]:is([title="Cancel"],[data-tip="Cancel"])'), undefined, { timeout: 10000 }).catch(() => {});
+        await page.locator('.pacts [data-jfmod-release-x]:not(.destroy)').click();
+        await page.waitForFunction(() => !document.querySelector('.pacts [data-jfmod-release-x]:not(.destroy)'), undefined, { timeout: 10000 }).catch(() => {});
         await page.waitForTimeout(300);
         // The second grab is a new operation: another release when there is one, else the same release again.
         await eligible.nth(rows > 1 ? 1 : 0).click();
-        await page.waitForFunction(() => !!document.querySelector('.rel[data-ds-added] [data-jfmod-release-x]:is([title="Cancel"],[data-tip="Cancel"])'), undefined, { timeout: 10000 }).catch(() => {});
+        await page.locator('.pickerDialog .pacts [data-jfmod-release-add]').click();
+        await page.waitForFunction(() => !!document.querySelector('.pacts [data-jfmod-release-x]:not(.destroy)'), undefined, { timeout: 10000 }).catch(() => {});
         await page.waitForTimeout(2500); // the first grab's late answers land now
         const secondId = created[1];
-        const cancelButton = page.locator('.rel[data-ds-added] [data-jfmod-release-x]:is([title="Cancel"],[data-tip="Cancel"])');
+        const cancelButton = page.locator('.pacts [data-jfmod-release-x]:not(.destroy)');
         const mark = cancels.length;
         if (await cancelButton.count()) await cancelButton.click();
         await page.waitForTimeout(500);
@@ -894,7 +897,8 @@ async function pickerRecoveryRun(page, created, at) {
         && /\/JellyfinMod\/Releases\/Grab$/.test(new URL(response.url()).pathname)
         && response.request().postDataJSON()?.idempotencyKey !== otherKey, { timeout: 10000 }).catch(() => null);
     at.step = 'refused click';
-    await eligible.first().evaluate(node => node.click());
+    await eligible.first().click();
+    await page.locator('.pickerDialog .pacts [data-jfmod-release-add]').evaluate(node => node.click());
     const refused = await refusal;
     if (refused?.status() === 202 && Date.now() - otherAt > 3000) {
         console.log(`fr-1: the picker's grab was answered ${Date.now() - otherAt} ms after the competing grab was made`);
@@ -915,7 +919,7 @@ async function pickerRecoveryRun(page, created, at) {
     await eligible.first().waitFor({ timeout: 30000 });
     await eligible.first().evaluate(node => node.click());
     const ownId = (await (await ownCreated)?.json().catch(() => null))?.id ?? null;
-    await page.waitForFunction(() => !!document.querySelector('.rel[data-ds-added] [data-jfmod-release-x]:is([title="Cancel"],[data-tip="Cancel"])'), undefined, { timeout: 1500 }).catch(() => {});
+    await page.waitForFunction(() => !!document.querySelector('.pacts [data-jfmod-release-x]:not(.destroy)'), undefined, { timeout: 1500 }).catch(() => {});
     // The held real answer to the picker's lookup of the other grab is released, and the check waits until it has reached the
     // page and the page has had a frame to act on it, before it presses Cancel (Codex delta review 6, P3 7).
     const lookupDelivered = page.waitForResponse(response => response.request().method() === 'GET'
@@ -925,13 +929,13 @@ async function pickerRecoveryRun(page, created, at) {
     // The held answer's body has fully arrived, and the page has had frames to act on it; its grab status is still shown.
     await delivered?.finished().catch(() => null);
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 200)))));
-    const cancelShown = await page.locator('.rel[data-ds-added] [data-jfmod-release-x]:is([title="Cancel"],[data-tip="Cancel"])').count() > 0;
+    const cancelShown = await page.locator('.pacts [data-jfmod-release-x]:not(.destroy)').count() > 0;
     at.step = 'cancel';
     // Only the page's own Cancel counts: the check's setup and safety-net requests carry X-JellyfinMod-Check.
     const cancelAnswered = page.waitForResponse(response => response.request().method() === 'POST'
         && /\/JellyfinMod\/Grabs\/[^/]+\/Cancel$/.test(new URL(response.url()).pathname)
         && !response.request().headers()['x-jellyfinmod-check'], { timeout: 15000 }).catch(() => null);
-    if (cancelShown) await page.locator('.rel[data-ds-added] [data-jfmod-release-x]:is([title="Cancel"],[data-tip="Cancel"])').first().evaluate(node => node.click());
+    if (cancelShown) await page.locator('.pacts [data-jfmod-release-x]:not(.destroy)').first().evaluate(node => node.click());
     const cancelResponse = await cancelAnswered;
     const cancelledId = cancelResponse ? new URL(cancelResponse.url()).pathname.split('/').slice(-2)[0] : null;
     for (const id of created) await api(page, 'POST', `JellyfinMod/Grabs/${id}/Cancel`);

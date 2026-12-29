@@ -156,15 +156,6 @@
         height: 2.7816em;
     }
 
-    /* The added row's Add slot only holds the disc: no hover, no pointer (P1.FU19). */
-    .rel [data-jfmod-release-add][aria-hidden='true'] {
-        cursor: default;
-
-        &:hover { background: none; }
-
-        [role='link'] { cursor: pointer; }
-    }
-
     /* A download disc that opens nothing is no control, on a card that opens its page (P1.FU19). */
     .post .dm:not([role='link']),
     .post .mark,
@@ -775,7 +766,7 @@ html:not(.jfmod-barShown) .jfds.barroot {
 
     &.dev-computer,
     &.dev-tablet {
-        > .dialog:not(.wide):not(.narrow) { align-self: center; }
+        > .dialog:not(.narrow) { align-self: center; }
     }
 
     &.dev-phone,
@@ -1123,35 +1114,9 @@ html:not(.jfmod-barShown) .jfds.barroot {
         box-shadow: inset 0 0 0 0.236em var(--primary);
     }
 
-    .ract [aria-disabled='true'] {
-        opacity: 0.45;
-        cursor: default;
-    }
-
     .rels.dim {
         opacity: 0.5;
         pointer-events: none;
-    }
-
-    .sourcesSlot {
-        flex: none;
-    }
-
-    /* .rels bleeds 1.618em to the dialog's edges: its scroller clips there too, or the grab block loses its left edge. */
-    .pickerDialog .releaseScroll {
-        margin: 0 -1.618em;
-        padding: 0 1.618em;
-    }
-
-    &.dev-phone .pickerDialog .releaseScroll {
-        margin: 0 -1em;
-        padding: 0 1em;
-    }
-
-    .pickerDialog {
-        overflow-x: hidden;
-
-        position: relative;
     }
 
     /* The picker's field lists keep these over the dialog too (ds.t17). */
@@ -1186,10 +1151,6 @@ html:not(.jfmod-barShown) .jfds.barroot {
         height: 1px;
         overflow: hidden;
         clip: rect(0, 0, 0, 0);
-    }
-
-    .ract .working svg {
-        animation: jfds-dmspin 1.2s linear infinite;
     }
 
     .dm.stale {
@@ -1400,10 +1361,6 @@ html:not(.jfmod-barShown) .jfds.barroot {
     }
 
     &.dev-phone {
-        .rel .rl .ract {
-            margin-left: auto;
-        }
-
         .srcmenu .srow {
             flex-wrap: wrap;
         }
@@ -1411,13 +1368,6 @@ html:not(.jfmod-barShown) .jfds.barroot {
         .srcmenu .srow .st {
             white-space: normal;
         }
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .jfds .ract .working svg {
-        animation: none;
-        opacity: 0.5;
     }
 }
 

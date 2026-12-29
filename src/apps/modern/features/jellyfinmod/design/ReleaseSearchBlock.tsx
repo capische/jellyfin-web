@@ -43,8 +43,6 @@ interface SearchBlockProps {
     mode: SearchBlockMode;
     caption: string;
     lines: SearchLine[];
-    /** A new search over rows of the last one: the block sits over them on a panel of the paper colour. */
-    over?: boolean;
 }
 
 export const SearchBlock: FC<SearchBlockProps> = ({ mode, caption, lines }) =>

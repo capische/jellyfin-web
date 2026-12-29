@@ -84,7 +84,7 @@ async function adminLayout(page, layout) {
     await page.keyboard.press('Enter');
     const dialog = page.locator('.pickerDialog');
     await dialog.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
-    const heading = await dialog.locator('.dlghead h3').evaluate(node => node.firstChild.textContent).catch(() => null);
+    const heading = await dialog.getAttribute('aria-label').catch(() => null);
     record(layout, 'Enter opens the picker for another quality', !!heading && heading === 'Get Another Quality', heading ?? 'no dialog');
     await page.locator('.pickerDialog .rel').first().waitFor({ state: 'visible', timeout: 60000 }).catch(() => {});
     const held = await page.locator('.pickerDialog .incheck').count();

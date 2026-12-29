@@ -547,7 +547,6 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 .under { overflow: hidden; pointer-events: none; }
 .dscrim { position: relative; z-index: 5; box-sizing: border-box; padding: 2.618em 0; background: rgba(0, 0, 0, 0.618); }
 .dialog { box-sizing: border-box; width: 46.98em; max-width: 94%; margin: 0 auto; border-radius: 1.618em; background: var(--paper); color: var(--text); box-shadow: 0 0.618em 2.618em rgba(0, 0, 0, 0.5); font-family: jfmod-inter, system-ui, sans-serif; line-height: 1.35; }
-.dialog.wide { width: 76.01em; }
 .dialog.narrow { width: 29.03em; }
 &.dev-phone .dscrim, &.dev-tv .dscrim { padding: 0; background: var(--paper); }
 &.dev-phone .dialog, &.dev-tv .dialog { width: 100%; max-width: 100%; min-height: inherit; border-radius: 0; box-shadow: none; outline: 0; }
@@ -556,8 +555,6 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 &.dev-phone .dlghead { padding: 0.618em 0.382em 0 1em; }
 .dlghead h3 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1.618em; font-weight: 400; line-height: 1.2; }
 .dlghead h3 small { display: block; font-size: 0.618em; color: var(--text-70); margin-top: 0.236em; }
-.pickerDialog .dlghead h3 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pickerDialog .dlghead h3 .ttl { color: var(--text-70); }
 .dlgbody { padding: 0.618em 1.618em 1.618em; }
 &.dev-phone .dlgbody { padding: 0.618em 1em 1em; }
 .rb { position: relative; display: flex; flex: none; align-items: center; justify-content: center; width: 2.5em; height: 2.5em; border-radius: 50%; color: var(--text-70); }
@@ -578,60 +575,12 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 @keyframes jfds-srcorbit { to { transform: rotate(360deg); } }
 @keyframes jfds-srcrest { from { opacity: 0; transform: scale(0.382); } }
 @media (prefers-reduced-motion: reduce) { .srctrain { display: none; } .srcdot.still { display: block; } }
-.pmchoices { display: flex; flex-wrap: wrap; margin: 0 -0.5em; }
-.pmchoices .fld { flex: 1 1 17.94em; margin: 0.618em 0.5em 0; }
-.pmchoices .fld:only-child { flex-grow: 0; flex-basis: calc(50% - 1em); }
-.pstatus { min-height: 1.618em; margin: 0.618em 0 0.236em; font-size: 0.92em; color: var(--text-70); }
 .pstatus .asking { color: #74c9ec; }
 &:not(html)[data-theme='light'] .pstatus .asking { color: #0277bd; }
 .pnotice { margin: 0.618em 0 0; padding: 0.618em 1em; border-left: 0.2em solid var(--primary); border-radius: 0.2em; background: var(--sel); font-size: 0.92em; }
-/* a release row */
-.rels { margin: 0 -1.618em; }
-&.dev-phone .rels { margin: 0 -1em; }
-.rel { position: relative; padding: 0.618em 1.618em; border-top: 1px solid var(--hair); }
-&.dev-phone .rel { padding: 0.618em 1em; }
-.rel:hover, .rel.hov { background: var(--hover-fill); }
-.rel.foc { box-shadow: inset 0 0 0 0.236em var(--primary); }
-.rel.dim { opacity: 0.5; }
-.rel.new { box-shadow: inset 0.2em 0 0 var(--primary); }
-.rl { display: flex; align-items: center; min-width: 0; }
-/* A′ (the user 2026-12-13): the title group (quality, coverage, flags, languages) and the media marks share line 1 while they
-   fit; when they do not, the marks drop to a second line whole and nothing is cut. The columns and the action stay on line 1. */
-.rl.n { align-items: flex-start; }
-.rl.n .lead { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; min-width: 0; }
-.rl.n .tl { display: inline-flex; flex: none; align-items: center; min-height: 2.5em; margin-right: 1em; }
-.rl.n .tl > :last-child { margin-right: 0; }
-.rl.n .marks { flex: none; flex-wrap: nowrap; max-width: 100%; }
-.rl.n .marks > :last-child { margin-right: 0; }
-.rl.n .rcols { height: 2.5em; }
-/* A season search's coverage, `9 of 10`, as plain text after the quality word, in the secondary ink. */
-.rcovt { flex: none; margin-right: 0.618em; color: var(--text-70); white-space: nowrap; }
-/* The +N after two languages. */
-.rmore { margin-left: 0.236em; opacity: 0.7; }
-.rq { font-weight: 600; margin-right: 0.618em; white-space: nowrap; }
-.rlang { display: inline-flex; align-items: center; margin-right: 0.618em; font-size: 74%; opacity: 0.75; white-space: nowrap; }
-.rlang svg { width: 1.4em; height: 1.4em; margin-right: 0.2em; }
-.rcols { display: flex; flex: none; align-items: center; margin-left: auto; font-size: 74%; font-variant-numeric: tabular-nums; }
-.rcols > * { text-align: right; white-space: nowrap; }
-.rcols .sz { width: 6.2em; }
-.rcols .sd { width: 4.6em; }
-.rcols .sd svg { display: inline-block; width: 1em; height: 1em; vertical-align: -0.12em; }
-.rcols .ix { width: 10em; }
-.ract { display: flex; flex: none; justify-content: flex-end; width: 5.4em; min-height: 2.5em; margin-left: 0.618em; }
 .rname { margin-top: 0.236em; font-size: 80%; opacity: 0.55; word-break: break-all; font-family: ui-monospace, Menlo, monospace; }
-.rreason { margin-top: 0.236em; font-size: 85%; color: var(--err); }
 .incheck { display: inline-flex; color: var(--ok); margin-right: 0.45em; }
 .incheck svg { width: 1.1em; height: 1.1em; }
-.rejt { display: flex; align-items: center; margin: 0.618em -0.618em 0; padding: 0.382em 0.618em; border-radius: 0.382em; cursor: pointer; }
-.rejt:hover { background: var(--hover-fill); }
-.rejt svg { width: 1.35em; height: 1.35em; margin-right: 0.236em; opacity: 0.8; }
-.rejt b { font-size: 0.8em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.rejrows .rel { opacity: 0.75; }
-.grab { margin: 0.382em 0 0.236em; padding: 0.618em 1em; border-left: 0.2em solid var(--primary); border-radius: 0.2em; background: var(--hover-fill); font-size: 0.92em; }
-.grab.ok { border-left-color: var(--ok); } .grab.ok > .s { color: var(--ok); }
-.grab.bad { border-left-color: #c62828; } .grab.bad > .s { color: var(--err); }
-.grab .s { display: flex; align-items: center; flex-wrap: wrap; }
-.grab .btn, .grab .flat { margin-left: 1em; }
 .sblock { text-align: center; padding: 2.618em 1em; }
 .sblock .gl { display: block; width: 4.236em; height: 4.236em; margin: 0 auto 0.618em; }
 .sblock .cap1 { margin: 0 0 1em; font-weight: 600; }
@@ -845,7 +794,6 @@ h2.sect2 { margin: 1.618em 0 0.618em; font-size: 1.236em; font-weight: 600; line
 .wide-btn { display: flex; width: 100%; margin-top: 1em; padding: 0 1.2em !important; }
 .upnext .row .btn { height: 2.618em; padding: 0 1em; }
 .upnext .btn.white { background: rgba(255, 255, 255, 0.854); box-shadow: none; color: #101010; }
-.grab .btn { height: 2.618em; }
 .btnrow .btn { min-width: 6.854em; }
 /* Buttons stacked in a column share one width, the widest's, centred. inline-flex, because old webOS has no fit-content. */
 .btncol { margin-top: 1.618em; text-align: center; }

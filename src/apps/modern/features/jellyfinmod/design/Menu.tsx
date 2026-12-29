@@ -61,7 +61,9 @@ export const Menu: FC<PropsWithChildren<{ close: () => void; label: string; id?:
             if (!anchor || phone || !ref.current) return;
             // A field's list keeps its field's width and type, as it had drawn inside the field (ds.t17).
             const field = className.split(' ').includes('fldmenu') ? anchor.closest<HTMLElement>('.fld') : null;
-            if (field) Object.assign(ref.current.style, { width: field.offsetWidth + 'px', fontSize: getComputedStyle(field).fontSize });
+            if (field) ref.current.style.fontSize = getComputedStyle(field).fontSize;
+            // The picker's fields are only as wide as their value, so its lists keep a list's own width.
+            if (field && !className.split(' ').includes('pickermenu')) ref.current.style.width = field.offsetWidth + 'px';
             // The Sources list hangs from its button's right edge (release-picker-sources.md).
             const at = menuPosition(anchor, ref.current, undefined, className === 'srcmenu');
             const phoneSurface = device === 'phone' && (surface === 'ipop' || className === 'srcmenu');

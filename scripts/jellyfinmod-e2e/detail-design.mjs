@@ -280,8 +280,8 @@ async function checkPickerOpens(page, layout, selector, label) {
     const shape = await page.evaluate(() => {
         const dlg = document.querySelector('.pickerDialog');
         const box = dlg.getBoundingClientRect();
-        const title = dlg.querySelector('.dlghead h3')?.getBoundingClientRect();
-        const cross = dlg.querySelector('.pickerDialog .dlghead [aria-label="Close"]');
+        const title = dlg.querySelector('.phead h3')?.getBoundingClientRect();
+        const cross = dlg.querySelector('.pclose');
         const content = dlg;
         const spacer = document.createElement('div');
         spacer.style.height = (innerHeight * 2) + 'px';
@@ -307,7 +307,7 @@ async function checkPickerOpens(page, layout, selector, label) {
             && shape.scrolls, `${shape.size} of ${shape.viewport}`);
     }
     await back(page, layout);
-    if (await dialog.count()) await page.locator('.pickerDialog .pickerDialog .dlghead [aria-label="Close"]').first().click().catch(() => {});
+    if (await dialog.count()) await page.locator('.pickerDialog .pclose').first().click().catch(() => {});
     await dialog.first().waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
     if (!isMobile(layout)) record(layout, `${label}: focus returns to the opener after the picker`, await activeMatches(page, selector), await activeName(page));
 }
@@ -1184,7 +1184,7 @@ async function checkPacks(page, layout) {
     if (!seen.empty) notVerified(layout, PACK_CHECKS[4], 'no eligible row without held files');
     if (!seen.unavailable) notVerified(layout, PACK_CHECKS[6], 'some indexer answered every search');
     await back(page, layout);
-    if (await page.locator('.pickerDialog').count()) await page.locator('.pickerDialog .pickerDialog .dlghead [aria-label="Close"]').first().click().catch(() => {});
+    if (await page.locator('.pickerDialog').count()) await page.locator('.pickerDialog .pclose').first().click().catch(() => {});
     await page.locator('.pickerDialog').first().waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
 }
 

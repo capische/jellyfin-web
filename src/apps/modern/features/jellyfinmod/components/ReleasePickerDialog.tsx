@@ -1,9 +1,8 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
-import { useQuery } from '@tanstack/react-query';
+import { replaceEqualDeep, useQuery } from '@tanstack/react-query';
 import classNames from 'classnames';
 import escapeHtml from 'escape-html';
-import React, { type FC, Fragment, type MouseEvent, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef,
-    useState } from 'react';
+import React, { type FC, memo, type ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import confirm from 'components/confirm/confirm';
 import focusManager from 'components/focusManager';
@@ -14,25 +13,25 @@ import { useApi } from 'hooks/useApi';
 
 import { cancelGrab, getGrab, getQualityProfiles, getQueue, getReleaseProgress, getSourceIndexers, grabRelease, type ReleaseQuery,
     searchReleases } from '../api/modApi';
-import { doesNotFit, formatDisk, type SpaceGoal, spaceLeft } from '../constants/diskSpace';
-import { downloadProgress, type DownloadProgress } from '../constants/queue';
+import { doesNotFit, formatDisk, type SpaceGoal, spaceShort } from '../constants/diskSpace';
+import { downloadProgress } from '../constants/queue';
 import { ADD_VERSION_UNAVAILABLE } from '../constants/versions';
 import { PACKS_CAPABILITY, usePluginCapabilities } from '../hooks/useAcquisition';
-import { askForSpace } from '../integration/notEnoughSpace';
 import { removeWithDialog } from '../integration/queueActions';
 import { profileSummary } from '../settings/qualityProfiles';
 import type { GrabMode, GrabOperation, IndexerOutcome, IndexerProgress, ReleaseCandidate, ReleaseIntent, ReleaseProgress, ReleaseSearch } from '../types/acquisition';
-import { PickerDisk } from '../design/DiskLine';
 import type { DiskSpace } from '../types/diskSpace';
 import type { QueueRow } from '../types/queue';
 
 import { type DetailOption } from './detailOptions';
 import { Select } from '../design/Controls';
 import { Icon } from '../design/Icon';
-import { Release, type ReleaseCoverage, ReleaseGlyph } from '../design/Release';
+import { Release, type ReleaseCoverage, ReleaseGlyph, type ReleaseProps } from '../design/Release';
+import { DesignContext } from '../design/Root';
 import { type EmbySelectOption } from './EmbySelect';
-import { type DownloadMarkLink, ringLink } from './DownloadStateMark';
+import { ringLink } from './DownloadStateMark';
 import { DownloadMark as DownloadStateMark } from '../design/StateMark';
+import { type AddedRelease, type GrabPlan, PLAIN_PLAN, ReleaseDetails, replaceLabel } from './ReleaseDetails';
 import { qualityText } from './ReleaseRowParts';
 import { SearchBlock, type SearchLine } from '../design/ReleaseSearchBlock';
 import { ReleaseSources, type SourceLine, type TrainLine, useTrain } from '../design/ReleaseSources';
@@ -69,13 +68,14 @@ export interface ReleasePickerProps {
     loadEpisodes?: () => Promise<ReleasePickerEpisode[]>;
     /** Called after a grab reaches a final state, so the opener can refresh history and summaries. */
     onChanged?: () => void;
-    /** Free Up Space chosen: the opener closes the picker and opens that page, for a release that does not fit with it as the goal. */
+    /** Free Up Space chosen: the opener closes the picker and opens that page, with the picked release as the goal. */
     onFreeSpace?: (goal?: SpaceGoal) => void;
-    /** The title row's place for the Sources icon (P4.FU25); without it the picker has no Sources. */
-    sourcesSlot?: HTMLElement;
-    showNames?: boolean;
-    /** Shared with the whole picker, including header controls and its portalled menus. */
-    focusIntent?: { current: boolean };
+    /** Show Names: each release's own name, on its row and with the picked one's details; kept by the opener. */
+    names: boolean;
+    onNames: () => void;
+    /** The download client's page (administrators). */
+    client: { name: string; openUrl: string } | null;
+    close: () => void;
     title?: string;
 }
 
@@ -151,22 +151,17 @@ const unavailableText = (search: ReleaseSearch | undefined, receivedAt: number):
     return 'No indexer answered · try ' + (wait > 0 ? 'again at ' + clockTime(receivedAt, wait) : 'again later');
 };
 
-/** What a visit to the Free Up Space page makes room for, from the search's own target. */
-const spaceGoal = (candidate: ReleaseCandidate, search: ReleaseSearch): SpaceGoal => {
+/** What a visit to the Free Up Space page makes room for, from the search's own target; nothing for a release of unknown size or one being added. */
+const spaceGoal = (candidate: ReleaseCandidate | null, search: ReleaseSearch | undefined, added: AddedRelease | null): SpaceGoal | undefined => {
+    if (!candidate?.size || !search || added) return undefined;
     const { entryId, episodeId, title, year, scope, seasonNumber, episodeNumber } = search.target;
     let part = year ? ` (${year})` : '';
     if (scope === 'season') part = ' · Season ' + seasonNumber;
     else if (episodeId) part = ' · ' + episodeCode({ seasonNumber: seasonNumber ?? 0, episodeNumber: episodeNumber ?? 0 });
     return {
-        entryId, title: title + part, quality: qualityText(candidate.parsed), size: candidate.size ?? 0, episodeId: episodeId ?? undefined,
+        entryId, title: title + part, quality: qualityText(candidate.parsed), size: candidate.size, episodeId: episodeId ?? undefined,
         seasonNumber: scope === 'season' ? seasonNumber ?? undefined : undefined, intent: search.intent
     };
-};
-
-/** Not Enough Disk Space, in place of a grab that does not fit: Free Up Space hands the opener its goal, anything else changes nothing. */
-const offerSpace = async (candidate: ReleaseCandidate, search: ReleaseSearch, disk: DiskSpace, onFreeSpace?: (goal?: SpaceGoal) => void) => {
-    const free = await askForSpace({ quality: qualityText(candidate.parsed), release: candidate.rawTitle, size: candidate.size ?? 0, disk });
-    if (free) onFreeSpace?.(spaceGoal(candidate, search));
 };
 
 const answeredCount = (search: ReleaseSearch) => search.indexers.filter(outcome => !failed(outcome)).length;
@@ -239,7 +234,8 @@ const useSearchProgress = (api: Api, key: string | null, active: boolean) => {
             if (reading) return;
             reading = true;
             getReleaseProgress(api, key).then(next => {
-                if (!stopped && next) setProgress(next);
+                // The rows already here keep their identity, so a poll draws only the ones it brought.
+                if (!stopped && next) setProgress(current => replaceEqualDeep(current, next));
             }).catch(() => { /* The next tick asks again. */ }).finally(() => {
                 reading = false;
             });
@@ -385,8 +381,7 @@ const seasonCode = (season: number) => 'S' + (season < 10 ? '0' : '') + season;
 
 /**
  * What a pack row covers. A season search (A′, the user 2026-12-13): `9 of 10`, the episodes the release holds of those TMDB
- * lists, as plain text after the quality word, with no "Season" or "episodes" (the dropdown says the season). An All Seasons
- * search keeps its chip (season packs, 2026-10-08): `Seasons 1–3 · 24 episodes`, or `Complete · S01–S05` (the seasons of the
+ * lists, with no "Season" or "episodes" (the dropdown says the season). An All Seasons search says (season packs, 2026-10-08): `Seasons 1–3 · 24 episodes`, or `Complete · S01–S05` (the seasons of the
  * searched episodes when the release names none); seasons with a gap name it (`Seasons 1, 3`). Null for a row that is no pack.
  */
 const coverageText = (candidate: ReleaseCandidate, search: ReleaseSearch | undefined): ReleaseCoverage | null => {
@@ -397,19 +392,19 @@ const coverageText = (candidate: ReleaseCandidate, search: ReleaseSearch | undef
     if (search?.target.scope === 'season' && listed) {
         // A pack of another season holds none of this one: its reason says so, and the row draws no count.
         if (count === 0) return null;
-        return { text: `${count} of ${listed}`, label: `${count} of ${listed} episodes available`, plain: true };
+        return { text: `${count} of ${listed}`, label: `${count} of ${listed} episodes available`, fact: 'Episodes' };
     }
     const episodes = count + (count === 1 ? ' episode' : ' episodes');
     const seasons = [...new Set(coverage.seasons)].sort((a, b) => a - b);
     if (coverage.complete || seasons.length === 0) {
         const searched = (search?.target.covered ?? []).map(episode => episode.seasonNumber);
-        if (searched.length === 0) return { text: 'Complete' };
+        if (searched.length === 0) return { text: 'Complete', fact: 'Seasons' };
         const first = Math.min(...searched);
         const last = Math.max(...searched);
-        return { text: 'Complete · ' + seasonCode(first) + (last > first ? '–' + seasonCode(last) : '') };
+        return { text: 'Complete · ' + seasonCode(first) + (last > first ? '–' + seasonCode(last) : ''), fact: 'Seasons' };
     }
-    if (seasons.length === 1) return { text: 'Season ' + seasons[0] + ' · ' + episodes };
-    return { text: 'Seasons ' + seasonRuns(seasons) + ' · ' + episodes };
+    if (seasons.length === 1) return { text: 'Season ' + seasons[0] + ' · ' + episodes, fact: 'Seasons' };
+    return { text: 'Seasons ' + seasonRuns(seasons) + ' · ' + episodes, fact: 'Seasons' };
 };
 
 /** Sorted, distinct season numbers as runs: `1–3`, and a gap named: `1–2, 4`. */
@@ -425,239 +420,51 @@ const seasonRuns = (seasons: number[]) => {
     return runs.join(', ');
 };
 
-/**
- * The added row (user, 2026-10-12, §1): the tick takes the Add slot and the X the Replace slot. While the grab is held or being
- * sent, Add shows the falling arrow and the X cancels at once; once the client has the torrent, Add is a green tick and the X
- * removes it from the download queue after a question, for administrators only.
- */
-interface AddedRow {
-    accepted: boolean;
-    x: 'cancel' | 'remove' | null;
-    /** A cancel or removal is under way, or the queue row is not read yet. */
-    xOff: boolean;
-    onX: () => void;
-    progress: DownloadProgress | null;
-    /** The download client the ring opens (administrators only, `ringLink`). */
-    link?: DownloadMarkLink | null;
-}
-
-// The figure shares its words and colours with the rows' meta lines (downloadProgress.scss, P4.FU1/P4.FU6); no bar (rows are
-// ring only, the disc takes the Add slot).
-const ProgressFigure: FC<{ progress: DownloadProgress }> = ({ progress }) =>
-    <span className={'dlf ' + progress.kind}
-        title={progress.tooltip} aria-live='off'>{progress.text}</span>;
-
-/**
- * How a row grabs (user decision 2, 2026-10-08). `first` is what Enter or a click on the row does: fill where the scope holds
- * nothing, add where it holds files; undefined sends no mode, as before packs. `choices` is true where the scope holds files:
- * the row then ends with Add, and with Replace where the search offers it (only while “Upgrade episodes and allow Replace” is on,
- * user 2026-10-09). `held` counts the files Replace would remove, every copy of each held episode for a pack (`coverage.heldFiles`)
- * and every file of the movie or the episode otherwise (`grab.heldFiles`), as the plugin counts its Replace targets; null when an
- * older plugin does not say (Astra re-review, P1 1). `episodes` is a pack's held episodes.
- */
-interface RowPlan {
-    first: GrabMode | undefined;
-    choices: boolean;
-    /** Replace follows Add; false while “Upgrade episodes and allow Replace” is off. */
-    replace: boolean;
-    held: number | null;
-    /** A pack row: Replace names how many episodes, not "this episode". */
-    pack: boolean;
-    episodes: number;
-    /** A movie's or an episode's Replace: the name of the files `held` counts, sent back so the plugin refuses a changed set. */
-    targets?: string;
-}
-
-const PLAIN_ROW: RowPlan = { first: undefined, choices: false, replace: false, held: 0, pack: false, episodes: 0 };
-
-/** A row action: upstream's round icon button, grey, red when it destroys, with the TV's focus ring (user rules, 2026-10-08). */
-const actionClass = (extra?: string, state: ActionState = 'idle') => classNames('rb focusable', extra, { ok: state === 'done', working: state === 'working', red: state === 'failed' });
-
-/** Where a row's Add or Replace is in a grab: the glyph works, ticks (stays) or shows a bang for three seconds. */
-type ActionState = 'idle' | 'working' | 'done' | 'failed';
-
-const ACTION_SUFFIXES = new Map<ActionState, string>([['done', ' — In the Download Queue'], ['failed', ' — Failed']]);
-
-const actionTitle = (base: string, state: ActionState) => base + (ACTION_SUFFIXES.get(state) ?? '');
-
-const actionIcon = (state: ActionState, normal: 'plus' | 'swap') => {
-    if (state === 'done') return 'tick';
-    if (state === 'failed') return 'bang';
-    return normal;
-};
-
-interface ReleaseRowProps {
-    candidate: ReleaseCandidate;
-    search: ReleaseSearch | undefined;
-    disabled: boolean;
-    plan: RowPlan;
-    onGrab: (candidate: ReleaseCandidate, mode: GrabMode | undefined, plan: RowPlan) => void;
-    actionState: (releaseId: string, mode: 'add' | 'replace') => ActionState;
-    /** Set on the row whose grab is held, being sent or in the client. */
-    added?: AddedRow | null;
+interface ReleaseRowProps extends ReleaseProps {
+    selected: boolean;
+    /** Another release holds the title now, or this one was just imported: it is read, not grabbed. */
+    dim: boolean;
     /** A late indexer's row, just slotted in: the arrival mark fades over two seconds (P4.FU24). */
-    arrived?: boolean;
-    names?: boolean;
-    /** The disk downloads land on: a release that does not fit says so. */
-    disk?: DiskSpace | null;
+    arrived: boolean;
+    added: boolean;
+    onPick: (releaseId: string) => void;
+    /** OK, or Enter: on to the pane's button. A click on a computer only picks, so a double click never downloads. */
+    onOpen: (byKey?: boolean) => void;
 }
 
-/** The added row's two slots: the decorative arrow or tick (no stop), then the X where there is one. */
-const AddedActions: FC<{ candidate: ReleaseCandidate; added: AddedRow }> = ({ candidate, added }) => {
-    const { x, onX } = added;
-    const press = useCallback((event: MouseEvent<HTMLButtonElement>) => {
-        event.stopPropagation();
-        onX();
-    }, [onX]);
-    // The Add slot stays the same button element, so the D-pad does not lose its place; it is no stop now (the X takes focus).
-    // While the torrent downloads it holds the download disc (P4.FU6); the green tick once the queue cannot be read.
-    const progress = added.accepted ? added.progress : null;
-    let state: ActionState = added.accepted ? 'done' : 'working';
-    if (progress) state = 'idle';
-    let title = added.accepted ? 'In the Download Queue' : 'Adding…';
-    if (progress) title = progress.tooltip;
-    return <span className='ract'>
-        <button type='button' className={actionClass(undefined, state).replace(' focusable', '')}
-            title={title} aria-hidden='true' tabIndex={-1} data-jfmod-release-add={candidate.releaseId}>
-            {progress ? <DownloadStateMark progress={progress} size='row' link={added.link} /> : <ReleaseGlyph name={state === 'done' ? 'tick' : 'plus'} />}
-        </button>
-        {x && <button type='button' className={actionClass('red')}
-            title={x === 'cancel' ? 'Cancel' : 'Remove from Queue'}
-            aria-label={x === 'cancel' ? 'Cancel adding ' + candidate.rawTitle : 'Remove ' + candidate.rawTitle + ' from the download queue'}
-            aria-disabled={added.xOff} data-jfmod-release-x={candidate.releaseId} onClick={press}>
-            <Icon name='x' />
-        </button>}
-    </span>;
-};
+const rowLabel = ({ candidate, coverage, best, inLibrary, short, state }: ReleaseRowProps) => [qualityText(candidate.parsed), best && 'best match',
+    coverage && (coverage.label ?? coverage.text), inLibrary && 'in library', candidate.heldQuality && !inLibrary && 'quality in library', state && 'added, ' + state,
+    short && 'not enough disk space', !candidate.eligible && 'rejected: ' + candidate.rejections.map(rejection => rejection.message).join(' ')]
+    .filter(Boolean).join(', ');
 
-/** Add, and Replace where the row offers it: each its own D-pad stop. A rejected row's actions ask first, so they say so. */
-const RowActions: FC<ReleaseRowProps & { rejected: boolean }> = ({ candidate, disabled, plan, onGrab, actionState, rejected, added }) => {
-    const off = disabled;
-    // Replace never takes a quality already held; Add does (user, 2026-10-29).
-    const replaceOff = disabled || !!candidate.heldQuality;
-    const add = useCallback((event: MouseEvent<HTMLButtonElement>) => {
-        event.stopPropagation();
-        onGrab(candidate, plan.choices ? 'add' : plan.first, plan);
-    }, [candidate, onGrab, plan]);
-    const replace = useCallback((event: MouseEvent<HTMLButtonElement>) => {
-        event.stopPropagation();
-        if (!replaceOff) onGrab(candidate, 'replace', plan);
-    }, [candidate, onGrab, plan, replaceOff]);
-    if (added) return <AddedActions candidate={candidate} added={added} />;
-    // The release just imported has no actions, but keeps their room so the columns do not drift.
-    if (candidate.inLibrary) return <span className='ract' />;
-    const addState = actionState(candidate.releaseId, 'add');
-    const replaceState = actionState(candidate.releaseId, 'replace');
-    const showReplace = plan.choices && plan.replace;
-    let addLabel = 'Add ' + candidate.rawTitle;
-    if (rejected) addLabel = 'Add the rejected release ' + candidate.rawTitle;
-    else if (plan.choices) addLabel += ' beside the files held';
-    return <span className={'ract'}>
-        <button type='button' className={actionClass(undefined, addState)} title={actionTitle('Add', addState)}
-            aria-label={addLabel}
-            aria-disabled={off} data-jfmod-release-add={candidate.releaseId} onClick={add}>
-            <ReleaseGlyph name={actionIcon(addState, 'plus')} />
-        </button>
-        {showReplace ? <button type='button' className={actionClass('red', replaceState)}
-            title={actionTitle(replaceLabel(plan), replaceState)}
-            aria-label={'Replace the files held with ' + (rejected ? 'the rejected release ' : '') + candidate.rawTitle} aria-disabled={replaceOff}
-            data-jfmod-release-replace={candidate.releaseId} onClick={replace}>
-            <ReleaseGlyph name={actionIcon(replaceState, 'swap')} />
-        </button> : null}
-    </span>;
-};
+const PRESS_KEYS = new Set(['Enter', ' ']);
 
-const addedLabel = (added: AddedRow | null | undefined) => {
-    if (!added) return '';
-    return ', added' + (added.progress ? ', ' + added.progress.tooltip : '');
-};
-
-const rowLabel = (candidate: ReleaseCandidate, added?: AddedRow | null) => qualityText(candidate.parsed)
-    + (candidate.inLibrary ? ', in library' : '') + (candidate.heldQuality && !candidate.inLibrary ? ', quality in library' : '') + addedLabel(added)
-    + (candidate.eligible ? '' : ', rejected: ' + candidate.rejections.map(rejection => rejection.message).join(' '));
-
-/** Why a release cannot be downloaded now: `Not enough disk space · needs 71.9 GB, 14.9 GB free`; null while it fits or is added. */
-const shortText = (candidate: ReleaseCandidate, added: AddedRow | null | undefined, disk: DiskSpace | null | undefined) => {
-    if (added || candidate.inLibrary || !doesNotFit(candidate.size, disk)) return null;
-    return `Not enough disk space · needs ${formatDisk(candidate.size ?? 0)}, ${formatDisk(spaceLeft(disk))} free`;
-};
-
-/**
- * One eligible release: the row is a button that grabs with the first action; where the scope holds files, Add and Replace
- * follow it as sibling icon buttons, each its own D-pad stop (no nested buttons). A quality already in the library is added
- * like any other (another file of that quality, user 2026-10-29); only its Replace is off, as the server answers 409
- * `held_quality`. The release just imported stays focusable for reading, but cannot be grabbed again.
- */
-const ReleaseRow: FC<ReleaseRowProps & { rejected?: boolean }> = props => {
-    const { candidate, search, disabled, plan, onGrab, added, arrived, rejected, names, disk } = props;
-    const short = shortText(candidate, added, disk);
-    const row = useRef<HTMLDivElement>(null);
-    const move = useCallback((direction: string) => {
-        if (!layoutManager.tv || !row.current || !['left', 'right'].includes(direction)) return false;
-        const stops = [row.current, ...focusManager.getFocusableElements(row.current)];
-        const index = stops.indexOf(document.activeElement as HTMLElement);
-        const next = Math.max(0, Math.min(stops.length - 1, index + (direction === 'right' ? 1 : -1)));
-        focusManager.focus(stops[next]);
-        return true;
-    }, []);
-    useEffect(() => {
-        const host = row.current;
-        if (!host) return;
-        const command = (event: Event) => {
-            if (!event.defaultPrevented && move((event as CustomEvent<{ command: string }>).detail.command)) {
-                event.preventDefault();
-                event.stopPropagation();
-            }
-        };
-        inputManager.on(host, command);
-        return () => inputManager.off(host, command);
-    }, [move]);
-    const off = !added && (disabled || !!candidate.inLibrary);
-    const activate = () => {
-        if (!off && !rejected) onGrab(candidate, plan.first, plan);
-    };
-    return <div ref={row} className={classNames('rel focusable', { dim: off, new: arrived, nofit: short })} role='button' tabIndex={0} data-ds-added={added ? '' : undefined} data-ds-release-title={candidate.rawTitle}
-        aria-disabled={off || rejected} aria-label={rowLabel(candidate, added) + (short ? ', not enough disk space' : '')} data-jfmod-release-row={candidate.releaseId}
-        onClick={activate} onKeyDown={event => {
-            const direction = { ArrowLeft: 'left', ArrowRight: 'right' }[getKeyName(event.nativeEvent)];
-            if (direction && move(direction)) {
-                event.preventDefault();
-                event.stopPropagation();
-            }
-            if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
-                event.preventDefault();
-                activate();
-            }
-        }} onFocus={event => event.currentTarget.classList.add('foc')} onBlur={event => {
-            if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.classList.remove('foc');
+/** One release (ip.58): focus or a click picks it, and the pane says the rest. */
+const ReleaseRowView: FC<ReleaseRowProps> = props => {
+    const { candidate, selected, dim, arrived, added, onPick, onOpen, ...shown } = props;
+    const id = candidate.releaseId;
+    return <div className={classNames('rel focusable', { sel: selected, dim, new: arrived, rej: !candidate.eligible })} role='button' tabIndex={selected ? 0 : -1}
+        aria-pressed={selected} aria-label={rowLabel(props)} data-ds-added={added ? '' : undefined} data-ds-release-title={candidate.rawTitle}
+        data-jfmod-release-row={id} onFocus={() => onPick(id)} onClick={() => {
+            onPick(id);
+            if (layoutManager.tv) onOpen();
+        }} onKeyDown={event => {
+            if (!PRESS_KEYS.has(event.key)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            onOpen(true);
         }}>
-        <Release candidate={candidate} coverage={coverageText(candidate, search)} names={names}
-            actions={<RowActions {...props} rejected={!!rejected} />}
-            progress={added?.progress ? <ProgressFigure progress={added.progress} /> : undefined}>
-            {short && <div className='jfmod-nofit'>{short}</div>}
-            {rejected && <div className='rreason'>{candidate.rejections.map(rejection => rejection.message).join(' ')}</div>}
-        </Release>
+        <Release candidate={candidate} {...shown} />
     </div>;
 };
-const RejectedRow: FC<ReleaseRowProps> = props => <ReleaseRow {...props} rejected />;
-
-/**
- * Replace's name on its button and its question: how many files go, as the plugin counts them. A pack from an older plugin, which
- * does not count files, names its episodes instead; anything else without a count no number.
- */
-const replaceLabel = (plan: RowPlan) => {
-    if (plan.held === null) {
-        if (plan.pack) return plan.episodes > 1 ? `Replace ${plan.episodes} Episodes` : 'Replace Episode';
-        return 'Replace';
-    }
-    return plan.held > 1 ? `Replace ${plan.held} Files` : 'Replace File';
-};
+/** Memoised, so picking another draws two rows, not the list. */
+const ReleaseRow = memo(ReleaseRowView);
 
 /**
  * A pack's Replace removes every copy its held episodes have, so its question says so, with the count of files where the plugin
  * sends one, not of episodes (Astra re-review, P1 1).
  */
-const packReplaceText = (plan: RowPlan) => {
+const packReplaceText = (plan: GrabPlan) => {
     const one = plan.episodes === 1;
     const episodes = one ? 'one episode' : `${plan.episodes} episodes`;
     const hold = one ? 'it holds' : 'they hold';
@@ -668,7 +475,7 @@ const packReplaceText = (plan: RowPlan) => {
 };
 
 /** Replace's confirmation (user decision 2): what goes, and that nothing goes before the new files are in the library. */
-const replaceText = (plan: RowPlan, mediaType: 'movie' | 'series') => {
+const replaceText = (plan: GrabPlan, mediaType: 'movie' | 'series') => {
     if (plan.pack) return packReplaceText(plan);
     const target = mediaType === 'movie' ? 'this movie' : 'this episode';
     if (plan.held === null) return `Replace the files of ${target}? They are removed once the new one is in the library.`;
@@ -677,7 +484,7 @@ const replaceText = (plan: RowPlan, mediaType: 'movie' | 'series') => {
 };
 
 /** The question before a grab that needs one: Replace, or any action on a rejected release, which names why it was rejected. */
-const confirmationFor = (candidate: ReleaseCandidate, mode: GrabMode | undefined, plan: RowPlan, mediaType: 'movie' | 'series') => {
+const confirmationFor = (candidate: ReleaseCandidate, mode: GrabMode | undefined, plan: GrabPlan, mediaType: 'movie' | 'series') => {
     const replacing = mode === 'replace';
     const why = candidate.eligible ? '' : 'The profile rejected this release: ' + escapeHtml(candidate.rejections.map(rejection => rejection.message).join(' ')) + ' ';
     if (!candidate.eligible) {
@@ -694,13 +501,13 @@ const confirmationFor = (candidate: ReleaseCandidate, mode: GrabMode | undefined
 };
 
 /**
- * The block under the grabbed row: what is happening and the file name. It has no Cancel of its own; the row's X cancels
- * (2026-10-12). A grab found again on reopening shows none once the client has it: the tick carries that.
+ * What the grab does, over the pane's buttons, or at the top of the list while its release is not in it (then with the release's
+ * name). A grab found again on reopening says nothing once the client has it: its download does.
  */
-const GrabStatus: FC<{ operation: GrabOperation; now: number; adopted: boolean }> =
-    ({ operation, now, adopted }) => {
-        // A cancelled grab leaves nothing behind: the block goes and every action is idle again.
-        if (operation.state === 'cancelled' || (adopted && operation.state === 'accepted')) return null;
+const GrabStatus: FC<{ operation: GrabOperation; now: number; adopted: boolean; added?: AddedRelease | null }> =
+    ({ operation, now, adopted, added }) => {
+        // A cancelled grab leaves nothing behind.
+        if (operation.state === 'cancelled') return null;
         const seconds = Math.max(0, Math.ceil((Date.parse(operation.holdUntil) - now) / 1000));
         const accepted = operation.state === 'accepted';
         const refused = !accepted && isFinal(operation);
@@ -712,16 +519,20 @@ const GrabStatus: FC<{ operation: GrabOperation; now: number; adopted: boolean }
         let acceptedText = 'The download client accepted the torrent.';
         if (replacing) acceptedText = `In the download queue. ${fileWord} ${files.endsWith('s') ? 'are' : 'is'} removed once this one is in the library.`;
         else if (operation.mode === 'add') acceptedText = `In the download queue. ${fileWord} ${files.endsWith('s') ? 'stay' : 'stays'}.`;
-        return <div className={classNames('grab', { ok: accepted, bad: refused })}
-            role='status' aria-live='polite'><div className='s'>
-                {operation.state === 'pending' && <span>{replacing && `Replacing ${files}. `}Sending to the download client in {seconds} s.</span>}
-                {operation.state === 'submitting' && <span>{replacing && `Replacing ${files}. `}Sending to the download client…</span>}
-                {accepted && <span>{acceptedText}</span>}
-                {accepted && operation.openUrl && <a className='flat focusable' href={operation.openUrl}
-                    target='_blank' rel='noopener noreferrer'>Open in Client</a>}
-                {!accepted && isFinal(operation) && <span>{operation.message}{replacing && ` ${fileWord} ${files.endsWith('s') ? 'stay' : 'stays'}.`}</span>}
-                {/* The file name is the diagnostic when a grab goes wrong, so the block carries it (UX §9). */}
-            </div><div className='rname'>{operation.releaseTitle}</div>
+        const progress = accepted ? added?.progress : null;
+        const quiet = adopted && accepted;
+        if (quiet && !progress) return null;
+        return <div className={classNames('grab', { ok: accepted, bad: refused })} role='status' aria-live='polite'>
+            {progress && <div className='gdown'><DownloadStateMark progress={progress} size='row' link={added?.link} />
+                <span className={'dlf ' + progress.kind} title={progress.tooltip} aria-live='off'>{progress.text}</span></div>}
+            {operation.state === 'pending' && <span>{replacing && `Replacing ${files}. `}Sending to the download client in {seconds} s.</span>}
+            {operation.state === 'submitting' && <span>{replacing && `Replacing ${files}. `}Sending to the download client…</span>}
+            {accepted && !quiet && <span>{acceptedText}</span>}
+            {accepted && !quiet && operation.openUrl && <a className='lnk focusable' href={operation.openUrl}
+                target='_blank' rel='noopener noreferrer'>Open in Client</a>}
+            {refused && <span>{operation.message}{replacing && ` ${fileWord} ${files.endsWith('s') ? 'stay' : 'stays'}.`}</span>}
+            {/* The file name is the diagnostic when a grab goes wrong, so the block carries it (UX §9). */}
+            {(refused || added === undefined) && <div className='rname'>{operation.releaseTitle}</div>}
         </div>;
     };
 
@@ -917,6 +728,11 @@ const episodeCode = (episode: Pick<ReleasePickerEpisode, 'seasonNumber' | 'episo
     'S' + (episode.seasonNumber < 10 ? '0' : '') + episode.seasonNumber + 'E' + (episode.episodeNumber < 10 ? '0' : '')
     + episode.episodeNumber;
 
+interface ScopeOption extends EmbySelectOption {
+    /** What the closed field says: the episode's code, its title being in the head. */
+    short?: string;
+}
+
 interface ScopeOptions {
     episodes: ReleasePickerEpisode[];
     packs: boolean;
@@ -935,11 +751,11 @@ const LOADING_VALUE = 'loading';
  * page: that season and All Seasons (user, 2026-10-12). On a series page: All Seasons and each season with aired episodes
  * other than specials, and no single episodes (user, 2026-10-12). Without packs it is the episode list it always was.
  */
-const scopeOptions = ({ episodes, packs, pageEpisode, pageSeason, loading }: ScopeOptions): { label: string; options: EmbySelectOption[] } => {
+const scopeOptions = ({ episodes, packs, pageEpisode, pageSeason, loading }: ScopeOptions): { label: string; options: ScopeOption[] } => {
     const loadingOption = loading ? [{ value: LOADING_VALUE, label: LOADING_SEASONS, disabled: true }] : [];
     if (!packs) {
         return { label: 'Episode', options: [{ value: '', label: 'Choose an episode' }, ...loadingOption,
-            ...episodes.map(episode => ({ value: episode.id, label: episode.label }))] };
+            ...episodes.map(episode => ({ value: episode.id, label: episode.label, short: episodeCode(episode) }))] };
     }
     if (pageSeason !== undefined) {
         return { label: 'Search For', options: [
@@ -949,7 +765,7 @@ const scopeOptions = ({ episodes, packs, pageEpisode, pageSeason, loading }: Sco
     }
     if (pageEpisode) {
         return { label: 'Search For', options: [
-            { value: pageEpisode.id, label: 'Episode: ' + episodeCode(pageEpisode) + ' · ' + pageEpisode.title },
+            { value: pageEpisode.id, label: 'Episode: ' + episodeCode(pageEpisode) + ' · ' + pageEpisode.title, short: episodeCode(pageEpisode) },
             ...(pageEpisode.seasonNumber > 0 ?
                 [{ value: SEASON_PREFIX + pageEpisode.seasonNumber, label: 'Season ' + pageEpisode.seasonNumber }] : []),
             { value: SERIES_VALUE, label: 'All Seasons' }
@@ -969,18 +785,14 @@ const scopeOptions = ({ episodes, packs, pageEpisode, pageSeason, loading }: Sco
  * The scope chosen, or where the switch starts with nothing chosen: opened from a series page (its header or its card), on All
  * Seasons once it offers it (user, 2026-10-24); a season page starts on its season and an episode page on its episode, as given.
  */
-const choiceOrStart = (choice: string, options: EmbySelectOption[],
+const choiceOrStart = (choice: string, options: ScopeOption[],
     opener: Pick<ReleasePickerProps, 'mediaType' | 'episodePage' | 'seasonPage' | 'initialEpisodeId'>) => {
     if (choice) return choice;
     const seriesPage = opener.mediaType === 'series' && !opener.episodePage && opener.seasonPage === undefined && !opener.initialEpisodeId;
     return seriesPage && options.some(option => option.value === SERIES_VALUE) ? SERIES_VALUE : '';
 };
 
-/**
- * The picker's Quality Profile choice (P4.FU19): an MUI select whose open menu names each profile over its summary, drawn as the
- * scope switch beside it is (a small label over the value on a hairline). Its trigger keeps the id the runners find it by and is a
- * TV focus stop; the menu sits above upstream's dialog layer.
- */
+/** The picker's Quality Profile choice (P4.FU19), whose open list names each profile over its summary. */
 const ProfileSelect: FC<{ value: string; options: DetailOption[]; onChange: (value: string) => void }> = ({ value, options, onChange }) =>
     <Select id='jfmod-releaseProfile' label='Quality Profile' value={value} options={options} onChange={onChange} />;
 
@@ -994,12 +806,12 @@ const replaceOffered = (search: ReleaseSearch) => !search.grab.modes || search.g
  * before with no mode.
  */
 const rowPlanFor = (candidate: ReleaseCandidate, search: ReleaseSearch, packs: boolean, addVersion: boolean,
-    mediaType: 'movie' | 'series'): RowPlan => {
-    if (!packs) return PLAIN_ROW;
+    mediaType: 'movie' | 'series'): GrabPlan => {
+    if (!packs) return PLAIN_PLAN;
     const scope = search.target.scope;
     const replace = replaceOffered(search);
     if (scope === 'season' || scope === 'series') {
-        if (!candidate.coverage) return PLAIN_ROW;
+        if (!candidate.coverage) return PLAIN_PLAN;
         const held = candidate.coverage.held;
         if (held > 0) return { first: 'add', choices: true, replace, held: candidate.coverage.heldFiles ?? null, pack: true, episodes: held };
         return { first: 'fill', choices: false, replace: false, held: 0, pack: true, episodes: 0 };
@@ -1014,7 +826,7 @@ const rowPlanFor = (candidate: ReleaseCandidate, search: ReleaseSearch, packs: b
     if (addVersion && mediaType === 'movie' && search.grab.modes?.includes('replace')) {
         return { first: 'add', choices: true, replace: true, ...files };
     }
-    return PLAIN_ROW;
+    return PLAIN_PLAN;
 };
 
 /**
@@ -1223,35 +1035,6 @@ const addedRowId = (operation: GrabOperation, pressedId: string | null, candidat
 const blockRowOf = (addedId: string | null, pressedId: string | null, operation: GrabOperation | null, candidates: ReleaseCandidate[]) =>
     addedId ?? pressedId ?? (operation ? addedRowId(operation, null, candidates) : null);
 
-/**
- * Pressing Add hands focus to the X, since the Add slot is no stop while added; when the added row goes back to Add (or reads as
- * in the library) with nothing focused, its row takes focus, so the D-pad never falls to the top of the page.
- */
-const useAddedFocus = (container: RefObject<HTMLDivElement | null>, addedId: string | null, added: AddedRow | null) => {
-    let phase: string | null = null;
-    if (added) phase = addedId + (added.accepted ? ':accepted' : ':held') + (added.x ?? '');
-    const lastAdded = useRef<string | null>(null);
-    useEffect(() => {
-        const root = container.current;
-        const previous = lastAdded.current;
-        lastAdded.current = addedId;
-        if (!root) return;
-        const active = document.activeElement;
-        const lost = !active || active === document.body;
-        const rowOf = (id: string) => root.querySelector<HTMLElement>('[data-jfmod-release-row="' + id + '"]');
-        if (addedId) {
-            // Lost at once too: the Add button that had focus goes when the row turns into its added actions.
-            if (active?.getAttribute('data-jfmod-release-add') === addedId || lost) {
-                const target = root.querySelector<HTMLElement>('[data-jfmod-release-x="' + addedId + '"]') ?? rowOf(addedId);
-                if (target) focusManager.focus(target);
-            }
-            return;
-        }
-        const row = previous && lost ? rowOf(previous) : null;
-        if (row) focusManager.focus(row);
-    }, [phase, addedId, container]);
-};
-
 interface AddedViewInput {
     accepted: boolean;
     isAdmin: boolean;
@@ -1262,8 +1045,8 @@ interface AddedViewInput {
     remove: () => void;
 }
 
-/** The added row's slots and download: X cancels during the hold, removes (administrators) once the client has it. */
-const addedView = ({ accepted, isAdmin, queue, removing, cancelling, cancel, remove }: AddedViewInput): AddedRow => {
+/** The added release's button and download: X cancels during the hold, removes (administrators) once the client has it. */
+const addedView = ({ accepted, isAdmin, queue, removing, cancelling, cancel, remove }: AddedViewInput): AddedRelease => {
     if (!accepted) return { accepted, x: 'cancel', xOff: cancelling, onX: cancel, progress: null };
     const progress = queue?.denied ? null : downloadProgress(queue?.row ?? null, queue?.last ?? null);
     return {
@@ -1282,17 +1065,16 @@ interface AddedRowInput {
     data: ReleaseSearch | undefined;
     grab: Grab;
     onChanged?: () => void;
-    container: RefObject<HTMLDivElement | null>;
     /** The one-at-a-time guard the dialog's confirmations share. */
     confirming: { current: boolean };
 }
 
 /**
- * The added row (2026-10-12, §1 and §1b): which row the followed grab is about, its tick and X, its download, and what follows
+ * The added row (2026-10-12, §1 and §1b): which row the followed grab is about, its Cancel or Remove, its download, and what follows
  * when it is cancelled, removed from the queue or imported (the other rows are free again; an imported row reads as in the
  * library). The search's active operation is followed again when the picker reopens.
  */
-const useAddedRow = ({ api, entryId, data, grab, onChanged, container, confirming }: AddedRowInput) => {
+const useAddedRow = ({ api, entryId, data, grab, onChanged, confirming }: AddedRowInput) => {
     const { operation, adopt, clear, cancel, cancelling } = grab;
     const isAdmin = !!useApi().user?.Policy?.IsAdministrator;
     const activeId = data?.grab.activeOperationId ?? null;
@@ -1345,14 +1127,12 @@ const useAddedRow = ({ api, entryId, data, grab, onChanged, container, confirmin
 
     const added = live && addedId ? addedView({ accepted, isAdmin, queue, removing, cancelling, cancel, remove: removeFromQueue }) : null;
 
-    useAddedFocus(container, addedId, added);
-
     // The search answered "this title already has an active grab" for a grab that has since ended here, or for the one this picker
     // follows (grabbed from a running search's rows, P4.FU24; while it is live the rows are held by it anyway): free again. One it
     // follows with no row in this list (another profile, no longer listed) keeps the reason, so every Add being off is explained.
     const freed = !!data && !data.grab.available && data.grab.reason === 'grab_active' && !!activeId
         && (released.includes(activeId) || (activeId === operation?.id && !!addedId));
-    const view = freed && data ? { ...data, grab: { ...data.grab, available: true, reason: null } } : data;
+    const view = useMemo(() => (freed && data ? { ...data, grab: { ...data.grab, available: true, reason: null } } : data), [data, freed]);
     return { added, addedId, imported, removeError, view };
 };
 
@@ -1415,9 +1195,9 @@ const scrollerOf = (element: Element): HTMLElement | null => {
  * Keeps the row under the pointer, else the focused one (the TV's), where it is on screen when rows arrive above it (P4.FU24):
  * its place is read while the new list renders, before the page changes, and the list is scrolled by however far it moved. The
  * pointer counts once it has moved over the list since this search's rows showed, so a pointer left where the picker was opened
- * does not scroll the best rows away.
+ * does not scroll the best rows away; nor does the focus the picker itself placed (`chosen` is false until the person does something).
  */
-const useKeepPlace = (container: RefObject<HTMLDivElement | null>, searchId: string, count: number) => {
+const useKeepPlace = (container: RefObject<HTMLDivElement | null>, searchId: string, count: number, chosen: RefObject<boolean>) => {
     const key = searchId + ':' + count;
     const committed = useRef(key);
     const anchor = useRef<{ element: Element; top: number } | null>(null);
@@ -1435,7 +1215,7 @@ const useKeepPlace = (container: RefObject<HTMLDivElement | null>, searchId: str
     const root = container.current;
     if (key !== committed.current && root) {
         // The Rejected toggle too: with only rejected rows so far it holds the TV's focus, and eligible rows arrive above it.
-        const focused = document.activeElement?.closest('.rel, .rejt');
+        const focused = chosen.current ? document.activeElement?.closest('.rel, .rejt') : null;
         const hovered = pointed.current ? root.querySelector('.rel:hover, .rejt:hover') : null;
         const item = hovered ?? (focused && root.contains(focused) ? focused : null);
         anchor.current = item ? { element: item, top: item.getBoundingClientRect().top } : null;
@@ -1681,18 +1461,314 @@ const useSourcesView = (input: SourcesViewInput) => {
     };
 };
 
-/**
- * The release picker (UX §9, PHASE4 A7): parsed summary plus the raw title, descending scores, a collapsed
- * rejected group with reasons, and one Enter to grab. The server holds a grab before sending it, so a focusable
- * Cancel follows the grabbed row during the hold (user decision 2). Rows only change on a deliberate search:
- * a new scope or profile. Nothing refetches underneath a focused row.
- */
-const SearchScopeField: FC<{ series: boolean; title?: string; label: string; value: string; options: EmbySelectOption[]; choose: (value: string) => void }> = props =>
+const SearchScopeField: FC<{ series: boolean; label: string; value: string; options: ScopeOption[]; choose: (value: string) => void }> = props =>
     // A movie has nothing to choose and its name is in the head, so it draws no Search For (the user, 2026-11-07).
     props.series ? <Select key={props.label} id='jfmod-releaseEpisode' label='Search For' value={props.value} options={props.options} onChange={props.choose} /> : null;
 
+type Direction = 'up' | 'down' | 'left' | 'right';
+const DIRECTIONS: Record<string, Direction | undefined> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+const isDirection = (name: string): name is Direction => Object.values(DIRECTIONS).includes(name as Direction);
+
+const goTo = (target: HTMLElement | null | undefined) => {
+    if (!target) return false;
+    focusManager.focus(target);
+    // On the TV upstream's scroll manager follows the focus.
+    if (!layoutManager.tv) target.scrollIntoView({ block: 'nearest' });
+    return true;
+};
+
+const listTarget = (root: HTMLElement) => root.querySelector<HTMLElement>('.rel.sel') ?? root.querySelector<HTMLElement>('.rel, .rejt');
+/** The pane's button to press: the first that is not refused, so Free Up Space for a release that does not fit. */
+const buttonTarget = (root: HTMLElement) => root.querySelector<HTMLElement>('.pacts .btn:not([aria-disabled="true"])');
+/** The fields, the tools and Close, one line. */
+const headStops = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>('.ptools .focusable, .pclose'));
+
+/** From a release: Up and Down to the next one, over the first to the fields; Right to the pane's button. */
+const moveFromRow = (root: HTMLElement, row: HTMLElement, direction: Direction) => {
+    if (direction === 'left') return;
+    if (direction === 'right') {
+        goTo(buttonTarget(root));
+        return;
+    }
+    const rows = Array.from(root.querySelectorAll<HTMLElement>('.rel, .rejt'));
+    const next = rows.indexOf(row) + (direction === 'down' ? 1 : -1);
+    goTo(next < 0 ? headStops(root)[0] : rows[next]);
+};
+
+/** Along the fields and tools; Down to the release picked, from Close to the buttons under it. */
+const moveInHead = (root: HTMLElement, active: HTMLElement, direction: Direction) => {
+    const stops = headStops(root);
+    if (direction === 'left' || direction === 'right') {
+        goTo(stops[stops.indexOf(active) + (direction === 'right' ? 1 : -1)]);
+    } else if (direction === 'down') {
+        goTo(active.matches('.ppane .pclose') ? buttonTarget(root) : listTarget(root) ?? buttonTarget(root));
+    }
+};
+
+/** In the pane, line by line; Left from a line's first button back to the release picked, Up from the first line to Close. */
+const moveInPane = (root: HTMLElement, active: HTMLElement, direction: Direction) => {
+    const middle = (element: HTMLElement) => {
+        const { top, height } = element.getBoundingClientRect();
+        return Math.round(top + height / 2);
+    };
+    const stops = Array.from(root.querySelectorAll<HTMLElement>('.ppane .focusable:not(.pclose)'))
+        .filter(element => element === active || element.getAttribute('aria-disabled') !== 'true');
+    const line = stops.filter(element => middle(element) === middle(active));
+    if (direction === 'left' || direction === 'right') {
+        const next = line[line.indexOf(active) + (direction === 'right' ? 1 : -1)];
+        goTo(next ?? (direction === 'left' ? listTarget(root) : null));
+    } else if (direction === 'down') {
+        goTo(stops[stops.indexOf(line[line.length - 1]) + 1]);
+    } else {
+        goTo(stops[stops.indexOf(line[0]) - 1] ?? root.querySelector<HTMLElement>('.pclose'));
+    }
+};
+
+/**
+ * The window's arrows, on the TV and on a computer's keyboard (upstream moves by place alone, and only on the TV): Up and Down go
+ * from release to release, Right and OK to the pane's button, Left from it back to the release picked, and Down from the fields to it
+ * too, so passing through never picks another.
+ */
+const usePickerKeys = (container: RefObject<HTMLDivElement | null>, chosen: { current: boolean }) => {
+    // OK still held from the row it was pressed on must not press the button it went to.
+    const held = useRef(false);
+    const open = useCallback((byKey?: boolean) => {
+        held.current = !!byKey;
+        if (container.current) goTo(buttonTarget(container.current));
+    }, [container]);
+    const move = useCallback((direction: Direction) => {
+        const root = container.current;
+        const active = document.activeElement as HTMLElement | null;
+        // A list over the window (a field's, Sources') is outside it and moves by itself.
+        if (!root || !active || !root.contains(active)) return false;
+        const row = active.closest<HTMLElement>('.rel, .rejt');
+        if (row) moveFromRow(root, row, direction);
+        else if (active.closest('.ptools, .pclose')) moveInHead(root, active, direction);
+        else if (active.closest('.ppane')) moveInPane(root, active, direction);
+        else return false;
+        return true;
+    }, [container]);
+    useEffect(() => {
+        const root = container.current;
+        if (!root) return;
+        const command = (event: Event) => {
+            const name = (event as CustomEvent<{ command: string }>).detail.command;
+            if (!event.defaultPrevented && isDirection(name) && move(name)) event.preventDefault();
+        };
+        inputManager.on(root, command);
+        return () => inputManager.off(root, command);
+    }, [container, move]);
+    return { open, keys: {
+        onKeyDownCapture: (event: React.KeyboardEvent) => {
+            chosen.current = true;
+            if (held.current && PRESS_KEYS.has(event.key)) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+        },
+        onKeyUpCapture: () => {
+            held.current = false;
+        },
+        onPointerDownCapture: () => {
+            chosen.current = true;
+        },
+        onKeyDown: (event: React.KeyboardEvent) => {
+            const direction = DIRECTIONS[getKeyName(event.nativeEvent)];
+            if (!direction || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || !move(direction)) return;
+            event.preventDefault();
+            event.stopPropagation();
+        }
+    } };
+};
+
+/**
+ * The release picked: the person's while it is in the list, else the one a grab is about, else the best. `hold` keeps the one shown,
+ * once the pointer or the focus is at its buttons.
+ */
+const usePick = (rows: ReleaseCandidate[], best: ReleaseCandidate | undefined, addedId: string | null, generation: string | null, chosen: { current: boolean }) => {
+    const [pickedByUser, setPickedByUser] = useState<string | null>(null);
+    useEffect(() => setPickedByUser(null), [generation]);
+    const pick = useCallback((releaseId: string) => {
+        if (chosen.current) setPickedByUser(releaseId);
+    }, [chosen]);
+    const rowOf = (id: string | null) => rows.find(candidate => candidate.releaseId === id);
+    const picked = rowOf(pickedByUser) ?? rowOf(addedId) ?? best ?? null;
+    const pickedId = picked?.releaseId ?? null;
+    const hold = useCallback(() => {
+        if (pickedId) setPickedByUser(pickedId);
+    }, [pickedId]);
+    return { picked, pickedId, pick, hold };
+};
+
+/**
+ * The focus starts on the picked release and, on the TV, goes with it until the person does something: a control chosen while the
+ * indexers load keeps it (TVR7). A computer's is placed once, for its arrows; after a click it draws no ring.
+ */
+const useFirstFocus = (container: RefObject<HTMLDivElement | null>, resultKey: string | null, pickedId: string | null, chosen: { current: boolean }) => {
+    const device = useContext(DesignContext);
+    const follow = layoutManager.tv ? pickedId : null;
+    useEffect(() => {
+        if (!resultKey || device === 'phone') return;
+        window.requestAnimationFrame(() => {
+            const root = container.current;
+            if (!root || chosen.current) return;
+            const target = listTarget(root) ?? root.querySelector<HTMLElement>('.ptools .focusable');
+            if (target) focusManager.focus(target);
+        });
+    }, [resultKey, follow, device, container, chosen]);
+};
+
+interface GrabView {
+    grab: Grab;
+    added: AddedRelease | null;
+    addedId: string | null;
+    /** The release the followed grab is about. */
+    blockRowId: string | null;
+}
+
+/** What a row says of its grab, and whether that is a failure. */
+const rowState = (id: string, { grab, added, addedId, blockRowId }: GrabView): [string | null, boolean] => {
+    if (added && id === addedId) return added.accepted ? [added.progress?.text ?? 'In the queue', added.progress?.kind === 'failed'] : ['Adding…', false];
+    const pressed = id === grab.releaseId;
+    if (pressed && grab.starting) return ['Adding…', false];
+    const refused = isFinal(grab.operation) && !['cancelled', 'accepted'].includes(grab.operation?.state ?? '');
+    return (id === blockRowId && refused) || (pressed && grab.error) ? ['Failed', true] : [null, false];
+};
+
+/** What the pane says over its buttons: this release's grab, why it failed, or that another one holds the title. */
+const PaneStatus: FC<{ id: string | null; errors: string; view: GrabView }> = ({ id, errors, view: { grab, added, addedId, blockRowId } }) => {
+    if (errors) return <div className='grab bad' role='status'>{errors}</div>;
+    if (grab.operation && id && blockRowId === id) {
+        return <GrabStatus operation={grab.operation} now={grab.now} adopted={grab.adopted} added={id === addedId ? added : null} />;
+    }
+    if (!added) return null;
+    return <div className='grab'>{added.accepted ? 'Another release is in the download queue.' : 'Another release is being added.'}</div>;
+};
+
+/** The pick's own errors, which its pane says, and the rest, which the status line does. */
+const grabErrors = (pickedId: string | null, { grab, addedId }: GrabView, removeError: string) => {
+    const errors = [pickedId === grab.releaseId && grab.error, pickedId === addedId && removeError].filter(Boolean).join(' · ');
+    return { errors, notes: [grab.error, removeError].filter(error => error && !errors.includes(error)).join(' · ') };
+};
+
+/** Whether the buttons keep a line for Replace: some release offers it, or a pack may, once one that holds the episodes on disk is here. */
+const keepsReplaceLine = (search: ReleaseSearch | undefined, plans: Map<string, GrabPlan>, packs: boolean) =>
+    Array.from(plans.values()).some(plan => plan.choices && plan.replace)
+    || (!!search && packs && replaceOffered(search) && !!search.target.covered?.some(episode => episode.held));
+
+interface PickerHeadProps extends Pick<ReleasePickerProps, 'title' | 'intent' | 'names' | 'onNames' | 'client'> {
+    episodeTitle?: string;
+    stacked: boolean;
+    closeButton: ReactNode;
+    sources: ReactNode;
+    /** The two fields. */
+    children: ReactNode;
+}
+
+/** The download client's page: under the list, or its glyph alone among the tools on the phone and the tablet, which have no room for its name. */
+const ClientLink: FC<Pick<ReleasePickerProps, 'client'> & { tool?: boolean }> = ({ client, tool }) => {
+    const device = useContext(DesignContext);
+    if (!client || device === 'tv') return null;
+    const link = <a className='ptool focusable' href={client.openUrl} target='_blank' rel='noopener noreferrer' aria-label={'Open ' + client.name} title={tool ? 'Open ' + client.name : undefined}>
+        <span className='ico'><ReleaseGlyph name='client' /></span>{!tool && 'Open ' + client.name}</a>;
+    return tool ? link : <div className='pclient'>{link}</div>;
+};
+
+/** The title with the episode's own, or what the window is for (its name says that on every layout), then the fields and the tools. */
+const PickerHead: FC<PickerHeadProps> = ({ title, intent, episodeTitle, names, onNames, client, stacked, closeButton, sources, children }) => <>
+    <div className='phead'>
+        <div className='pname'><h3 title={title}>{title}</h3><span title={episodeTitle}>{episodeTitle ?? (intent === 'addVersion' ? 'Get Another Quality' : 'Get a Release')}</span></div>
+        {stacked && closeButton}
+    </div>
+    <div className='ptools'>
+        <div className='pmchoices'>{children}</div>
+        <div className='ptoolset'>
+            {sources}
+            <button type='button' className={classNames('ptool focusable', { on: names })} aria-pressed={names} onClick={onNames}>
+                <span className='ico'><ReleaseGlyph name='names' /></span>Show Names</button>
+            {stacked && <ClientLink client={client} tool />}
+        </div>
+    </div>
+</>;
+
+/** The release just imported reads as in the library and cannot be grabbed again. */
+const asImported = (candidate: ReleaseCandidate | null, imported: string[]) =>
+    (candidate && imported.includes(candidate.releaseId) ? { ...candidate, heldQuality: true, inLibrary: true } : candidate);
+
+interface PickerListProps {
+    eligible: ReleaseCandidate[];
+    rejected: ReleaseCandidate[];
+    rejectedOpen: boolean;
+    onRejected: () => void;
+    view: GrabView;
+    coverages: Map<string, ReleaseCoverage | null>;
+    disk: DiskSpace | null | undefined;
+    pickedId: string | null;
+    imported: string[];
+    /** Nothing can be grabbed now: every release but the one being added is dimmed. */
+    off: boolean;
+    arrived: ReadonlySet<string>;
+    stacked: boolean;
+    names: boolean;
+    onPick: (releaseId: string) => void;
+    onOpen: (byKey?: boolean) => void;
+    /** The rows are the last search's. */
+    stale: boolean;
+    notice: string | null;
+    search: ReturnType<typeof searchView>;
+}
+
+/** The search's state with the columns' names, then the releases and the rejected ones; only these scroll (P4.FU24). */
+const PickerList: FC<PickerListProps> = props => {
+    const { eligible, rejected, rejectedOpen, view, disk, pickedId, imported, stacked, search: { block, hasRows, bare, spoken, shown, searching } } = props;
+    const { grab: { operation, now, adopted }, addedId, blockRowId } = view;
+    const best = eligible[0]?.releaseId;
+    const row = (candidate: ReleaseCandidate) => {
+        const id = candidate.releaseId;
+        const [state, failure] = rowState(id, view);
+        const inLibrary = imported.includes(id);
+        const short = !inLibrary && id !== addedId && doesNotFit(candidate.size, disk) ? formatDisk(spaceShort(candidate.size ?? 0, disk)) : null;
+        return <ReleaseRow key={id} candidate={candidate} coverage={props.coverages.get(id) ?? null} best={id === best} inLibrary={inLibrary} short={short}
+            state={state} failure={failure} stacked={stacked} names={props.names} selected={id === pickedId} dim={inLibrary || (props.off && id !== addedId)}
+            arrived={props.arrived.has(id)} added={id === addedId} onPick={props.onPick} onOpen={props.onOpen} />;
+    };
+    // The grab's own release says what it does; when that is not in the list (another profile's search), the list's top does.
+    const lost = operation && !eligible.concat(rejectedOpen ? rejected : []).some(candidate => candidate.releaseId === blockRowId);
+    return <>
+        <div className={classNames('pline', { bare })}>
+            <p className={classNames('pstatus', { early: searching })} role='status' tabIndex={-1}>
+                {spoken && <span className='sr-only'>{spoken}</span>}
+                {shown && <span aria-hidden={searching}>{shown}</span>}
+            </p>
+            {hasRows && !stacked && <><span className='sz' aria-hidden='true'>Size</span><span className='sd' aria-hidden='true'>Seeders</span>
+                <span className='ix' aria-hidden='true'>Indexer</span></>}
+        </div>
+        <div className='rlist scrollY'>
+            {lost && <GrabStatus operation={operation} now={now} adopted={adopted && !!addedId} />}
+            {props.notice && hasRows && <p className='rnote'>{props.notice}</p>}
+            <div className={classNames('rels', { dim: props.stale && hasRows })}>
+                {eligible.map(row)}
+                {block && <SearchBlock mode={block.mode} caption={block.caption} lines={block.lines} />}
+            </div>
+            {rejected.length > 0 && <>
+                <button type='button' className='rejt focusable' aria-expanded={rejectedOpen} onClick={props.onRejected}>
+                    <span>{rejected.length} rejected by the profile</span><Icon name={rejectedOpen ? 'up' : 'down'} />
+                </button>
+                {rejectedOpen && <div className='rels rejrows'>{rejected.map(row)}</div>}
+            </>}
+        </div>
+    </>;
+};
+
+/**
+ * The release picker (UX §9; ip.58, design 2 "List and Consequence", the user 2026-12-29): the releases on the left, what the picked
+ * one is and does to the disk on the right, with the one button that gets it. The best release is picked until the person picks. Rows
+ * only change on a deliberate search or as its indexers answer; nothing refetches underneath a focused row.
+ */
 const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, episodes: givenEpisodes, initialEpisodeId, episodePage,
-    seasonPage, intent, loadEpisodes, onChanged, onFreeSpace, sourcesSlot, showNames, focusIntent, title }) => {
+    seasonPage, intent, loadEpisodes, onChanged, onFreeSpace, names, onNames, client, close, title }) => {
+    const device = useContext(DesignContext);
+    const stacked = device === 'phone' || device === 'tablet';
     const { episodes, loading, listError } = useEpisodeList(givenEpisodes, loadEpisodes, onChanged);
     const [choice, setChoice] = useState(initialEpisodeId ?? (seasonPage === undefined ? '' : SEASON_PREFIX + seasonPage));
     const [profileId, setProfileId] = useState('');
@@ -1705,8 +1781,9 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     const sourcesNow = useRef(sources);
     sourcesNow.current = sources;
     const container = useRef<HTMLDivElement>(null);
-    const localFocus = useRef(false);
-    const choseFocus = focusIntent ?? localFocus;
+    // Whether the person has done something here: from then on the picker places no focus and moves no pick of theirs.
+    const choseFocus = useRef(false);
+    const { open: openDetails, keys } = usePickerKeys(container, choseFocus);
     const grab = useGrab(api, onChanged);
     // Pack scopes only where the plugin serves them; an older plugin keeps the episode list (season packs, 2026-10-08).
     const packs = usePluginCapabilities(api).includes(PACKS_CAPABILITY);
@@ -1757,24 +1834,6 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     useEffect(() => {
         setRejectedOpen(false);
     }, [progressKey]);
-    useEffect(() => {
-        if (!resultKey) return;
-        window.requestAnimationFrame(() => {
-            const root = container.current;
-            // A control chosen while the indexers load keeps focus when a response arrives.
-            if (choseFocus.current) return;
-            // The D-pad already on a row or its action (rows of an indexer ticked in) stays where it is.
-            if (root?.querySelector('.releaseScroll')?.contains(document.activeElement)) return;
-            const target = root?.querySelector<HTMLElement>('.rel:not([aria-disabled="true"])')
-                ?? root?.querySelector<HTMLElement>('.rel, .rejt')
-                ?? root?.querySelector<HTMLElement>('.pmchoices .focusable:not([aria-disabled="true"])')
-                ?? root?.closest('.dialog')?.querySelector<HTMLElement>('.dlghead button');
-            // Only the TV's D-pad needs a row focused for it: on a desktop the script focus left the first row highlighted as if
-            // it were selected after a mouse click (user, 2026-10-11).
-            if (target && layoutManager.tv) focusManager.focus(target);
-        });
-    }, [resultKey, choseFocus]);
-
     const { busy, operation, start } = grab;
     // A grab in the client holds the rows; a finished one a refusal named does not (user report, 2026-10-28).
     const inClient = isLive(operation) && operation.state === 'accepted';
@@ -1787,24 +1846,15 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     const { extras, ask } = useExtraSearches(api, progressKey);
     const merged = useMemo(() => mergeSearches(early || search.data, extras), [early, search.data, extras]);
     const { added, addedId, imported, removeError, view: data } = useAddedRow({ api, entryId, data: merged, grab, onChanged,
-        container, confirming });
+        confirming });
     const { waitingForRows, soFar, held } = listState({ refreshing, fetching: search.isFetching, extras, data, addedId, grab });
     const arrived = useArrivals(data);
-    useKeepPlace(container, data?.searchId ?? '', data?.candidates.length ?? 0);
+    useKeepPlace(container, data?.searchId ?? '', data?.candidates.length ?? 0, choseFocus);
     const [disk, readingDisk] = useDiskNow(api, data, inClient);
     const holding = inClient || readingDisk;
-    const openSpace = useCallback(() => onFreeSpace?.(), [onFreeSpace]);
-    const onGrab = useCallback((candidate: ReleaseCandidate, mode: GrabMode | undefined, plan: RowPlan) => {
+    const onGrab = useCallback((candidate: ReleaseCandidate, mode: GrabMode | undefined, plan: GrabPlan) => {
         const refused = candidate.inLibrary || (mode === 'replace' && candidate.heldQuality);
-        if (!data?.grab.available || busy || holding || waitingForRows || refused) return;
-        if (doesNotFit(candidate.size, disk)) {
-            if (confirming.current) return;
-            confirming.current = true;
-            void offerSpace(candidate, data, disk, onFreeSpace).finally(() => {
-                confirming.current = false;
-            });
-            return;
-        }
+        if (!data?.grab.available || busy || holding || waitingForRows || refused || doesNotFit(candidate.size, disk)) return;
         const chosenRejection = !candidate.eligible;
         const searchId = searchIdOf(candidate, extras, data.searchId);
         if (mode !== 'replace' && !chosenRejection) {
@@ -1814,7 +1864,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
         if (confirming.current) return;
         // A Replace sends the files it was confirmed for; when they changed meanwhile the plugin grabs nothing and names the files
         // held now, which the rows show from then on and the question asks about again (Astra re-review, P1 2).
-        const askReplace = (shown: RowPlan) => {
+        const askReplace = (shown: GrabPlan) => {
             confirming.current = true;
             const options: StartOptions = {
                 acceptRejected: chosenRejection,
@@ -1830,7 +1880,7 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
                 });
         };
         askReplace(plan);
-    }, [busy, data, disk, extras, holding, mediaType, onFreeSpace, waitingForRows, start]);
+    }, [busy, data, disk, extras, holding, mediaType, waitingForRows, start]);
     const toggleRejected = useCallback(() => setRejectedOpen(value => !value), []);
     // The TV's action sheet may offer the disabled loading line too; choosing it changes nothing.
     const chooseScope = useCallback((value: string) => {
@@ -1863,91 +1913,55 @@ const ReleasePickerDialog: FC<ReleasePickerProps> = ({ api, entryId, mediaType, 
     // current rows can grab.
     const grabDisabled = !data?.grab.available || busy || grab.starting || grab.flash || holding || waitingForRows;
     const unavailable = unavailableText(data, search.dataUpdatedAt);
-    const notes = [grab.error, removeError].filter(Boolean).join(' · ');
+    // The files the title holds as a refused Replace of this search named them, for the button and the line above the rows.
+    const filesNow = heldNow?.searchId === data?.searchId ? heldNow : null;
+    const addVersion = (data?.intent ?? searchIntent) === 'addVersion';
+    const plans = useMemo(() => rowPlans(data, packs, addVersion, mediaType, filesNow), [data, packs, addVersion, mediaType, filesNow]);
+    const coverages = useMemo(() => new Map(data?.candidates.map(candidate => [candidate.releaseId, coverageText(candidate, data)])), [data]);
+    const choices = Array.from(plans.values()).some(plan => plan.choices);
+    const replaceChoices = Array.from(plans.values()).some(plan => plan.choices && plan.replace);
+
+    const rows = rejectedOpen ? eligible.concat(rejected) : eligible;
+    const { picked, pickedId, pick, hold } = usePick(rows, eligible[0], addedId, progressKey, choseFocus);
+    useFirstFocus(container, resultKey, pickedId, choseFocus);
+
+    // What the grab does shows with its release in the pane; at the top of the list only when that release is not in it.
+    const blockRowId = blockRowOf(addedId, grab.releaseId, operation, data?.candidates ?? []);
+    const view: GrabView = { grab, added, addedId, blockRowId };
+    const pickedAdded = pickedId === addedId ? added : null;
+    const { errors, notes } = grabErrors(pickedId, view, removeError);
+
     const status: ReactNode = soFar ? <EarlyStatus count={eligible.length} progress={progress} notes={notes} hidden={hidden} /> :
         [statusText(shownSearch, waiting, search.isFetching && !data?.candidates.length, searchError, unavailable), notes]
             .filter(Boolean).join(' · ');
-    // The files the title holds as a refused Replace of this search named them, for the rows and the line above them.
-    const filesNow = heldNow?.searchId === data?.searchId ? heldNow : null;
-    const plans = rowPlans(data, packs, (data?.intent ?? searchIntent) === 'addVersion', mediaType, filesNow);
-    const choices = Array.from(plans.values()).some(plan => plan.choices);
-    const replaceChoices = Array.from(plans.values()).some(plan => plan.choices && plan.replace);
-    // A grab found again on reopening with no row here keeps its block (accepted, Open in Client, the file name): no tick carries it.
-    const grabStatus = operation && <GrabStatus operation={operation} now={grab.now} adopted={grab.adopted && !!addedId} />;
-    // The block sits under the row the grab is about: the added row, the one pressed when the grab failed, or the row of a
-    // finished grab a refusal names (a duplicate of a release already imported, user 2026-10-28), a rejected row too (user,
-    // 2026-10-27). Only when that row is not on screen does it go to the top of the list.
-    const blockRowId = blockRowOf(addedId, grab.releaseId, operation, data?.candidates ?? []);
-    const blockShown = !!blockRowId && (eligible.some(candidate => candidate.releaseId === blockRowId)
-        || (rejectedOpen && rejected.some(candidate => candidate.releaseId === blockRowId)));
-    // An imported row reads as the in-library row: a green check after the quality and no actions.
-    const shownCandidate = (candidate: ReleaseCandidate) => (imported.includes(candidate.releaseId) ?
-        { ...candidate, heldQuality: true, inLibrary: true } : candidate);
-
     const notice = noticeText(choices, replaceChoices, data?.target.scope, intent === 'addVersion' && !isPack, (filesNow ?? data?.grab)?.heldFiles,
         data?.grab.forPhones);
 
-    const { block, hasRows, bare, spoken, shown, searching } = searchView({ progress, now: progressNow, startedAt,
-        early: soFar ? [releaseCount(eligible.length) + ' so far', notes].filter(Boolean).join(' · ') : null,
-        fetching: search.isFetching, waiting, error: searchError, data, unavailable, receivedAt: search.dataUpdatedAt, status,
-        grabError: grab.error });
-    const stale = waitingForRows;
+    const openSpace = useCallback(() => onFreeSpace?.(spaceGoal(picked, data, pickedAdded)), [onFreeSpace, picked, data, pickedAdded]);
+    const episodeTitle = episodes.find(episode => episode.id === chosen.episodeId)?.title;
+    const closeButton = <button type='button' className='rb focusable pclose' aria-label='Close' onClick={close}><ReleaseGlyph name='close' /></button>;
 
-    const { releaseId: grabbedId, pressed, flash, starting } = grab;
-    const operationState = operation?.state;
-    const actionState = useCallback((releaseId: string, mode: 'add' | 'replace'): ActionState => {
-        if (releaseId !== grabbedId || mode !== (pressed === 'replace' ? 'replace' : 'add')) return 'idle';
-        if (flash) return 'failed';
-        if (starting || operationState === 'pending' || operationState === 'submitting') return 'working';
-        return operationState === 'accepted' ? 'done' : 'idle';
-    }, [flash, grabbedId, operationState, pressed, starting]);
-
-    return <div className={'picker'} ref={container}
-        onKeyDownCapture={() => { choseFocus.current = true; }}
-        onPointerDownCapture={() => { choseFocus.current = true; }}>
-        {sourcesSlot && <ReleaseSources slot={sourcesSlot} lines={sourceLines} onToggle={toggleSource}
-            searching={sourcesSearching} train={train} showing={!!data} />}
-        {/* The choices share one line where the screen allows (user, 2026-10-08). The scope switch keeps the episode
-            select's id, so runners that pick an episode by id still work. */}
-        <div className='pmchoices'>
-            <SearchScopeField series={mediaType === 'series'} title={title} label={scope.label} value={choiceNow} options={scope.options} choose={chooseScope} />
-            {!!profiles.data?.length && <ProfileSelect value={shownProfileId} options={profileOptions} onChange={chooseProfile} />}
+    return <div className={classNames('picker', { stacked })} ref={container} {...keys}>
+        <div className='plist'>
+            <PickerHead title={title} intent={intent} episodeTitle={episodeTitle} names={names} onNames={onNames} client={client} stacked={stacked} closeButton={closeButton}
+                sources={<ReleaseSources lines={sourceLines} onToggle={toggleSource} searching={sourcesSearching} train={train} showing={!!data} />}>
+                {/* The scope switch keeps the episode select's id, so runners that pick an episode by id still work. */}
+                <SearchScopeField series={mediaType === 'series'} label={scope.label} value={choiceNow} options={scope.options} choose={chooseScope} />
+                {!!profiles.data?.length && <ProfileSelect value={shownProfileId} options={profileOptions} onChange={chooseProfile} />}
+            </PickerHead>
+            {listError && <p className='pnotice' data-ds-episode-list-failure=''>{listError}</p>}
+            <PickerList eligible={eligible} rejected={rejected} rejectedOpen={rejectedOpen} onRejected={toggleRejected} view={view} coverages={coverages} disk={disk}
+                pickedId={pickedId} imported={imported} off={grabDisabled} arrived={arrived} stacked={stacked} names={names} onPick={pick} onOpen={openDetails}
+                stale={waitingForRows} notice={notice} search={searchView({ progress, now: progressNow, startedAt,
+                    early: soFar ? [releaseCount(eligible.length) + ' so far', notes].filter(Boolean).join(' · ') : null,
+                    fetching: search.isFetching, waiting, error: searchError, data, unavailable, receivedAt: search.dataUpdatedAt, status, grabError: grab.error })} />
+            {!stacked && <ClientLink client={client} />}
         </div>
-        {listError && <p className='pnotice' data-ds-episode-list-failure=''>{listError}</p>}
-        {notice && !bare && <p className='pnotice'>{notice}</p>}
-        <div className='jfmod-pline'>
-            <p className={'pstatus'} role='status' tabIndex={-1}>
-                {spoken && <span className='sr-only'>{spoken}</span>}
-                {shown && <span aria-hidden={searching}>{shown}</span>}
-            </p>
-            {!!data?.candidates.length && disk?.downloads && <PickerDisk disk={disk} onOpen={openSpace} />}
-        </div>
-        {/* The grab's status stays in view for its whole hold, also when a changed search no longer lists the release it grabbed
-            (whole-review chunk 4a, P2 4). */}
-        {/* Only the list scrolls; everything above it stays put (P4.FU24). */}
-        <div className='releaseScroll scrollY'>
-            {!blockShown && grabStatus}
-            <div className={classNames('rels', { dim: stale && hasRows })}>
-                {eligible.map(candidate => <Fragment key={candidate.releaseId}>
-                    <ReleaseRow candidate={shownCandidate(candidate)} search={data} disabled={grabDisabled}
-                        plan={plans.get(candidate.releaseId) ?? PLAIN_ROW} onGrab={onGrab} actionState={actionState}
-                        added={candidate.releaseId === addedId ? added : null} arrived={arrived.has(candidate.releaseId)} names={showNames} disk={disk} />
-                    {blockRowId === candidate.releaseId && grabStatus}
-                </Fragment>)}
-                {block && <SearchBlock mode={block.mode} caption={block.caption} lines={block.lines} over={search.isFetching && hasRows} />}
-            </div>
-            {rejected.length > 0 && <div className='rejected'>
-                <button type='button' className='rejt focusable' aria-expanded={rejectedOpen} onClick={toggleRejected}>
-                    <Icon name={rejectedOpen ? 'down' : 'right'} /><b>{rejected.length} Rejected</b>
-                </button>
-                {rejectedOpen && <div className='rels rejrows'>{rejected.map(candidate => <Fragment key={candidate.releaseId}>
-                    <RejectedRow candidate={shownCandidate(candidate)} search={data}
-                        disabled={grabDisabled} plan={plans.get(candidate.releaseId) ?? PLAIN_ROW} onGrab={onGrab} actionState={actionState}
-                        added={candidate.releaseId === addedId ? added : null} arrived={arrived.has(candidate.releaseId)} names={showNames} disk={disk} />
-                    {blockRowId === candidate.releaseId && grabStatus}
-                </Fragment>)}</div>}
-            </div>}
-        </div>
+        {(picked || !stacked) && <ReleaseDetails candidate={asImported(picked, imported)}
+            best={pickedId === eligible[0]?.releaseId} coverage={coverages.get(pickedId ?? '') ?? null} disk={data && (disk ?? null)}
+            plan={plans.get(pickedId ?? '') ?? PLAIN_PLAN} off={grabDisabled} replaceOffered={keepsReplaceLine(data, plans, packs)}
+            starting={grab.starting && grab.releaseId === pickedId} added={pickedAdded} status={<PaneStatus id={pickedId} errors={errors} view={view} />} names={names} stacked={stacked}
+            closeButton={stacked ? null : closeButton} onGrab={onGrab} onFreeSpace={openSpace} onHold={hold} />}
     </div>;
 };
 

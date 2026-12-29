@@ -176,7 +176,7 @@ async function checkPicker(page, label, what, open, { heading, scope }) {
     await open();
     const opened = await page.waitForSelector('.pickerDialog', { timeout: 15000 }).then(() => true, () => false);
     await page.waitForTimeout(1500);
-    const title = opened ? await page.locator('.pickerDialog :is(.formDialogHeaderTitle, [data-ds-dialog] .dlghead h3)').innerText().catch(() => null) : null;
+    const title = opened ? await page.locator('.pickerDialog').getAttribute('aria-label').catch(() => null) : null;
     const options = opened ? await scopeOptions(page) : [];
     const after = await page.evaluate(() => location.hash);
     const selected = options.find(option => option.selected)?.text ?? null;

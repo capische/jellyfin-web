@@ -395,14 +395,14 @@ async function openersStep() {
         const get = page.locator('[data-ds-command~=jfmod-getRelease]:visible').first();
         await get.waitFor({ state: 'visible', timeout: 30000 });
         await get.click();
-        const add = page.locator(`.rel[data-ds-release-title*="${pickGroup}"]`).first().locator('[data-jfmod-release-add]');
         const row = page.locator(`.rel[data-ds-release-title*="${pickGroup}"]`).first();
         await row.waitFor({ state: 'visible', timeout: 60000 });
-        await (await add.count() ? add : row).click();
-        const x = page.locator('[data-jfmod-release-x][aria-label^="Remove "]');
+        await row.click();
+        await page.locator('.pickerDialog .pacts [data-jfmod-release-add]').click();
+        const x = page.locator('[data-jfmod-release-x].destroy');
         await x.waitFor({ state: 'visible', timeout: 60000 });
         await page.waitForFunction(() => {
-            const button = document.querySelector('[data-jfmod-release-x][aria-label^="Remove "]');
+            const button = document.querySelector('[data-jfmod-release-x].destroy');
             return button && button.getAttribute('aria-disabled') !== 'true' && !button.disabled;
         }, undefined, { timeout: 60000 });
         await x.click();
@@ -414,7 +414,7 @@ async function openersStep() {
         await page.locator(':is(.jfmod-removeChoice, [data-ds-dialog] .btn[data-choice])[data-choice="cancel"]').click();
         await waitClosed();
         const focus = await active();
-        record(step, 'picker X: Keep Downloading returns focus to the X', focus.label.startsWith('Remove ') && focus.cls.includes('rb'), JSON.stringify(focus));
+        record(step, 'picker X: Keep Downloading returns focus to the X', focus.cls.includes('destroy'), JSON.stringify(focus));
         // The X once more, and Delete the Download: the row, the torrent and its files go (Codex review P2 2). The stand-in
         // writes a file only when it completes, so the half-downloaded file is written here where the client keeps it.
         const torrent = (await (await fetch(CONTROL + '/state')).json()).torrents.find(candidate => candidate.name.includes(pickGroup));
