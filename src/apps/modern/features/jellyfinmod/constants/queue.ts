@@ -95,6 +95,15 @@ export const automationPausedText = (pausedReasons: string[] | null | undefined)
     return { quiet: false, text: 'Automation paused: ' + Array.from(new Set(sentences)).join(' ') };
 };
 
+/** The queue's automation card on the computer: whether it runs, and every reason it does not, each once; `floor` is the free space it keeps, in words. */
+export const automationCard = (enabled: boolean, pausedReasons: string[], floor?: string): { title: string; text: string } => {
+    const reasons = pausedReasons.filter(reason => reason !== 'disabled').map(reason => (reason === 'free_space_floor' && floor ?
+        `Free space is under your ${floor} limit.` : AUTOMATION_PAUSED_REASONS.get(reason) ?? 'Another safeguard is holding it.'));
+    if (!enabled) return { title: 'Automation is off', text: ['Nothing downloads by itself.', ...new Set(reasons)].join(' ') };
+    if (reasons.length) return { title: 'Automation is paused', text: [...new Set(reasons)].join(' ') };
+    return { title: 'Automation is on', text: 'Missing episodes and better versions download by themselves.' };
+};
+
 /** Refusals of Remove and Retry, by ProblemDetails `type`. */
 const ACTION_ERRORS = new Map([
     ['not_in_queue', 'It has already left the queue.'],

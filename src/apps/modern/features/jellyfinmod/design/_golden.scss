@@ -1010,8 +1010,6 @@
     }
 
     /* Level with the disk beside it. */
-    .jfmod-qhalves .ptitle { padding-top: 0; }
-
     .banner {
         margin: var(--jfmod-s0) 0 0;
         padding: var(--jfmod-s-1) var(--jfmod-s0);
@@ -1073,15 +1071,15 @@
 
     .q-p .n {
         margin-top: var(--jfmod-s-2);
-        font-size: calc(var(--jfmod-s0) * 0.7861513778);
-        line-height: 1.618;
+        font-size: var(--jfmod-s0);
+        line-height: 1.35;
     }
 
     .q-n {
-        width: var(--jfmod-s3);
+        width: calc(var(--jfmod-s3) + var(--jfmod-s1));
         margin-right: var(--jfmod-s0);
-        font-size: calc(var(--jfmod-s0) * 0.7861513778);
-        line-height: 1.618;
+        font-size: var(--jfmod-s0);
+        line-height: 1.35;
     }
 
     .q-s {

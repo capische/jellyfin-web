@@ -95,4 +95,6 @@ export type AutomationPausedReason = 'disabled' | 'budget_grabs' | 'too_many_ope
 export interface AutomationSummary {
     enabled: boolean;
     pausedReasons: (AutomationPausedReason | string)[];
+    /** The free space automation keeps, on the disk nearest to it. */
+    freeFloorBytes?: number | null;
 }

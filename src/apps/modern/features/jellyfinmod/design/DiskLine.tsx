@@ -23,9 +23,9 @@ export const DiskLine: FC<{ disk: DiskSpace; isAdmin: boolean; onOpen: () => voi
         {isAdmin && disk.downloads && <a className='lnk focusable' href={'#' + spacePath()} onClick={onOpen}>Free Up Space</a>}
     </div>;
 
-/** The Queue page's right half on the computer (approved by the user 2026-12-28): the same facts as its line, with a bar to read them from. */
+/** The Queue page's disk card on the computer (approved by the user 2026-12-28): the same facts as its line, with a bar to read them from. */
 export const DiskPanel: FC<{ disk: DiskSpace; isAdmin: boolean; onOpen: () => void }> = ({ disk, isAdmin, onOpen }) =>
-    <div className='jfmod-diskPanel' title={disk.libraries.length ? 'The disk that holds ' + listWords(disk.libraries) : undefined}>
+    <div className='jfmod-qcard' title={disk.libraries.length ? 'The disk that holds ' + listWords(disk.libraries) : undefined}>
         <div className='top'><b>{formatDisk(disk.freeBytes)} free</b>
             {isAdmin && disk.downloads && <a className='lnk focusable' href={'#' + spacePath()} onClick={onOpen}>Free Up Space</a>}</div>
         <DiskBar disk={disk} className='jfmod-gbar' queue />

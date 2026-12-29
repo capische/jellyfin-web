@@ -12,22 +12,30 @@
 }
 
 /* The computer's: the title and its messages in one half, the disk in the other. */
-.jfmod-qhalves {
+.jfmod-qcards {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: var(--jfmod-s2);
-    padding-top: var(--jfmod-s1);
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    column-gap: var(--jfmod-s1);
+    margin-top: var(--jfmod-s0);
 }
 
-.jfmod-diskPanel {
+.jfmod-qcard {
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    padding: var(--jfmod-s0) var(--jfmod-s1);
-    border-radius: var(--jfmod-s-1);
+    min-width: 0;
+    padding: var(--jfmod-s1);
+    border-radius: var(--jfmod-s0);
     color: var(--text-70);
     background: var(--paper);
     font-variant-numeric: tabular-nums;
+
+    p {
+        margin: var(--jfmod-s-1) 0;
+        color: var(--text);
+        font-size: var(--jfmod-s0);
+        line-height: 1.35;
+    }
 
     .top,
     .fig {
@@ -49,6 +57,7 @@
     }
 
     .fig {
+        margin-top: auto;
         font-size: calc(var(--jfmod-base) * 0.7861513778);
         line-height: 1.35;
     }
@@ -562,6 +571,6 @@
 /* The primary as text is too pale on the light page; its darker shade there is the picker's status line's. */
 &:not(html)[data-theme='light'] {
     .jfmod-disk .lnk,
-    .jfmod-diskPanel .lnk,
+    .jfmod-qcard .lnk,
     .jfmod-crow .kept { color: #0277bd; }
 }

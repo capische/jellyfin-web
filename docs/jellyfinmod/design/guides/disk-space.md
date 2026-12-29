@@ -10,13 +10,16 @@ is 0.786 B. Exceptions: 2:3 posters, the 40 px target.
 **The disk** is the one that holds the download client's folder, which the libraries share (hardlinks); with media on several
 disks only that one is shown. Figures: TB with two decimals, GB with none from 100 GB, else one (`formatDisk`).
 
-## The Queue's disk panel, on the computer
+## The Queue's two cards, on the computer
 
-Approved by the user 2026-12-28 (workspace `reviews/disk-space/next`); ip.49, built, not accepted. The page's top is two halves, Bφ² apart: the title with
-its messages, and the disk (`DiskPanel`) on paper, padding B by Bφ¹, corners Bφ⁻¹: **196 GB free** at Bφ¹ / 600 with **Free Up Space** at the line's end, a bar
-Bφ⁻¹ high whose paler end (38.2 %) is what the queue will still fill, then **3.74 TB** used of 3.94 TB and 33.4 GB to download at Bφ^-0.5. The TV, the
-tablet and the phone keep the line below.
-The rows under it (computer): column names, figures and second lines are Bφ^-0.5, from Bφ⁻¹ (ip.50; the user, 2026-12-28: "we can use bigger fonts over here").
+Approved by the user 2026-12-28 (option B, workspace `reviews/disk-space/queue-top`); ip.51, built, not accepted. Under the title two cards of one shape
+(`.jfmod-qcard`), Bφ¹ apart, on paper, padding Bφ¹, corners B: a fact at Bφ¹ / 600 with its link at the line's end, one line or a bar, a foot at Bφ^-0.5.
+**Automation is off / paused / on** (`AutomationCard`, administrators): *Settings* opens its section; every reason it holds, in words, with the free-space limit named
+(*Free space is under your 394 GB limit.*); the foot says that seeding copies are kept. **196 GB free** (`DiskPanel`): *Free Up Space*, a bar Bφ⁻¹ high whose paler
+end (38.2 %) is what the queue will still fill, then **3.74 TB** used of 3.94 TB and 33.4 GB to download. For other users the disk's card is alone. An unreachable client
+stays a banner over the cards. The TV, the tablet and the phone keep the lines below.
+The rows under it (computer): progress, speed and time are B (the user, 2026-12-28: "even bigger is fine"), the last two in columns Bφ³ + Bφ¹ wide, which holds
+*23 h 59 min*; column names and second lines are Bφ^-0.5.
 
 ## The Queue's disk line
 

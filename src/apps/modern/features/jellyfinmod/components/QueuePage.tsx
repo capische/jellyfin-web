@@ -11,7 +11,7 @@ import { useUserViews } from 'hooks/api/useUserViews';
 import { useApi } from 'hooks/useApi';
 
 import {
-    asNewVersion, automationPausedText, downloadProgress, episodeCode, formatBytes, formatDuration, formatRate, isReplace, type MarkProgress,
+    asNewVersion, automationCard, automationPausedText, downloadProgress, episodeCode, formatBytes, formatDuration, formatRate, isReplace, type MarkProgress,
     packEpisodeProblems, packSeason, progressPercent, QUEUE_STATE_LABEL, queueRowTitle, reasonMessage, replacedWords, seedingFacts, seedProgress,
     sortQueueRows, updatedAgo
 } from '../constants/queue';
@@ -22,9 +22,11 @@ import InfoPopover from '../design/InfoPopover';
 import { episodePath, seasonPath } from './MissingChildren';
 import { openQueueRowMenu, queueRowActions } from '../integration/queueActions';
 import type { QueueList, QueueRow } from '../types/queue';
+import type { AutomationSummary } from '../types/versions';
 import { getEntryPath, getTmdbImage } from '../utils/entryLinks';
 
 import { DesignContext, Root } from '../design/Root';
+import { formatDisk } from '../constants/diskSpace';
 import { DiskLine, DiskPanel } from '../design/DiskLine';
 import { Icon } from '../design/Icon';
 import { QueueHead, QueueRowView } from '../design/Queue';
@@ -243,10 +245,13 @@ interface ContentProps {
 }
 
 /** What the page says of itself: the state it could not read, and what is paused or turned off. */
-const QueueNotes: FC<{ list: QueueList; isAdmin: boolean; refreshFailed: boolean; updatedAt: number }> = ({ list, isAdmin, refreshFailed, updatedAt }) => {
+const QueueNotes: FC<{ list: QueueList; isAdmin: boolean; refreshFailed: boolean; updatedAt: number; carded: boolean }> = ({
+    list, isAdmin, refreshFailed, updatedAt, carded
+}) => {
     const seeding = list.items.some(row => row.state === 'seeding');
     // Administrators only; an older plugin sends no automation block and the line stays away (P6.M8).
-    const automation = isAdmin ? automationPausedText(list.automation?.pausedReasons) : null;
+    const said = isAdmin && !carded;
+    const automation = said ? automationPausedText(list.automation?.pausedReasons) : null;
     return <div className='jfmod-qnotes'>
         {refreshFailed && <p className='banner' role='status' data-jfmod-queue-refresh-failed=''>
             The queue could not be refreshed. Showing the state from {new Date(updatedAt).toLocaleTimeString()}; trying again.
@@ -257,12 +262,23 @@ const QueueNotes: FC<{ list: QueueList; isAdmin: boolean; refreshFailed: boolean
         {automation && <p className={automation.quiet ? 'tags' : 'banner'} role='status'>
             {automation.text}
         </p>}
-        {isAdmin && !list.importEnabled && <p className='tags'>
+        {said && !list.importEnabled && <p className='tags'>
             Importing is turned off. Finished downloads wait here until it is turned on.
         </p>}
-        {isAdmin && seeding && !list.seedReleaseEnabled && <p className='tags'>
+        {said && seeding && !list.seedReleaseEnabled && <p className='tags'>
             Automatic release of seeding copies is off.
         </p>}
+    </div>;
+};
+
+/** On the computer the same, as a card of the disk card's shape: a fact, its link, a line, a foot (approved by the user 2026-12-28, option B). */
+const AutomationCard: FC<{ list: QueueList; automation: AutomationSummary }> = ({ list, automation }) => {
+    const { title, text } = automationCard(automation.enabled, automation.pausedReasons, automation.freeFloorBytes ? formatDisk(automation.freeFloorBytes) : undefined);
+    const kept = !list.seedReleaseEnabled && list.items.some(row => row.state === 'seeding');
+    return <div className='jfmod-qcard'>
+        <div className='top'><b>{title}</b><a className='lnk focusable' href='#/catalog/settings?section=automation'>Settings</a></div>
+        <p role='status'>{text}{!list.importEnabled && ' Importing is off, so finished downloads wait here.'}</p>
+        {kept && <div className='fig'><span>Seeding copies are kept until you remove them</span></div>}
     </div>;
 };
 
@@ -419,16 +435,21 @@ const QueuePage: FC = () => {
 
     const list = capability.available && !queue.adminOnly ? queue.data : undefined;
     const disk = list?.disk;
-    const notes = list && <QueueNotes list={list} isAdmin={isAdmin} refreshFailed={queue.isError} updatedAt={queue.dataUpdatedAt} />;
-    // On the computer the title and what it says take one half, the disk the other (the user, 2026-12-28).
-    const halves = layout === 'desktop' && !!disk;
+    // On the computer automation and the disk are two cards of one shape under the title (the user, 2026-12-28).
+    const cards = layout === 'desktop' && !!disk;
+    const automation = cards && isAdmin ? list?.automation : null;
+    const notes = list && <QueueNotes carded={!!automation} list={list} isAdmin={isAdmin} refreshFailed={queue.isError} updatedAt={queue.dataUpdatedAt} />;
 
     return <Page id='jfmodQueuePage' title='Queue' className='mainAnimatedPage libraryPage allLibraryPage noSecondaryNavPage'>
         <div className='qwrap plain'>
-            {halves ? <div className='jfmod-qhalves'>
-                <div><h1 className='ptitle'>Queue</h1>{notes}</div>
-                {disk && <DiskPanel disk={disk} isAdmin={isAdmin} onOpen={openedSpace} />}
-            </div> : <>
+            {cards ? <>
+                <h1 className='ptitle'>Queue</h1>
+                {notes}
+                <div className='jfmod-qcards'>
+                    {automation && list && <AutomationCard list={list} automation={automation} />}
+                    <DiskPanel disk={disk} isAdmin={isAdmin} onOpen={openedSpace} />
+                </div>
+            </> : <>
                 <div className='jfmod-qtop'>
                     <h1 className='ptitle'>Queue</h1>
                     {disk && <DiskLine disk={disk} isAdmin={isAdmin} onOpen={openedSpace} />}
