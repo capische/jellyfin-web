@@ -5,7 +5,7 @@ const CopyPlugin = require('copy-webpack-plugin');
 const ForkTsCheckerWebpackPlugin = require('fork-ts-checker-webpack-plugin');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
-const { DefinePlugin, IgnorePlugin } = require('webpack');
+const { ContextReplacementPlugin, DefinePlugin, IgnorePlugin } = require('webpack');
 const packageJson = require('./package.json');
 const JellyfinModBootGuardPlugin = require('./scripts/jellyfinmod-build/bootGuard');
 const JellyfinModBundleManifestPlugin = require('./scripts/jellyfinmod-build/bundleManifest');
@@ -55,6 +55,8 @@ const JELLYFINMOD_MINIMUM_SERVER = '12.4.0.0';
 const JELLYFINMOD_TESTED_SERVERS = ['12.4.0'];
 
 const NODE_MODULES_REGEX = /[\\/]node_modules[\\/]/;
+// Test files and directories that must never be included in the bundle.
+const TEST_FILES_REGEX = /(?:[\\/]__(?:tests|mocks|snapshots)__(?:[\\/]|$))|(?:\.(?:test|spec)\.[cm]?[jt]sx?$)/;
 
 const THEMES = fg.globSync('themes/**/*.scss', { cwd: path.resolve(__dirname, 'src') });
 const THEMES_BY_ID = THEMES.reduce((acc, theme) => {
@@ -157,6 +159,13 @@ const config = {
         new IgnorePlugin({
             resourceRegExp: /worker-bundle\.js$/,
             contextRegExp: /libarchive.js/
+        }),
+        // Dynamic imports using template strings (e.g. import(`../routes/${page}`)) create a context module that
+        // bundles every file in the directory, including colocated tests. Exclude test files from these contexts.
+        new ContextReplacementPlugin(/[\\/]src[\\/]/, context => {
+            context.exclude = context.exclude ?
+                new RegExp(`${context.exclude.source}|${TEST_FILES_REGEX.source}`) :
+                TEST_FILES_REGEX;
         }),
         new ForkTsCheckerWebpackPlugin({
             typescript: {
@@ -451,13 +460,6 @@ const config = {
             {
                 test: /\.(mp3)$/i,
                 type: 'asset/resource'
-            },
-            {
-                test: require.resolve('jquery'),
-                loader: 'expose-loader',
-                options: {
-                    exposes: ['$', 'jQuery']
-                }
             }
         ]
     }

@@ -3704,6 +3704,10 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 8. Browse builds a collection's card on its own: counted with the others, Jellyfin leaves out collections inside it.
 9. Scenes come once the rows above them have their answers.
 
+**ip.65 (2026-12-29), built, not accepted:** upstream Jellyfin Web `master` merged up to `bd1c34c914` (375 commits: translations, hls.js on its
+worker, a toast when a subtitle upload fails, `expose-loader` removed, test files left out of dynamic imports). The server stays on 12.4, the
+newest release.
+
 **ip.63 (2026-12-29), built, not accepted, not reviewed:** the startup page is the still logo with a moving line again (design B of `reviews/startup`); the turning arrow of ip.35 is gone (user: "overkill"). Guide `startup-page.md`.
 
 **ip.62 (2026-12-29), built, not accepted, not reviewed:** a title page whose item the server does not give says so, with Retry, instead of a spinner that never ends (user: "fix the endless spinner when the server fails to answer"). At once for an error, after 15 s when no answer comes.
