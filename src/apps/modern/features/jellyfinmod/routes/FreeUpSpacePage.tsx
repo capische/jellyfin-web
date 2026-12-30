@@ -328,7 +328,7 @@ const Group: FC<{ name: string; column: string; note?: string; titles: DiskSpace
     {titles.map(row)}
 </> : null);
 
-/** `/catalog/space`: what is on the disk downloads land on, watched longest ago or recently watched first, with Remove beside each (disk space). */
+/** `/catalog/space`: what is on the disk downloads land on, recently watched or watched longest ago first, with Remove beside each (disk space). */
 const FreeUpSpacePage: FC = () => {
     const { api, user } = useApi();
     const isAdmin = !!user?.Policy?.IsAdministrator;
@@ -341,7 +341,7 @@ const FreeUpSpacePage: FC = () => {
     // The disk as read after the last removal, null when it or the list could not be: every figure is old then. The list's own until then.
     const [diskNow, setDiskNow] = useState<DiskSpace | null>();
     const [failed, setFailed] = useState(false);
-    const [recent, setRecent] = useState(false);
+    const [recent, setRecent] = useState(true);
     const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
     // One removal at a time, from the first press: a second one while a confirmation is open or a request runs does nothing.
     const pending = useRef(false);

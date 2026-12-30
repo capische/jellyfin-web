@@ -62,8 +62,8 @@ its torrents, but never one whose files another torrent in the client uses, whic
 `/catalog/space`, administrators. Title Bφ¹ / 600; what the visit is for; a headline Bφ¹ / 600 over one line and a bar as wide as the page.
 
 - **Order** (the user, 2026-12-23): two icons at the end of the headline's line, over the bar: New Releases' view icons on their paper pill
-  ([buttons-and-row-actions.md](buttons-and-row-actions.md)), the hourglass for *Longest Ago* (how the page opens) and the clock with an arrow for
-  *Recently Watched*, the current one pressed. The line under the bar says it in words. Both groups turn round; nothing is hidden and
+  ([buttons-and-row-actions.md](buttons-and-row-actions.md)), the hourglass for *Longest Ago* and the clock with an arrow for
+  *Recently Watched* (how the page opens; the user, 2026-12-30), the current one pressed. The line under the bar says it in words. Both groups turn round; nothing is hidden and
   nothing is read again. Back to Get a Release stands before them.
 
 - **From the Queue:** the free space, used of total and *freed 4.1 GB here*, the used bar.
