@@ -14,7 +14,7 @@ export type Choice = [value: string, name: string];
 
 export const SIZES: Choice[] = [['tiniest', 'Tiniest'], ['tinier', 'Tinier'], ['tiny', 'Tiny'], ['extrasmaller', 'ExtraSmaller'],
     ['smaller', 'Smaller'], ['small', 'Small'], ['belownormal', 'BelowNormal'], ['', 'Normal'], ['abovenormal', 'AboveNormal'],
-    ['large', 'Large'], ['largeplus', 'LargePlus'], ['larger', 'Larger'], ['extralarge', 'ExtraLarge']];
+    ['large', 'Large'], ['largeplus', 'LargePlus'], ['larger', 'Larger'], ['largerplus', 'LargerPlus'], ['extralarge', 'ExtraLarge']];
 export const WEIGHTS: Choice[] = [['thinnest', 'Thinnest'], ['thinner', 'Thinner'], ['thin', 'Thin'], ['normal', 'Normal'], ['bold', 'Bold']];
 export const FONTS: Choice[] = [['', 'Default'], ['typewriter', 'Typewriter'], ['print', 'Print'], ['console', 'Console'],
     ['cursive', 'Cursive'], ['casual', 'Casual'], ['smallcaps', 'SmallCaps']];
@@ -29,9 +29,10 @@ export const SHADOWS: Choice[] = [['none', 'None'], ['raised', 'Raised'], ['depr
 export const POSITIONS: Choice[] = [['top', 'PositionTop'], ['bottom', 'PositionBottom'], ['bottom-left', 'PositionBottomLeft'],
     ['bottom-right', 'PositionBottomRight']];
 
-/** The Size and Color rows' steps (ss.3): eleven sizes as A and four dots, A and four dots, A (the user, 2026-12-30: "more in between sizes"),
- * Tiniest first, Normal on the middle A and Extra Large on the last; the six caption colours (CEA-608's less Blue and Black). The full lists stay in the panel. */
-export const QUICK_SIZES = ['tiniest', 'tiny', 'smaller', 'small', 'belownormal', '', 'abovenormal', 'large', 'largeplus', 'larger', 'extralarge'];
+/** The Size and Color rows' steps (ss.3): seven main sizes with one between each pair (the user, 2026-12-30), so every other step
+ * is a main one; Tiniest first, Normal in the middle and Extra Large last; the six caption colours (CEA-608's less Blue and Black). The full lists stay in the panel. */
+export const QUICK_SIZES = ['tiniest', 'tinier', 'tiny', 'smaller', 'small', 'belownormal', '', 'abovenormal', 'large', 'largeplus', 'larger', 'largerplus',
+    'extralarge'];
 export const QUICK_COLOURS = ['#ffffff', '#ffff00', '#00ffff', '#00ff00', '#ff00ff', '#ff0000'];
 
 const WORDS = new Set(['None', 'Light', 'Medium', 'Dark']);

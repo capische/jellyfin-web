@@ -51,7 +51,7 @@ function getTextStyles(settings) {
         case 'small':
             list.push({ name: 'font-size', value: 'inherit' });
             break;
-        // JellyfinMod: three sizes between upstream's own (2026-12-30).
+        // JellyfinMod: four sizes between upstream's own (2026-12-30).
         case 'belownormal':
             list.push({ name: 'font-size', value: '1.18em' });
             break;
@@ -60,6 +60,9 @@ function getTextStyles(settings) {
             break;
         case 'largeplus':
             list.push({ name: 'font-size', value: '1.86em' });
+            break;
+        case 'largerplus':
+            list.push({ name: 'font-size', value: '2.1em' });
             break;
         case 'larger':
             list.push({ name: 'font-size', value: '2em' });

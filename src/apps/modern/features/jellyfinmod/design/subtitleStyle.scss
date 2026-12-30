@@ -6,12 +6,13 @@
      Appearance button φ² square, its letters φ^½ (1.272em) high; the dot of a second that is on φ⁻²;
    - a style row: one stop φ³ (4.236em) high, a φ (1.618em) label line (the name, and the value at .854em in 61.8 % ink at the
      right) over a φ² (2.618em) track of equal φ (1.618em) cells over the full width, 1em in from each side;
-   - Size: eleven cells, which shrink to share the row, the letter A at the anchors (.786 / 1.272 / 1.618em, φ^-½ … φ) and φ⁻² (.382em) dots between; the current
+   - Size: thirteen cells that share the row, the letter A at the anchors (.786 / 1.272 / 1.618em, φ^-½ … φ) and φ⁻² (.382em) dots between; the current
      a blue A or a φ⁻¹ (.618em) blue dot; Color: six 2·φ⁻¹ (1.236em) dots spread over the same width, the current ringed φ⁻⁴
      (.146em) dark and white;
    - focus: the TV's 12 % fill and .236em ring, rounded φ⁻¹ (.618em); off the TV the keyboard's .135em.
    Named exception: off the TV a colour's cell, the title line's buttons and More Options are 40 px (the pointer's target), so the column
-   is at least 280 px and the row's sides; its eleven size cells are 25 px wide there and the track's full height.
+   is at least 280 px and the row's sides; its thirteen size cells are 21.5 px wide there and the track's full height.
+   The dots are whole pixels (TV 3, 7 and 11; else 2, 5 and 8), or they draw as ovals.
    webOS 6 (Chromium 79): no flex gap, :has() or :focus-visible. */
 /* stylelint-disable no-descending-specificity -- the focus rings follow the rows they ring. */
 
@@ -168,11 +169,10 @@
 
 .jfmod-ssCell {
     display: flex;
-    flex: 0 1 auto;
+    flex: none;
     align-items: center;
     justify-content: center;
     width: 1.618em;
-    min-width: 0;
     height: 2.618em;
 
     b {
@@ -182,19 +182,31 @@
     }
 
     i {
-        width: 0.382em;
-        height: 0.382em;
+        width: 0.35em;
+        height: 0.35em;
         border-radius: 50%;
+        background: rgba(255, 255, 255, 0.854);
+    }
+
+    .mid {
+        width: 0.15em;
+        height: 0.15em;
         background: rgba(255, 255, 255, 0.618);
     }
 
     &.on b { color: var(--primary, #00a4dc); }
 
     &.on i {
-        width: 0.618em;
-        height: 0.618em;
+        width: 0.55em;
+        height: 0.55em;
         background: var(--primary, #00a4dc);
     }
+}
+
+/* The sizes share the row, whatever their number: they never widen the menu. */
+.jfmod-ssRow[data-row='size'] .jfmod-ssCell {
+    flex: 1 1 0;
+    width: 0;
 }
 
 .jfmod-ssDot {
@@ -220,7 +232,24 @@
     .jfmod-ssMore { min-height: 40px; }
     .jfmod-ssBtn { height: 40px; }
     .jfmod-ssBtn-look { width: 40px; }
-    .jfmod-ssCell { width: 40px; }
+    .jfmod-ssRow[data-row='color'] .jfmod-ssCell { width: 40px; }
+
+    .jfmod-ssCell {
+        i {
+            width: 5px;
+            height: 5px;
+        }
+
+        .mid {
+            width: 2px;
+            height: 2px;
+        }
+
+        &.on i {
+            width: 8px;
+            height: 8px;
+        }
+    }
 
     .jfmod-ssCell:hover b,
     .jfmod-ssCell:hover i { opacity: 0.7; }
