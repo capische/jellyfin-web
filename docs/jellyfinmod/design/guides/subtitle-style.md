@@ -41,29 +41,33 @@ the right says where you can go.
 - **Size** and **Color** rows: each one stop φ³ (4.236em) high, rounded φ⁻¹, 1em in: a φ (1.618em) label line (the name; the value at
   .854em in 61.8 % ink at the right) over a φ² track of the row's full width. **More Options**
   is a menu row with a 1em chevron; it opens the panel on this view's profile.
-- **Size**, seven steps as A · · A · · A: the letter A (600, 85.4 % white) at the three anchors, .786 / 1.272 / 1.618em
+- **Size**, eleven steps, A · · · · A · · · · A (seven until ip.67; the user, 2026-12-30: "Add more in between sizes at least 2 or 3"): the letter A (600, 85.4 % white) at the three anchors, .786 / 1.272 / 1.618em
   (φ^-½, φ^½, φ), and .382em (φ⁻²) 61.8 % dots between. The current step: a primary A or a .618em (φ⁻¹) primary dot.
 
   | Step | Size (stored) | Subtitle |
   |---|---|---|
   | 1 · A | Tiniest (`tiniest`) | .4em |
   | 2 · dot | Tiny (`tiny`) | .6em |
-  | 3 · dot | Small (`small`) | 1em |
-  | 4 · A | Normal (`''`) | 1.36em |
-  | 5 · dot | Large (`large`) | 1.72em |
-  | 6 · dot | Larger (`larger`) | 2em |
-  | 7 · A | Extra Large (`extralarge`) | 2.2em |
+  | 3 · dot | Smaller (`smaller`) | .8em |
+  | 4 · dot | Small (`small`) | 1em |
+  | 5 · dot | Below Normal (`belownormal`) | 1.18em |
+  | 6 · A | Normal (`''`) | 1.36em |
+  | 7 · dot | Above Normal (`abovenormal`) | 1.54em |
+  | 8 · dot | Large (`large`) | 1.72em |
+  | 9 · dot | Large Plus (`largeplus`) | 1.86em |
+  | 10 · dot | Larger (`larger`) | 2em |
+  | 11 · A | Extra Large (`extralarge`) | 2.2em |
 
-  Tiniest first, Normal on the middle A and Extra Large on the last (the user's change); the two steps below Normal spread evenly
-  by ratio over .4–1.36em (about ×1.5 each), above it upstream's own Large and Larger. Tinier, Extra Smaller and Smaller stay in
+  Tiniest first, Normal on the middle A and Extra Large on the last (the user's change); Below Normal, Above
+  Normal and Large Plus are the mod's, halfway between upstream's own sizes; the panel and Settings list them too. Tinier and Extra Smaller stay in
   the panel; a size saved there reads by its name with no step lit, and Left / Right step to its neighbours.
 - **Color**, the six caption colours (CEA-608's less Blue and Black, which do not read on a dark picture): White, Yellow, Cyan,
   **Green #00ff00** (608's full green; the panel's Green is the same since ss.3, upstream's #008000 was too dark on video),
   Magenta, Red, as 1.236em (2·φ⁻¹) dots with a 1 px 50 % white edge spread over the same track. The current one is ringed .146em
   dark and .146em white (φ⁻⁴). A colour saved in the panel (a grey, Blue, Black) reads by its name; Right steps to White.
 - **Focus:** the TV's 12 % fill and menus.md's .236em primary ring round the whole row or button; off the TV the keyboard's .135em
-  ring on 8 %, none for a pointer. Named exception: off the TV a size cell, the title line's buttons and More Options are 40 px (the
-  pointer's target), so the column is at least 280 px and the row's sides.
+  ring on 8 %, none for a pointer. Named exception: off the TV a colour's cell, the title line's buttons and More Options are 40 px (the
+  pointer's target; the eleven size cells share the row, at least 25 px wide and φ² high), so the column is at least 280 px and the row's sides.
 - **Glass:** the player's lists, black 66 % (menus.md, `--menu-glass`). While the menu is open the player's title steps aside
   (`html.jfmod-playerMenuOpen .jfmod-osdName`, under every player list since ss.2). The Subtitles control keeps no ring of its
   own while its menu holds the focus.

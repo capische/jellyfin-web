@@ -6,12 +6,12 @@
      Appearance button φ² square, its letters φ^½ (1.272em) high; the dot of a second that is on φ⁻²;
    - a style row: one stop φ³ (4.236em) high, a φ (1.618em) label line (the name, and the value at .854em in 61.8 % ink at the
      right) over a φ² (2.618em) track of equal φ (1.618em) cells over the full width, 1em in from each side;
-   - Size: seven cells, the letter A at the anchors (.786 / 1.272 / 1.618em, φ^-½ … φ) and φ⁻² (.382em) dots between; the current
+   - Size: eleven cells, which shrink to share the row, the letter A at the anchors (.786 / 1.272 / 1.618em, φ^-½ … φ) and φ⁻² (.382em) dots between; the current
      a blue A or a φ⁻¹ (.618em) blue dot; Color: six 2·φ⁻¹ (1.236em) dots spread over the same width, the current ringed φ⁻⁴
      (.146em) dark and white;
    - focus: the TV's 12 % fill and .236em ring, rounded φ⁻¹ (.618em); off the TV the keyboard's .135em.
-   Named exception: off the TV a size cell, the title line's buttons and More Options are 40 px (the pointer's target), so the column
-   is at least 280 px and the row's sides.
+   Named exception: off the TV a colour's cell, the title line's buttons and More Options are 40 px (the pointer's target), so the column
+   is at least 280 px and the row's sides; its eleven size cells are 25 px wide there and the track's full height.
    webOS 6 (Chromium 79): no flex gap, :has() or :focus-visible. */
 /* stylelint-disable no-descending-specificity -- the focus rings follow the rows they ring. */
 
@@ -168,10 +168,11 @@
 
 .jfmod-ssCell {
     display: flex;
-    flex: none;
+    flex: 0 1 auto;
     align-items: center;
     justify-content: center;
     width: 1.618em;
+    min-width: 0;
     height: 2.618em;
 
     b {

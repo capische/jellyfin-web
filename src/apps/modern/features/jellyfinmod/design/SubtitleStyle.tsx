@@ -18,9 +18,9 @@ const ROWS = {
     color: { key: 'textColor', label: 'Color', list: QUICK_COLOURS, all: COLOURS }
 } as const;
 // The three anchors drawn as the letter A, at φ^-½, φ^½ and φ of the row's type; the steps between are dots.
-const ANCHORS: Record<number, number> = { 0: 0.786, 3: 1.272, 6: 1.618 };
+const ANCHORS: Record<number, number> = { 0: 0.786, 5: 1.272, 10: 1.618 };
 
-/** A value's place for stepping: a size by its place among all sizes, so a size saved in the panel that has no step here (Smaller)
+/** A value's place for stepping: a size by its place among all sizes, so a size saved in the panel that has no step here (Tinier)
  * steps to its neighbours; a colour by its step, and one with none (a grey) steps Right to the first. */
 const rank = (row: Row, value: string) => row === 'size' ? SIZES.findIndex(choice => choice[0] === value) : QUICK_COLOURS.indexOf(value);
 
