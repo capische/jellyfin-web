@@ -83,7 +83,8 @@ Code: shell `sharedChrome.scss`, `motionChrome.scss`, `chromeActionSheet.ts`, `u
 upstream `components/actionSheet/actionSheet.ts` is a thin presentation adapter. Applies only under `html.jfmod-chrome`.
 
 - Glass (above), 1em corners, .382em padding, soft shadow; minimum 17.94em. Rows at least 2.618em (phone 2.7816em), .618em corners,
-  1em horizontal padding; optional 1.4em icon with .618em to the name. Group labels .72em/600, uppercase, .06em tracking,
+  1em horizontal padding; optional 1.4em icon with .618em to the name. The TV player's Dim Overlays During HDR Video
+  has a sun with one half dark (`dim`, 2026-12-30). Group labels .72em/600, uppercase, .06em tracking,
   61.8% ink. Dividers 1px with .618em inset. Trailing values .854em, 70% ink.
 - Current: primary name plus the .618em primary check at .236em from the left; no selected fill, left bar or trailing check.
   The title page's track chooser is the exception (design A, the user 2026-11-23, [track-dropdown.md](track-dropdown.md)): the

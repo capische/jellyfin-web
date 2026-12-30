@@ -3708,6 +3708,8 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 worker, a toast when a subtitle upload fails, `expose-loader` removed, test files left out of dynamic imports). The server stays on 12.4, the
 newest release.
 
+**ip.68 (2026-12-30), built, not accepted, not reviewed:** the TV player's *Dim Overlays During HDR Video* has an icon, a sun with one half dark (user: "create one that matches the feature"). Guide `menus.md`.
+
 **ip.67 (2026-12-30), built, not accepted, not reviewed:** the Subtitles menu's Size has eleven steps, not seven (user: "Add more in between sizes at least 2 or 3"): Smaller joins the row; Below Normal (1.18em), Above Normal (1.54em) and Large Plus (1.86em) are new, also in the panel and in Settings. Guide `subtitle-style.md`.
 
 **ip.66 (2026-12-30), built, not accepted, not reviewed:** Free Up Space opens with Recently Watched first (user: "Make Recently Watched as default"); the switch and its icons are the same. Guide `disk-space.md`.
