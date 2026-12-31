@@ -5,6 +5,7 @@ import autoFocuser from 'components/autoFocuser';
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
 import { takeNavigationFocus, topBarFocus } from '../utils/focusOwnership';
+import { drawMoreCards } from '../utils/moreCards';
 
 /**
  * Where the remote is on a React library grid, kept the way upstream's legacy grid kept it (P7 TV shell).
@@ -26,8 +27,14 @@ const lastFocusedCard = new Map<string, string>();
 
 /** The persistent Search field defers to a result remembered for this history visit. */
 export const hasRememberedTvGridFocus = (viewKey: string) => lastFocusedCard.has(viewKey);
-/** That card, as `cardIdentity` names it. */
-export const rememberedTvCard = (viewKey: string) => lastFocusedCard.get(viewKey);
+/** The same for each visit, by its history entry, so Back finds the card of the visit it returns to (ip.75). */
+const cardOfVisit = new Map<string, string>();
+let visits = 0;
+/** The history entry on screen: the router's own key, or the mark given here to one the browser made from a plain `#/tv` link. */
+const openVisit = () => {
+    const state = window.history.state as { key?: string; jfmodVisited?: string | boolean } | null;
+    return { fresh: !state, id: String(state?.key ?? state?.jfmodVisited ?? `${Date.now()}-${++visits}`) };
+};
 
 const cardIdentity = (card: Element) => {
     const key = card.getAttribute('data-jfmod-key');
@@ -75,16 +82,18 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
     const viewKey = location.pathname + location.search;
     // The bar's links are plain `#/tv` ones, for which the router reports a Pop as for Back; only what Back returns to has a history
     // state, the router's or this mark (`HomePage`). Decided once per visit (ip.74).
-    const returning = useMemo(() => navigationType === 'POP' && window.history.state != null, [viewKey]);
+    const visit = useMemo(openVisit, [viewKey]);
+    /** The card Back returns to, as `cardIdentity` names it. */
+    const left = useMemo(() => (navigationType === 'POP' && !visit.fresh ? cardOfVisit.get(visit.id) : undefined), [visit]);
     useEffect(() => {
-        if (window.history.state == null) window.history.replaceState({ jfmodVisited: true }, '');
-    }, [viewKey]);
+        if (window.history.state == null) window.history.replaceState({ jfmodVisited: visit.id }, '');
+    }, [visit]);
 
     useEffect(() => {
         const page = pageRef.current;
         if (!tv || !page) return;
 
-        const restoreIdentity = returning ? lastFocusedCard.get(viewKey) : undefined;
+        const restoreIdentity = left;
         // A history return may mount before the outgoing page hides, or with the focus left in the top bar, which is
         // outside every page. Neither is a new header choice: the remembered card takes the focus back.
         const initialActive = document.activeElement;
@@ -181,7 +190,9 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
             lastFocused = e.target as HTMLElement;
             const card = lastFocused.closest?.('.card, .cell');
             const identity = card && page.contains(card) ? cardIdentity(card) : null;
-            if (identity) lastFocusedCard.set(viewKey, identity);
+            if (!identity) return;
+            lastFocusedCard.set(viewKey, identity);
+            cardOfVisit.set(visit.id, identity);
         };
 
         // TV poster grids are six columns. Interior moves inspect only the adjacent card; irregular rows and edges
@@ -203,8 +214,9 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
                 nextIndex = index - 6;
             } else if (event.key === 'ArrowDown') {
                 nextIndex = index + 6;
-                // At the final poster row there is no downward neighbour, even if a cast section follows its cells.
-                if (isFinalPosterRow(grid, index)) {
+                // At the final poster row there is no downward neighbour, even if a cast section follows its cells. One that is final
+                // only because the rest is not drawn yet gets the next row now (ip.75).
+                if (isFinalPosterRow(grid, index) && !drawMoreCards()) {
                     event.preventDefault();
                     event.stopPropagation();
                     return;
@@ -248,6 +260,6 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
             page.removeEventListener('keydown', onKeyDown);
             page.removeEventListener('focusout', onFocusOut);
         };
-    }, [viewKey, returning, pageRef, tv]);
-    return returning;
+    }, [viewKey, visit, left, pageRef, tv]);
+    return left;
 };

@@ -43,6 +43,9 @@ function getOpenedDialog() {
     return document.querySelector('.dialogContainer .dialog.opened, .dialogContainer > .opened[data-design-dialog]');
 }
 
+/** JellyfinMod: what changes whether something plays next (ip.75). */
+const QUEUE_EVENTS = ['playlistitemadd', 'playlistitemremove', 'playlistitemmove', 'repeatmodechange', 'shufflequeuemodechange'];
+
 export default function (view) {
     // JellyfinMod: the mockup's root classes and icons on this template.
     view.addEventListener('viewdestroy', paintPlayer(view), { once: true });
@@ -632,6 +635,9 @@ export default function (view) {
         Events.on(player, 'endFetch', onEndFetch);
         Events.on(player, 'waiting', onWaiting);
         Events.on(player, 'canplay', onCanPlay);
+        QUEUE_EVENTS.forEach(name => {
+            Events.on(player, name, updatePlaylist);
+        });
         resetUpNextDialog();
 
         if (player.isFetching) {
@@ -662,6 +668,9 @@ export default function (view) {
             Events.off(player, 'endFetch', onEndFetch);
             Events.off(player, 'waiting', onWaiting);
             Events.off(player, 'canplay', onCanPlay);
+            QUEUE_EVENTS.forEach(name => {
+                Events.off(player, name, updatePlaylist);
+            });
             currentPlayer = null;
         }
     }
@@ -956,15 +965,14 @@ export default function (view) {
         try {
             const playlist = await playbackManager.getPlaylist();
 
-            if (playlist && playlist.length > 1) {
-                const btnPreviousTrack = view.querySelector('.btnPreviousTrack');
-                const btnNextTrack = view.querySelector('.btnNextTrack');
-                btnPreviousTrack.classList.remove('hide');
-                // JellyfinMod: none on the last one (ip.73).
-                btnNextTrack.classList.toggle('hide', !playbackManager.getNextItem());
-                btnPreviousTrack.disabled = false;
-                btnNextTrack.disabled = false;
-            }
+            const btnPreviousTrack = view.querySelector('.btnPreviousTrack');
+            const btnNextTrack = view.querySelector('.btnNextTrack');
+            const several = playlist?.length > 1;
+            btnPreviousTrack.classList.toggle('hide', !several);
+            // JellyfinMod: none on the last one (ip.73); a player that keeps its own queue decides by its own Next.
+            btnNextTrack.classList.toggle('hide', !several || (!currentPlayer?.getPlaylist && !playbackManager.getNextItem()));
+            btnPreviousTrack.disabled = false;
+            btnNextTrack.disabled = false;
         } catch (err) {
             console.error('[VideoPlayer] failed to get playlist', err);
         }
@@ -1060,22 +1068,18 @@ export default function (view) {
         });
     }
 
-    function closeSubtitleAppearanceSettings(restoreOsd = true) {
+    /** JellyfinMod: the panel leaves for the picture, with no menu or controls, wherever it was opened from (design/SubtitleStyle.tsx). */
+    function closeSubtitleAppearanceSettings() {
         if (subtitleAppearanceOverlay) {
             subtitleAppearanceOverlay.destroy();
             subtitleAppearanceOverlay = null;
         }
 
-        // JellyfinMod: the panel opened from the Subtitles menu's More Options leaves for the picture, with no menu or controls (design/SubtitleStyle.tsx).
         const styleButton = view.querySelector('.btnSubtitles');
-        const fromStyle = styleButton?.dataset.jfmodStyleReturn;
         if (styleButton) delete styleButton.dataset.jfmodStyleReturn;
 
         if (currentVisibleMenu === 'subtitleappearance') {
             currentVisibleMenu = null;
-            if (restoreOsd && !fromStyle) {
-                showOsd(view.querySelector('.btnVideoOsdSettings'));
-            }
         }
     }
 
@@ -1904,7 +1908,7 @@ export default function (view) {
 
         destroyStats();
         destroySubtitleSync();
-        closeSubtitleAppearanceSettings(false);
+        closeSubtitleAppearanceSettings();
     });
     let lastPointerDown = 0;
     /* eslint-disable-next-line compat/compat */

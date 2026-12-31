@@ -1,9 +1,9 @@
 import layoutManager from 'components/layoutManager';
 import { startTransition, useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { flushSync } from 'react-dom';
 
-import { rememberedTvCard } from '../hooks/useTvGridFocus';
 import type { BrowseRow } from '../types/browse';
+import { offerMoreCards } from '../utils/moreCards';
 
 /** The TV's poster grid is six across (`useTvGridFocus`). */
 const ACROSS = 6;
@@ -23,14 +23,21 @@ export const useIdleStep = (more: boolean, at: number, step: () => void) => {
 
 /**
  * How many of a library's cards are drawn (ip.71). The TV drew all hundred at once and stood still for 1 s on Movies and 1.8 s on Shows
- * (the G2, 2026-12-31): now its first screen, then a row in each idle moment. Back draws to under the card it returns to.
+ * (the G2, 2026-12-31): now its first screen, then a row in each idle moment. Back draws to under the card it returns to (`left`).
  */
-export const useDrawnCards = (rows: BrowseRow[], returning: boolean) => {
-    const { pathname, search } = useLocation();
-    const [drawn, setDrawn] = useState(FIRST);
-    const left = returning ? rememberedTvCard(pathname + search) : undefined;
-    const back = left ? rows.findIndex(row => left === (row.kind === 'native' ? 'id:' + row.nativeItem.Id : 'tmdb:' + row.entry.tmdbId)) : -1;
+export const useDrawnCards = (rows: BrowseRow[], list: string, left?: string) => {
+    // Another page or filter (`list`) starts again; the same list read again keeps what it has.
+    const [state, setState] = useState({ list, drawn: FIRST });
+    // The list Back returned to: another one, chosen after it, does not draw to that card.
+    const [returned, setReturned] = useState<string>();
+    const drawn = state.list === list ? state.drawn : FIRST;
+    const found = left ? rows.findIndex(row => left === (row.kind === 'native' ? 'id:' + row.nativeItem.Id : 'tmdb:' + row.entry.tmdbId)) : -1;
+    if (found >= 0 && returned === undefined) setReturned(list);
+    const back = returned === undefined || returned === list ? found : -1;
     const count = layoutManager.tv ? Math.min(rows.length, Math.max(drawn, back + 1 + FIRST)) : rows.length;
-    useIdleStep(count < rows.length, count, () => setDrawn(count + ACROSS));
+    const more = count < rows.length;
+    const add = () => setState({ list, drawn: count + ACROSS });
+    useIdleStep(more, count, add);
+    useEffect(() => (more ? offerMoreCards(() => flushSync(add)) : undefined));
     return count;
 };

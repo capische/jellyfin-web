@@ -10,14 +10,15 @@ import { useHomeStands } from '../utils/homeStands';
  * Home's rows and the library grids did the same (2026-12-31). Those further along a row stay lazy.
  */
 
-const load = (root: HTMLElement | null, lowest: number) => {
+/** `reach`: how far over and under the screen, in screens. */
+const load = (root: HTMLElement | null, reach: number) => {
     // Home kept out of the page while another is open.
     if (!root?.isConnected) return;
     for (const image of root.querySelectorAll('img')) {
         if (image.complete) continue;
-        const { top, left } = image.getBoundingClientRect();
-        if (top > lowest) return;
-        if (left >= window.innerWidth) continue;
+        const { top, bottom, left, right } = image.getBoundingClientRect();
+        if (top > window.innerHeight * (1 + reach)) return;
+        if (left >= window.innerWidth || right <= 0 || bottom < -window.innerHeight * reach) continue;
         image.loading = 'eager';
         // Decoded now too, not as it is first drawn. One that fails is its card's own to handle.
         image.decode().catch(() => undefined);
@@ -34,9 +35,9 @@ export const usePicturesAhead = (given?: RefObject<HTMLDivElement>) => {
     return row;
 };
 
-/** How far under the screen a grid's posters are loaded, in screens (φ). */
+/** How far over and under the screen a grid's posters are loaded, in screens (φ). */
 const REACH = 1.618;
-/** For a long grid: the rows next under the screen, again after each step through it. `drawn` is how many cards it has. */
+/** For a long grid: the rows next to the screen, again after each step through it. `drawn` is how many cards it has. */
 export const useGridPicturesAhead = (drawn: number) => {
     const grid = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -45,7 +46,7 @@ export const useGridPicturesAhead = (drawn: number) => {
         let stop: (() => void) | undefined;
         const next = () => {
             stop?.();
-            stop = betweenKeys(() => load(root, window.innerHeight * (1 + REACH)));
+            stop = betweenKeys(() => load(root, REACH));
         };
         next();
         root.addEventListener('focusin', next);

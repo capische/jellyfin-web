@@ -7,15 +7,22 @@ import { useApi } from 'hooks/useApi';
 import { CardShape } from 'components/cardbuilder/utils/shape';
 import { setCardData } from 'components/cardbuilder/cardBuilder';
 import ItemsContainer from 'elements/emby-itemscontainer/ItemsContainer';
+import type { BrowseResult } from '../api/modApi';
 import type { BrowseRow } from '../types/browse';
-import { ViewMode } from 'types/library';
+import { type LibraryViewSettings, ViewMode } from 'types/library';
 import { Cell, CellSkeleton } from './Cell';
 import { useDrawnCards } from './useDrawnCards';
 import { useGridPicturesAhead } from './usePicturesAhead';
 import LibraryCast from '../components/LibraryCast';
 
-/** `returning`: the page was come back to, and draws to the card it was left on. */
-export const LibraryItems: FC<{ returning: boolean }> = ({ returning }) => {
+const NO_ROWS: BrowseRow[] = [];
+/** The plugin's own rows, where they are more than the library's or a filter only it answers is on. */
+const combinedRows = (data: BrowseResult | undefined, settings?: LibraryViewSettings) => (data && (data.hasCatalogEntries || settings?.Filters?.FileStates?.length
+    || settings?.Filters?.RetentionDueWithinDays) ? data : undefined);
+const isPosterGrid = (settings?: LibraryViewSettings) => settings?.ViewMode !== ViewMode.ListView && (settings?.ImageType ?? ImageType.Primary) === ImageType.Primary;
+
+/** `left`: the card Back returns to, which the page draws to. */
+export const LibraryItems: FC<{ left?: string }> = ({ left }) => {
     const { id, content, viewSettings, setViewSettings, browseResult, itemsResult } = useLibrary();
     const { api, user, serverId } = useApi();
     const [width, setWidth] = useState(window.innerWidth);
@@ -25,12 +32,15 @@ export const LibraryItems: FC<{ returning: boolean }> = ({ returning }) => {
         return () => window.removeEventListener('resize', resize);
     }, []);
     const reset = useCallback(() => setViewSettings?.(previous => ({ ...previous, StartIndex: 0, Filters: undefined, Alphabet: undefined })), [setViewSettings]);
-    const imageType = viewSettings?.ImageType ?? ImageType.Primary;
-    const combined = browseResult?.data && (browseResult.data.hasCatalogEntries || viewSettings?.Filters?.FileStates?.length || viewSettings?.Filters?.RetentionDueWithinDays) ?
-        browseResult.data : undefined;
+    const combined = combinedRows(browseResult?.data, viewSettings);
     const items = itemsResult?.data?.Items;
     const rows: BrowseRow[] = useMemo(() => combined?.items ?? (items ?? []).map(nativeItem => ({ kind: 'native', nativeItem })), [combined, items]);
-    const drawn = useDrawnCards(rows, returning);
+    const posters = isPosterGrid(viewSettings);
+    // The rows of the page or filter before stand in until the new ones answer.
+    const settings = JSON.stringify(viewSettings ?? null);
+    const [list, setList] = useState(settings);
+    if (list !== settings && !browseResult?.isPlaceholderData) setList(settings);
+    const drawn = useDrawnCards(posters ? rows : NO_ROWS, list, left);
     const grid = useGridPicturesAhead(drawn);
     const queryKey = useMemo(() => (combined ? ['JellyfinMod', api?.basePath, user?.Id, 'Browse'] : ['User', user?.Id, 'Items']), [combined, api, user?.Id]);
     const alwaysShowCountdown = !!viewSettings?.Filters?.RetentionDueWithinDays;
@@ -39,8 +49,9 @@ export const LibraryItems: FC<{ returning: boolean }> = ({ returning }) => {
         const options = { shape: CardShape.Portrait, imageType: ImageType.Primary, showTitle: true, showYear: true, context: content?.collectionType ?? undefined, serverId, queryKey };
         setCardData(rows.flatMap(row => row.kind === 'native' ? [row.nativeItem] : []), options);
         return rows.map((row, index) => <Cell key={row.kind === 'native' ? row.nativeItem.Id : row.entry.id} row={row} options={options} gridIndex={index} alwaysShowCountdown={alwaysShowCountdown} />);
-    }, [rows, queryKey, content?.collectionType, serverId, alwaysShowCountdown]);
-    if (viewSettings?.ViewMode === ViewMode.ListView || imageType !== ImageType.Primary) return <ItemsView />;
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- the pictures asked for are as wide as the window's posters
+    }, [rows, queryKey, content?.collectionType, serverId, alwaysShowCountdown, width]);
+    if (!posters) return <ItemsView />;
     const loading = browseResult?.isSelectingSource || (!combined && (!itemsResult || itemsResult.isPending));
     const error = combined ? browseResult?.error : itemsResult?.error;
     // A computer window narrowed to a phone's width keeps the phone's two posters a row.

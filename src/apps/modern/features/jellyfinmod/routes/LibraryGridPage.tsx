@@ -45,7 +45,7 @@ const LibraryGrid: FC<{ type: CollectionType }> = ({ type }) => {
     const { data: library } = useItem(libraryId || undefined);
     const pageRef = useRef<HTMLDivElement>(null);
 
-    const returning = useTvGridFocus(pageRef);
+    const left = useTvGridFocus(pageRef);
 
     // The legacy header shows the page title; the library's own name says more than the view type does.
     const title = library?.Name ?? globalize.translate(FALLBACK_TITLES[type] ?? 'Movies');
@@ -70,7 +70,7 @@ const LibraryGrid: FC<{ type: CollectionType }> = ({ type }) => {
                     key={`${currentTab.viewType}-${libraryId}`}
                     currentTab={currentTab}
                     parentId={libraryId}
-                /> : <LibraryItems key={libraryId} returning={returning} />}
+                /> : <LibraryItems key={libraryId} left={left} />}
             </div></Root>
         </Page>
     );

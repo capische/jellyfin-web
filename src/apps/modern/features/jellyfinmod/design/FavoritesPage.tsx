@@ -22,12 +22,12 @@ import { usePicturesAhead } from './usePicturesAhead';
 import LibraryCast from '../components/LibraryCast';
 
 type FavoriteSection = ReturnType<typeof getSections>[number];
-/** Cards of a row in its first drawing on the TV: its screen shows seven at most. */
-const FIRST = 8;
+/** Cards of a row in each of its drawings on the TV: its screen shows seven at most. */
+const PART = 8;
 /** Rows in the page's first drawing on the TV: its screen shows two. */
 const FIRST_ROWS = 2;
 
-const Favorites: FC<{ section: FavoriteSection; items: ItemDto[]; drawn: number; reload: () => void }> = ({ section, items, drawn, reload }) => {
+const Favorites: FC<{ section: FavoriteSection; items: ItemDto[]; whole: boolean; left?: string; reload: () => void }> = ({ section, items, whole, left, reload }) => {
     const row = usePicturesAhead();
     const { user, serverId } = useApi();
     const queryKey = useMemo(() => ['User', user?.Id, 'Items'], [user?.Id]);
@@ -37,6 +37,11 @@ const Favorites: FC<{ section: FavoriteSection; items: ItemDto[]; drawn: number;
         setCardData(items, options);
         return items.map(item => <Cell key={item.Id} row={{ kind: 'native', nativeItem: item }} options={options} />);
     }, [section, items, serverId, queryKey]);
+    // On the TV to under the card Back returns to, and further once every row is there (`whole`).
+    const [parts, setParts] = useState(1);
+    const back = left ? items.findIndex(item => left === 'id:' + item.Id) : -1;
+    const drawn = layoutManager.tv ? Math.max(parts * PART, back + 1 + PART) : items.length;
+    useIdleStep(whole && drawn < items.length, drawn, () => setParts(Math.ceil(drawn / PART) + 1));
     return <div ref={row} className='sect plain'><h2 className='rowt'>
         <a href={getRouteUrl(section, serverId)}>{globalize.translate(section.name)}</a></h2>
     <LibraryCast items={items}><Scroller className='ds-rowframe' isCenterFocusEnabled isAllowNativeSmoothScrollEnabled>
@@ -52,7 +57,7 @@ export const FavoritesPage: FC = () => {
     const apiClient = serverId ? ServerConnections.getApiClient(serverId) : undefined;
     const [params] = useSearchParams();
     const ref = useRef<HTMLDivElement>(null);
-    useTvGridFocus(ref);
+    const left = useTvGridFocus(ref);
     const sections = useMemo(() => getSections(), []);
     const results = useQueries({ queries: sections.map(section => ({
         queryKey: ['User', user?.Id, 'Items', 'Favorites', section.types, params.get('topParentId')],
@@ -63,11 +68,11 @@ export const FavoritesPage: FC = () => {
     const pending = results.some(result => result.isPending);
     const filled = sections.map((section, index) => ({ section, items: results[index].data?.Items ?? [], reload: results[index].refetch })).filter(({ items }) => items.length);
     const hasItems = filled.length > 0;
-    // The TV draws the first screen, then in idle moments each row under it, then each row's cards past the screen (ip.74).
+    // The TV draws the first screen, then in idle moments each row under it, then each row's cards past the screen, a part at a time.
     const [idle, setIdle] = useState(0);
-    const steps = 2 * filled.length;
+    const steps = Math.max(0, filled.length - FIRST_ROWS);
     const step = layoutManager.tv ? idle : steps;
-    useIdleStep(!pending && step < steps, step, () => setIdle(step + 1));
+    useIdleStep(step < steps, step, () => setIdle(step + 1));
     let body;
     if (pending && !hasItems) {
         body = <div className='sect' aria-busy='true'><div className='rowx'>{Array.from({ length: 6 }, (_, index) => <CellSkeleton key={index} />)}</div></div>;
@@ -80,8 +85,8 @@ export const FavoritesPage: FC = () => {
                 });
             }}>Retry</button>}</div>;
     } else {
-        body = filled.slice(0, FIRST_ROWS + step).map(({ section, items, reload }, index) => <FavoritesRow key={section.types} section={section} items={items}
-            reload={reload} drawn={step > filled.length - FIRST_ROWS + index ? items.length : FIRST} />);
+        body = filled.slice(0, FIRST_ROWS + step).map(({ section, items, reload }) => <FavoritesRow key={section.types} section={section} items={items}
+            reload={reload} whole={step >= steps} left={left} />);
     }
     return <Page id='favoritesPage' title='Favorites' className='mainAnimatedPage libraryPage jfmod-libraryGridPage'>
         <Root><div ref={ref} className='plain' style={{ paddingBottom: '2.618em' }} {...{ [TV_GRID_LOADING]: pending || step < steps ? '' : undefined }}>
