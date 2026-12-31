@@ -2,6 +2,7 @@ import React, { type FC, type PropsWithChildren, type ReactNode } from 'react';
 import ItemsContainer from 'elements/emby-itemscontainer/ItemsContainer';
 import Scroller from './scroller/Scroller';
 import type { QueryKey } from '@tanstack/react-query';
+import { usePicturesAhead } from './usePicturesAhead';
 import { RowRefreshContext, useRowMotion } from './useRowMotion';
 
 /**
@@ -10,6 +11,7 @@ import { RowRefreshContext, useRowMotion } from './useRowMotion';
  */
 export const Section: FC<PropsWithChildren<{ title: ReactNode; name?: string; queryKey?: QueryKey; reload?: () => void; motionIds?: string[]; motionReady?: boolean; pending?: boolean }>> = ({ title, name, children, queryKey, reload, motionIds, motionReady, pending }) => {
     const motion = useRowMotion(children, motionIds, motionReady);
+    usePicturesAhead(motion.root);
     return <RowRefreshContext.Provider value={motion.refresh}><div ref={motion.root} className='sect plain' data-ds-section={name}
         data-jfmod-row-pending={pending ? '' : undefined} hidden={motionIds?.length === 0 && !motion.active}>
         <h2 className='rowt'>{title}</h2>

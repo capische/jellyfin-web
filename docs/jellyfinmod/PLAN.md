@@ -3708,6 +3708,8 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 worker, a toast when a subtitle upload fails, `expose-loader` removed, test files left out of dynamic imports). The server stays on 12.4, the
 newest release.
 
+**ip.71 (2026-12-31), built, not accepted, not reviewed:** every page was measured on the G2 as ip.70 was (user: "go through EACH page and do the same"). Shows and Movies stood still for 1.8 s and 1 s at their first opening, all hundred cards in one drawing: the TV now draws the first three rows, then one in each idle moment (`design/useDrawnCards.ts`); Back draws to under the card it returns to. Home, Favorites, Search and the two grids load the pictures under the screen while the remote rests (`design/usePicturesAhead.ts`). Queue, Free Up Space, Settings, Trakt and the user pages scrolled without a late frame and are as they were.
+
 **ip.70 (2026-12-31), built, not accepted, not reviewed:** the first way down to Cast on the TV no longer jerks (user: "I see a small jiggle and then it runs smoothly"). Measured on the G2 itself, through Developer Mode: webOS asked for the portraits only once they were on the screen, so about 15 were read, decoded and drawn during the glide, 2 to 8 late frames at a title's first opening. A title's rows now load the pictures of their first screen while the remote rests (`design/usePicturesAhead.ts`). Guide `title-pages.md`.
 
 **ip.69 (2026-12-30), built, not accepted, not reviewed:** the Size row keeps the menu's old width (ip.67 had widened it on the computer; user: "Yayks. Can it be smaller?") and shows the seven main sizes with a small point between each pair, thirteen in all: design A of `reviews/subtitle-size`. Larger Plus (2.1em) is new. Guide `subtitle-style.md`.

@@ -16,6 +16,7 @@ import type { CardOptions } from 'types/cardOptions';
 import { TV_GRID_LOADING, useTvGridFocus } from '../hooks/useTvGridFocus';
 import { Cell, CellSkeleton } from './Cell';
 import { Root } from './Root';
+import { usePicturesAhead } from './usePicturesAhead';
 import LibraryCast from '../components/LibraryCast';
 
 /** Favorites keeps the legacy section queries, including every extra media kind the mockup does not show. */
@@ -25,6 +26,7 @@ export const FavoritesPage: FC = () => {
     const [params] = useSearchParams();
     const ref = useRef<HTMLDivElement>(null);
     useTvGridFocus(ref);
+    usePicturesAhead(ref);
     const sections = getSections();
     const results = useQueries({ queries: sections.map(section => ({
         queryKey: ['User', user?.Id, 'Items', 'Favorites', section.types, params.get('topParentId')],

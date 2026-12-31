@@ -45,6 +45,8 @@ interface LibraryCastProps {
     /** The grid's plain rows, or the catalog's combined rows. */
     items?: ItemDto[];
     rows?: BrowseRow[];
+    /** How many of them have their card (`useDrawnCards`); all when not given. */
+    drawn?: number;
 }
 
 /**
@@ -55,7 +57,7 @@ interface LibraryCastProps {
  * for the plain grid too. A page size of 0 means no paging: a 5000-title library would add about 20 MB, so no cast is asked for
  * and the line stays blank. A title with no cast of its own, or no native item, shows the cast the plugin's entry carries, a series' regulars.
  */
-const LibraryCast: FC<LibraryCastProps> = ({ items, rows }) => {
+const LibraryCast: FC<LibraryCastProps> = ({ items, rows, drawn }) => {
     const { api, user } = useApi();
     const { libraryPageSize } = useUserSettings();
     const stands = useHomeStands();
@@ -87,7 +89,7 @@ const LibraryCast: FC<LibraryCastProps> = ({ items, rows }) => {
             const key = card.getAttribute('data-id') ?? card.getAttribute('data-jfmod-entry-id') ?? 'card' + index;
             return node ? [{ key, node }] : [];
         }));
-    }, [rowsKey]);
+    }, [rowsKey, drawn]);
 
     return <>
         <span ref={anchor} hidden />

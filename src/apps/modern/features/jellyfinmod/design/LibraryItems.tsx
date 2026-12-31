@@ -1,4 +1,4 @@
-import React, { type FC, useCallback, useLayoutEffect, useState } from 'react';
+import React, { type FC, useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models/image-type';
 import { ItemSortBy } from '@jellyfin/sdk/lib/generated-client/models/item-sort-by';
 import { useLibrary } from 'apps/modern/features/libraries/hooks/useLibrary';
@@ -10,6 +10,8 @@ import ItemsContainer from 'elements/emby-itemscontainer/ItemsContainer';
 import type { BrowseRow } from '../types/browse';
 import { ViewMode } from 'types/library';
 import { Cell, CellSkeleton } from './Cell';
+import { useDrawnCards } from './useDrawnCards';
+import { useGridPicturesAhead } from './usePicturesAhead';
 import LibraryCast from '../components/LibraryCast';
 
 export const LibraryItems: FC = () => {
@@ -22,21 +24,24 @@ export const LibraryItems: FC = () => {
         return () => window.removeEventListener('resize', resize);
     }, []);
     const reset = useCallback(() => setViewSettings?.(previous => ({ ...previous, StartIndex: 0, Filters: undefined, Alphabet: undefined })), [setViewSettings]);
-    if (viewSettings?.ViewMode === ViewMode.ListView || (viewSettings?.ImageType ?? ImageType.Primary) !== ImageType.Primary) return <ItemsView />;
+    const imageType = viewSettings?.ImageType ?? ImageType.Primary;
     const combined = browseResult?.data && (browseResult.data.hasCatalogEntries || viewSettings?.Filters?.FileStates?.length || viewSettings?.Filters?.RetentionDueWithinDays) ?
         browseResult.data : undefined;
-    const rows: BrowseRow[] = combined?.items ?? (itemsResult?.data?.Items ?? []).map(nativeItem => ({ kind: 'native', nativeItem }));
+    const items = itemsResult?.data?.Items;
+    const rows: BrowseRow[] = useMemo(() => combined?.items ?? (items ?? []).map(nativeItem => ({ kind: 'native', nativeItem })), [combined, items]);
+    const drawn = useDrawnCards(rows);
+    const grid = useGridPicturesAhead(drawn);
+    const queryKey = useMemo(() => (combined ? ['JellyfinMod', api?.basePath, user?.Id, 'Browse'] : ['User', user?.Id, 'Items']), [combined, api, user?.Id]);
+    const alwaysShowCountdown = !!viewSettings?.Filters?.RetentionDueWithinDays;
+    // Kept, so a row added to the grid does not draw the cards above it again.
+    const cells = useMemo(() => {
+        const options = { shape: CardShape.Portrait, imageType: ImageType.Primary, showTitle: true, showYear: true, context: content?.collectionType ?? undefined, serverId, queryKey };
+        setCardData(rows.flatMap(row => row.kind === 'native' ? [row.nativeItem] : []), options);
+        return rows.map((row, index) => <Cell key={row.kind === 'native' ? row.nativeItem.Id : row.entry.id} row={row} options={options} gridIndex={index} alwaysShowCountdown={alwaysShowCountdown} />);
+    }, [rows, queryKey, content?.collectionType, serverId, alwaysShowCountdown]);
+    if (viewSettings?.ViewMode === ViewMode.ListView || imageType !== ImageType.Primary) return <ItemsView />;
     const loading = browseResult?.isSelectingSource || (!combined && (!itemsResult || itemsResult.isPending));
     const error = combined ? browseResult?.error : itemsResult?.error;
-    const imageType = viewSettings?.ImageType ?? ImageType.Primary;
-    const preferThumb = imageType === ImageType.Thumb;
-    const preferLogo = imageType === ImageType.Logo;
-    const options = { shape: preferThumb || preferLogo ? CardShape.Backdrop : CardShape.Portrait,
-        preferThumb, preferLogo, preferBanner: imageType === ImageType.Banner, preferDisc: imageType === ImageType.Disc, imageType,
-        showTitle: true, showYear: true,
-        context: content?.collectionType ?? undefined, serverId,
-        queryKey: combined ? ['JellyfinMod', api?.basePath, user?.Id, 'Browse'] : ['User', user?.Id, 'Items'] };
-    setCardData(rows.flatMap(row => row.kind === 'native' ? [row.nativeItem] : []), options);
     // A computer window narrowed to a phone's width keeps the phone's two posters a row.
     const count = Math.max(2, Math.round((width - width * 0.033 - 5.236 * 14.88 + 2 * 14.88) / (16.18 * 14.88)));
     const emptyKind = content?.collectionType === 'tvshows' ? 'shows' : 'movies';
@@ -52,13 +57,13 @@ export const LibraryItems: FC = () => {
         body = <div className='empty'><h3>Nothing here</h3><p>This view has no {emptyKind} yet. Add one from Search, or clear the filter.</p>
             <button className='btn' onClick={reset}>Clear Filter</button></div>;
     } else {
-        body = <ItemsContainer isPlain className='grid libposters' parentId={id} queryKey={options.queryKey}
+        body = <ItemsContainer isPlain className='grid libposters' parentId={id} queryKey={queryKey}
             reloadItems={combined ? browseResult?.refetch : itemsResult?.refetch}>
-            {rows.map((row, index) => <Cell key={row.kind === 'native' ? row.nativeItem.Id : row.entry.id} row={row} options={options} gridIndex={index} alwaysShowCountdown={!!viewSettings?.Filters?.RetentionDueWithinDays} />)}
-            <LibraryCast rows={rows} />
+            {cells.slice(0, drawn)}
+            <LibraryCast rows={rows} drawn={drawn} />
         </ItemsContainer>;
     }
-    return <div className='libgrid' style={{ '--n': count } as React.CSSProperties}>
+    return <div ref={grid} className='libgrid' style={{ '--n': count } as React.CSSProperties}>
         {body}
         {content?.isAlphabetPickerEnabled && !viewSettings?.SortBy.includes(ItemSortBy.Random) && <div className='rail' aria-label='Alphabet'>
             {'#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(letter => <button key={letter} className='focusable'

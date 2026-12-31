@@ -26,6 +26,8 @@ const lastFocusedCard = new Map<string, string>();
 
 /** The persistent Search field defers to a result remembered for this history visit. */
 export const hasRememberedTvGridFocus = (viewKey: string) => lastFocusedCard.has(viewKey);
+/** That card, as `cardIdentity` names it. */
+export const rememberedTvCard = (viewKey: string) => lastFocusedCard.get(viewKey);
 
 const cardIdentity = (card: Element) => {
     const key = card.getAttribute('data-jfmod-key');
