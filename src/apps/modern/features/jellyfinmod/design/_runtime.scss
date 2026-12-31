@@ -838,6 +838,25 @@ html:not(.jfmod-barShown) .jfds.barroot {
 /* A window taller than the page: the ground, not upstream's full-window backdrop, fills the rest. */
 .jfmod-dsTitleHost .jfds { min-height: 100vh; }
 
+/* The TV's ground is as large as the screen, not as the page: a page that grew row by row had its whole ground, and all on it, painted
+ * again with each, 0.7 s of the graphics chip's time at an opening of Shows (the G2, ip.77). */
+.jfmod-libraryGridPage .jfds.layout-tv,
+.jfmod-dsTitleHost > .jfds.layout-tv {
+    background: none;
+
+    &::before {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: -1;
+        width: 100%;
+        height: 100%;
+        background: var(--ground);
+        pointer-events: none;
+    }
+}
+
 /* Upstream's own narrow window rules for the older head: no "Ends at", and no Favorite on a season's or an episode's. */
 @media (max-width: 31.25em) { .jfmod-dsTitleHost [data-ds-endsat] { display: none; } }
 

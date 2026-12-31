@@ -7,8 +7,8 @@ import { offerMoreCards } from '../utils/moreCards';
 
 /** The TV's poster grid is six across (`useTvGridFocus`). */
 const ACROSS = 6;
-/** A screen shows two rows and a part of the third. */
-const FIRST = 3 * ACROSS;
+/** The TV's screen shows two rows; the third is drawn in the first idle moment (ip.77). */
+const FIRST = 2 * ACROSS;
 
 /** Runs `step` in the next idle moment, while there is `more`: the TV draws a long page in small parts. `at` changes with each. */
 export const useIdleStep = (more: boolean, at: number, step: () => void) => {
