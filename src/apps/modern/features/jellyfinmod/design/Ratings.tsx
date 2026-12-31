@@ -168,6 +168,9 @@ const useGlide = (button: RefObject<HTMLButtonElement>, shape: string, arriving:
 
 /** ds.js ratings: presentation only; RatingsGroup retains values, reserves, focus and Back logic. */
 export const DesignRatings: FC<Props> = ({ box, button, popup, standIn, stack, label, id, standInList, inline, enabled, onBlur, fullWidth, tv, href, onClick, resolvedSources, fetching, waiting, own }) => {
+    // The closed list is not built until it is first opened: its names and dates took a title's opening 40 to 70 ms on the G2 (ip.76).
+    const [listed, setListed] = useState(popup.open);
+    if (popup.open && !listed) setListed(true);
     const hand = useHandOver(inline, standIn, fetching, tv);
     const shown = standIn ? standInList : hand.list;
     const shape = shown.map(rating => rating.source).join(',') + (hand.spinner ? '+spin' : '');
@@ -193,7 +196,7 @@ export const DesignRatings: FC<Props> = ({ box, button, popup, standIn, stack, l
         </button>
         {waiting && standIn && <RatingsWaiting rating={own} />}
         <span className='rcentre'><div id={id} aria-hidden={!popup.open || undefined} className={'pmenu mn from-top rmenu' + (popup.open ? ' open' : '')} data-jfmod-ratings-popup='' role='group' aria-label='Ratings sources'>
-            {enabled.map(rating => {
+            {listed && enabled.map(rating => {
                 const url = href(rating);
                 const Row = url ? 'a' : 'div';
                 return <Row key={rating.source} className='rrow' data-ds-stale={rating.stale || undefined} data-jfmod-rating={rating.source}

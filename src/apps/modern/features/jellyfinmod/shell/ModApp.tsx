@@ -1,6 +1,6 @@
 import '../utils/quickElements';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { defaultShouldDehydrateQuery, type Query, type QueryKey } from '@tanstack/react-query';
+import { defaultShouldDehydrateQuery, dehydrate, type Query, type QueryKey } from '@tanstack/react-query';
 import { PersistQueryClientProvider, type PersistedClient, type Persister } from '@tanstack/react-query-persist-client';
 import { createStore } from 'idb-keyval';
 import React from 'react';
@@ -62,6 +62,15 @@ const WRITE_EVERY_MS = 2000;
 const KEY_REST_MS = 1000;
 /** The newest snapshot not yet known to be in the store. */
 let unwritten: PersistedClient | undefined;
+/** The cache has changed since: a snapshot is taken only to be written, not at every change (ip.76). */
+let changed = false;
+const newest = () => {
+    if (changed) {
+        unwritten = { buster: __JF_BUILD_VERSION__, timestamp: Date.now(), clientState: dehydrate(queryClient, { shouldDehydrateQuery: storedAcrossStarts }) };
+        changed = false;
+    }
+    return unwritten;
+};
 let writeTimer: ReturnType<typeof setTimeout> | undefined;
 let lastKey = 0;
 
@@ -92,7 +101,8 @@ const writeWhenQuiet = () => {
         writeTimer = setTimeout(writeWhenQuiet, rest);
         return;
     }
-    if (unwritten) write(unwritten);
+    const client = newest();
+    if (client) write(client);
 };
 
 /**
@@ -121,7 +131,7 @@ try {
  * (before Chromium 76) gets upstream's write, the best it can do.
  */
 const writeOnLeave = () => {
-    const client = unwritten;
+    const client = newest();
     if (!client) return;
     stopTimer();
     try {
@@ -146,8 +156,8 @@ const NOT_STORED = ['SeriesEpisodes', 'EntryDetail', 'CoveredEpisodeFiles', 'Epi
 const notStored = (queryKey: QueryKey) => queryKey[0] === 'JellyfinMod' && NOT_STORED.includes(queryKey[3] as string);
 
 const quietPersister: Persister = {
-    persistClient: client => {
-        unwritten = client;
+    persistClient: () => {
+        changed = true;
         if (writeTimer === undefined) writeTimer = setTimeout(writeWhenQuiet, WRITE_EVERY_MS);
         return Promise.resolve();
     },
@@ -160,6 +170,7 @@ const quietPersister: Persister = {
     removeClient: () => {
         stopTimer();
         unwritten = undefined;
+        changed = false;
         return persister.removeClient();
     }
 };
@@ -180,7 +191,8 @@ const ModApp = () => (
         persistOptions={{
             buster: __JF_BUILD_VERSION__,
             persister: quietPersister,
-            dehydrateOptions: { shouldDehydrateQuery: storedAcrossStarts }
+            // Nothing at each change, which only says that there is one (`newest`).
+            dehydrateOptions: { shouldDehydrateQuery: () => false, shouldDehydrateMutation: () => false }
         }}
     >
         <ApiProvider>

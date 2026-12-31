@@ -135,6 +135,23 @@ function getOptionList(options) {
     return list;
 }
 
+const DATE_PARTS = { year: 'numeric', month: 'numeric', day: 'numeric' };
+const DATE_TIME_PARTS = { ...DATE_PARTS, hour: 'numeric', minute: 'numeric', second: 'numeric' };
+const formatters = new Map();
+/**
+ * JellyfinMod: `date.toLocaleString` and `toLocaleDateString` build a formatter at every call, 1 to 2 ms each on a TV; one is kept for each
+ * locale and options (ip.76). `parts` are what they show with none asked for.
+ */
+function format(date, locale, options, parts) {
+    const key = JSON.stringify([locale, options, parts]);
+    let formatter = formatters.get(key);
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat(locale, Object.keys(options).length ? options : parts);
+        formatters.set(key, formatter);
+    }
+    return isNaN(date) ? String(date) : formatter.format(date);
+}
+
 export function toLocaleString(date, options) {
     if (!date) {
         throw new Error('date cannot be null');
@@ -146,7 +163,8 @@ export function toLocaleString(date, options) {
         const currentLocale = globalize.getCurrentDateTimeLocale();
 
         if (currentLocale) {
-            return date.toLocaleString(currentLocale, options);
+            // A year comes here too, as a number.
+            return date instanceof Date ? format(date, currentLocale, options, DATE_TIME_PARTS) : date.toLocaleString(currentLocale, options);
         }
     }
 
@@ -164,7 +182,7 @@ export function toLocaleDateString(date, options) {
         const currentLocale = globalize.getCurrentDateTimeLocale();
 
         if (currentLocale) {
-            return date.toLocaleDateString(currentLocale, options);
+            return format(date, currentLocale, options, DATE_PARTS);
         }
     }
 

@@ -190,7 +190,9 @@ const Scroller: FC<PropsWithChildren<ScrollerProps>> = ({
         // If just inserted it might not have any height yet - yes this is a hack
         scrollerFactoryRef.current = new ScrollerFactory(frame, options);
         scrollerFactoryRef.current.init();
-        scrollerFactoryRef.current.reload();
+        // JellyfinMod: on the TV it measures itself after the layout (its resize observer) and before any move; asked here, each row laid the
+        // page out again (ip.76).
+        if (!layoutManager.tv) scrollerFactoryRef.current.reload();
         // JellyfinMod: the legacy element's position methods on the frame, so Home can put a row back where it was on Back.
         // On the TV a row slides on the compositor (rowGlide.ts); its position is still the frame's own scrolling.
         const glide = layoutManager.tv && isCenterFocusEnabled && isHorizontalEnabled ? rowGlide(frame, getScrollSlider()) : undefined;

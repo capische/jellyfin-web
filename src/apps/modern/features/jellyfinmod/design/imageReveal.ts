@@ -16,17 +16,25 @@ const BLUR = 16;
 /** Under 1 KB each; the oldest goes, and is made again if its picture is ever late again. */
 const BLURS_KEPT = 500;
 const blurs = new Map<string, string | undefined>();
+/** One canvas for them all, kept by the processor: read back from the graphics chip, as a new one each time was, 4 ms a blur on the G2 (ip.76). */
+let drawing: CanvasRenderingContext2D | undefined;
+const blurCanvas = () => {
+    if (!drawing) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = BLUR;
+        drawing = canvas.getContext('2d', { willReadFrequently: true })!;
+    }
+    return drawing;
+};
 const blurUrl = (hash: string) => {
     if (blurs.has(hash)) return blurs.get(hash);
     let url: string | undefined;
     try {
-        const canvas = document.createElement('canvas');
-        canvas.width = canvas.height = BLUR;
-        const context = canvas.getContext('2d')!;
+        const context = blurCanvas();
         const pixels = context.createImageData(BLUR, BLUR);
         pixels.data.set(decode(hash, BLUR, BLUR));
         context.putImageData(pixels, 0, 0);
-        url = canvas.toDataURL();
+        url = context.canvas.toDataURL();
     } catch (error) {
         console.warn('[JellyfinMod] a picture has a BlurHash that cannot be read', error);
     }
@@ -74,6 +82,25 @@ const standIn = (box: HTMLElement | null, hash: string | undefined) => {
     };
 };
 
+/** Runs `then` once, as the picture comes on the screen: a lazy one under it is not late yet. Returns its stop. */
+const comes = new WeakMap<Element, () => void>();
+let onScreen: IntersectionObserver | undefined;
+const asItComes = (image: Element, then: () => void) => {
+    onScreen ??= new IntersectionObserver(entries => {
+        for (const { isIntersecting, target } of entries) {
+            if (!isIntersecting) continue;
+            onScreen!.unobserve(target);
+            comes.get(target)?.();
+        }
+    });
+    comes.set(image, then);
+    onScreen.observe(image);
+    return () => {
+        onScreen!.unobserve(image);
+        comes.delete(image);
+    };
+};
+
 /** For a card's `<img>` with the address `src`, and its BlurHash. */
 export const useImageReveal = (src: string | undefined, hash?: string | null) => {
     const ref = useRef<HTMLImageElement>(null);
@@ -81,10 +108,14 @@ export const useImageReveal = (src: string | undefined, hash?: string | null) =>
         const image = ref.current;
         if (!image || !src || !hash || image.complete) return;
         let clear: () => void = () => undefined;
-        const timer = setTimeout(() => {
-            if (!image.complete) clear = standIn(image.parentElement, hash);
-        }, BLUR_AFTER_MS);
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const stop = asItComes(image, () => {
+            timer = setTimeout(() => {
+                if (!image.complete) clear = standIn(image.parentElement, hash);
+            }, BLUR_AFTER_MS);
+        });
         const done = () => {
+            stop();
             clearTimeout(timer);
             clear();
         };
