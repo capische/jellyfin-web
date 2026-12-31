@@ -38,6 +38,7 @@ import { activate, blurCell, Cell, focusCell } from './Cell';
 import { Icon } from './Icon';
 import { Poster } from './Poster';
 import Scroller from './scroller/Scroller';
+import { usePicturesAhead } from './usePicturesAhead';
 import { hasEpisodeRow } from './titleModel';
 
 /*
@@ -269,12 +270,14 @@ const sceneCards = (item: BaseItemDto): PlainCard[] => {
 /** No query of its own: the container reads that query again on every change, and these rows are not one. */
 const NO_QUERY = ['JellyfinMod', 'TitleRows'];
 /** `cells`: library cards, on which their downloads are drawn (`downloadMark.ts`). */
-const Row: FC<PropsWithChildren<{ title: string; name: string; cells?: boolean }>> = ({ title, name, cells, children }) =>
-    <div className='sect plain' data-ds-section={name} data-jfmod-cells={cells ? '' : undefined}><h2 className='rowt'>{title}</h2>
+const Row: FC<PropsWithChildren<{ title: string; name: string; cells?: boolean }>> = ({ title, name, cells, children }) => {
+    const row = usePicturesAhead();
+    return <div ref={row} className='sect plain' data-ds-section={name} data-jfmod-cells={cells ? '' : undefined}><h2 className='rowt'>{title}</h2>
         <Scroller className='ds-rowframe' isCenterFocusEnabled isAllowNativeSmoothScrollEnabled>
             <ItemsContainer isPlain className='rowx scrollSlider focuscontainer-x' queryKey={NO_QUERY}>{children}</ItemsContainer>
         </Scroller>
     </div>;
+};
 // `memo`: a row is drawn again only when what it shows changed, not with each step along the episodes above it.
 const PlainCards: FC<{ title: string; name: string; cards: PlainCard[] }> = ({ title, name, cards }) => (cards.length ?
     <Row title={title} name={name}>{cards.map(card => <PlainCell key={card.key} card={card} />)}</Row> : null);

@@ -322,6 +322,8 @@ the person page keep theirs. Nothing looks different once the page stands; where
   movie's page has its Cast from its first drawing, never shapes for it (ip.60, the user 2026-12-29); a computer's has Scenes, More Like This and About then too, and every title's rows are kept once read, so a page opened again
   asks nothing and draws none of them later (ip.59, the user 2026-12-29: "it redraws More Like This all the time").
   More pressed before the page is whole opens once it is, with all its items.
+- **Pictures under the TV's screen (ip.70, the user 2026-12-31: "a small jiggle" on the first way down to Cast):** each row loads the ones of its first
+  screen while the remote rests, so none is read, decoded or drawn while the page glides (`usePicturesAhead.ts`). Those further along a row come as it slides.
 - The ratings' waiting stand-in counts for its shape's width alone, so the head's plate no longer darkens the picture for a moment.
 - Code: `integration/titleFirst.tsx` (building, showing and handing over the page, the held press), `integration/titlePreload.ts` (when),
   `integration/titleOpening.ts` (the press), `integration/titlePage.ts`, `design/TitlePage.tsx` (`view` comes late), the foot of `design/titleTop.scss`.

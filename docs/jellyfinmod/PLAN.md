@@ -3708,6 +3708,8 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 worker, a toast when a subtitle upload fails, `expose-loader` removed, test files left out of dynamic imports). The server stays on 12.4, the
 newest release.
 
+**ip.70 (2026-12-31), built, not accepted, not reviewed:** the first way down to Cast on the TV no longer jerks (user: "I see a small jiggle and then it runs smoothly"). Measured on the G2 itself, through Developer Mode: webOS asked for the portraits only once they were on the screen, so about 15 were read, decoded and drawn during the glide, 2 to 8 late frames at a title's first opening. A title's rows now load the pictures of their first screen while the remote rests (`design/usePicturesAhead.ts`). Guide `title-pages.md`.
+
 **ip.69 (2026-12-30), built, not accepted, not reviewed:** the Size row keeps the menu's old width (ip.67 had widened it on the computer; user: "Yayks. Can it be smaller?") and shows the seven main sizes with a small point between each pair, thirteen in all: design A of `reviews/subtitle-size`. Larger Plus (2.1em) is new. Guide `subtitle-style.md`.
 
 **ip.68 (2026-12-30), built, not accepted, not reviewed:** the TV player's *Dim Overlays During HDR Video* has an icon, a sun with one half dark (user: "create one that matches the feature"). Guide `menus.md`.
