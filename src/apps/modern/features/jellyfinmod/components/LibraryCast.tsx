@@ -1,7 +1,6 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
 import { useQuery } from '@tanstack/react-query';
-import React, { type FC, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { createContext, type FC, type PropsWithChildren, useMemo } from 'react';
 
 import { useApi } from 'hooks/useApi';
 import { useUserSettings } from 'hooks/useUserSettings';
@@ -45,24 +44,23 @@ interface LibraryCastProps {
     /** The grid's plain rows, or the catalog's combined rows. */
     items?: ItemDto[];
     rows?: BrowseRow[];
-    /** How many of them have their card (`useDrawnCards`); all when not given. */
-    drawn?: number;
 }
+
+/** By the id of the card's item, or of its entry where it has no item. */
+export const CastNames = createContext<Record<string, string>>({});
 
 /**
  * The third caption line of the Movies and Shows grids (D260): the two lead actors under each poster, blank until known and blank
- * when there is no cast, so every card holds the same height. A portal into each card's text, so upstream's card is unchanged.
+ * when there is no cast, so every card holds the same height. The cards inside read their own (`Cell.tsx`).
  *
  * The plugin's combined browse answers with fixed fields and no People, so the page's cast is asked for in one read of its ids,
  * for the plain grid too. A page size of 0 means no paging: a 5000-title library would add about 20 MB, so no cast is asked for
  * and the line stays blank. A title with no cast of its own, or no native item, shows the cast the plugin's entry carries, a series' regulars.
  */
-const LibraryCast: FC<LibraryCastProps> = ({ items, rows, drawn }) => {
+const LibraryCast: FC<PropsWithChildren<LibraryCastProps>> = ({ items, rows, children }) => {
     const { api, user } = useApi();
     const { libraryPageSize } = useUserSettings();
     const stands = useHomeStands();
-    const anchor = useRef<HTMLSpanElement>(null);
-    const [targets, setTargets] = useState<{ key: string; node: Element }[]>([]);
 
     const nativeIds = (rows ? rows.flatMap(row => row.kind === 'native' ? [row.nativeItem.Id] : []) : items?.map(item => item.Id) ?? [])
         .filter((id): id is string => !!id);
@@ -74,31 +72,21 @@ const LibraryCast: FC<LibraryCastProps> = ({ items, rows, drawn }) => {
         staleTime: 5 * 60 * 1000
     });
 
-    const entryCast: Record<string, string> = {};
-    for (const row of rows ?? []) {
-        const key = row.kind === 'native' ? row.nativeItem.Id : row.entry.id;
-        const credits = row.entry?.metadata?.cast;
-        if (key && credits?.length) entryCast[key] = credits.slice(0, 2).map(person => person.name).join(', ');
-    }
+    const names = useMemo(() => {
+        const known: Record<string, string> = {};
+        if (!libraryPageSize) return known;
+        for (const row of rows ?? []) {
+            const key = row.kind === 'native' ? row.nativeItem.Id : row.entry.id;
+            const credits = row.entry?.metadata?.cast;
+            if (key && credits?.length) known[key] = credits.slice(0, 2).map(person => person.name).join(', ');
+        }
+        for (const [id, line] of Object.entries(cast ?? {})) {
+            if (line) known[id] = line;
+        }
+        return known;
+    }, [libraryPageSize, rows, cast]);
 
-    const rowsKey = idsKey + '|' + (rows ?? []).map(row => row.entry?.id ?? '').join();
-    useLayoutEffect(() => {
-        const cards = anchor.current?.parentElement?.querySelectorAll('.card, .cell') ?? [];
-        setTargets(Array.from(cards).flatMap((card, index) => {
-            const node = card.querySelector('[data-jfmod-cast]') ?? card.querySelector('.cardText')?.parentElement;
-            const key = card.getAttribute('data-id') ?? card.getAttribute('data-jfmod-entry-id') ?? 'card' + index;
-            return node ? [{ key, node }] : [];
-        }));
-    }, [rowsKey, drawn]);
-
-    return <>
-        <span ref={anchor} hidden />
-        {targets.map(({ key, node }) => {
-            const names = libraryPageSize ? cast?.[key] || entryCast[key] || '' : '';
-            const content = node.hasAttribute('data-jfmod-cast') ? names : <div className='cardText jfmod-cardCast'>{names}</div>;
-            return createPortal(content, node, key);
-        })}
-    </>;
+    return <CastNames.Provider value={names}>{children}</CastNames.Provider>;
 };
 
 export default LibraryCast;

@@ -7,6 +7,7 @@ import { ItemAction } from 'constants/itemAction';
 import type { CardOptions } from 'types/cardOptions';
 import type { BrowseRow } from '../types/browse';
 import { cardRatingValue } from '../constants/ratings';
+import { CastNames } from '../components/LibraryCast';
 import RatingIcon from '../components/RatingIcon';
 import { Cloud, Icon } from './Icon';
 import { useImageReveal } from './imageReveal';
@@ -62,17 +63,17 @@ const CellMarks: FC<{ model: CellModel }> = ({ model }) => {
     </>;
 };
 
-/** Watched, Favourite, More: Download lives on the disc of a card with no file and in More (the user, 2026-11-07). */
+/** Watched, Favourite, More: Download lives on the disc of a card with no file and in More (the user, 2026-11-07). None on the TV, which never showed it (ip.74). */
 export const CellMenu: FC<{ model: CellModel }> = ({ model }) => {
-    const tv = useContext(DesignContext) === 'tv';
-    const controlClass = 'pi' + (tv ? '' : ' focusable');
     const { item, entry, pending, toggle, menu, isPlayed, isFavorite } = model;
+    if (useContext(DesignContext) === 'tv') return null;
+    const controlClass = 'pi focusable';
     return <span className='hmenu glassy jfmod-cardActions'>
-        {item && itemHelper.canMarkPlayed(item) && <span className={controlClass + ' itemAction'} data-action={ItemAction.None} role='button' tabIndex={tv ? -1 : 0} onKeyDown={activate}
+        {item && itemHelper.canMarkPlayed(item) && <span className={controlClass + ' itemAction'} data-action={ItemAction.None} role='button' tabIndex={0} onKeyDown={activate}
             data-tip={watchedLabel({ ...item.UserData, Played: isPlayed })} aria-label={watchedLabel({ ...item.UserData, Played: isPlayed })} data-ds-action='played' aria-pressed={isPlayed} onClick={event => { void toggle(event, 'played'); }}><Icon name='check' /></span>}
-        {item && itemHelper.canRate(item) && <span className={controlClass + ' itemAction'} data-action={ItemAction.None} role='button' tabIndex={tv ? -1 : 0} onKeyDown={activate}
+        {item && itemHelper.canRate(item) && <span className={controlClass + ' itemAction'} data-action={ItemAction.None} role='button' tabIndex={0} onKeyDown={activate}
             data-tip={isFavorite ? 'Favorite' : 'Add to Favorites'} aria-label={isFavorite ? 'Favorite' : 'Add to Favorites'} data-ds-action='favorite' aria-pressed={isFavorite} onClick={event => { void toggle(event, 'favorite'); }}><Icon name='heart' /></span>}
-        {(item || entry && !pending) && <span className={`${controlClass}${item ? ' itemAction' : ''}`} role='button' tabIndex={tv ? -1 : 0}
+        {(item || entry && !pending) && <span className={`${controlClass}${item ? ' itemAction' : ''}`} role='button' tabIndex={0}
             onKeyDown={activate} data-tip='More' aria-label='More' data-action={item ? ItemAction.Menu : undefined} onClick={menu}><Icon name='more' /></span>}
     </span>;
 };
@@ -95,12 +96,18 @@ export const CellDisc: FC<{ model: CellModel }> = ({ model }) => {
         onKeyDown={activate} onClick={onClick}>{noFile ? <Cloud /> : <Icon name='play' />}</span>;
 };
 
+/** The two lead actors, where the page asks for them (`LibraryCast`); blank until known. */
+const CastLine: FC<{ id?: string }> = ({ id }) => {
+    const names = useContext(CastNames);
+    return <div className='ln d' data-jfmod-cast={id}>{id && names[id]}</div>;
+};
+
 const CellCaption: FC<{ model: CellModel }> = ({ model }) => {
     const { name, second, rating, item, entry, seriesHref } = model;
     return <div className='capt'>
         {/* No link on the TV, whose remote would stop on it between two cards (the user, 2026-12-24). */}
         {seriesHref && !layoutManager.tv ? <a className='ln t itemAction' data-action={ItemAction.None} href={seriesHref}>{name}</a> : <div className='ln t'>{name}</div>}<div className='ln'>{second}{rating && <span className={'jfmod-cardRating' + (rating.stale ? ' jfmod-cardRating-stale' : '')}> · <RatingIcon rating={rating} />{cardRatingValue(rating)}</span>}</div>
-        <div className='ln d' data-jfmod-cast={item?.Id ?? entry?.id} />
+        <CastLine id={item?.Id ?? entry?.id} />
     </div>;
 };
 

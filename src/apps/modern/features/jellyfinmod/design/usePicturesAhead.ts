@@ -11,7 +11,9 @@ import { useHomeStands } from '../utils/homeStands';
  */
 
 const load = (root: HTMLElement | null, lowest: number) => {
-    for (const image of root?.querySelectorAll('img') ?? []) {
+    // Home kept out of the page while another is open.
+    if (!root?.isConnected) return;
+    for (const image of root.querySelectorAll('img')) {
         if (image.complete) continue;
         const { top, left } = image.getBoundingClientRect();
         if (top > lowest) return;

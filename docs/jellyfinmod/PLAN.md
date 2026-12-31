@@ -3708,6 +3708,8 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 worker, a toast when a subtitle upload fails, `expose-loader` removed, test files left out of dynamic imports). The server stays on 12.4, the
 newest release.
 
+**ip.74 (2026-12-31), built, not accepted, not reviewed:** opening Shows, Movies, Home and Favorites on the TV (user: "Can you do better or not? Ask Codex for help"; Codex Astra read the G2's recordings, workspace `reviews/codex-1231`). ip.71's count of drawn cards outlived the page, so Shows after Movies drew about 60 at once: it starts again for each library. A poster no longer builds the TV's never-shown card menu, is not drawn a second time as it comes, and holds its two actors itself, with no portal. Favorites draws two rows, then the rest in idle moments. A bar link to a library opens at its first card, as Home's does; only Back returns to the card left.
+
 **ip.73 (2026-12-31), built, not accepted, not reviewed:** the player's Next Episode is hidden on the last episode (user: "hide on the last episode"), where the credits count down as *Skipping Credits* and go to the end, as before; once shown it had stayed for the whole queue.
 
 **ip.72 (2026-12-31), built, not accepted, not reviewed:** in the player's Subtitles menu Aa (Appearance) stands before Dual and is the first button Up or Right reaches (user: "flip Aa and Dual so size is first selected"); Back from the Subtitle Appearance panel goes to the picture, not to the menu (user: "too many back clicks"). Guide `subtitle-style.md`.

@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useState } from 'react';
+import { type RefObject, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 
 import autoFocuser from 'components/autoFocuser';
@@ -73,12 +73,18 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
     const location = useLocation();
     const navigationType = useNavigationType();
     const viewKey = location.pathname + location.search;
+    // The bar's links are plain `#/tv` ones, for which the router reports a Pop as for Back; only what Back returns to has a history
+    // state, the router's or this mark (`HomePage`). Decided once per visit (ip.74).
+    const returning = useMemo(() => navigationType === 'POP' && window.history.state != null, [viewKey]);
+    useEffect(() => {
+        if (window.history.state == null) window.history.replaceState({ jfmodVisited: true }, '');
+    }, [viewKey]);
 
     useEffect(() => {
         const page = pageRef.current;
         if (!tv || !page) return;
 
-        const restoreIdentity = navigationType === 'POP' ? lastFocusedCard.get(viewKey) : undefined;
+        const restoreIdentity = returning ? lastFocusedCard.get(viewKey) : undefined;
         // A history return may mount before the outgoing page hides, or with the focus left in the top bar, which is
         // outside every page. Neither is a new header choice: the remembered card takes the focus back.
         const initialActive = document.activeElement;
@@ -242,5 +248,6 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
             page.removeEventListener('keydown', onKeyDown);
             page.removeEventListener('focusout', onFocusOut);
         };
-    }, [viewKey, navigationType, pageRef, tv]);
+    }, [viewKey, returning, pageRef, tv]);
+    return returning;
 };

@@ -119,7 +119,8 @@ export const useInFlightMenu = (entry: Entry | null | undefined, pending: boolea
         inputManager.on(node, onCommand);
         return () => inputManager.off(node, onCommand);
     }, [node, offered]);
-    return { ref: setNode, onContextMenu: offered ? onContextMenu : undefined };
+    // No ref without it: keeping the element drew every card a second time as it came (ip.74).
+    return { ref: offered ? setNode : undefined, onContextMenu: offered ? onContextMenu : undefined };
 };
 
 /** File-less cards expose only an entry link; native actions require a real item. */

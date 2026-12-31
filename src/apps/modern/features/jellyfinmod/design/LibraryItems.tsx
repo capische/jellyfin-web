@@ -14,7 +14,8 @@ import { useDrawnCards } from './useDrawnCards';
 import { useGridPicturesAhead } from './usePicturesAhead';
 import LibraryCast from '../components/LibraryCast';
 
-export const LibraryItems: FC = () => {
+/** `returning`: the page was come back to, and draws to the card it was left on. */
+export const LibraryItems: FC<{ returning: boolean }> = ({ returning }) => {
     const { id, content, viewSettings, setViewSettings, browseResult, itemsResult } = useLibrary();
     const { api, user, serverId } = useApi();
     const [width, setWidth] = useState(window.innerWidth);
@@ -29,7 +30,7 @@ export const LibraryItems: FC = () => {
         browseResult.data : undefined;
     const items = itemsResult?.data?.Items;
     const rows: BrowseRow[] = useMemo(() => combined?.items ?? (items ?? []).map(nativeItem => ({ kind: 'native', nativeItem })), [combined, items]);
-    const drawn = useDrawnCards(rows);
+    const drawn = useDrawnCards(rows, returning);
     const grid = useGridPicturesAhead(drawn);
     const queryKey = useMemo(() => (combined ? ['JellyfinMod', api?.basePath, user?.Id, 'Browse'] : ['User', user?.Id, 'Items']), [combined, api, user?.Id]);
     const alwaysShowCountdown = !!viewSettings?.Filters?.RetentionDueWithinDays;
@@ -57,11 +58,10 @@ export const LibraryItems: FC = () => {
         body = <div className='empty'><h3>Nothing here</h3><p>This view has no {emptyKind} yet. Add one from Search, or clear the filter.</p>
             <button className='btn' onClick={reset}>Clear Filter</button></div>;
     } else {
-        body = <ItemsContainer isPlain className='grid libposters' parentId={id} queryKey={queryKey}
+        body = <LibraryCast rows={rows}><ItemsContainer isPlain className='grid libposters' parentId={id} queryKey={queryKey}
             reloadItems={combined ? browseResult?.refetch : itemsResult?.refetch}>
             {cells.slice(0, drawn)}
-            <LibraryCast rows={rows} drawn={drawn} />
-        </ItemsContainer>;
+        </ItemsContainer></LibraryCast>;
     }
     return <div ref={grid} className='libgrid' style={{ '--n': count } as React.CSSProperties}>
         {body}

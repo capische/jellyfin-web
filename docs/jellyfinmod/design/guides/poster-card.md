@@ -152,7 +152,9 @@ Base unit 1em (computer 14.88 px, phone 14.4 px, TV 20 px). φ steps named; exce
 ## The Movies and Shows grid
 
 **How it comes on the TV (ip.71, built, not accepted):** the first three rows at once, then one row in each idle moment, about a second for a hundred cards; Back draws
-to under the card it returns to. The posters of the next 1.618 screens load while the remote rests, and so do those of every row on Home, Favorites and Search. Nothing looks different.
+to under the card it returns to. The posters of the next 1.618 screens load while the remote rests, and so do those of every row on Home, Favorites and Search. Nothing looks different. Favorites
+comes the same way: two rows of eight cards, then the rows under them, then the cards past the screen. The menu of three (Watched, Favourite, More) is not built on the
+TV, which never showed it; the TV's menu key opens the item's own (ip.74). Only Back returns to the card left; a link to the library opens at its first card.
 
 Class `jfmod-libposters`, on the poster view of those two tabs only (`ImageType` Primary, not the list view); other views and Search keep their own. It overrides the view
 settings for that view: 2:3 shape, title and year always on, no card layout.
