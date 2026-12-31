@@ -1592,10 +1592,10 @@ const useHeadFocus = ({ root, view, here, drawn, commands, download, seriesMain 
     const focusOwnership = useRef<FocusOwnership>();
     useLayoutEffect(() => {
         if (!here || device !== 'tv') return;
-        const ownership = createFocusOwnership();
+        const ownership = createFocusOwnership(null, root.current);
         focusOwnership.current = ownership;
         return () => ownership.release();
-    }, [view, here, device]);
+    }, [root, view, here, device]);
     useEffect(() => {
         // Download comes on its own: wait for the title's own buttons.
         if (device !== 'tv' || !drawn || !focusOwnership.current?.owned()

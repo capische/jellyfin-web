@@ -26,9 +26,13 @@ const EVENTS = ['keydown', 'pointerdown', 'mousedown', 'touchstart', 'click'] as
 const isValidTarget = (element: Element | null): element is HTMLElement =>
     !!element && element !== document.body && element.isConnected && element.getClientRects().length > 0;
 
-/** An explicit navigation command may move off its opener, until the next user input ends ownership. */
-export const createFocusOwnership = (opener?: Element | null): FocusOwnership => {
-    let owned = !isValidTarget(document.activeElement) || document.activeElement === opener;
+/**
+ * An explicit navigation command may move off its opener, until the next user input ends ownership. A focus already in the opening
+ * `page` is valid without asking the browser, which would lay the half-built page out for it, 0.03 s on the G2 (ip.80).
+ */
+export const createFocusOwnership = (opener?: Element | null, page?: Element | null): FocusOwnership => {
+    const focused = document.activeElement;
+    let owned = focused === opener || !(page?.contains(focused) || isValidTarget(focused));
     let last: HTMLElement | null = opener instanceof HTMLElement ? opener : null;
     const end = () => {
         owned = false;

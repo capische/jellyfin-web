@@ -3708,6 +3708,8 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 worker, a toast when a subtitle upload fails, `expose-loader` removed, test files left out of dynamic imports). The server stays on 12.4, the
 newest release.
 
+**ip.80 (2026-12-31), built, not accepted, not reviewed:** a title page opening on the TV no longer lays itself out half built only to ask whether the focused button can be seen (user: "Do this"). The button is the page's own, put there by its first frame, so the answer is known. 34 to 46 ms in three of four profiled openings on the G2.
+
 **ip.77 (2026-12-31), built, not accepted; reviewed with ip.78:** the poster painting made cheaper on the TV (user: "yes, try the cheaper poster painting next"). Tried live on the G2 first: corners, marks, text and pictures cost little; the page's ground did, because it grew with each row and everything on it was painted again. The TV's ground on Shows, Movies and the title pages is now as large as the screen, and a library draws its two visible rows first, not three. The kept date formatter of ip.76 comes with this build: the build of 02:23 had failed without its row in PHASE7 §3.2, and the one before went to prod.
 
 **ip.78 (2026-12-31), built, not accepted:** what the Codex review of ip.76 and ip.77 (GPT-6.3 Astra, high) found, all four real. The screen-sized ground lay under upstream's background, so the Apple TV and Purple Haze themes showed theirs behind Shows, Movies and the title pages (white text on pale blue): the page is isolated now. The rows drawn after the first two are read ahead as they come. Down in a right-to-left language draws the next row too. Date options that name no part of the date are formatted by the browser's own method again.
