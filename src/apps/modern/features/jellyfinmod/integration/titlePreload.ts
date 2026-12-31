@@ -335,6 +335,8 @@ onLibraryChange(() => {
 document.addEventListener('focusin', event => {
     if (layoutManager.tv) select(event.target);
 });
+// A card focused while the app was still loading this (ip.82).
+if (layoutManager.tv) select(document.activeElement);
 document.addEventListener('pointerover', event => {
     if (!layoutManager.tv && event.pointerType === 'mouse') select(event.target);
 });
