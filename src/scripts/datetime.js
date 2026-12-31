@@ -140,16 +140,19 @@ const DATE_TIME_PARTS = { ...DATE_PARTS, hour: 'numeric', minute: 'numeric', sec
 const formatters = new Map();
 /**
  * JellyfinMod: `date.toLocaleString` and `toLocaleDateString` build a formatter at every call, 1 to 2 ms each on a TV; one is kept for each
- * locale and options (ip.76). `parts` are what they show with none asked for.
+ * locale and options (ip.76). `parts` are what `method` shows with no options. Options that name no part of the date are its own to format:
+ * it adds parts to them (ip.78).
  */
-function format(date, locale, options, parts) {
-    const key = JSON.stringify([locale, options, parts]);
+function format(date, method, locale, options, parts) {
+    const shown = Object.keys(options).length ? options : parts;
+    if (!(date instanceof Date) || isNaN(date) || !['weekday', 'year', 'month', 'day'].some(part => shown[part])) return date[method](locale, options);
+    const key = JSON.stringify([method, locale, shown]);
     let formatter = formatters.get(key);
     if (!formatter) {
-        formatter = new Intl.DateTimeFormat(locale, Object.keys(options).length ? options : parts);
+        formatter = new Intl.DateTimeFormat(locale, shown);
         formatters.set(key, formatter);
     }
-    return isNaN(date) ? String(date) : formatter.format(date);
+    return formatter.format(date);
 }
 
 export function toLocaleString(date, options) {
@@ -163,8 +166,7 @@ export function toLocaleString(date, options) {
         const currentLocale = globalize.getCurrentDateTimeLocale();
 
         if (currentLocale) {
-            // A year comes here too, as a number.
-            return date instanceof Date ? format(date, currentLocale, options, DATE_TIME_PARTS) : date.toLocaleString(currentLocale, options);
+            return format(date, 'toLocaleString', currentLocale, options, DATE_TIME_PARTS);
         }
     }
 
@@ -182,7 +184,7 @@ export function toLocaleDateString(date, options) {
         const currentLocale = globalize.getCurrentDateTimeLocale();
 
         if (currentLocale) {
-            return format(date, currentLocale, options, DATE_PARTS);
+            return format(date, 'toLocaleDateString', currentLocale, options, DATE_PARTS);
         }
     }
 

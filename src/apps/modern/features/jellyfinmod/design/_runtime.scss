@@ -839,9 +839,11 @@ html:not(.jfmod-barShown) .jfds.barroot {
 .jfmod-dsTitleHost .jfds { min-height: 100vh; }
 
 /* The TV's ground is as large as the screen, not as the page: a page that grew row by row had its whole ground, and all on it, painted
- * again with each, 0.7 s of the graphics chip's time at an opening of Shows (the G2, ip.77). */
+ * again with each, 0.7 s of the graphics chip's time at an opening of Shows (the G2, ip.77). Isolated, so it stays over upstream's own
+ * background, a picture in some themes (ip.78). */
 .jfmod-libraryGridPage .jfds.layout-tv,
 .jfmod-dsTitleHost > .jfds.layout-tv {
+    isolation: isolate;
     background: none;
 
     &::before {

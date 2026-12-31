@@ -4,6 +4,7 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 import autoFocuser from 'components/autoFocuser';
 import focusManager from 'components/focusManager';
 import layoutManager from 'components/layoutManager';
+import { getKeyName } from 'scripts/keyboardNavigation';
 import { takeNavigationFocus, topBarFocus } from '../utils/focusOwnership';
 import { drawMoreCards } from '../utils/moreCards';
 
@@ -69,6 +70,9 @@ const isFinalPosterRow = (grid: Element, index: number) => {
     while (last && !last.matches('.cell.p[data-jfmod-grid-index]')) last = last.previousElementSibling;
     return Math.floor(index / 6) === Math.floor(Number(last?.getAttribute('data-jfmod-grid-index')) / 6);
 };
+
+/** A row that is final only because the rest is not drawn yet gets the next one now (ip.75). */
+const hasRowBelow = (grid: Element, index: number) => !isFinalPosterRow(grid, index) || drawMoreCards();
 
 export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
     const [tv, setTv] = useState(layoutManager.tv);
@@ -202,8 +206,10 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
             if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
                 || !(card instanceof HTMLElement) || !card.matches('.libposters > .cell.p[data-jfmod-grid-index]')) return;
             const grid = card.parentElement!;
-            if (getComputedStyle(grid).direction === 'rtl') return;
             const index = Number(card.dataset.jfmodGridIndex);
+            const below = (getKeyName(event) || event.key) !== 'ArrowDown' || hasRowBelow(grid, index);
+            // Upstream finds the neighbour there, in a row just drawn too (ip.78).
+            if (getComputedStyle(grid).direction === 'rtl') return;
             const column = index % 6;
             let nextIndex;
             if (event.key === 'ArrowLeft' && column > 0) {
@@ -214,9 +220,8 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
                 nextIndex = index - 6;
             } else if (event.key === 'ArrowDown') {
                 nextIndex = index + 6;
-                // At the final poster row there is no downward neighbour, even if a cast section follows its cells. One that is final
-                // only because the rest is not drawn yet gets the next row now (ip.75).
-                if (isFinalPosterRow(grid, index) && !drawMoreCards()) {
+                // At the final poster row there is no downward neighbour, even if a cast section follows its cells.
+                if (!below) {
                     event.preventDefault();
                     event.stopPropagation();
                     return;

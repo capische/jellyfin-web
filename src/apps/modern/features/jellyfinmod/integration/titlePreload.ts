@@ -17,6 +17,7 @@ import { episodeItemQuery, firstStills, prefetchSeries, rowSeriesId } from '../d
 import { languageNamesQuery } from '../design/TitlePage';
 import { backdropBlur } from '../design/imageReveal';
 import { itemText } from '../design/titleModel';
+import { nextCards } from '../utils/moreCards';
 import { backdropSize } from '../utils/preparedSizes';
 import { libraryChanges, onLibraryChange } from './libraryChanges';
 import { onUserDataWritten, withUserData, writeUserData } from './playedWrites';
@@ -236,21 +237,35 @@ const readScreen = async (client: ApiClient, origin: HTMLElement, signal: AbortS
     const asked = ownerOf(client);
     const changes = libraryChanges();
     const over = () => signal.aborted || document.activeElement !== origin || ownerOf(client) !== asked || libraryChanges() !== changes;
-    for (const [id, { path }] of titlesAround(origin)) {
-        // Its item may have gone since, as the oldest kept one.
-        if (readyTitles.has(id + path) && keptTitle(client, id)) continue;
-        await idle();
-        if (over()) return;
-        if (!keptTitle(client, id)) {
-            const { data } = await api.axiosInstance.get<BaseItemDto>(`${api.basePath}/Users/${userId}/Items/${id}`, { signal, headers: { Authorization: api.authorizationHeader } });
+    const readTitles = async () => {
+        for (const [id, { path }] of titlesAround(origin)) {
+            // Its item may have gone since, as the oldest kept one.
+            if (readyTitles.has(id + path) && keptTitle(client, id)) continue;
             await idle();
             if (over()) return;
-            shareRead(client, data);
-            keepTitle(client, data, changes, false);
+            if (!keptTitle(client, id)) {
+                const { data } = await api.axiosInstance.get<BaseItemDto>(`${api.basePath}/Users/${userId}/Items/${id}`, { signal, headers: { Authorization: api.authorizationHeader } });
+                await idle();
+                if (over()) return;
+                shareRead(client, data);
+                keepTitle(client, data, changes, false);
+            }
+            await readTitle(client, api, id, path, signal);
+            if (over()) return;
+            readyTitles.add(id + path);
         }
-        await readTitle(client, api, id, path, signal);
-        if (over()) return;
-        readyTitles.add(id + path);
+    };
+    // A library's next rows are drawn after its first (`useDrawnCards`), also while these are read: those of the next screen are read as
+    // they come (ip.78).
+    const grid = origin.closest('.libposters');
+    while (!over()) {
+        const cards = grid?.childElementCount;
+        await readTitles();
+        if (!grid?.lastElementChild || over()) return;
+        if (grid.childElementCount !== cards) continue;
+        const drawn = grid.lastElementChild.getBoundingClientRect().top < 2 * window.innerHeight && nextCards();
+        if (!drawn) return;
+        await drawn;
     }
 };
 
