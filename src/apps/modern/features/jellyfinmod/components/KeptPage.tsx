@@ -18,7 +18,6 @@ export const KeptPage: FC<PropsWithChildren<PageProps>> = ({ children, id, class
 
     useLayoutEffect(() => {
         const page = element.current;
-        page?.toggleAttribute('inert', !shown);
         // The browser lets go of the focus in it only later: until then the page that opens takes it for the viewer's own choice.
         if (!shown && document.activeElement instanceof HTMLElement && page?.contains(document.activeElement)) document.activeElement.blur();
     }, [shown]);
@@ -31,5 +30,5 @@ export const KeptPage: FC<PropsWithChildren<PageProps>> = ({ children, id, class
     }, [shown]);
 
     return <div ref={element} id={id} data-role='page' data-title={title} data-backbutton data-menubutton={false} data-backdroptype={backDropType?.join(',')}
-        className={classNames('page', { backdropPage: backDropType?.length, 'jfmod-keptAway': !shown }, className)}>{children}</div>;
+        className={classNames('page', { backdropPage: backDropType?.length, 'jfmod-keptAway jfmod-away': !shown }, className)}>{children}</div>;
 };

@@ -181,7 +181,7 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>, shown = true) =>
         let lastFocused: HTMLElement | null = null;
 
         const startRescue = () => {
-            if (rescue || !placed || !focusIsLost() || !page.isConnected || page.closest('[inert]')) return;
+            if (rescue || !placed || !focusIsLost() || !page.isConnected || page.closest('.jfmod-away')) return;
             // Closing a pop-up can hide its focused row before unmount restores its opener. Moving focus here would
             // make React restore the rescued card over that opener during the close commit.
             if (lastFocused?.closest('[role="menu"], [role="dialog"], .MuiModal-root, .dialogContainer')) return;

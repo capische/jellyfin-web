@@ -1,5 +1,5 @@
 import { ThemeProvider } from '@mui/material/styles';
-import React, { type ComponentType } from 'react';
+import React, { memo, type ComponentType } from 'react';
 import { Outlet, RouterProvider, createHashRouter, useLocation, type RouteObject, useSearchParams } from 'react-router-dom';
 
 import { DASHBOARD_APP_PATHS, DASHBOARD_APP_ROUTES } from 'apps/dashboard/routes/routes';
@@ -159,6 +159,9 @@ const embedUpstreamApp = (routes: RouteObject[]): RouteObject => {
     };
 };
 
+/** `memo`: only what reads the address is drawn again as it changes, not the theme and all under it (ip.83). */
+const ModRootLayout = memo(RootShell);
+
 const router = createHashRouter([
     {
         element: <ModRootLayout />,
@@ -196,19 +199,28 @@ export default function ModAppRouter() {
 }
 
 /**
- * The outermost layout, mirroring upstream's `RootAppLayout`.
- *
  * `AppHeader` renders the legacy `.skinHeader`, `.mainDrawer` and `.mainDrawerHandle` elements, which must exist
  * in the DOM in every layout because legacy views address them directly; `isHidden` only sets `display: none`.
  * The mod shell owns navigation outside playback. On `/video` in the legacy layouts (the TV), upstream's player shows
  * and hides the legacy header through classes, so its toolbar is not hidden there. The modern layout hides the legacy
  * header everywhere, as upstream does: its video page draws a bar of its own, and showing both doubled the player's bar.
  */
-function ModRootLayout() {
+const RoutedHeader = () => {
     const location = useLocation();
     const isNewLayoutPath = Object.values(DASHBOARD_APP_PATHS)
         .some(path => location.pathname.startsWith(`/${path}`));
 
+    return (
+        <AppHeader
+            isHidden={layoutManager.modern || isNewLayoutPath || location.pathname === '/login'}
+            isToolbarHidden={location.pathname !== '/video' && !PUBLIC_PATHS.includes(location.pathname) && !location.pathname.startsWith('/catalog/settings')
+                && !(location.pathname === '/home' && !location.search.includes('tab=1'))}
+        />
+    );
+};
+
+/** The outermost layout, mirroring upstream's `RootAppLayout`. */
+function RootShell() {
     return (
         <ThemeProvider
             theme={appTheme}
@@ -216,11 +228,7 @@ function ModRootLayout() {
             storageManager={ThemeStorageManager}
         >
             <Backdrop />
-            <AppHeader
-                isHidden={layoutManager.modern || isNewLayoutPath || location.pathname === '/login'}
-                isToolbarHidden={location.pathname !== '/video' && !PUBLIC_PATHS.includes(location.pathname) && !location.pathname.startsWith('/catalog/settings')
-                    && !(location.pathname === '/home' && !location.search.includes('tab=1'))}
-            />
+            <RoutedHeader />
 
             <Outlet />
         </ThemeProvider>

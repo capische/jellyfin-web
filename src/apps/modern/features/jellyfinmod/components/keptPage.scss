@@ -1,5 +1,5 @@
-/* A page kept ready out of sight: laid out in its place, so its pictures load and showing it only paints. As large as the screen, so it
- * does not lengthen the page on it. */
+/* A page kept ready out of sight. As large as the screen, so it does not lengthen the page on it. Its content keeps its style and layout
+ * and is not visited again as it goes or comes: `visibility` or `inert`, which are inherited, styled every card again at the press (ip.83). */
 .page.jfmod-keptAway {
     position: fixed;
     top: 0;
@@ -7,6 +7,9 @@
     bottom: 0;
     left: 0;
     overflow: hidden;
-    visibility: hidden;
-    pointer-events: none;
+    content-visibility: hidden;
+}
+
+@supports not (content-visibility: hidden) {
+    .page.jfmod-keptAway { visibility: hidden; }
 }

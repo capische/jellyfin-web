@@ -96,6 +96,8 @@ let ahead: Tree | undefined;
 const ON = 'jfmod-titleFirstOn';
 const FRAME = 'jfmod-titleFirst';
 const AHEAD = 'jfmod-titleAhead';
+/** Nothing in a page out of sight takes the remote (`focusManager.js`). */
+const AWAY = 'jfmod-away';
 const PRESSED = 'jfmod-pressed';
 /** A press that opened nothing after all gives the page back. */
 const OPENS_MS = 1500;
@@ -239,8 +241,9 @@ const leave = () => {
 };
 
 const hideAhead = ({ frame }: Tree) => {
-    frame.classList.add(AHEAD);
-    frame.setAttribute('inert', '');
+    frame.classList.add(AHEAD, AWAY);
+    // Not on the TV, which has no Tab key: with it all of the page was styled again at the press (ip.83).
+    if (!layoutManager.tv) frame.setAttribute('inert', '');
 };
 /** The page is there from now on, with what it has. */
 const show = (tree: First) => {
@@ -248,7 +251,7 @@ const show = (tree: First) => {
     tree.waits = undefined;
     if (!tree.host.firstChild) draw(tree.item);
     document.body.classList.add(ON);
-    tree.frame.classList.remove(AHEAD);
+    tree.frame.classList.remove(AHEAD, AWAY);
     tree.frame.removeAttribute('inert');
 };
 
@@ -616,7 +619,7 @@ const buildMore = (tree: Tree) => {
 /**
  * The selected card's page, built out of sight in idle time and laid out in its place, so the press only shows it. One at a time, its
  * head and then its episode row; React draws each in slices a key press is served between. On the TV its rows below too, each part in a
- * rest of the remote's own (ip.81), or a Down straight after the press waited for them. It is inert, so the remote's way from card to card
+ * rest of the remote's own (ip.81), or a Down straight after the press waited for them. It is `jfmod-away`, so the remote's way from card to card
  * does not find its controls (`focusManager.js`).
  */
 const build = (client: ApiClient, item: BaseItemDto, path: string) => {

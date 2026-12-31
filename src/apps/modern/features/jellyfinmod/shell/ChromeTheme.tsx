@@ -1,6 +1,6 @@
 import { ThemeProvider, useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import React, { useMemo, type FC, type PropsWithChildren } from 'react';
+import React, { memo, useMemo, type FC, type PropsWithChildren } from 'react';
 
 import layoutManager from 'components/layoutManager';
 
@@ -41,4 +41,4 @@ const ChromeTheme: FC<PropsWithChildren<{ enabled: boolean }>> = ({ enabled, chi
     return <ThemeProvider theme={enabled ? chromeTheme : theme}>{children}</ThemeProvider>;
 };
 
-export default ChromeTheme;
+export default memo(ChromeTheme);

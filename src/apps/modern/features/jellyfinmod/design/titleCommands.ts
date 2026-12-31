@@ -28,7 +28,7 @@ import { commandOf, TITLE_REFRESH, type TitleCommand } from './titleModel';
 export const TITLE_OWN_USERDATA = 'ds-title-own-userdata';
 export interface OwnUserData { itemId: string; userData: Partial<UserItemDataDto> }
 /** From the pressed button; a first frame's button is gone once the page has taken over, and the page's head gets it then. */
-export const shareUserData = (from: Element, detail: OwnUserData) => (from.isConnected ? from : document.querySelector('.page:not(.hide):not([inert]) .jfmod-dsTitleHost .actbar'))
+export const shareUserData = (from: Element, detail: OwnUserData) => (from.isConnected ? from : document.querySelector('.page:not(.hide):not(.jfmod-away) .jfmod-dsTitleHost .actbar'))
     ?.dispatchEvent(new CustomEvent(TITLE_OWN_USERDATA, { bubbles: true, detail }));
 
 /**

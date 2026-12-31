@@ -1848,7 +1848,10 @@ html.ds-pointer .jfds.dev-computer .jfmod-titleTop.jfmod-oneLine .jfmod-pathLink
 
     /* The page's own place, under the bar. */
     padding-top: var(--jfmod-barh) !important;
+}
 
+/* Not on the TV: inherited, they styled all of the page again as they went (ip.83). */
+html:not(.layout-tv) .jfmod-dsTitle.jfmod-titleFirst {
     .jfds { pointer-events: none; }
 
     /* Its controls work from the first moment (ip.17). */
@@ -1861,8 +1864,9 @@ html.ds-pointer .jfds.dev-computer .jfmod-titleTop.jfmod-oneLine .jfmod-pathLink
 .jfmod-dsTitle.jfmod-titleFirst.jfmod-titleAhead {
     z-index: -1;
     opacity: 0.01;
-    pointer-events: none;
 }
+
+html:not(.layout-tv) .jfmod-titleAhead { pointer-events: none; }
 
 /* A computer's card, from its click until its page is there (ip.61): the press of every button (`--d0`), held. */
 .jfmod-pressed {

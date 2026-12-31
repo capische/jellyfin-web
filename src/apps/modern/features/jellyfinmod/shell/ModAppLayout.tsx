@@ -43,6 +43,21 @@ import { ToolbarBell } from '../design/Notifications';
  */
 if (layoutManager.modern) void import('apps/modern/AppOverrides.scss');
 
+const hasChrome = (pathname: string) => !PUBLIC_PATHS.includes(pathname) && !pathname.startsWith('/catalog/settings');
+const openMenu = () => {
+    void import('scripts/libraryMenu').then(({ default: libraryMenu }) => libraryMenu.onHardwareMenuButtonClick());
+};
+/** What stands over the pages by the address. */
+const LegacyBars: FC = () => {
+    const { user } = useApi();
+    const { pathname } = useLocation();
+    if (!user) return null;
+    if (pathname.startsWith('/catalog/settings')) return <ToolbarBell header />;
+    return hasChrome(pathname) && pathname !== '/video' ? <div className='jfmod-dsLegacyBar'><Bar onDrawer={openMenu} /></div> : null;
+};
+/** One element for good, so a change of address draws neither the theme nor the shell again (ip.83). */
+const LEGACY_SHELL = <><div className='jfmod-legacyDs'><LegacyAppLayout /></div><LegacyBars /></>;
+
 /**
  * The layout every screen renders inside in the JellyfinMod interface (P7.S2, §2.1).
  *
@@ -74,7 +89,7 @@ const ModAppLayout: FC = () => {
         setIsDrawerActive(current => !current);
     }, []);
 
-    const chromeRoute = !PUBLIC_PATHS.includes(location.pathname) && !location.pathname.startsWith('/catalog/settings');
+    const chromeRoute = hasChrome(location.pathname);
     const chromeEnabled = Boolean(user) && chromeRoute;
     // The page's marker follows the route alone, so on the TV the legacy header is hidden from its first paint, before the signed-in
     // user (and with it the bar) is known (ds.t25).
@@ -82,11 +97,7 @@ const ModAppLayout: FC = () => {
     useEffect(() => paintPreferencesPages(), []);
 
     if (!layoutManager.modern) {
-        return <ChromeTheme enabled={chromeEnabled}>
-            <div className='jfmod-legacyDs'><LegacyAppLayout /></div>
-            {user && location.pathname.startsWith('/catalog/settings') && <ToolbarBell header />}
-            {chromeEnabled && location.pathname !== '/video' && <div className='jfmod-dsLegacyBar'><Bar onDrawer={() => { void import('scripts/libraryMenu').then(({ default: libraryMenu }) => libraryMenu.onHardwareMenuButtonClick()); }} /></div>}
-        </ChromeTheme>;
+        return <ChromeTheme enabled={chromeEnabled}>{LEGACY_SHELL}</ChromeTheme>;
     }
 
     return (

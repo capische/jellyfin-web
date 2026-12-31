@@ -132,7 +132,7 @@ function getFocusableElements(parent, limit, excludeClass) {
         }
 
         // JellyfinMod (ip.31): nor anything in a page that is only prepared.
-        if (isCurrentlyFocusableInternal(elem) && !elem.closest('[inert]')) {
+        if (isCurrentlyFocusableInternal(elem) && !elem.closest('[inert], .jfmod-away')) {
             focusableElements.push(elem);
 
             if (limit && focusableElements.length >= limit) {
@@ -314,7 +314,7 @@ function nav(activeElement, direction, container, focusableElements) {
             continue;
         }
         // Don't refocus into the same container
-        if (curr === focusableContainer || curr.closest('[inert]')) {
+        if (curr === focusableContainer || curr.closest('[inert], .jfmod-away')) {
             continue;
         }
 
