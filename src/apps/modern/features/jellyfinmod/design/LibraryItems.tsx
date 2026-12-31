@@ -9,7 +9,8 @@ import { setCardData } from 'components/cardbuilder/cardBuilder';
 import ItemsContainer from 'elements/emby-itemscontainer/ItemsContainer';
 import type { BrowseResult } from '../api/modApi';
 import type { BrowseRow } from '../types/browse';
-import { type LibraryViewSettings, ViewMode } from 'types/library';
+import type { LibraryViewSettings } from 'types/library';
+import { isPosterGrid } from '../utils/posterGrid';
 import { Cell, CellSkeleton } from './Cell';
 import { useDrawnCards } from './useDrawnCards';
 import { useGridPicturesAhead } from './usePicturesAhead';
@@ -19,7 +20,6 @@ const NO_ROWS: BrowseRow[] = [];
 /** The plugin's own rows, where they are more than the library's or a filter only it answers is on. */
 const combinedRows = (data: BrowseResult | undefined, settings?: LibraryViewSettings) => (data && (data.hasCatalogEntries || settings?.Filters?.FileStates?.length
     || settings?.Filters?.RetentionDueWithinDays) ? data : undefined);
-const isPosterGrid = (settings?: LibraryViewSettings) => settings?.ViewMode !== ViewMode.ListView && (settings?.ImageType ?? ImageType.Primary) === ImageType.Primary;
 
 /** `left`: the card Back returns to, which the page draws to. */
 export const LibraryItems: FC<{ left?: string }> = ({ left }) => {

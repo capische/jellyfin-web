@@ -1,6 +1,7 @@
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client/models/base-item-kind';
 import { CollectionType } from '@jellyfin/sdk/lib/generated-client/models/collection-type';
-import React, { type FC, useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import React, { type FC, useContext, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import { LibraryToolbar } from '../design/LibraryToolbar';
@@ -15,7 +16,9 @@ import useCurrentTab from 'hooks/useCurrentTab';
 import { useItem } from 'hooks/useItem';
 import globalize from 'lib/globalize';
 
+import { KeptPage } from '../components/KeptPage';
 import { useTvGridFocus } from '../hooks/useTvGridFocus';
+import { KeptPageContext } from '../utils/keptPage';
 
 import './libraryGridPage.scss';
 
@@ -38,6 +41,16 @@ const FALLBACK_TITLES: Partial<Record<CollectionType, string>> = {
 
 const collectionTypeFor = (pathname: string) => (pathname === '/tv' ? CollectionType.Tvshows : CollectionType.Movies);
 
+/** A page opened reads its rows again behind the ones it has; a kept one is only shown, so it asks here. */
+const useRowsReadAgain = (libraryId: string | null, shown: boolean) => {
+    const queryClient = useQueryClient();
+    const opened = useRef(shown);
+    useEffect(() => {
+        if (shown && !opened.current) void queryClient.refetchQueries({ type: 'active', stale: true, predicate: ({ queryKey }) => queryKey.includes(libraryId) });
+        opened.current = shown;
+    }, [queryClient, libraryId, shown]);
+};
+
 const LibraryGrid: FC<{ type: CollectionType }> = ({ type }) => {
     const { libraryId, activeTab } = useCurrentTab();
     const views = viewsByKind[type];
@@ -45,16 +58,19 @@ const LibraryGrid: FC<{ type: CollectionType }> = ({ type }) => {
     const { data: library } = useItem(libraryId || undefined);
     const pageRef = useRef<HTMLDivElement>(null);
 
-    const left = useTvGridFocus(pageRef);
+    const { kept, shown } = useContext(KeptPageContext);
+    const left = useTvGridFocus(pageRef, shown);
+    useRowsReadAgain(libraryId, shown);
 
     // The legacy header shows the page title; the library's own name says more than the view type does.
     const title = library?.Name ?? globalize.translate(FALLBACK_TITLES[type] ?? 'Movies');
     useEffect(() => {
-        void import('scripts/libraryMenu').then(({ default: libraryMenu }) => libraryMenu.setTitle(title));
-    }, [title]);
+        if (shown) void import('scripts/libraryMenu').then(({ default: libraryMenu }) => libraryMenu.setTitle(title));
+    }, [title, shown]);
 
+    const PageShell = kept ? KeptPage : Page;
     return (
-        <Page
+        <PageShell
             id={PAGE_IDS[type] ?? 'moviesPage'}
             title={title}
             className='mainAnimatedPage libraryPage jfmod-libraryGridPage'
@@ -72,7 +88,7 @@ const LibraryGrid: FC<{ type: CollectionType }> = ({ type }) => {
                     parentId={libraryId}
                 /> : <LibraryItems key={libraryId} left={left} />}
             </div></Root>
-        </Page>
+        </PageShell>
     );
 };
 

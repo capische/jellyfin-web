@@ -74,7 +74,8 @@ const isFinalPosterRow = (grid: Element, index: number) => {
 /** A row that is final only because the rest is not drawn yet gets the next one now (ip.75). */
 const hasRowBelow = (grid: Element, index: number) => !isFinalPosterRow(grid, index) || drawMoreCards();
 
-export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
+/** `shown`: false while a kept page (`KeptLibraries`) is out of sight; each time it is shown is a visit. */
+export const useTvGridFocus = (pageRef: RefObject<HTMLElement>, shown = true) => {
     const [tv, setTv] = useState(layoutManager.tv);
     useEffect(() => {
         const observer = new MutationObserver(() => setTv(document.documentElement.classList.contains('layout-tv')));
@@ -86,16 +87,16 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
     const viewKey = location.pathname + location.search;
     // The bar's links are plain `#/tv` ones, for which the router reports a Pop as for Back; only what Back returns to has a history
     // state, the router's or this mark (`HomePage`). Decided once per visit (ip.74).
-    const visit = useMemo(openVisit, [viewKey]);
+    const visit = useMemo(openVisit, [viewKey, shown]);
     /** The card Back returns to, as `cardIdentity` names it. */
-    const left = useMemo(() => (navigationType === 'POP' && !visit.fresh ? cardOfVisit.get(visit.id) : undefined), [visit]);
+    const left = useMemo(() => (shown && navigationType === 'POP' && !visit.fresh ? cardOfVisit.get(visit.id) : undefined), [visit]);
     useEffect(() => {
-        if (window.history.state == null) window.history.replaceState({ jfmodVisited: visit.id }, '');
-    }, [visit]);
+        if (shown && window.history.state == null) window.history.replaceState({ jfmodVisited: visit.id }, '');
+    }, [visit, shown]);
 
     useEffect(() => {
         const page = pageRef.current;
-        if (!tv || !page) return;
+        if (!tv || !page || !shown) return;
 
         const restoreIdentity = left;
         // A history return may mount before the outgoing page hides, or with the focus left in the top bar, which is
@@ -180,7 +181,7 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
         let lastFocused: HTMLElement | null = null;
 
         const startRescue = () => {
-            if (rescue || !placed || !focusIsLost() || !page.isConnected) return;
+            if (rescue || !placed || !focusIsLost() || !page.isConnected || page.closest('[inert]')) return;
             // Closing a pop-up can hide its focused row before unmount restores its opener. Moving focus here would
             // make React restore the rescued card over that opener during the close commit.
             if (lastFocused?.closest('[role="menu"], [role="dialog"], .MuiModal-root, .dialogContainer')) return;
@@ -265,6 +266,6 @@ export const useTvGridFocus = (pageRef: RefObject<HTMLElement>) => {
             page.removeEventListener('keydown', onKeyDown);
             page.removeEventListener('focusout', onFocusOut);
         };
-    }, [viewKey, visit, left, pageRef, tv]);
+    }, [viewKey, visit, left, pageRef, tv, shown]);
     return left;
 };

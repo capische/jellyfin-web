@@ -20,6 +20,7 @@ import appTheme from 'themes';
 import { ThemeStorageManager } from 'themes/themeStorageManager';
 
 import HomePage from '../routes/HomePage';
+import { KeptLibraries, keepLibraries, LibraryRoute } from '../routes/KeptLibraries';
 import DetailsPage, { loadTemplate, loadTitle } from '../routes/DetailsPage';
 
 import ModAppLayout from './ModAppLayout';
@@ -63,7 +64,10 @@ const LegacyDisplayPreferences = () => <ViewManagerPage controller='user/display
  */
 const page = (load: () => Promise<{ default: ComponentType }>): Pick<RouteObject, 'lazy'> =>
     ({ lazy: async () => ({ Component: (await load()).default }) });
-const loadLibraryGrid = () => import('../routes/LibraryGridPage');
+const loadLibraryGrid = () => import('../routes/LibraryGridPage').then(({ default: Grid }) => {
+    keepLibraries(Grid);
+    return { default: LibraryRoute };
+});
 const loadSearch = () => import('../routes/SearchPage');
 
 /** The player's page, by the names its own route loads it (`ViewManagerPage`): the first Play fetched and ran it in the press (ip.44). */
@@ -148,7 +152,7 @@ const embedUpstreamApp = (routes: RouteObject[]): RouteObject => {
         path: table.path,
         Component: ModAppLayout,
         children: [
-            { Component: ConnectionRequired, children: MOD_ROUTES, ErrorBoundary },
+            { Component: ConnectionRequired, children: [{ Component: KeptLibraries, children: MOD_ROUTES }], ErrorBoundary },
             { element: <ConnectionRequired level='public' />, children: [{ path: 'login', ...page(() => import('../routes/SignInPage')) }], ErrorBoundary },
             ...table.children
         ]

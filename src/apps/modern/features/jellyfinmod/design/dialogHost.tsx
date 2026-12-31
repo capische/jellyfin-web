@@ -25,7 +25,7 @@ export const returnFocus = (opener: HTMLElement | null) => {
     if (opener?.isConnected) {
         focusManager.focus(opener);
     } else if (layoutManager.tv) {
-        const page = document.querySelector<HTMLElement>('.mainAnimatedPage:not(.hide)');
+        const page = document.querySelector<HTMLElement>('.mainAnimatedPage:not(.hide):not([inert])');
         const action = page?.querySelector<HTMLElement>('.actbar .focusable');
         if (action) focusManager.focus(action);
         else focusManager.autoFocus(page);
