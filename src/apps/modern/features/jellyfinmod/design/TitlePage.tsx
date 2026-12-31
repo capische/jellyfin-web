@@ -1298,6 +1298,10 @@ interface TitlePageProps {
     noFile?: boolean;
     /** The episode row before the view comes: a page built at the press has its shapes, so the head is painted sooner. */
     rows?: boolean;
+    /** The rows below before the view comes: the TV's page built ahead has them last. */
+    foot?: boolean;
+    /** The episode row stands, with the view still to come. */
+    onRow?: () => void;
     /** The head's controls stand, with the view still to come: the remote goes to them. */
     onControls?: () => void;
     /** More pressed before the page is whole: its menu holds items only the whole page adds. */
@@ -1542,7 +1546,7 @@ const useDrawnTold = (view: HTMLElement, drawn: boolean, onDrawn: () => void) =>
     }, [drawn, onDrawn, view]);
 };
 
-/** Before its view has come, the remote is told when the head's controls stand. */
+/** Before its view has come, the opening is told when the head's controls stand, or its episode row. */
 const useControlsTold = (here: boolean, known: boolean, tell?: () => void) => {
     useEffect(() => {
         if (!here && known) tell?.();
@@ -1575,6 +1579,10 @@ const downloadOf = ({ download }: TitleState, settled: boolean, episode?: Series
 
 /** A person's page takes the golden title head and rows on a computer (ds.t15); phone, tablet and TV keep its old head. */
 const headLook = (type: string, device: unknown) => ({ titleTop: type !== 'Person' || device === 'computer', wide: type === 'Episode', icon: type === 'Person' ? 'person' as const : undefined });
+
+const rowStands = (ready: boolean | undefined, series: SeriesModel) => !!ready && series.active;
+/** The rows below come once the page stands, or in the last part of one built ahead. */
+const rowsMayCome = (stands: boolean, foot?: boolean) => stands || !!foot;
 
 /** The page's name, its shape until the item is read. */
 const nameOf = (words: TitleText, awaited: boolean) => (awaited ? <TextPlaceholder lines={1} /> : words.title);
@@ -1671,7 +1679,7 @@ const useEnvironment = (view: HTMLElement, here: boolean, type: string, art: str
     return useMemo(() => updated ?? { type, art, item }, [updated, type, art, item]);
 };
 
-const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, view: page, host, type: openedAs, art: openedArt = '', item: openedItem, path, noFile, rows: rowReady, onControls, onMore, onDrawn }) => {
+const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, view: page, host, type: openedAs, art: openedArt = '', item: openedItem, path, noFile, rows: rowReady, foot, onControls, onRow, onMore, onDrawn }) => {
     const here = !!page;
     const view = page ?? host;
     const environment = useEnvironment(view, here, openedAs, openedArt, openedItem);
@@ -1716,7 +1724,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     const drawn = useDrawn(whole, redesign ? undefined : headArt, here, redesign);
     const trackWait = useTrackWait(view, here, redesign, item);
     useEffect(() => setShown(drawn), [drawn]);
-    const { rows, castNow } = useTitleRows(titleItem, !redesign, drawn && here);
+    const { rows, castNow } = useTitleRows(titleItem, !redesign, rowsMayCome(drawn && here, foot));
     useCastNow(ref, drawn, rows.cast, castNow);
     useHeadFocus({ root: ref, view, here, drawn, commands: headCommands, download: state.download, seriesMain });
     useDrawnTold(view, drawn, onDrawn);
@@ -1724,6 +1732,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     const known = headKnown(type, item, series, noFile);
     const shapes = waiting && !known;
     useControlsTold(here, known, onControls);
+    useControlsTold(here, rowStands(rowReady, series), onRow);
     const cutName = useCutName(ref, model.title, part);
     const downloadKind = downloadOf(state, settled, episode);
     const lines = redesign ? <HeadFacts item={item}><Slot view={view} name='ratings' className='jfmod-metaRatings'><RatingsPlaceholder /></Slot></HeadFacts> :

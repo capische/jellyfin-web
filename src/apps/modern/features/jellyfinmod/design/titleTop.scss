@@ -1870,6 +1870,9 @@ html.ds-pointer .jfds.dev-computer .jfmod-titleTop.jfmod-oneLine .jfmod-pathLink
     transition: transform 0.146s cubic-bezier(0.236, 0, 0, 1);
 }
 
+/* The player's page is see-through. */
+.transparentDocument .jfmod-titleAhead { display: none; }
+
 /* The ratings' shape, until they take its place. */
 .jfds .jfmod-titleTop .jfmod-metaRatings > [data-ds-slot]:not(:empty) + .rgwrap.jfmod-phHold { display: none; }
 

@@ -122,7 +122,8 @@ let known: Required<JellyfinApiContext> | undefined;
 const useKnownApi = () => {
     const outer = useApi();
     if (outer.api && outer.user && outer.serverId) {
-        if (known?.api !== outer.api || known.user !== outer.user || known.serverId !== outer.serverId) known = { api: outer.api, user: outer.user, serverId: outer.serverId };
+        // The provider's own object: one made here changed as another root was drawn, and every card of a kept library was drawn again (ip.81).
+        known = outer as Required<JellyfinApiContext>;
         return known;
     }
     const client = ServerConnections.currentApiClient();

@@ -20,6 +20,8 @@ import { takeAfter } from '../hooks/useEntries';
 import { rowSeriesId, seriesHeld } from '../design/SeriesEpisodes';
 import { TitlePage } from '../design/TitlePage';
 import { afterLayout } from '../utils/afterLayout';
+import { betweenKeys } from '../utils/betweenKeys';
+import { TITLE_VIEW_CLASS } from '../utils/titleViewClass';
 import { knownWithoutFile } from './cardGetRelease';
 import { FIRST_BUILT, FIRST_PICTURE, FIRST_TEXT, openingAhead, openingKept, openingMark, openingStep, PAGE_WHOLE, PRESS_DRAWS } from './openingLog';
 import { libraryChanges } from './libraryChanges';
@@ -51,11 +53,13 @@ interface Tree {
     host: HTMLElement;
     root: Root;
     /** The same for the page's whole life, so a new draw of it never takes the focus again. */
-    calls: { onControls: () => void; onMore: () => void; onDrawn: () => void };
+    calls: { onControls: () => void; onRow: () => void; onMore: () => void; onDrawn: () => void };
     /** Built while its card was selected: when that began, and how long until its controls stood. */
     ahead?: { start: number; ms?: number };
     /** It has its episode row, which is built after its head. */
     rows?: boolean;
+    /** The TV's: it has its rows below, which are built last. */
+    foot?: boolean;
     /** The head's controls stand. */
     controls?: boolean;
 }
@@ -121,6 +125,7 @@ const amongViews = () => document.querySelector('.mainAnimatedPages') ?? documen
 /** The page's own classes give it the page's own place under the bar (`_runtime.scss`). In its `view`, when that is there first. */
 const plant = (id: string, type: string, client: ApiClient, path: string, view?: HTMLElement): Tree => {
     const frame = view ?? document.createElement('div');
+    if (!view) frame.className = TITLE_VIEW_CLASS;
     frame.classList.add(FRAME, 'jfmod-dsTitle');
     const host = document.createElement('div');
     host.className = 'jfmod-dsTitleHost';
@@ -129,8 +134,11 @@ const plant = (id: string, type: string, client: ApiClient, path: string, view?:
         onControls: () => {
             tree.controls = true;
             if (tree.ahead) tree.ahead.ms ??= performance.now() - tree.ahead.start;
-            if (ahead === tree) buildRow(tree);
+            if (ahead === tree) buildMore(tree);
             if (first?.host === host) toControls();
+        },
+        onRow: () => {
+            if (ahead === tree) buildMore(tree);
         },
         // Its menu holds items only the whole page adds (Play from Start, versions, ratings), so it opens then.
         onMore: () => {
@@ -159,7 +167,7 @@ const page = (tree: Tree, view?: HTMLElement) => {
     const { id, type, client, path, item, host } = tree;
     const noFile = !!item?.IsPlaceHolder || knownWithoutFile(ServerConnections.getApi(client.serverId()), client.getCurrentUserId(), id);
     return <QueryClientProvider client={queryClient}><ApiProvider>
-        <TitlePage view={view} host={host} type={type} path={path} item={item} art={item && titleArt(client, item)} noFile={noFile} rows={tree.rows} {...tree.calls} />
+        <TitlePage view={view} host={host} type={type} path={path} item={item} art={item && titleArt(client, item)} noFile={noFile} rows={tree.rows} foot={tree.foot} {...tree.calls} />
     </ApiProvider></QueryClientProvider>;
 };
 
@@ -593,21 +601,22 @@ export const firstFrame = (client: ApiClient, item: BaseItemDto, changes: number
     return first?.painted;
 };
 
-// eslint-disable-next-line compat/compat -- capability detection: an engine without it takes the next task.
-const whenIdle = (run: () => void) => (window.requestIdleCallback ? window.requestIdleCallback(run) : window.setTimeout(run));
-
-const buildRow = (tree: Tree) => {
-    if (tree.rows || !hasEpisodeRow(tree.type)) return;
-    whenIdle(() => {
+/** The next part of the page, once the one before stands: its episode row, then on the TV its rows below. */
+const buildMore = (tree: Tree) => {
+    const row = !tree.rows && hasEpisodeRow(tree.type);
+    if (!row && (tree.foot || !layoutManager.tv)) return;
+    betweenKeys(() => {
         if (ahead !== tree) return;
-        tree.rows = true;
+        if (row) tree.rows = true;
+        else tree.foot = true;
         startTransition(() => tree.root.render(page(tree)));
     });
 };
 
 /**
  * The selected card's page, built out of sight in idle time and laid out in its place, so the press only shows it. One at a time, its
- * head and then its episode row; React draws each in slices a key press is served between. It is inert, so the remote's way from card to card
+ * head and then its episode row; React draws each in slices a key press is served between. On the TV its rows below too, each part in a
+ * rest of the remote's own (ip.81), or a Down straight after the press waited for them. It is inert, so the remote's way from card to card
  * does not find its controls (`focusManager.js`).
  */
 const build = (client: ApiClient, item: BaseItemDto, path: string) => {
@@ -616,7 +625,7 @@ const build = (client: ApiClient, item: BaseItemDto, path: string) => {
     drop();
     const tree = ahead = plant(id, item.Type!, client, path);
     tree.item = item;
-    whenIdle(() => {
+    betweenKeys(() => {
         if (ahead !== tree) return;
         tree.ahead = { start: performance.now() };
         hideAhead(tree);
@@ -628,7 +637,7 @@ const build = (client: ApiClient, item: BaseItemDto, path: string) => {
 const drop = () => {
     const tree = ahead;
     ahead = undefined;
-    if (tree?.host.firstChild) whenIdle(() => fell(tree));
+    if (tree?.host.firstChild) betweenKeys(() => fell(tree));
     else if (tree) fell(tree);
 };
 onTitleSelected(build, drop);

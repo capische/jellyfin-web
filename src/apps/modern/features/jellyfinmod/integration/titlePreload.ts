@@ -139,11 +139,6 @@ export const onTitleSelected = (build: NonNullable<typeof page>['build'], drop: 
 const buildAhead = async (client: ApiClient, id: string, path: string) => {
     const item = keptTitle(client, id);
     if (!item) return;
-    // The TV builds none: laying out and drawing a page under Home held the next press up, 0.2 to 0.8 s on the G2 (2026-12-27).
-    if (layoutManager.tv) {
-        await readAround(client, item, path);
-        return;
-    }
     await readAround(client, item, path);
     // None when the library has changed meanwhile: the title is read again, and built from that.
     const now = keptTitle(client, id);

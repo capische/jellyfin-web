@@ -10,6 +10,7 @@ import type { RestoreViewFailResponse } from 'types/viewManager';
 
 import { takeFollowed } from '../integration/followEpisode';
 import { routeItemRead } from '../integration/sharedItemRead';
+import { TITLE_VIEW_CLASS } from '../utils/titleViewClass';
 import { holdTitleTemplate, isTitle, openedType } from '../integration/titleOpening';
 
 /**
@@ -43,7 +44,7 @@ export const loadTitle = async () => {
     };
     return {
         controllerFactory,
-        view: '<div id="itemDetailPage" data-role="page" class="page libraryPage itemDetailPage noSecondaryNavPage selfBackdropPage" data-backbutton="true"></div>'
+        view: '<div id="itemDetailPage" data-role="page" class="' + TITLE_VIEW_CLASS + '" data-backbutton="true"></div>'
     };
 };
 
