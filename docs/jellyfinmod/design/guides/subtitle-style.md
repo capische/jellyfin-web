@@ -22,7 +22,7 @@ the right says where you can go.
 
 | View | Left | Right | Rows |
 |---|---|---|---|
-| Subtitles | the caption SUBTITLES | **Dual** (a dot when a second is on), Appearance | Off and every track |
+| Subtitles | the caption SUBTITLES | Appearance, then **Dual** (a dot when a second is on; ip.72, the user 2026-12-31: size first, Dual "mostly won't be selected") | Off and every track |
 | the second list | ‹ Dual Subtitles | Appearance | Off and the text tracks, without the first subtitle's |
 | the first's Appearance | ‹ Subtitles · Appearance | | Size, Color, More Options |
 | the second's Appearance | ‹ Dual Subtitles · Appearance | | Size, Color, More Options |
@@ -81,7 +81,7 @@ the right says where you can go.
 
 | On | Key | Goes to |
 |---|---|---|
-| a track | Left / Right | the title line's left button (Dual or ‹; none when no pair is possible) / Appearance |
+| a track | Left / Right | ‹ on the second list, Appearance on the first when there is a Dual, else nothing / Appearance |
 | the first, last row | Up, Down | the title line's left button (one loop) |
 | the title line | Left, Right; Down; Up | the other button; the current track, or Size; the last row |
 | Size, Color | Left, Right | a step the subtitle shows and the device keeps at once |
@@ -90,7 +90,7 @@ the right says where you can go.
 - There is nothing to confirm: Back, a change of view and any close of the menu leave the value as it was last stepped. Nothing seeks.
 - **Pointer:** a click on a step keeps it at once and focuses its row; hover changes nothing; the D-pad still steps
   right after a click. The wheel over the list scrolls the tracks and changes no value.
-- The panel's Back (or ×) returns to the view it was opened from, with the focus on More Options.
+- The panel's Back (or ×) leaves for the picture, with no menu and no controls (ip.72, the user 2026-12-31: "too many back clicks").
 
 ## The Subtitle Appearance panel
 

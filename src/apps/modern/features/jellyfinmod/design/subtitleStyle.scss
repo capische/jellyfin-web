@@ -90,12 +90,14 @@
 }
 
 .jfmod-ssBtn-back { margin-right: auto; }
-.jfmod-ssBtn-dual { margin-left: auto; }
+.jfmod-ssBtn-dual { margin-right: 0.382em; }
+
+.jfmod-ssBtn-look:last-child { margin-right: 0.382em; }
 
 .jfmod-ssBtn-look {
     justify-content: center;
     width: 2.618em;
-    margin-right: 0.382em;
+    margin-left: auto;
     padding: 0;
 
     svg {

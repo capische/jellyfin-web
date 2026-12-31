@@ -13,7 +13,7 @@ import { menuPosition } from './menuPosition';
 import { Icon } from './Icon';
 import { titleCase } from './titleCase';
 import type { MoreMenuSection } from '../integration/moreMenuItem';
-import { createDraft, secondSubtitles, type SubtitleProfile } from '../integration/subtitleStyle';
+import { secondSubtitles } from '../integration/subtitleStyle';
 import { SubtitleMenu, wholeRows, type SubtitleMenuHooks } from './SubtitleStyle';
 
 const aliases: Record<string, string> = {
@@ -137,17 +137,13 @@ export const showDesignSheet = (options: DesignSheetOptions) => {
             setTimeout(() => playerTracks.click(), 0);
         }
     };
-    // The player's Subtitles list is one column with views (ss.6, SubtitleStyle.tsx). It opens on the current track, or on the
-    // Appearance view its More Options row opened the panel from, when the panel closes.
+    // The player's Subtitles list is one column with views (ss.6, SubtitleStyle.tsx). It opens on the current track.
     const isSubtitles = !!trackButton?.matches('.btnSubtitles') && options.titleButton?.id === 'subtitleappearance';
     const second = isSubtitles ? secondSubtitles() : undefined;
-    const from = trackButton?.dataset.jfmodStyleOpen as SubtitleProfile | undefined;
-    const start = from === 'secondary' && !second ? 'primary' : from;
-    if (trackButton) delete trackButton.dataset.jfmodStyleOpen;
     return new Promise<string | null>((resolve, reject) => {
-        const subtitles: SubtitleMenuHooks | undefined = isSubtitles && trackButton ? { second, start, draft: start && createDraft(start),
+        const subtitles: SubtitleMenuHooks | undefined = isSubtitles && trackButton ? { second,
             more: profile => {
-                // More Options opens the panel through the list's own answer; the panel's Back comes back to it (playback/video/index.js).
+                // More Options opens the panel through the list's own answer; the panel's Back leaves for the picture (playback/video/index.js).
                 trackButton.dataset.jfmodStyleReturn = profile;
                 choose(options.titleButton?.id || null);
             } } : undefined;

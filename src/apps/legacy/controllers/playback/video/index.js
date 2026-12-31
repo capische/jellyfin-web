@@ -1065,18 +1065,14 @@ export default function (view) {
             subtitleAppearanceOverlay = null;
         }
 
-        // JellyfinMod: the panel opened from the Subtitles menu's More Options goes back to that row, primary or secondary (design/SubtitleStyle.tsx).
+        // JellyfinMod: the panel opened from the Subtitles menu's More Options leaves for the picture, with no menu or controls (design/SubtitleStyle.tsx).
         const styleButton = view.querySelector('.btnSubtitles');
         const fromStyle = styleButton?.dataset.jfmodStyleReturn;
         if (styleButton) delete styleButton.dataset.jfmodStyleReturn;
 
         if (currentVisibleMenu === 'subtitleappearance') {
             currentVisibleMenu = null;
-            if (restoreOsd && fromStyle) {
-                showOsd(styleButton);
-                styleButton.dataset.jfmodStyleOpen = fromStyle;
-                setTimeout(() => styleButton.click(), 0);
-            } else if (restoreOsd) {
+            if (restoreOsd && !fromStyle) {
                 showOsd(view.querySelector('.btnVideoOsdSettings'));
             }
         }

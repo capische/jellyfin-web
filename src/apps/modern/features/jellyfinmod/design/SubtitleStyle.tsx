@@ -32,11 +32,10 @@ const neighbour = (row: Row, value: string, right: boolean) => {
     return [...list].reverse().find(v => rank(row, v) >= 0 && rank(row, v) < here);
 };
 
-/** What the sheet (ActionSheet.tsx) and the menu share: the second subtitle's list when a pair is possible, the Appearance view the
- * menu opens on when the panel closes, the open view's draft, its keys (taken before the dialog's) and placing it by its control. */
+/** What the sheet (ActionSheet.tsx) and the menu share: the second subtitle's list when a pair is possible, the open view's
+ * draft, its keys (taken before the dialog's) and placing it by its control. */
 export type SubtitleMenuHooks = {
     second: ReturnType<typeof secondSubtitles>;
-    start?: SubtitleProfile;
     draft?: SubtitleDraft;
     more: (profile: SubtitleProfile) => void;
     key?: (name: string) => boolean;
@@ -89,13 +88,16 @@ const TitleLine: FC<{ title: string; view: View; second: SubtitleMenuHooks['seco
     }
     return <div className='jfmod-ssHead'>
         <span className='cap0'>{title}</span>
+        {look}
         {second && <TitleButton stop='dual' label={dual} on={second.on} run={go({ second: true, look: false })}>
             <Icon name='subs' /><span>{globalize.translate('Dual')}</span></TitleButton>}
-        {look}
     </div>;
 };
 
-/** An arrow's next stop. Up and Down: one loop of the title line and the rows; Left and Right: the title line's left and right button. */
+/**
+ * An arrow's next stop. Up and Down: one loop of the title line and the rows. Left and Right on a track: ‹ and Appearance, which is the
+ * first list's first button too (the user, 2026-12-31: Dual "mostly won't be selected").
+ */
 const arrowTo = (name: string, look: boolean, bar: HTMLElement[], stops: HTMLElement[], first: HTMLElement): HTMLElement | undefined => {
     const active = document.activeElement as HTMLElement;
     const by = name === 'ArrowDown' || name === 'ArrowRight' ? 1 : -1;
@@ -106,13 +108,13 @@ const arrowTo = (name: string, look: boolean, bar: HTMLElement[], stops: HTMLEle
     }
     if (inBar >= 0) return bar[inBar + by];
     if (look) return;
+    if (by > 0) return bar.find(button => button.dataset.stop === 'look');
     // With no pair possible the title line has no left button.
-    if (by > 0) return bar[bar.length - 1];
     return bar.length > 1 ? bar[0] : undefined;
 };
 
 export const SubtitleMenu: FC<{ title: string; hooks: SubtitleMenuHooks; names: string[]; rows: ReactNode; secondRows?: ReactNode }> = ({ title, hooks, names, rows, secondRows }) => {
-    const [view, setView] = useState<View>({ second: hooks.start === 'secondary', look: !!hooks.start });
+    const [view, setView] = useState(VIEWS[0]);
     const [, update] = useReducer((n: number) => n + 1, 0);
     const column = useRef<HTMLDivElement>(null);
     // The stop a change of view leaves the focus on: a title button, or the view's first place (its current track, or Size).
@@ -197,9 +199,7 @@ export const SubtitleMenu: FC<{ title: string; hooks: SubtitleMenuHooks; names: 
         {view.look ? <>
             {slider('size')}
             {slider('color')}
-            <div className='mi focusable jfmod-ssMore' role='menuitem' tabIndex={0} ref={node => {
-                if (hooks.start) node?.setAttribute('autofocus', '');
-            }} onClick={more} onKeyDown={enter(more)}><span className='tx0'>{globalize.translate('MoreOptions')}</span><Icon name='right' /></div>
+            <div className='mi focusable jfmod-ssMore' role='menuitem' tabIndex={0} onClick={more} onKeyDown={enter(more)}><span className='tx0'>{globalize.translate('MoreOptions')}</span><Icon name='right' /></div>
         </> : tracks}
         {/* Every view takes the widest one's width: their title lines and the track names, with no height. */}
         <div className='jfmod-ssSizer' aria-hidden='true'>
