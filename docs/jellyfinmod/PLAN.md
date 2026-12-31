@@ -3708,6 +3708,8 @@ what held those over 50 ms. The cause is not known; the next reading from the G2
 worker, a toast when a subtitle upload fails, `expose-loader` removed, test files left out of dynamic imports). The server stays on 12.4, the
 newest release.
 
+**ip.73 (2026-12-31), built, not accepted, not reviewed:** the player's Next Episode is hidden on the last episode (user: "hide on the last episode"), where the credits count down as *Skipping Credits* and go to the end, as before; once shown it had stayed for the whole queue.
+
 **ip.72 (2026-12-31), built, not accepted, not reviewed:** in the player's Subtitles menu Aa (Appearance) stands before Dual and is the first button Up or Right reaches (user: "flip Aa and Dual so size is first selected"); Back from the Subtitle Appearance panel goes to the picture, not to the menu (user: "too many back clicks"). Guide `subtitle-style.md`.
 
 **ip.71 (2026-12-31), built, not accepted, not reviewed:** every page was measured on the G2 as ip.70 was (user: "go through EACH page and do the same"). Shows and Movies stood still for 1.8 s and 1 s at their first opening, all hundred cards in one drawing: the TV now draws the first three rows, then one in each idle moment (`design/useDrawnCards.ts`); Back draws to under the card it returns to. Home, Favorites, Search and the two grids load the pictures under the screen while the remote rests (`design/usePicturesAhead.ts`). Queue, Free Up Space, Settings, Trakt and the user pages scrolled without a late frame and are as they were.

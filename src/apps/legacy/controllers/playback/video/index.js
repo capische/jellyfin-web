@@ -960,7 +960,8 @@ export default function (view) {
                 const btnPreviousTrack = view.querySelector('.btnPreviousTrack');
                 const btnNextTrack = view.querySelector('.btnNextTrack');
                 btnPreviousTrack.classList.remove('hide');
-                btnNextTrack.classList.remove('hide');
+                // JellyfinMod: none on the last one (ip.73).
+                btnNextTrack.classList.toggle('hide', !playbackManager.getNextItem());
                 btnPreviousTrack.disabled = false;
                 btnNextTrack.disabled = false;
             }
