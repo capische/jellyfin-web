@@ -135,6 +135,11 @@ Plugin (`fix/introdb-recap`): the lookup waits for the length, each answer write
 that aired within the last week is asked again daily. Checked on local beta (12.4) with `IntroDbIntegration` and its `arrival` run,
 which fails on the code before. Not run: staging, the Codex review.
 
+**Skip times asked daily (2026-12-31, idb.r4-5): built (not accepted, not reviewed).** TheIntroDB had recaps for Reacher S4E2, E3 and E6
+that prod had not seen: a title found once waited about a month. Until a user has watched it, every title is now asked about once a day,
+whatever the last answer (user: "Before watched move to try introdb once a day"); watched, it waits for the refresh days, or 14 days
+without times. About 440 requests a day on prod, of 5,000 allowed without a key. `IntroDbIntegration` passes on local beta (12.4).
+
 **Download queue speed (2026-12-19, p5.fu9): built (not accepted).** `GET /JellyfinMod/Queue` took 19–20 s on staging for 4 rows:
 for each of its 22 episodes the access check listed every series in the library. Plugin (`fix/queue-speed`): it now looks in the
 episode's own series first, and the old listing stays as the fallback, so who may see a row does not change. Phase Two to Five
