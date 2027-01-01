@@ -617,6 +617,12 @@ const buildMore = (tree: Tree) => {
 };
 
 /**
+ * How long the remote rests on a card before its page is built. At the 0.4 s its data is read after, a walk over Home built one at every
+ * short pause, and the TV decoded and drew it under the next presses: frames of 0.1 to 0.35 s on the G2 (ip.84).
+ */
+const BUILD_REST_MS = 1000;
+
+/**
  * The selected card's page, built out of sight in idle time and laid out in its place, so the press only shows it. One at a time, its
  * head and then its episode row; React draws each in slices a key press is served between. On the TV its rows below too, each part in a
  * rest of the remote's own (ip.81), or a Down straight after the press waited for them. It is `jfmod-away`, so the remote's way from card to card
@@ -634,7 +640,7 @@ const build = (client: ApiClient, item: BaseItemDto, path: string) => {
         hideAhead(tree);
         amongViews().appendChild(tree.frame);
         startTransition(() => tree.root.render(page(tree)));
-    });
+    }, BUILD_REST_MS);
 };
 /** Another card is selected, or none: at the next quiet moment, so the key press that moved is not held up. */
 const drop = () => {

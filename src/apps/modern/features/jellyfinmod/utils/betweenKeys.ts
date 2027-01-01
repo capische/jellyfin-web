@@ -9,13 +9,13 @@ window.addEventListener('keydown', () => {
 
 /**
  * Runs work nobody is waiting for in an idle moment of its own, on the TV never while keys are pressed (ip.39): a press is not held up by it.
- * Returns how to call it off.
+ * `rest` is how long after a key it waits there, for work heavier than a pause between two presses has room for. Returns how to call it off.
  */
-export const betweenKeys = (run: () => void) => {
+export const betweenKeys = (run: () => void, rest = REST_MS) => {
     let timer: number | undefined;
     let idle: number | undefined;
     const start = () => {
-        const left = layoutManager.tv ? lastKey + REST_MS - performance.now() : 0;
+        const left = layoutManager.tv ? lastKey + rest - performance.now() : 0;
         if (left > 0) timer = window.setTimeout(start, left);
         else run();
     };

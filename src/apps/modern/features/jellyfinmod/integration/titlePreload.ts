@@ -1,5 +1,4 @@
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
-import type { Api } from '@jellyfin/sdk/lib/api';
 import type { ApiClient } from 'jellyfin-apiclient';
 import layoutManager from 'components/layoutManager';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -140,6 +139,8 @@ const buildAhead = async (client: ApiClient, id: string, path: string) => {
     const item = keptTitle(client, id);
     if (!item) return;
     await readAround(client, item, path);
+    // Asked for now, not by its page: that is built after a longer rest, and a press before it waited for them (ip.84).
+    if (selected === id && !readyTitles.has(id + path)) for (const src of rowStills(client, item, path)) void fetchPicture(src);
     // None when the library has changed meanwhile: the title is read again, and built from that.
     const now = keptTitle(client, id);
     if (selected === id && now) page?.build(client, now, path);
@@ -189,31 +190,36 @@ const idle = () => new Promise<void>(resolve => {
     else setTimeout(resolve);
 });
 
-/** A picture into the browser's own cache, not decoded; given up when the remote moves. A backdrop is kept (`keepPicture`). */
-const fetchPicture = (src: string, signal: AbortSignal, backdrop: boolean) => new Promise<void>(resolve => {
+/** A picture into the browser's own cache, not decoded; given up when `signal` says the remote has moved. A backdrop is kept (`keepPicture`). */
+const fetchPicture = (src: string, signal?: AbortSignal, backdrop = false) => new Promise<void>(resolve => {
     const image = new Image();
     const end = () => {
         image.onload = image.onerror = null;
         // A move after it has come does not empty a kept one.
-        signal.removeEventListener('abort', end);
-        if (signal.aborted) image.src = '';
+        signal?.removeEventListener('abort', end);
+        if (signal?.aborted) image.src = '';
         else if (backdrop && image.naturalWidth) keepPicture(image);
         resolve();
     };
     image.onload = image.onerror = end;
-    signal.addEventListener('abort', end, { once: true });
+    signal?.addEventListener('abort', end, { once: true });
     image.src = src;
 });
 
+/** The pictures an episode row starts with; none for a movie. */
+const rowStills = (client: ApiClient, item: BaseItemDto, path: string) => {
+    const api = ServerConnections.getApi(client.serverId());
+    return api && item.Type !== 'Movie' ? firstStills(api, client.getCurrentUserId(), item, path) : [];
+};
+
 /** What a kept title's page needs besides its item, its picture and its row's first stills. */
-const readTitle = async (client: ApiClient, api: Api, id: string, path: string, signal: AbortSignal) => {
+const readTitle = async (client: ApiClient, id: string, path: string, signal: AbortSignal) => {
     const item = keptTitle(client, id);
     if (!item) return;
     await readAround(client, item, path);
     await idle();
-    const stills = item.Type === 'Movie' ? [] : firstStills(api, client.getCurrentUserId(), item, path);
     const art = titleArt(client, item);
-    for (const src of [art, ...stills]) if (src && !signal.aborted && !pictures.has(src)) await fetchPicture(src, signal, src === art);
+    for (const src of [art, ...rowStills(client, item, path)]) if (src && !signal.aborted && !pictures.has(src)) await fetchPicture(src, signal, src === art);
 };
 
 /** What was read around a title, by id and address, since the library last changed: not asked again. */
@@ -245,7 +251,7 @@ const readScreen = async (client: ApiClient, origin: HTMLElement, signal: AbortS
                 shareRead(client, data);
                 keepTitle(client, data, changes, false);
             }
-            await readTitle(client, api, id, path, signal);
+            await readTitle(client, id, path, signal);
             if (over()) return;
             readyTitles.add(id + path);
         }

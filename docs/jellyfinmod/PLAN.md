@@ -3715,6 +3715,13 @@ newest release.
 
 **ip.80 (2026-12-31), built, not accepted, not reviewed:** a title page opening on the TV no longer lays itself out half built only to ask whether the focused button can be seen (user: "Do this"). The button is the page's own, put there by its first frame, so the answer is known. 34 to 46 ms in three of four profiled openings on the G2.
 
+**ip.84 (2027-01-01), built, on prod and staging, not accepted, not reviewed:** Home on the TV as the remote walks over it (user: "home page is
+lagging after couple up down", "Randomly walk"). Every rest of 0.4 s on a card built its title's page (ip.81), which the G2 decoded and drew under
+the next presses. It is now built after a rest of 1 s. The same three 36 s walks on the G2, time lost to late frames, before and after: 0.43 to
+2.1 s and 0.6 s; 0.31 s and 0.34 s; 0.25 s and 0.05 s. A press just as a page is being built still meets one of 0.1 to 0.15 s. A show's first
+episode pictures are asked for as its episodes are read, not by its page (user: "I have seen episode images loading"): Reacher opened after a
+rest of 1 s with an empty cache had them 0.79 s after the press, 0.03 s now; after 0.5 s all but one are there with their row.
+
 **ip.83 (2026-12-31), built, on prod and staging, not accepted, not reviewed, not measured on the G2:** the TV's work after a prepared title page is on the screen (user: "Yes", to "that last 0.5 s"). Hiding the library and showing the page styled every element of both again, because `inert`, `visibility` and `pointer-events` are inherited: a hidden page is `jfmod-away` for the remote and keeps its styles (`content-visibility`), 1041 elements styled after a press before, 136 now. A change of address no longer draws the app's theme and shell again. Chrome at 12x, three openings each, prod against staging: time lost to late frames 0.20 s, 0.13 s for a movie and 0.27 s, 0.15 s for a show.
 
 **ip.82 (2026-12-31), built, not accepted, not reviewed:** a library opened while the app is still starting has its first card's title, and those around it, read ahead without a key press first (user: "Yes fix the issue you skipped"). The card had its focus before the code that watches for it had loaded.
