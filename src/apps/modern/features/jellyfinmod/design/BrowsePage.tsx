@@ -8,7 +8,7 @@ import globalize from 'lib/globalize';
 import type { TmdbDetailsProps } from '../components/TmdbDetails';
 import { crewCards, roleLabel } from '../components/EntryEpisodeDetails';
 import RatingsGroup from '../components/RatingsGroup';
-import { getDiscoverTitle } from '../api/modApi';
+import { discoverTitleQuery } from '../api/modApi';
 import { getTmdbImage, getTmdbPath } from '../utils/entryLinks';
 import type { EntryEpisode, TmdbMetadata } from '../types/entry';
 import type { Rating } from '../types/ratings';
@@ -56,6 +56,10 @@ const EpisodeRow: FC<{ episode: EntryEpisode; rating?: number; href: string }> =
 const certificationOf = (metadata: TmdbMetadata) => (metadata.certifications.find(item => item.country === 'US') ?? metadata.certifications[0])?.rating;
 const seasonRank = (season: number) => (season > 0 ? season : Number.MAX_SAFE_INTEGER);
 
+/** A series' seasons TMDB has episodes for, in the pill's order; its page opens on the first. */
+export const seasonsWithEpisodes = (metadata: TmdbMetadata) => (metadata.seasons.filter(season => season.episodeCount > 0)
+    .sort((a, b) => seasonRank(a.number) - seasonRank(b.number)).map(season => ({ number: season.number, count: season.episodeCount })));
+
 /** The fields of a Jellyfin item that the title page's facts line and credits read (TitleAbout), from TMDB's answer. */
 const tmdbItem = (metadata: TmdbMetadata, serverId: string): BaseItemDto => ({
     Id: `tmdb-${metadata.mediaType}-${metadata.tmdbId}`, ServerId: serverId,
@@ -73,15 +77,13 @@ const tmdbItem = (metadata: TmdbMetadata, serverId: string): BaseItemDto => ({
  * season pill; one read of the plugin's TMDB title per season shown, kept while the next one is read.
  */
 const useBrowseSeason = (api: Api, metadata: TmdbMetadata, serverId: string): { browse?: BrowseSeason; loading: boolean } => {
-    const seasons = useMemo(() => metadata.seasons.filter(season => season.episodeCount > 0)
-        .sort((a, b) => seasonRank(a.number) - seasonRank(b.number)).map(season => ({ number: season.number, count: season.episodeCount })), [metadata.seasons]);
+    const seasons = useMemo(() => seasonsWithEpisodes(metadata), [metadata]);
     const [chosen, setChosen] = useState<number>();
     const season = chosen ?? (seasons.length ? seasons[0].number : undefined);
     const series = metadata.mediaType === 'series' && season !== undefined;
     const read = useQuery({
-        queryKey: ['JellyfinMod', api.basePath, 'DiscoverTitle', 'series', metadata.tmdbId, season],
-        queryFn: ({ signal }) => getDiscoverTitle(api, { type: 'series', tmdbId: metadata.tmdbId, season }, { signal }),
-        enabled: series, staleTime: 5 * 60 * 1000, retry: false, placeholderData: keepPreviousData
+        ...discoverTitleQuery(api, 'series', metadata.tmdbId, season),
+        enabled: series, placeholderData: keepPreviousData
     });
     const answer = read.data;
     const episodes = useMemo(() => answer && tmdbSeasonEpisodes(answer.episodes ?? [], answer.metadata.episodeRatings,

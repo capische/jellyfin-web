@@ -48,6 +48,7 @@ ran 2026-11-02; the user's re-verify (gate 3) and the Codex review (gate 4) foll
 | tm2.r1 | web | From the same review. The search grid's end of page no longer walks on past three empty pages (`useDiscovery`'s budget): one search could read hundreds. A finished Add no longer moves a viewer who has left the page. The check's cleanup deletes only what the run made, and it refuses a title already here. |
 | tm2.b4 | web | Arrows on the Seasons row (user, 2026-11-03, D252: "Add arrows"): a series with many seasons could not be reached with a mouse. Seasons gets the markup of the template's other rows, so the same ‹ and ›, hidden while the row fits, none on the phone or the TV. It was the only one of TM2's rows without them: Cast & Crew, Guest Stars and More from the season already have them; a season's episode rows and the search grid are vertical. No new values or components. |
 | tm2.p3 | plugin | `Discover/Title` over real HTTP in `tests/PhaseOneSmoke` (TMDB behind the suite's HTTP boundary): movie, series, season, refusals, access rules, nothing stored. |
+| tm2.r2 | both | Titles and seasons shown are kept in the cache folder (at once, re-read behind after a day); a resting card prepares its page |
 
 - **TMDB detail reads** (tm2.p2): the TMDB source (saved token or Jellyfin's connection) is read once per few seconds instead of
   per call, and one title's failed details skip that title only. Before, a search's parallel detail calls each read the

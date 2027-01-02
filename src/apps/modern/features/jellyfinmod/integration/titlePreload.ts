@@ -9,13 +9,16 @@ import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { queryClient } from 'utils/query/queryClient';
 
+import { discoverTitleQuery } from '../api/modApi';
+import { seasonsWithEpisodes } from '../design/BrowsePage';
 import { prefetchNativeEntry } from '../hooks/useEntries';
 import { sameItemId } from '../constants/versions';
 import { redesignedPage } from '../design/Root';
-import { episodeItemQuery, firstStills, prefetchSeries, rowSeriesId } from '../design/SeriesEpisodes';
+import { episodeItemQuery, firstStills, firstTmdbStills, prefetchSeries, rowSeriesId } from '../design/SeriesEpisodes';
 import { languageNamesQuery } from '../design/TitlePage';
 import { backdropBlur } from '../design/imageReveal';
 import { itemText } from '../design/titleModel';
+import { getTmdbImage } from '../utils/entryLinks';
 import { nextCards } from '../utils/moreCards';
 import { backdropSize } from '../utils/preparedSizes';
 import { libraryChanges, onLibraryChange } from './libraryChanges';
@@ -290,6 +293,26 @@ function watchChanges(client: ApiClient) {
     });
 }
 
+/**
+ * A title that is not in the library (TM2), read while its card rests selected (tm2.r2): what TMDB says of it, its picture, and a series'
+ * first season with the stills its row starts with. Its page finds them all there.
+ */
+const prepareTmdbTitle = async (client: ApiClient, path: string, signal: AbortSignal) => {
+    const api = ServerConnections.getApi(client.serverId());
+    const asked = new URLSearchParams(path.slice(path.indexOf('?')));
+    const type = asked.get('tmdbType') === 'series' ? 'series' : 'movie';
+    const tmdbId = Number(asked.get('tmdbId'));
+    if (!api || !tmdbId) return;
+    const season = asked.has('season') ? Number(asked.get('season')) : undefined;
+    const title = await queryClient.query(discoverTitleQuery(api, type, tmdbId, season));
+    if (signal.aborted) return;
+    const art = getTmdbImage(title.metadata.backdropPath, 'w1280') ?? getTmdbImage(title.metadata.posterPath, 'w500');
+    const first = type === 'series' && season === undefined ? seasonsWithEpisodes(title.metadata)[0]?.number : undefined;
+    const row = first === undefined ? undefined : queryClient.query(discoverTitleQuery(api, type, tmdbId, first)).catch(() => undefined);
+    if (art && !pictures.has(art)) await fetchPicture(art, signal, true);
+    for (const still of firstTmdbStills((await row)?.episodes ?? [])) if (!signal.aborted) await fetchPicture(still, signal);
+};
+
 let selected: string | null = null;
 /** Reads the selected title ahead, once its card has rested. */
 let readSelected: (() => void) | undefined;
@@ -304,7 +327,28 @@ export const endSelection = () => {
     page?.drop();
 };
 
+/** Under the pointer or the focus: how long it rests there before anything is read. */
+const restMs = () => (layoutManager.tv ? SELECTED_MS.tv : SELECTED_MS.pointer);
+
+/** True for the card of a title that is not in the library: it is read once it has rested. */
+const selectTmdb = (target: EventTarget | null) => {
+    const path = target instanceof Element ? target.closest('a[href*="tmdbType="]')?.getAttribute('href') : undefined;
+    if (!path) return false;
+    if (path === selected) return true;
+    endSelection();
+    const client = ServerConnections.currentApiClient();
+    if (!client?.getCurrentUserId()) return true;
+    selected = path;
+    // eslint-disable-next-line compat/compat -- webOS 6 is Chromium 79 and every browser with a pointer has it.
+    const { signal } = screen = new AbortController();
+    timer = setTimeout(() => {
+        prepareTmdbTitle(client, path, signal).catch(() => undefined);
+    }, restMs());
+    return true;
+};
+
 const select = (target: EventTarget | null) => {
+    if (selectTmdb(target)) return;
     const card = target instanceof Element ? target.closest<HTMLElement>('[data-id][data-type]') : null;
     // The title a press on this card would open; a person's page has no first frame.
     const id = card && card.getAttribute('data-type') !== 'Person' ? opensTitle(target as Element, card) ?? opensTitle(card, card) : null;
@@ -326,7 +370,7 @@ const select = (target: EventTarget | null) => {
             (id ? preload(client, id, type, path) : Promise.resolve()).then(() => (origin && !signal.aborted ? readScreen(client, origin, signal) : undefined)).catch(() => undefined);
         };
         readSelected();
-    }, layoutManager.tv ? SELECTED_MS.tv : SELECTED_MS.pointer);
+    }, restMs());
 };
 
 // A title's files, words or picture may be others now, and an added version names only itself: what was read goes, and the card that rests

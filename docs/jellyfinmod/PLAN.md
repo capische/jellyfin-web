@@ -140,6 +140,12 @@ that prod had not seen: a title found once waited about a month. Until a user ha
 whatever the last answer (user: "Before watched move to try introdb once a day"); watched, it waits for the refresh days, or 14 days
 without times. About 440 requests a day on prod, of 5,000 allowed without a key. `IntroDbIntegration` passes on local beta (12.4).
 
+**Titles not in the library open at once (2027-01-02, tm2.r2): built (not accepted).** The user: "Add support to remember titles I don't have yet", "it's
+definitely better on first start and more over you can feel anything above 200ms". Jellyfin's own TMDb connection kept an answer for an hour and lost it at
+a restart. The plugin keeps each title and season shown as a file in Jellyfin's cache folder (`TmdbTitleCache`): answered at once, read again behind the
+answer when older than a day, removed by Jellyfin's cache clean-up after thirty days; the user's access is checked on each answer as before. On the TV and
+under a pointer a card that rests selected reads its title, its picture, and a series' first season with the stills on screen (`prepareTmdbTitle`).
+
 **Findings of the two reviews of ip.66-84 and idb.r4-5 (2027-01-01, ip.85 and idb.r6): built (not accepted).** The user: "Fix all and make sure we
 don't use much of theintrodb". Skip times: asking again uses at most a tenth of TheIntroDB's daily limit (500 of 5,000), counted in SQLite, and a library
 too large for that waits longer between turns; new files, a change of kinds and Look Again Now are asked all the same; a daily answer that leaves a kind out,

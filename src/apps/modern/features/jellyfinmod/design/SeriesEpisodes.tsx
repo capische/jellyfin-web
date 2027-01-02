@@ -403,14 +403,21 @@ export const prefetchSeries = (api: Api, userId: string, page: BaseItemDto, path
     }).catch(() => undefined);
 };
 
+/** The row's cards on one screen, and the next one. */
+const cardsOnScreen = () => Math.ceil(window.innerWidth / stillWidth()) + 1;
+
 /** The stills its page's first screen shows, from the episodes held: as many as fit beside the selected one, and one more. */
 export const firstStills = (api: Api, userId: string, page: BaseItemDto, path: string) => {
     const items = queryClient.getQueryData<BaseItemDto[]>(seriesEpisodesQuery(api, userId, rowSeriesId(page)).queryKey);
     const episodes = mergeEpisodes(api.basePath, items ?? [], undefined);
     const { chosen, inSeason } = openedOn(page, path);
     const start = Math.max(0, startIndex(episodes, chosen, inSeason));
-    return episodes.slice(start, start + Math.ceil(window.innerWidth / stillWidth()) + 1).map(episode => episode.image).filter((image): image is string => !!image);
+    return episodes.slice(start, start + cardsOnScreen()).map(episode => episode.image).filter((image): image is string => !!image);
 };
+
+/** The same for a TMDB title's season, which starts at its first episode (tm2.r2). */
+export const firstTmdbStills = (episodes: EntryEpisode[]) => episodes.slice().sort((a, b) => a.episodeNumber - b.episodeNumber).slice(0, cardsOnScreen())
+    .map(episode => getTmdbImage(episode.stillPath, 'w500')).filter((image): image is string => !!image);
 
 /** The episodes its page starts with are held: its first frame has the whole row. */
 export const seriesHeld = (api: Api, userId: string, page: BaseItemDto) => !!queryClient.getQueryData(seriesEpisodesQuery(api, userId, rowSeriesId(page)).queryKey);

@@ -315,6 +315,13 @@ export const getDiscoverTitle = async (api: Api, params: { type: 'movie' | 'seri
     return response.data;
 };
 
+/** One read of a TMDB title for its card, resting selected, and for its page (`prepareTmdbTitle`, tm2.r2). */
+export const discoverTitleQuery = (api: Api, type: 'movie' | 'series', tmdbId: number, season?: number) => ({
+    queryKey: ['JellyfinMod', api.basePath, 'DiscoverTitle', type, tmdbId, season ?? null],
+    queryFn: ({ signal }: { signal: AbortSignal }) => getDiscoverTitle(api, { type, tmdbId, season }, { signal }),
+    staleTime: 5 * 60 * 1000, retry: false
+});
+
 export const searchDiscovery = async (api: Api, params: DiscoveryQuery, options?: AxiosRequestConfig): Promise<DiscoveryResult> => {
     const response = await api.axiosInstance.get<DiscoveryResult>(api.basePath + BASE + '/Discover/Search',
         { ...options, headers: authorization(api), params });

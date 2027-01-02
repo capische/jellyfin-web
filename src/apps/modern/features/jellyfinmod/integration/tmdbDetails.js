@@ -1,11 +1,11 @@
-import { AbortController as RequestAbortController } from 'abortcontroller-polyfill/dist/cjs-ponyfill';
 import { clearBackdrop } from 'components/backdrop/backdrop';
 import loading from 'components/loading/loading';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import libraryMenu from 'scripts/libraryMenu';
+import { queryClient } from 'utils/query/queryClient';
 import { renderComponent } from 'utils/reactUtils';
 
-import { getDiscoverTitle } from '../api/modApi';
+import { discoverTitleQuery } from '../api/modApi';
 import TmdbDetails from '../components/TmdbDetails';
 import { preconnectTmdbImages } from '../utils/entryLinks';
 import { createFocusOwnership } from '../utils/focusOwnership';
@@ -22,7 +22,6 @@ export default function initializeTmdbDetails(view, params) {
     view.classList.add('jfmod-dsBrowse', 'jfmod-dsPage');
     let unmount;
     let renderMount;
-    let abort;
     let generation = 0;
     let focusOwnership;
 
@@ -30,8 +29,6 @@ export default function initializeTmdbDetails(view, params) {
         generation++;
         focusOwnership?.release();
         focusOwnership = undefined;
-        abort?.abort();
-        abort = undefined;
         unmount?.();
         unmount = undefined;
         renderMount?.remove();
@@ -61,11 +58,10 @@ export default function initializeTmdbDetails(view, params) {
             mount.textContent = 'This title cannot be opened.';
             return;
         }
-        abort = new RequestAbortController();
         loading.show();
         try {
             const [data, user] = await Promise.all([
-                getDiscoverTitle(api, { type: mediaType, tmdbId, season }, { signal: abort.signal }),
+                queryClient.query(discoverTitleQuery(api, mediaType, tmdbId, season)),
                 client.getCurrentUser()
             ]);
             if (currentGeneration !== generation) return;
@@ -74,8 +70,8 @@ export default function initializeTmdbDetails(view, params) {
             mount.appendChild(renderMount);
             unmount = renderComponent(TmdbDetails, { api, data, view, serverId: client.serverId(), userId: client.getCurrentUserId(),
                 isAdmin: !!user.Policy?.IsAdministrator, season, episode, focusOwnership: ownership }, renderMount);
-        } catch (error) {
-            if (currentGeneration !== generation || error.name === 'AbortError' || error.code === 'ERR_CANCELED') return;
+        } catch {
+            if (currentGeneration !== generation) return;
             mount.textContent = 'This title could not be read from TMDB. Try again, or return to the search.';
         } finally {
             if (currentGeneration === generation) loading.hide();
