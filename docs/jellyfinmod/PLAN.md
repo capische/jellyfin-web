@@ -140,6 +140,10 @@ that prod had not seen: a title found once waited about a month. Until a user ha
 whatever the last answer (user: "Before watched move to try introdb once a day"); watched, it waits for the refresh days, or 14 days
 without times. About 440 requests a day on prod, of 5,000 allowed without a key. `IntroDbIntegration` passes on local beta (12.4).
 
+**Back leaves the player with the remote's pointer in use (2027-01-02, pl.1): built (not accepted).** The user: "although play was selected back on remote
+did react after 5-7th time only". Back hid the controls, the hand's next small movement of the pointer showed them again, and each further Back only hid them
+once more. On the TV, pointer movement alone does not show them for 3 s after Back; a click or a key does at once.
+
 **Titles not in the library open at once (2027-01-02, tm2.r2): built (not accepted).** The user: "Add support to remember titles I don't have yet", "it's
 definitely better on first start and more over you can feel anything above 200ms". Jellyfin's own TMDb connection kept an answer for an hour and lost it at
 a restart. The plugin keeps each title and season shown as a file in Jellyfin's cache folder (`TmdbTitleCache`): answered at once, read again behind the

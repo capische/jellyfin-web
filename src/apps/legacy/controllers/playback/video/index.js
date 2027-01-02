@@ -46,6 +46,9 @@ function getOpenedDialog() {
 /** JellyfinMod: what changes whether something plays next (ip.75). */
 const QUEUE_EVENTS = ['playlistitemadd', 'playlistitemremove', 'playlistitemmove', 'repeatmodechange', 'shufflequeuemodechange'];
 
+/** How long the controls stay with nothing pressed or moved. */
+const OSD_IDLE_MS = 3000;
+
 export default function (view) {
     // JellyfinMod: the mockup's root classes and icons on this template.
     view.addEventListener('viewdestroy', paintPlayer(view), { once: true });
@@ -294,6 +297,13 @@ export default function (view) {
         mouseManager.hideCursor();
     }
 
+    // JellyfinMod (pl.1): the TV remote's pointer moves with the hand that presses Back. That alone does not bring the controls back at
+    // once, or every further Back only hid them again and none left the player.
+    function hideOsdOnBack() {
+        hideOsd();
+        if (layoutManager.tv) pointerShowsFrom = Date.now() + OSD_IDLE_MS;
+    }
+
     function toggleOsd() {
         if (currentVisibleMenu === 'osd') {
             hideOsd();
@@ -304,7 +314,7 @@ export default function (view) {
 
     function startOsdHideTimer() {
         stopOsdHideTimer();
-        osdHideTimeout = setTimeout(hideOsd, 3e3);
+        osdHideTimeout = setTimeout(hideOsd, OSD_IDLE_MS);
     }
 
     function stopOsdHideTimer() {
@@ -414,7 +424,7 @@ export default function (view) {
 
             obj.x = eventX;
             obj.y = eventY;
-            showOsd();
+            if (Date.now() >= pointerShowsFrom) showOsd();
         }
     }
 
@@ -483,7 +493,7 @@ export default function (view) {
 
                 // Ignore command when some dialog is opened
                 if (currentVisibleMenu === 'osd' && !getOpenedDialog()) {
-                    hideOsd();
+                    hideOsdOnBack();
                     e.preventDefault();
                 }
                 break;
@@ -1398,7 +1408,7 @@ export default function (view) {
             case 'Back':
                 // Ignore key when some dialog is opened
                 if (currentVisibleMenu === 'osd' && !getOpenedDialog()) {
-                    hideOsd();
+                    hideOsdOnBack();
                     e.stopPropagation();
                 }
                 break;
@@ -1747,6 +1757,7 @@ export default function (view) {
     let statsOverlay;
     let osdHideTimeout;
     let lastPointerMoveData;
+    let pointerShowsFrom = 0;
     const self = this;
     let currentPlayerSupportedCommands = [];
     let currentRuntimeTicks = 0;
