@@ -76,13 +76,13 @@ const tmdbItem = (metadata: TmdbMetadata, serverId: string): BaseItemDto => ({
  * A series' episodes on its page before it is added (ds.t26): the first season TMDB has episodes for, then the one chosen from the
  * season pill; one read of the plugin's TMDB title per season shown, kept while the next one is read.
  */
-const useBrowseSeason = (api: Api, metadata: TmdbMetadata, serverId: string): { browse?: BrowseSeason; loading: boolean } => {
+const useBrowseSeason = (api: Api, userId: string, metadata: TmdbMetadata, serverId: string): { browse?: BrowseSeason; loading: boolean } => {
     const seasons = useMemo(() => seasonsWithEpisodes(metadata), [metadata]);
     const [chosen, setChosen] = useState<number>();
     const season = chosen ?? (seasons.length ? seasons[0].number : undefined);
     const series = metadata.mediaType === 'series' && season !== undefined;
     const read = useQuery({
-        ...discoverTitleQuery(api, 'series', metadata.tmdbId, season),
+        ...discoverTitleQuery(api, userId, 'series', metadata.tmdbId, season),
         enabled: series, placeholderData: keepPreviousData
     });
     const answer = read.data;
@@ -154,7 +154,7 @@ const PhoneFacts: FC<{ item: BaseItemDto; facts: { label: string; value: string 
  * pill, Add to Library alone in Play's glass, the description and credits, a series' season pill and episode row; Cast and About
  * below), elsewhere the poster head (its lines, Add, the description and fact lines, the season slider, Cast).
  */
-const TitleHero: FC<TmdbDetailsProps & { add: ReactNode }> = ({ api, data, serverId, add }) => {
+const TitleHero: FC<TmdbDetailsProps & { add: ReactNode }> = ({ api, data, serverId, userId, add }) => {
     const { metadata, crew, creators } = data;
     const device = useContext(DesignContext);
     const tv = device === 'tv';
@@ -164,7 +164,7 @@ const TitleHero: FC<TmdbDetailsProps & { add: ReactNode }> = ({ api, data, serve
     const overview = useRef<HTMLDivElement>(null);
     const movie = metadata.mediaType === 'movie';
     const item = useMemo(() => tmdbItem(metadata, serverId), [metadata, serverId]);
-    const season = useBrowseSeason(api, metadata, serverId);
+    const season = useBrowseSeason(api, userId, metadata, serverId);
     // The loading row holds the episode row's room while the season is read (the hero is drawn at once).
     const series = { ...useSeriesEpisodes(undefined, season.browse), ...(season.loading && { loading: true }) };
     const row = series.active || series.loading;

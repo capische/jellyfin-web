@@ -304,11 +304,13 @@ const prepareTmdbTitle = async (client: ApiClient, path: string, signal: AbortSi
     const tmdbId = Number(asked.get('tmdbId'));
     if (!api || !tmdbId) return;
     const season = asked.has('season') ? Number(asked.get('season')) : undefined;
-    const title = await queryClient.query(discoverTitleQuery(api, type, tmdbId, season));
-    if (signal.aborted) return;
+    const userId = client.getCurrentUserId();
+    const title = await queryClient.query(discoverTitleQuery(api, userId, type, tmdbId, season));
+    // A read already asked for is left to end, as the page being opened may be waiting for the same one; nothing more is asked for.
+    if (!title || signal.aborted) return;
     const art = getTmdbImage(title.metadata.backdropPath, 'w1280') ?? getTmdbImage(title.metadata.posterPath, 'w500');
     const first = type === 'series' && season === undefined ? seasonsWithEpisodes(title.metadata)[0]?.number : undefined;
-    const row = first === undefined ? undefined : queryClient.query(discoverTitleQuery(api, type, tmdbId, first)).catch(() => undefined);
+    const row = first === undefined ? undefined : queryClient.query(discoverTitleQuery(api, userId, type, tmdbId, first)).catch(() => undefined);
     if (art && !pictures.has(art)) await fetchPicture(art, signal, true);
     for (const still of firstTmdbStills((await row)?.episodes ?? [])) if (!signal.aborted) await fetchPicture(still, signal);
 };
@@ -332,8 +334,9 @@ const restMs = () => (layoutManager.tv ? SELECTED_MS.tv : SELECTED_MS.pointer);
 
 /** True for the card of a title that is not in the library: it is read once it has rested. */
 const selectTmdb = (target: EventTarget | null) => {
-    const path = target instanceof Element ? target.closest('a[href*="tmdbType="]')?.getAttribute('href') : undefined;
-    if (!path) return false;
+    const card = target instanceof Element ? target.closest('a[href*="tmdbType="]') : null;
+    const path = card?.getAttribute('href');
+    if (!card || !path) return false;
     if (path === selected) return true;
     endSelection();
     const client = ServerConnections.currentApiClient();
@@ -342,7 +345,8 @@ const selectTmdb = (target: EventTarget | null) => {
     // eslint-disable-next-line compat/compat -- webOS 6 is Chromium 79 and every browser with a pointer has it.
     const { signal } = screen = new AbortController();
     timer = setTimeout(() => {
-        prepareTmdbTitle(client, path, signal).catch(() => undefined);
+        // The results may have changed under it meanwhile.
+        if (card.isConnected && card.getAttribute('href') === path) prepareTmdbTitle(client, path, signal).catch(() => undefined);
     }, restMs());
     return true;
 };

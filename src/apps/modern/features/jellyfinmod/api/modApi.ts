@@ -315,11 +315,14 @@ export const getDiscoverTitle = async (api: Api, params: { type: 'movie' | 'seri
     return response.data;
 };
 
-/** One read of a TMDB title for its card, resting selected, and for its page (`prepareTmdbTitle`, tm2.r2). */
-export const discoverTitleQuery = (api: Api, type: 'movie' | 'series', tmdbId: number, season?: number) => ({
-    queryKey: ['JellyfinMod', api.basePath, 'DiscoverTitle', type, tmdbId, season ?? null],
+/**
+ * One read of a TMDB title for its card, resting selected, and for its page (`prepareTmdbTitle`, tm2.r2), for one user: what may be seen of
+ * it is theirs. A refused sign-in leaves null here (`queryClient.ts`), which is never taken for an answer.
+ */
+export const discoverTitleQuery = (api: Api, userId: string, type: 'movie' | 'series', tmdbId: number, season?: number) => ({
+    queryKey: ['JellyfinMod', api.basePath, userId, 'DiscoverTitle', type, tmdbId, season ?? null],
     queryFn: ({ signal }: { signal: AbortSignal }) => getDiscoverTitle(api, { type, tmdbId, season }, { signal }),
-    staleTime: 5 * 60 * 1000, retry: false
+    staleTime: (query: { state: { data?: DiscoverTitle | null } }) => (query.state.data ? 5 * 60 * 1000 : 0), retry: false
 });
 
 export const searchDiscovery = async (api: Api, params: DiscoveryQuery, options?: AxiosRequestConfig): Promise<DiscoveryResult> => {

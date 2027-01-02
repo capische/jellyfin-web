@@ -24,11 +24,14 @@ export default function initializeTmdbDetails(view, params) {
     let renderMount;
     let generation = 0;
     let focusOwnership;
+    let stopReading;
 
     const hide = () => {
         generation++;
         focusOwnership?.release();
         focusOwnership = undefined;
+        stopReading?.();
+        stopReading = undefined;
         unmount?.();
         unmount = undefined;
         renderMount?.remove();
@@ -58,13 +61,20 @@ export default function initializeTmdbDetails(view, params) {
             mount.textContent = 'This title cannot be opened.';
             return;
         }
+        const reading = discoverTitleQuery(api, client.getCurrentUserId(), mediaType, tmdbId, season);
+        // A page left before its title came no longer waits for it.
+        stopReading = () => {
+            queryClient.cancelQueries({ queryKey: reading.queryKey, exact: true, type: 'inactive' }).catch(() => undefined);
+        };
         loading.show();
         try {
             const [data, user] = await Promise.all([
-                queryClient.query(discoverTitleQuery(api, mediaType, tmdbId, season)),
+                queryClient.query(reading),
                 client.getCurrentUser()
             ]);
             if (currentGeneration !== generation) return;
+            stopReading = undefined;
+            if (!data) throw new Error('The title was not read');
             libraryMenu.setTitle('');
             renderMount = document.createElement('div');
             mount.appendChild(renderMount);
