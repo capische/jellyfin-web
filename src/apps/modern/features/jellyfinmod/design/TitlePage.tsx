@@ -1724,7 +1724,7 @@ const Content: FC<TitlePageProps & { openedPart: boolean }> = ({ openedPart, vie
     const drawn = useDrawn(whole, redesign ? undefined : headArt, here, redesign);
     const trackWait = useTrackWait(view, here, redesign, item);
     useEffect(() => setShown(drawn), [drawn]);
-    const { rows, castNow } = useTitleRows(titleItem, !redesign, rowsMayCome(drawn && here, foot));
+    const { rows, castNow } = useTitleRows(titleItem, !redesign, rowsMayCome(drawn && here, foot), here);
     useCastNow(ref, drawn, rows.cast, castNow);
     useHeadFocus({ root: ref, view, here, drawn, commands: headCommands, download: state.download, seriesMain });
     useDrawnTold(view, drawn, onDrawn);

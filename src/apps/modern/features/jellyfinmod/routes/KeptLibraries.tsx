@@ -59,9 +59,15 @@ const KeptLibrary: FC<{ page: ComponentType; path: string; link: string; shown: 
         setFresh(true);
         setAt({ pathname: path, search: link, hash: '', state: null, key: '' });
     })) : undefined), [resting, fresh, path, link]);
-    const router = useMemo(() => ({ location: shown ? current : at, navigationType }), [shown, current, at, navigationType]);
+    // Out of sight it is not told of the addresses other pages open at, each of which drew all of it again (ip.85).
+    const location = shown ? current : at;
+    const [lastType, setLastType] = useState(navigationType);
+    if (shown && lastType !== navigationType) setLastType(navigationType);
+    const type = shown ? navigationType : lastType;
+    const router = useMemo(() => ({ location, navigationType: type }), [location, type]);
     const kept = useMemo(() => ({ kept: true, shown, turn }), [shown, turn]);
-    return <LocationContext.Provider value={router}><KeptPageContext.Provider value={kept}><Page /></KeptPageContext.Provider></LocationContext.Provider>;
+    const body = useMemo(() => <Page />, [Page]);
+    return <LocationContext.Provider value={router}><KeptPageContext.Provider value={kept}>{body}</KeptPageContext.Provider></LocationContext.Provider>;
 };
 
 /** The kept libraries beside the page the address names. */

@@ -140,6 +140,14 @@ that prod had not seen: a title found once waited about a month. Until a user ha
 whatever the last answer (user: "Before watched move to try introdb once a day"); watched, it waits for the refresh days, or 14 days
 without times. About 440 requests a day on prod, of 5,000 allowed without a key. `IntroDbIntegration` passes on local beta (12.4).
 
+**Findings of the two reviews of ip.66-84 and idb.r4-5 (2027-01-01, ip.85 and idb.r6): built (not accepted).** The user: "Fix all and make sure we
+don't use much of theintrodb". Skip times: asking again uses at most a tenth of TheIntroDB's daily limit (500 of 5,000), counted in SQLite, and a library
+too large for that waits longer between turns; new files, a change of kinds and Look Again Now are asked all the same; a daily answer that leaves a kind out,
+or has nothing, keeps the times found before; a watched title waits its usual time at once; the user list is read once a minute, not once per title.
+TV: the remote's pointer reaches the title page again (the kept libraries' empty box lay over it), a kept library closes its menu as it leaves, a page opened from one
+gets the focus, a prepared show reads Next Up again when something is watched elsewhere, and a kept library is not drawn again at other pages' addresses.
+Left as it is on purpose: a kept library still reads its rows again when a watched or favourite mark changes, so it opens with the right marks.
+
 **Download queue speed (2026-12-19, p5.fu9): built (not accepted).** `GET /JellyfinMod/Queue` took 19–20 s on staging for 4 rows:
 for each of its 22 episodes the access check listed every series in the library. Plugin (`fix/queue-speed`): it now looks in the
 episode's own series first, and the old listing stays as the fallback, so who may see a row does not change. Phase Two to Five

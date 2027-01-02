@@ -1,8 +1,9 @@
-import React, { type FC, type PropsWithChildren, useContext, useLayoutEffect, useRef } from 'react';
+import React, { type FC, type PropsWithChildren, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import focusManager from 'components/focusManager';
 import { isBackKey } from '../shell/dpadModals';
 import { getKeyName } from 'scripts/keyboardNavigation';
+import { KeptPageContext } from '../utils/keptPage';
 import { DesignContext, Root } from './Root';
 import { menuPosition } from './menuPosition';
 
@@ -13,6 +14,11 @@ export const Menu: FC<PropsWithChildren<{ close: () => void; label: string; id?:
     const ref = useRef<HTMLDivElement>(null);
     const device = useContext(DesignContext);
     const phone = device === 'phone' && !anchored;
+    const { shown } = useContext(KeptPageContext);
+    // A page the TV keeps leaves the screen with its menu closed, or that took the next page's first Back (ip.85).
+    useEffect(() => {
+        if (!shown) close();
+    }, [shown, close]);
     useLayoutEffect(() => {
         const layer = ref.current;
         if (layer) layers.push(layer);
@@ -80,7 +86,7 @@ export const Menu: FC<PropsWithChildren<{ close: () => void; label: string; id?:
             document.removeEventListener('pointerdown', outside);
             document.removeEventListener('keydown', key, true);
             clearTimeout(timer);
-            if (previous?.isConnected) focusManager.focus(previous);
+            if (previous?.isConnected && !previous.closest('.jfmod-away')) focusManager.focus(previous);
         };
     }, [close, phone, anchor, device, surface, className]);
     const menu = <div ref={ref} className={surface + ' ' + className + ' focuscontainer-y' + (phone ? ' sheet bottom msheet' : ' mn from-top')} id={id} role='menu' aria-label={label}>

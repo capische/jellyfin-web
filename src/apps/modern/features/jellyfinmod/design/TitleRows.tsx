@@ -7,7 +7,7 @@ import { getLiveTvApi } from '@jellyfin/sdk/lib/utils/api/live-tv-api';
 import { getShowApi } from '@jellyfin/sdk/lib/utils/api/show-api';
 import { getVideoApi } from '@jellyfin/sdk/lib/utils/api/video-api';
 import { OutboundWebSocketMessageType } from '@jellyfin/sdk/lib/websocket';
-import React, { type FC, type PropsWithChildren, memo, startTransition, useEffect, useMemo, useState } from 'react';
+import React, { type FC, type PropsWithChildren, memo, startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { setCardData } from 'components/cardbuilder/cardBuilder';
@@ -149,9 +149,10 @@ const inTurn = (runs: (() => void)[]) => {
  * What is there of the rows of a title's page. Below an episode row they come after the page stands (`drawn`), one at a time and only
  * between two keys, the cast first (ip.14, ip.39); a key that goes to the cast before that has it at once (`castNow`). A computer's
  * page has them from its first drawing, before its press where its card rested, so none is drawn over it later; a TV's movie has its cast,
- * the only one on its screen (ip.59 to ip.61). A row comes once those above it have their answers, so none is moved down.
+ * the only one on its screen (ip.59 to ip.61). A row comes once those above it have their answers, so none is moved down. Next Up is read
+ * again when something is watched elsewhere while the page is only prepared, not `here` (ip.85).
  */
-export const useTitleRows = (item: BaseItemDto | undefined, older: boolean, drawn: boolean) => {
+export const useTitleRows = (item: BaseItemDto | undefined, older: boolean, drawn: boolean, here: boolean) => {
     const { api, user } = useApi();
     const userId = user?.Id;
     const below = !older && hasEpisodeRow(item?.Type);
@@ -198,6 +199,22 @@ export const useTitleRows = (item: BaseItemDto | undefined, older: boolean, draw
             return { ...now, answers: Object.fromEntries(all.map(([name, items]) => [name, items.map(one => withUserData(one, changed))])) };
         });
     }), [api, userId, itemId, held]);
+    const title = useRef(itemId);
+    useEffect(() => {
+        title.current = itemId;
+    }, [itemId]);
+    useEffect(() => {
+        const nextUp = !here && may && item ? questions(item, older, api, userId).find(([name]) => name === 'nextUp') : undefined;
+        if (!nextUp || !api || !userId || !itemId) return;
+        return api.subscribe([OutboundWebSocketMessageType.UserDataChanged], ({ Data }) => {
+            if (compactId(Data?.UserId) !== compactId(userId)) return;
+            readRow(api, userId, itemId, nextUp).then(items => {
+                // Opened before it answered, the page takes it all the same.
+                if (title.current === itemId) setBuilt(({ of, answers }) => ({ of: itemId, answers: { ...(of === itemId ? answers : held), nextUp: items ?? [] } }));
+            }, () => undefined);
+        });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the title's, as the rows above
+    }, [here, may, itemId, older, api, userId, held]);
     // A page of another kind has no rows of these to wait for.
     const cast = !below || stood || stands;
     // Kept rows wait for the scenes, which stand above them.

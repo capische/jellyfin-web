@@ -1,11 +1,13 @@
 /* A page kept ready out of sight. As large as the screen, so it does not lengthen the page on it. Its content keeps its style and layout
- * and is not visited again as it goes or comes: `visibility` or `inert`, which are inherited, styled every card again at the press (ip.83). */
+ * and is not visited again as it goes or comes: `visibility` or `inert`, which are inherited, styled every card again at the press (ip.83).
+ * Under the page on screen, or its empty box took the remote's pointer there (ip.85). */
 .page.jfmod-keptAway {
     position: fixed;
     top: 0;
     right: 0;
     bottom: 0;
     left: 0;
+    z-index: -1;
     overflow: hidden;
     content-visibility: hidden;
 }

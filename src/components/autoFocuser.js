@@ -67,7 +67,8 @@ export function autoFocus(container) {
     let focusedElement;
 
     candidates.every(function (element) {
-        if (focusManager.isCurrentlyFocusable(element)) {
+        // JellyfinMod (ip.85): nor what a page kept out of sight holds.
+        if (focusManager.isCurrentlyFocusable(element) && !element.closest('.jfmod-away')) {
             focusManager.focus(element);
             focusedElement = element;
             return false;
