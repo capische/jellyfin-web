@@ -150,9 +150,10 @@ const writeOnLeave = () => {
 
 /**
  * Whole shows are not stored with the rest: the TV read them all back as the app started, before Home (0.64 s of its start on the G2), and
- * a card at rest reads its show again anyway (ip.30). Nor are a title's rows: what changed while the app was closed would never reach them.
+ * a card at rest reads its show again anyway (ip.30). Nor are a title's rows: what changed while the app was closed would never reach them;
+ * nor TMDB titles, which the plugin keeps itself (tm2.r5).
  */
-const NOT_STORED = ['SeriesEpisodes', 'EntryDetail', 'CoveredEpisodeFiles', 'EpisodeItem', 'TitleRow'];
+const NOT_STORED = ['SeriesEpisodes', 'EntryDetail', 'CoveredEpisodeFiles', 'EpisodeItem', 'TitleRow', 'DiscoverTitle'];
 const notStored = (queryKey: QueryKey) => queryKey[0] === 'JellyfinMod' && NOT_STORED.includes(queryKey[3] as string);
 
 const quietPersister: Persister = {

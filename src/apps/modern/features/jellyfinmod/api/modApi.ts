@@ -1,6 +1,7 @@
 import type { Api } from '@jellyfin/sdk/lib/api';
 import type { CultureDto } from '@jellyfin/sdk/lib/generated-client/models/culture-dto';
 import type { MediaSourceInfo } from '@jellyfin/sdk/lib/generated-client/models/media-source-info';
+import type { QueryClient } from '@tanstack/react-query';
 import type { AxiosRequestConfig } from 'axios';
 
 import type { AcquisitionSummary, GrabMode, GrabOperation, QualityProfile, ReleaseIntent, ReleaseProgress, ReleaseScope, ReleaseSearch } from '../types/acquisition';
@@ -315,13 +316,28 @@ export const getDiscoverTitle = async (api: Api, params: { type: 'movie' | 'seri
     return response.data;
 };
 
+/** How many TMDB titles and seasons the app keeps in memory (the user, 2027-01-02): about 9 KB each. */
+const TITLES_KEPT = 300;
+
+/** Room for one more: the longest ago read go. One on screen or being read stays. */
+const dropOldTitles = (client: QueryClient) => {
+    const cache = client.getQueryCache();
+    const held = cache.findAll({ type: 'inactive', fetchStatus: 'idle', predicate: query => query.queryKey[3] === 'DiscoverTitle' });
+    if (held.length < TITLES_KEPT) return;
+    held.sort((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt);
+    for (const query of held.slice(0, held.length - TITLES_KEPT + 1)) cache.remove(query);
+};
+
 /**
  * One read of a TMDB title for its card, resting selected, and for its page (`prepareTmdbTitle`, tm2.r2), for one user: what may be seen of
  * it is theirs. A refused sign-in leaves null here (`queryClient.ts`), which is never taken for an answer.
  */
 export const discoverTitleQuery = (api: Api, userId: string, type: 'movie' | 'series', tmdbId: number, season?: number) => ({
     queryKey: ['JellyfinMod', api.basePath, userId, 'DiscoverTitle', type, tmdbId, season ?? null],
-    queryFn: ({ signal }: { signal: AbortSignal }) => getDiscoverTitle(api, { type, tmdbId, season }, { signal }),
+    queryFn: ({ client, signal }: { client: QueryClient; signal: AbortSignal }) => {
+        dropOldTitles(client);
+        return getDiscoverTitle(api, { type, tmdbId, season }, { signal });
+    },
     staleTime: (query: { state: { data?: DiscoverTitle | null } }) => (query.state.data ? 5 * 60 * 1000 : 0), retry: false
 });
 

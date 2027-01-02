@@ -149,7 +149,8 @@ definitely better on first start and more over you can feel anything above 200ms
 a restart. The plugin keeps each title and season shown as a file in Jellyfin's cache folder (`TmdbTitleCache`): answered at once, read again behind the
 answer when older than a day, removed by Jellyfin's cache clean-up after thirty days; the user's access is checked on each answer as before. On the TV and
 under a pointer a card that rests selected reads its title, its picture, and a series' first season with the stills on screen (`prepareTmdbTitle`). Astra's review (tm2.r3): what the browser keeps names its user, a kept title is never removed on an unclear
-answer, a page left early stops its read. Open: how long the browser keeps them (24 hours, 9 KB each).
+answer, a page left early stops its read. The app keeps the 300 titles and seasons
+last read in memory, about 9 KB each, and none for its next start (tm2.r5; the user: "Can you keep memory bound? I.e. let's say 300 titles?").
 
 **Findings of the two reviews of ip.66-84 and idb.r4-5 (2027-01-01, ip.85 and idb.r6): built (not accepted).** The user: "Fix all and make sure we
 don't use much of theintrodb". Skip times: asking again uses at most a tenth of TheIntroDB's daily limit (500 of 5,000), counted in SQLite, and a library
