@@ -332,13 +332,16 @@ export const endSelection = () => {
 /** Under the pointer or the focus: how long it rests there before anything is read. */
 const restMs = () => (layoutManager.tv ? SELECTED_MS.tv : SELECTED_MS.pointer);
 
+let resting: Element | undefined;
 /** True for the card of a title that is not in the library: it is read once it has rested. */
 const selectTmdb = (target: EventTarget | null) => {
     const card = target instanceof Element ? target.closest('a[href*="tmdbType="]') : null;
     const path = card?.getAttribute('href');
     if (!card || !path) return false;
-    if (path === selected) return true;
+    // A card drawn again in its place is read for itself.
+    if (path === selected && resting?.isConnected) return true;
     endSelection();
+    resting = card;
     const client = ServerConnections.currentApiClient();
     if (!client?.getCurrentUserId()) return true;
     selected = path;
